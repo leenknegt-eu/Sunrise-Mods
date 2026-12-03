@@ -17,6 +17,11 @@
 - Nothing is drilled or extracted. The veins are the port's own invention, not the jar's vein recipes.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **This port:** drilling at the speed of a shaft beside it, and veins read from the jar's vein recipes.
+- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The extractor pumps fluid out of veins.
+
 ## Licence
 
 Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).

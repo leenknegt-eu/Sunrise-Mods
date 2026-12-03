@@ -40,7 +40,7 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 
 **Status.** No port has been run in game yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
 feature. *Decorative*: building blocks that work as blocks. *Content only*: the blocks and items exist, and the machines don't
-work. *Recipes only*: data for Create's own machines. *Not working*: don't install it. Create's funnels,
+work; its README's *Waits on* says which wait on Create's port and which on this one. *Recipes only*: data for Create's own machines. *Not working*: don't install it. Create's funnels,
 chutes and arms work with any block that offers Sunrise's item storage; so far the rolling mill (#2) and the void chest (#24) do.
 Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no
 interface for addons. Each port's README lists what works and what doesn't.

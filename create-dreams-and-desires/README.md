@@ -18,6 +18,13 @@
 - The five bottled milkshakes are not declared.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Cog cranks, gearboxes, the flywheel and the Stirling engine need it.
+- **Create's port, fans:** its fans run only Create's own four processing types, not an addon's. The sails' freezing, sanding, seething and dragon-breathing recipes need it.
+- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The fluid hatch and gauge need it.
+- **This port:** the smart hopper (item storage works today) and the hydraulic press, at the speed of a shaft beside it.
+
 ## Licence
 
 Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE). Upstream's code is MIT; its art is All Rights Reserved and is read from the jar.

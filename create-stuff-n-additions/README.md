@@ -17,6 +17,10 @@
 
 - Jetpacks need no fuel. The flamethrower, block picker, portable drill, drone and the rest do nothing.
 
+## Waits on
+
+- **This port:** almost everything: jetpack and flamethrower fuel, the block picker, portable drill, drone, magnet and tanks. None of it needs Create's networks.
+
 ## Licence
 
 Manifest: `GPL-3.0-or-later`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Modrinth says All Rights Reserved and the jar says AFL 3.0: none of its files are here, converted or not.
