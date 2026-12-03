@@ -1,0 +1,500 @@
+//! Create Crafts & Additions native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! Registers `createaddition:rolling`, `createaddition:charging`, and `createaddition:liquid_burning`
+//! recipe types, simulates electrical networks across connectors/wires/accumulators/alternators/
+//! electric motors/Tesla coils/light connectors, and implements rolling mill processing,
+//! Tesla coil charging, liquid blaze burner fueling, and wrench adjustments.
+
+mod engine;
+
+use engine::{
+    ChargingRecipe, EnergyGrid, NodeKind, RollingRecipe, WireSpec, alternator_fe_from_rpm,
+    builtin_rolling_output, liquid_bucket_burn_ticks, next_connector_mode, rotate_horizontal,
+};
+use mod_api::{
+    self, BlockChangedEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide,
+    Identifier, InteractionResult, ItemStack, LevelHost, LevelRef, LevelTickPostEvent, Registrar,
+    RegistrationContext, ReloadContext, RightClickBlockEvent, ServerHost, ServerStoppedEvent,
+    SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text,
+};
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+const RECIPE_TYPES: [&str; 3] = [
+    "createaddition:rolling",
+    "createaddition:charging",
+    "createaddition:liquid_burning",
+];
+
+#[derive(Default)]
+struct LoadedRecipes {
+    rolling: Vec<RollingRecipe>,
+    charging: Vec<ChargingRecipe>,
+}
+
+thread_local! {
+    static GRIDS: RefCell<HashMap<String, EnergyGrid>> = RefCell::new(HashMap::new());
+    static PENDING_WIRE: RefCell<HashMap<u128, (String, [i32; 3], WireSpec)>> = RefCell::new(HashMap::new());
+    static RECIPES: RefCell<LoadedRecipes> = RefCell::new(LoadedRecipes::default());
+}
+
+#[derive(Default)]
+struct CraftsAndAdditions;
+
+#[mod_api::sunrise_mod]
+impl Hooks for CraftsAndAdditions {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        for id in RECIPE_TYPES {
+            r.register_recipe_type(id);
+            r.register_raw_recipe_serializer(id, id);
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        GRIDS.with_borrow_mut(HashMap::clear);
+        PENDING_WIRE.with_borrow_mut(HashMap::clear);
+    }
+
+    fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
+        if !matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
+            return;
+        }
+        let mut loaded = LoadedRecipes::default();
+        for recipe in cx.recipes_of_type("createaddition:rolling").iter() {
+            let ing = recipe.json.get("ingredients").and_then(|v| v.as_array());
+            let res = recipe.json.get("results").and_then(|v| v.as_array());
+            if let (Some(ings), Some(ress)) = (ing, res) {
+                if let (Some(i0), Some(r0)) = (ings.first(), ress.first()) {
+                    if let Some(out_id) = r0.get("id").and_then(|v| v.as_str()) {
+                        let out_count = r0
+                            .get("count")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(1) as u32;
+                        loaded.rolling.push(RollingRecipe {
+                            input_item: i0.get("item").and_then(|v| v.as_str()).map(str::to_owned),
+                            input_tag: i0.get("tag").and_then(|v| v.as_str()).map(str::to_owned),
+                            output_item: out_id.to_owned(),
+                            output_count: out_count,
+                        });
+                    }
+                }
+            }
+        }
+        for recipe in cx.recipes_of_type("createaddition:charging").iter() {
+            let energy_fe = recipe
+                .json
+                .get("energy")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(1000);
+            let ing = recipe.json.get("ingredients").and_then(|v| v.as_array());
+            let res = recipe.json.get("results").and_then(|v| v.as_array());
+            if let (Some(ings), Some(ress)) = (ing, res) {
+                if let (Some(i0), Some(r0)) = (ings.first(), ress.first()) {
+                    if let (Some(in_id), Some(out_id)) = (
+                        i0.get("item").and_then(|v| v.as_str()),
+                        r0.get("id").and_then(|v| v.as_str()),
+                    ) {
+                        loaded.charging.push(ChargingRecipe {
+                            input_item: in_id.to_owned(),
+                            output_item: out_id.to_owned(),
+                            energy_fe,
+                        });
+                    }
+                }
+            }
+        }
+        RECIPES.with_borrow_mut(|r| *r = loaded);
+    }
+
+    fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
+        let dim = event.dimension.key().id().to_owned();
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        let old_kind = level
+            .state_block(event.old)
+            .and_then(NodeKind::from_block_id);
+        let new_kind = level
+            .state_block(event.new)
+            .and_then(NodeKind::from_block_id);
+        if old_kind == new_kind {
+            return;
+        }
+        GRIDS.with_borrow_mut(|grids| {
+            let grid = grids.entry(dim).or_default();
+            if old_kind.is_some() {
+                grid.remove_node(pos);
+            }
+            if let Some(kind) = new_kind {
+                grid.ensure_node(pos, kind);
+            }
+        });
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let Some(level) = host.level(&dim) else {
+            return;
+        };
+
+        // Sample adjacent Create kinetic shaft speeds for every tracked Alternator.
+        let alternator_positions: Vec<[i32; 3]> = GRIDS.with_borrow(|grids| {
+            grids
+                .get(&dim)
+                .map(|g| {
+                    g.nodes
+                        .iter()
+                        .filter(|(_, n)| n.kind == NodeKind::Alternator)
+                        .map(|(&p, _)| p)
+                        .collect()
+                })
+                .unwrap_or_default()
+        });
+        let mut alt_gen = Vec::with_capacity(alternator_positions.len());
+        for pos in alternator_positions {
+            let rpm = sample_adjacent_create_rpm(host, level, pos);
+            alt_gen.push((pos, alternator_fe_from_rpm(rpm)));
+        }
+
+        let light_updates = GRIDS.with_borrow_mut(|grids| {
+            let Some(grid) = grids.get_mut(&dim) else {
+                return Vec::new();
+            };
+            for (pos, fe) in alt_gen {
+                if let Some(node) = grid.nodes.get_mut(&pos) {
+                    node.generation_fe_per_tick = fe;
+                }
+            }
+            grid.tick()
+        });
+
+        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+        for (pos, powered) in light_updates {
+            if let Some(state) = level.block_state(&*host, pos) {
+                let facts = host.block_states();
+                let val = if powered { "true" } else { "false" };
+                if let Ok(next) = state.with(&facts, "powered", val) {
+                    let _ = level.set_block(host, pos, next, flags);
+                }
+            }
+        }
+    }
+
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else {
+            return Flow::Continue;
+        };
+        let click = event.click;
+        if click.hand != Hand::Main {
+            return Flow::Continue;
+        }
+        let dim = click.dimension.key().id().to_owned();
+        let Some(level) = host.level(&dim) else {
+            return Flow::Continue;
+        };
+        let Some(player) = host.player(click.player) else {
+            return Flow::Continue;
+        };
+        let Some(state) = level.block_state(&*host, click.pos) else {
+            return Flow::Continue;
+        };
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+
+        // 1. Straw on Create Blaze Burner -> converts to Liquid Blaze Burner.
+        if block_id == "create:blaze_burner" && held_id.as_deref() == Some("createaddition:straw") {
+            if let Some(key) = host.block_key("createaddition:liquid_blaze_burner") {
+                let facts = host.block_states();
+                if let Some(next) = facts.states_of(key).and_then(|r| r.iter().next()) {
+                    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                    let _ = level.set_block(host, click.pos, next, flags);
+                    level.play_sound(
+                        host,
+                        "minecraft:block.iron.place",
+                        center(click.pos),
+                        SoundSource::Blocks,
+                        0.8,
+                        1.1,
+                        None,
+                    );
+                    let _ = player.tell(host, Text::literal("Installed Straw on Blaze Burner"));
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
+                }
+            }
+        }
+
+        // 2. Fueling Liquid Blaze Burner with bioethanol / seed oil / lava bucket.
+        if block_id == "createaddition:liquid_blaze_burner" {
+            if let Some(ref item_id) = held_id {
+                if let Some((ticks, superheated)) = liquid_bucket_burn_ticks(item_id) {
+                    level.play_sound(
+                        host,
+                        "minecraft:item.bucket.empty",
+                        center(click.pos),
+                        SoundSource::Blocks,
+                        0.8,
+                        1.0,
+                        None,
+                    );
+                    let heat = if superheated { "Superheated" } else { "Heated" };
+                    let _ = player.tell(
+                        host,
+                        Text::literal(format!("Liquid Blaze Burner fueled ({heat}, {ticks} ticks)")),
+                    );
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
+                }
+            }
+        }
+
+        // 3. Spool wiring between connectors & relays.
+        if let (Some(kind), Some(item_id)) = (NodeKind::from_block_id(&block_id), &held_id) {
+            if kind.is_wire_endpoint() {
+                if let Some(spec) = WireSpec::from_spool_item(item_id) {
+                    GRIDS.with_borrow_mut(|grids| {
+                        grids
+                            .entry(dim.clone())
+                            .or_default()
+                            .ensure_node(click.pos, kind);
+                    });
+                    let previous = PENDING_WIRE.with_borrow_mut(|m| m.remove(&click.player));
+                    match previous {
+                        Some((prev_dim, prev_pos, prev_spec)) if prev_dim == dim => {
+                            let res = GRIDS.with_borrow_mut(|grids| {
+                                grids
+                                    .entry(dim.clone())
+                                    .or_default()
+                                    .connect(prev_pos, click.pos, prev_spec)
+                            });
+                            match res {
+                                Ok(()) => {
+                                    level.play_sound(
+                                        host,
+                                        "minecraft:block.copper.place",
+                                        center(click.pos),
+                                        SoundSource::Blocks,
+                                        0.8,
+                                        1.2,
+                                        None,
+                                    );
+                                    let _ = player.tell(
+                                        host,
+                                        Text::literal("Connected electrical wire link!"),
+                                    );
+                                }
+                                Err(e) => {
+                                    let _ = player.tell(
+                                        host,
+                                        Text::literal(format!("Cannot connect wire: {e:?}")),
+                                    );
+                                }
+                            }
+                        }
+                        _ => {
+                            PENDING_WIRE.with_borrow_mut(|m| {
+                                m.insert(click.player, (dim.clone(), click.pos, spec));
+                            });
+                            let _ = player.tell(
+                                host,
+                                Text::literal("Wire start selected — click another connector to link"),
+                            );
+                        }
+                    }
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
+                }
+            }
+        }
+
+        // 4. Rolling Mill item processing.
+        if block_id == "createaddition:rolling_mill" {
+            if let Some(ref item_id) = held_id {
+                if item_id != "create:wrench" {
+                    if let Some((out_id, out_count)) = lookup_rolling(item_id) {
+                        if let Some(stack) = make_stack(host, &out_id, out_count) {
+                            let _ = player.give_stack(host, stack);
+                            level.play_sound(
+                                host,
+                                "minecraft:block.anvil.use",
+                                center(click.pos),
+                                SoundSource::Blocks,
+                                0.5,
+                                1.4,
+                                None,
+                            );
+                            *event.cancellation_result = InteractionResult::Success;
+                            return Flow::Cancel;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. Tesla Coil charging.
+        if block_id == "createaddition:tesla_coil" {
+            if let Some(ref item_id) = held_id {
+                if let Some((out_id, cost_fe)) = lookup_charging(item_id) {
+                    let drained = GRIDS.with_borrow_mut(|grids| {
+                        grids
+                            .get_mut(&dim)
+                            .is_some_and(|g| g.drain(click.pos, cost_fe.min(40_000)))
+                    });
+                    if drained {
+                        if let Some(stack) = make_stack(host, &out_id, 1) {
+                            let _ = player.give_stack(host, stack);
+                            level.play_sound(
+                                host,
+                                "minecraft:entity.lightning_bolt.impact",
+                                center(click.pos),
+                                SoundSource::Blocks,
+                                0.5,
+                                1.6,
+                                None,
+                            );
+                            *event.cancellation_result = InteractionResult::Success;
+                            return Flow::Cancel;
+                        }
+                    } else {
+                        let _ = player.tell(host, Text::literal("Tesla Coil needs more energy!"));
+                        *event.cancellation_result = InteractionResult::Success;
+                        return Flow::Cancel;
+                    }
+                }
+            }
+        }
+
+        // 6. Wrench adjustments on Create Crafts & Additions blocks.
+        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("createaddition:") {
+            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+            let (updated, mode_msg) = {
+                let facts = host.block_states();
+                if matches!(
+                    block_id.as_str(),
+                    "createaddition:connector"
+                        | "createaddition:large_connector"
+                        | "createaddition:small_light_connector"
+                ) {
+                    if sneaking {
+                        let cur = state
+                            .property(&facts, "variant")
+                            .ok()
+                            .flatten()
+                            .unwrap_or("default");
+                        let next = if cur == "girder" { "default" } else { "girder" };
+                        (state.with(&facts, "variant", next).ok(), None)
+                    } else {
+                        let cur = state
+                            .property(&facts, "mode")
+                            .ok()
+                            .flatten()
+                            .unwrap_or("none");
+                        let next = next_connector_mode(cur);
+                        (
+                            state.with(&facts, "mode", next).ok(),
+                            Some(format!("Connector mode: {next}")),
+                        )
+                    }
+                } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
+                    if matches!(facing, "north" | "south" | "east" | "west") {
+                        (
+                            state.with(&facts, "facing", rotate_horizontal(facing)).ok(),
+                            None,
+                        )
+                    } else {
+                        (None, None)
+                    }
+                } else {
+                    (None, None)
+                }
+            };
+            if let Some(next_state) = updated {
+                let _ = level.set_block(host, click.pos, next_state, flags);
+                if let Some(msg) = mode_msg {
+                    let _ = player.tell(host, Text::literal(msg));
+                }
+                level.play_sound(
+                    host,
+                    "minecraft:block.lever.click",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.2,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
+
+        Flow::Continue
+    }
+}
+
+fn center(pos: [i32; 3]) -> [f64; 3] {
+    [
+        f64::from(pos[0]) + 0.5,
+        f64::from(pos[1]) + 0.5,
+        f64::from(pos[2]) + 0.5,
+    ]
+}
+
+fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
+    let ident = Identifier::parse(id).ok()?;
+    let key = host.item_key(&ident)?;
+    ItemStack::new(key, count)
+}
+
+fn lookup_rolling(item_id: &str) -> Option<(String, u32)> {
+    let from_dp = RECIPES.with_borrow(|r| {
+        r.rolling
+            .iter()
+            .find(|rec| rec.input_item.as_deref() == Some(item_id))
+            .map(|rec| (rec.output_item.clone(), rec.output_count))
+    });
+    from_dp.or_else(|| builtin_rolling_output(item_id).map(|(o, c)| (o.to_owned(), c)))
+}
+
+fn lookup_charging(item_id: &str) -> Option<(String, u64)> {
+    RECIPES.with_borrow(|r| {
+        r.charging
+            .iter()
+            .find(|rec| rec.input_item == item_id)
+            .map(|rec| (rec.output_item.clone(), rec.energy_fe))
+    })
+}
+
+/// Read Create's synced `Speeds` or `Theory` float from an adjacent `create:kinetic` block entity.
+fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
+    let mut best = 0.0_f32;
+    for [dx, dy, dz] in [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+    ] {
+        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
+            if let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into()) {
+                best = best.max(f32::from_bits(*theory_bits).abs());
+            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into()) {
+                if let Some(Tag::Float(s_bits)) = speeds.first() {
+                    best = best.max(f32::from_bits(*s_bits).abs());
+                }
+            }
+        }
+    }
+    best
+}

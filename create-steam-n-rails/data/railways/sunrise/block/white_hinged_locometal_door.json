@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:iron_door",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "windowed": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "windowed": "false"
+  }
+}

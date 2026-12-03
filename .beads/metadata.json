@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "Sunrise_Mods",
+  "project_id": "7bf4c947-e177-4f7c-9c2c-098fe4d9f9b7"
+}

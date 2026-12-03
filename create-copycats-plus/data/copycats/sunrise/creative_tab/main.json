@@ -1,0 +1,33 @@
+{
+  "title": "itemGroup.copycats.main",
+  "icon": "copycats:copycat_slab",
+  "items": [
+    "copycats:copycat_beam",
+    "copycats:copycat_block",
+    "copycats:copycat_board",
+    "copycats:copycat_byte",
+    "copycats:copycat_byte_panel",
+    "copycats:copycat_corner_slice",
+    "copycats:copycat_fence",
+    "copycats:copycat_flat_pane",
+    "copycats:copycat_ghost_block",
+    "copycats:copycat_half_layer",
+    "copycats:copycat_half_panel",
+    "copycats:copycat_layer",
+    "copycats:copycat_pane",
+    "copycats:copycat_slab",
+    "copycats:copycat_slice",
+    "copycats:copycat_slope",
+    "copycats:copycat_slope_layer",
+    "copycats:copycat_stacked_half_layer",
+    "copycats:copycat_stairs",
+    "copycats:copycat_vertical_half_layer",
+    "copycats:copycat_vertical_slice",
+    "copycats:copycat_vertical_slope",
+    "copycats:copycat_vertical_stairs",
+    "copycats:copycat_vertical_step",
+    "copycats:copycat_wall",
+    "copycats:copycat_box",
+    "copycats:copycat_catwalk"
+  ]
+}
