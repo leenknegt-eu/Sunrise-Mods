@@ -1,0 +1,22 @@
+id = "trading_floor"
+name = "Create: Trading floor"
+version = "3.0.16-sunrise.1"
+description = "Automate trading with villagers using create!"
+authors = ["Cake", "Tazer", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-trading-floor"
+issues = "https://github.com/cakeGit/Create-Trading-Floor/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "trading_floor"
+version = "3.0.16"
+sha512 = "6eaf42758446093c1923a9c325b955f7ec38933bc0b271559547b73b7dc9950e47a8256ca6f9baf13389ccc349da05a9e32d0f77e71a5f5b2c37080f3773148f"

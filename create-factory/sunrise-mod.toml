@@ -1,0 +1,22 @@
+id = "create_factory"
+name = "Create: Factory"
+version = "0.7.0-sunrise.1"
+description = "🍬 A lot of new foods added to Create!"
+authors = ["Antopfr", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-factory"
+issues = "https://github.com/Antop90fr1/CreateFactory/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_factory"
+version = "0.7b-1.21.1"
+sha512 = "4acc37144a644ea0ddc1290e2419b2eb852e38faa48992f702afc2555162fcc8baa9b79c9dab2f77da57b5b530011ad737cf638ba4813053a63c43b3a554d485"

@@ -1,10 +1,12 @@
 # Sunrise Mods — Create Addon Ports
 
-Native & content ports of the **50 most popular [Create](https://modrinth.com/mod/create) mod addons** for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.1.0`, pinned to Sunrise SDK `ba1f24e4ad41246b558230aa665539dc768b1287`).
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.1.0`, pinned to Sunrise SDK `ba1f24e4ad41246b558230aa665539dc768b1287`).
 
 ## Asset Policy
 
-Original Java mod jars' textures, models, sounds, and localization files are **never copied into this repository**. Each port references its upstream jar via `[[jar]]` in `sunrise-mod.toml` (verified by SHA-512), so Sunrise loads the upstream jar's assets/data passively underneath the Sunrise port's declarations and native Rust code.
+Original Java mod jars' textures, models, sounds, and localization files are **never copied into this repository**. Each port references its upstream jar via `[[jar]]` in `sunrise-mod.toml` (verified by SHA-512): the player brings that jar, and Sunrise loads its assets/data passively underneath the Sunrise port's declarations and native Rust code.
+
+Recipes, loot tables and other data converted from a jar are committed only when upstream's licence allows it. When upstream is All Rights Reserved, or its licence statements disagree, the port carries no upstream material at all, converted or not, and only the `[[jar]]` reference. Mods whose licence forbids ports or derivatives are not ported.
 
 ## Top 25 Create Addons (Ranked by Modrinth Popularity)
 
@@ -42,8 +44,43 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 feature. *Decorative*: building blocks that work as blocks. *Content only*: the blocks and items exist, and the machines don't
 work; its README's *Waits on* says which wait on Create's port and which on this one. *Recipes only*: data for Create's own machines. *Not working*: don't install it. Create's funnels,
 chutes and arms work with any block that offers Sunrise's item storage; so far the rolling mill (#2) and the void chest (#24) do.
-Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no
-interface for addons. Each port's README lists what works and what doesn't.
+Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals. Another mod's block can read a Create
+shaft's speed but can't pass rotation on, drive it or load it, can't join Create's trains, and can't add fan processing types. Each port's
+README lists what works and what doesn't.
+
+## Next 25 (planned)
+
+| Rank | Addon | Mod ID | Modrinth Downloads | Status |
+|---:|---|---|---:|---|
+| 26 | Create: Bits 'n' Bobs | `bits_n_bobs` | 2.30M | Not started |
+| 27 | Create: Pattern Schematics | `create_pattern_schematics` | 2.22M | Not started |
+| 28 | Create: The Factory Must Grow | `tfmg` | 2.00M | Not porting: licence |
+| 29 | Create: Misc and Things | `create_things_and_misc` | 1.91M | Not porting: licence |
+| 30 | Create: Trading Floor | `trading_floor` | 1.83M | Not started |
+| 31 | Create: Liquid Fuel | `createliquidfuel` | 1.83M | Not started |
+| 32 | Create: Radars | `create_radar` | 1.82M | Not porting: licence |
+| 33 | Create: Structures Arise | `create_structures_arise` | 1.71M | Not started |
+| 34 | Create: Extended Cogwheels | `extendedgears` | 1.67M | Not started |
+| 35 | Create: Numismatics | `numismatics` | 1.56M | Not started |
+| 36 | Create: Factory | `create_factory` | 1.46M | Not started |
+| 37 | Create: Copper & Zinc | `create_copper_and_zinc` | 1.45M | Not started |
+| 38 | Create: Tweaked Controllers | `create_tweaked_controllers` | 1.44M | Not started |
+| 39 | Create: Ultimate Factory | `create_ultimate_factory` | 1.44M | Not started |
+| 40 | Create: Let The Adventure Begin | `create_ltab` | 1.43M | Not started |
+| 41 | Create: Power Grid | `powergrid` | 1.36M | Not started |
+| 42 | Create: Hypertubes | `create_hypertube` | 1.34M | Not started |
+| 43 | Alloyed | `alloyed` | 1.33M | Not started |
+| 44 | Create Nuclear | `createnuclear` | 1.21M | Not started |
+| 45 | Create: Crystal Clear | `crystal_clear` | 1.18M | Not started |
+| 46 | Create: Food | `createfood` | 1.16M | Not started |
+| 47 | Create: Blocks & Bogies | `create_bb` | 1.12M | Not started |
+| 48 | Create: Prismatic Shine | `createprism` | 1.11M | Not started |
+| 49 | Create: Escalated | `escalated` | 1.10M | Not started |
+| 50 | Create: Extended Wrenches | `extendedwrenches` | 1.09M | Not started |
+
+*Not porting: licence*: #28's licence binds forks to its no-AI contribution policy, #29 is CC BY-ND (no derivatives), and #32's licence forbids
+ports. Extended Cogwheels (#34) and Crystal Clear (#45) have no NeoForge 1.21.1 build, only Fabric 1.20.1 ones. Bits 'n' Bobs (#26),
+Power Grid (#41) and Radars (#32) also require mods outside Create (`azimuth` and `struts`, `architectury`, Create Big Cannons).
 
 ## Checking & Building an Addon
 

@@ -1,0 +1,21 @@
+id = "createprism"
+name = "Create: Prismatic Shine"
+version = "1.2.2-sunrise.1"
+description = "A remake version of Create: Crystal Clear, adds glass casings and illumination casings to create"
+authors = ["Adonis", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-prismatic-shine"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "createprism"
+version = "1.2.2"
+sha512 = "a86c44ac55e562687c798245175858a9921db928cf3b56d7f72e8917fe52448b382bb957f54c2bc05a72eaebaf434c46be7b61386a65cec58f5eb39f94f650e4"

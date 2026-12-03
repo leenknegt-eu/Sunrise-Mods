@@ -1,0 +1,22 @@
+id = "create_hypertube"
+name = "Create: Hypertubes"
+version = "0.6.1-sunrise.1"
+description = "Travel arround the world with tubes!"
+authors = ["Rok", "Sunrise-Mods Contributors"]
+license = "Apache-2.0"
+homepage = "https://modrinth.com/mod/hypertube"
+issues = "https://github.com/PedroRok/CreateHypertubes/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_hypertube"
+version = "0.6.1"
+sha512 = "9f7798a20a520707704eb09d1463041ebdbb418dd14fff540c062b7abe1611861e322455ee6f612e4e76b416774f22c610be6bfc66caa856f66ae26a9c864e88"

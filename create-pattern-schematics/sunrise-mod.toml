@@ -1,0 +1,22 @@
+id = "create_pattern_schematics"
+name = "Create: Pattern Schematics"
+version = "2.0.10-sunrise.1"
+description = "Build with repeating schematics!"
+authors = ["Cake", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-pattern-schematics"
+issues = "https://github.com/cakeGit/Pattern-Schematics-Multiloader/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_pattern_schematics"
+version = "2.0.10"
+sha512 = "c55e7d708aab59990ea123b32b5ecca3cdd8a0409e441257e87ac2bc414c15a4976ed06fb4aea3f4c216c4951f519295bb111c896642fd80520bcfc9227e24ee"

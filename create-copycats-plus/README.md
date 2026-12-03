@@ -17,7 +17,7 @@
 
 - The material is not drawn: a copycat keeps its own look. The connected textures switch changes nothing.
 - Most shapes are full cubes. Copycat shafts, cogwheels and pipes carry nothing.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
+- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
 
 ## Licence
 

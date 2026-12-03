@@ -1,0 +1,22 @@
+id = "create_tweaked_controllers"
+name = "Create: Tweaked Controllers"
+version = "1.2.7-sunrise.1"
+description = "An addon for the Create Minecraft mod that adds a way of controlling contraptions using an advanced controller"
+authors = ["getItemFromBlock", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-tweaked-controllers"
+issues = "https://github.com/getItemFromBlock/Create-Tweaked-Controllers/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_tweaked_controllers"
+version = "1.21.1-1.2.7"
+sha512 = "9b2aa5fcf70afd97e2473bb3cd230119d95aeb4f7e7318cb44fd8959add97d0f22cbe660c6d43c9bdb25825b68f9a7a2c11e9c24d55a706bded72bc011ede270"

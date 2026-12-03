@@ -17,7 +17,7 @@
 - It has no inventory screen, lid animation, or private channels: upstream's are set by an owner and three items, here by a wrench from 0 to 15.
 - Void chest contents and channels saved by an earlier version of this port are not carried over.
 - The void motor, tank and battery and the graviton tube do nothing.
-- Only the void chest offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
+- Only the void chest offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
 
 ## Licence
 

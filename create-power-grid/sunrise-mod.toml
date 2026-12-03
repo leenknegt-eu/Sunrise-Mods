@@ -1,0 +1,22 @@
+id = "powergrid"
+name = "Create: Power Grid"
+version = "0.6.2-sunrise.1"
+description = "Providing electricity to a world near you"
+authors = ["patryk3211", "Da-Negy", "rvndm", "casvara", "Sunrise-Mods Contributors"]
+license = "Apache-2.0"
+homepage = "https://modrinth.com/mod/power-grid"
+issues = "https://github.com/patryk3211/PowerGrid/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "powergrid"
+version = "0.6.2"
+sha512 = "60307e23a27526d22bf753d387edef5a2f2a063a04a47b69e98b7f71bbad32fdf17e05f9838008e47a5999a60e5e77a91f0695215d0ab57694f0034fde9873ca"

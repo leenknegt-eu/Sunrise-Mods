@@ -1,0 +1,21 @@
+id = "create_things_and_misc"
+name = "Create: Misc and Things"
+version = "4.1.1-sunrise.1"
+description = "🔧 Add useful and fun things to Create"
+authors = ["To0pa", "Sunrise-Mods Contributors"]
+license = "CC-BY-ND-4.0"
+homepage = "https://modrinth.com/mod/create-misc-and-things"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_things_and_misc"
+version = "4.1.1"
+sha512 = "3e4530d97403cd8efabd3ac0dddfc2360b3c94b0cfc061ed36546a56d8857d1a4d95094c92087387c87904e117d3c05fd415d0f0062b9e3f83de7c663efb87b8"

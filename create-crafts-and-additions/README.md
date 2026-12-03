@@ -20,7 +20,7 @@
 - The rolling mill puts no stress on the shaft beside it, and shows no animation or particles. One placed by an earlier version may need placing again. A Tesla coil recipe costs at most the coil's 40,000 FE, whatever it asks for.
 - Electric motors, the electric pump, the portable energy interface, the digital adapter and the liquid blaze burner have no effect.
 - Wires are not drawn, and a broken connector does not give back its wire.
-- Only the rolling mill offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
+- Only the rolling mill offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
 
 ## Licence
 

@@ -1,0 +1,22 @@
+id = "extendedgears"
+name = "Create: Extended Cogwheels"
+version = "2.1.1-sunrise.1"
+description = "A small mod to add more cog types to create"
+authors = ["Rabbitminers", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/extended-cogwheels"
+issues = "https://github.com/Rabbitminers/Extended-Cogs/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "extendedgears"
+version = "2.1.1-1.20.1-0.5.1.f-fabric"
+sha512 = "156018db639d190525b465b457dbe7e83e6172f4e60f020dae6f6fc616d426bf01498dba10a5818f24c9cb77b72047b63c98cd24986ef91dbc36684b5f942bf5"
