@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "create:railway_casing",
+    "minecraft:ender_eye"
+  ],
+  "result": {
+    "id": "createrailwaysnavigator:penalty_anchor",
+    "count": 2
+  }
+}

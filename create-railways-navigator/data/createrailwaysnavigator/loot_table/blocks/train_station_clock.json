@@ -1,0 +1,51 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createrailwaysnavigator:train_station_clock",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createrailwaysnavigator:train_station_clock",
+            "state": {
+              "double": "true"
+            }
+          },
+          "modifier": [
+            {
+              "count": 2,
+              "type": "minecraft:set_count"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createrailwaysnavigator:train_station_clock",
+          "condition": {
+            "term": {
+              "type": "minecraft:match_block",
+              "blocks": "createrailwaysnavigator:train_station_clock",
+              "state": {
+                "double": "true"
+              }
+            },
+            "type": "minecraft:inverted"
+          },
+          "modifier": [
+            {
+              "count": 1,
+              "type": "minecraft:set_count"
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ]
+}

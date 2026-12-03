@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "createbigcannons:item/creative_autocannon_ammo_container"
+  }
+}

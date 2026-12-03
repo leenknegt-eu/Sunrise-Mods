@@ -1,0 +1,39 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "bottom": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "top": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "bottom": "false",
+    "east": "false",
+    "north": "false",
+    "south": "false",
+    "top": "false",
+    "west": "false"
+  }
+}

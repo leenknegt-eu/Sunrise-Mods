@@ -1,0 +1,14 @@
+{
+  "sprite": "createbigcannons:fluid/molten_nethersteel_still",
+  "tint": 4294967295,
+  "temperature": 1400,
+  "viscosity": 3000,
+  "density": 3000,
+  "light_level": 12,
+  "world": {
+    "tick_delay": 25,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "bucket": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sprite": "createdieselgenerators:block/cement/blue_still",
+  "tint": 4294967295,
+  "viscosity": 3000,
+  "density": 2000,
+  "world": {
+    "tick_delay": 20,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "bucket": true
+  }
+}

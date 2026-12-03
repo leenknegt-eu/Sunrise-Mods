@@ -1,0 +1,12 @@
+{
+  "sprite": "createdieselgenerators:block/diesel_still",
+  "tint": 4294967295,
+  "viscosity": 1200,
+  "density": 900,
+  "world": {
+    "tick_delay": 5,
+    "drop_off": 2,
+    "slope_find_distance": 3,
+    "bucket": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sprite": "createdieselgenerators:block/crude_oil_still",
+  "tint": 4294967295,
+  "viscosity": 2500,
+  "density": 900,
+  "world": {
+    "tick_delay": 10,
+    "drop_off": 2,
+    "slope_find_distance": 3,
+    "bucket": true
+  }
+}

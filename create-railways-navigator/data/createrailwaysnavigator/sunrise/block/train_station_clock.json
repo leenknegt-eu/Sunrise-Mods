@@ -1,0 +1,116 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:iron_block"
+  },
+  "item": true,
+  "occludes": false,
+  "shapes": {
+    "properties": [
+      "double",
+      "facing"
+    ],
+    "values": {
+      "true,north": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "false,north": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.75
+        ]
+      ],
+      "true,south": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "false,south": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.75
+        ]
+      ],
+      "true,east": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "false,east": [
+        [
+          0.25,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ],
+      "true,west": [
+        [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1
+        ]
+      ],
+      "false,west": [
+        [
+          0.25,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "state_properties": {
+    "double": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "double": "false",
+    "facing": "north"
+  }
+}

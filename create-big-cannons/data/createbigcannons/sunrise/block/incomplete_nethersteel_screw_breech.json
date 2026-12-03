@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    },
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "stage": "0"
+  }
+}

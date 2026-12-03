@@ -1,0 +1,427 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:iron_block"
+  },
+  "item": true,
+  "occludes": false,
+  "shapes": {
+    "properties": [
+      "facing",
+      "y_alignment",
+      "z_alignment"
+    ],
+    "values": {
+      "north,negative,negative": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          0.1875
+        ]
+      ],
+      "north,negative,center": [
+        [
+          0.0,
+          0.0,
+          0.40625,
+          1.0,
+          0.5,
+          0.59375
+        ]
+      ],
+      "north,negative,positive": [
+        [
+          0.0,
+          0.0,
+          0.8125,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "north,center,negative": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          0.75,
+          0.1875
+        ]
+      ],
+      "north,center,center": [
+        [
+          0.0,
+          0.25,
+          0.40625,
+          1.0,
+          0.75,
+          0.59375
+        ]
+      ],
+      "north,center,positive": [
+        [
+          0.0,
+          0.25,
+          0.8125,
+          1.0,
+          0.75,
+          1.0
+        ]
+      ],
+      "north,positive,negative": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          0.1875
+        ]
+      ],
+      "north,positive,center": [
+        [
+          0.0,
+          0.5,
+          0.40625,
+          1.0,
+          1.0,
+          0.59375
+        ]
+      ],
+      "north,positive,positive": [
+        [
+          0.0,
+          0.5,
+          0.8125,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,negative,negative": [
+        [
+          0.0,
+          0.0,
+          0.8125,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "south,negative,center": [
+        [
+          0.0,
+          0.0,
+          0.40625,
+          1.0,
+          0.5,
+          0.59375
+        ]
+      ],
+      "south,negative,positive": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          0.1875
+        ]
+      ],
+      "south,center,negative": [
+        [
+          0.0,
+          0.25,
+          0.8125,
+          1.0,
+          0.75,
+          1.0
+        ]
+      ],
+      "south,center,center": [
+        [
+          0.0,
+          0.25,
+          0.40625,
+          1.0,
+          0.75,
+          0.59375
+        ]
+      ],
+      "south,center,positive": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          0.75,
+          0.1875
+        ]
+      ],
+      "south,positive,negative": [
+        [
+          0.0,
+          0.5,
+          0.8125,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,positive,center": [
+        [
+          0.0,
+          0.5,
+          0.40625,
+          1.0,
+          1.0,
+          0.59375
+        ]
+      ],
+      "south,positive,positive": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          0.1875
+        ]
+      ],
+      "east,negative,negative": [
+        [
+          0.8125,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "east,negative,center": [
+        [
+          0.40625,
+          0.0,
+          0.0,
+          0.59375,
+          0.5,
+          1.0
+        ]
+      ],
+      "east,negative,positive": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.1875,
+          0.5,
+          1.0
+        ]
+      ],
+      "east,center,negative": [
+        [
+          0.8125,
+          0.25,
+          0.0,
+          1.0,
+          0.75,
+          1.0
+        ]
+      ],
+      "east,center,center": [
+        [
+          0.40625,
+          0.25,
+          0.0,
+          0.59375,
+          0.75,
+          1.0
+        ]
+      ],
+      "east,center,positive": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          0.1875,
+          0.75,
+          1.0
+        ]
+      ],
+      "east,positive,negative": [
+        [
+          0.8125,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,positive,center": [
+        [
+          0.40625,
+          0.5,
+          0.0,
+          0.59375,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,positive,positive": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          0.1875,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,negative,negative": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.1875,
+          0.5,
+          1.0
+        ]
+      ],
+      "west,negative,center": [
+        [
+          0.40625,
+          0.0,
+          0.0,
+          0.59375,
+          0.5,
+          1.0
+        ]
+      ],
+      "west,negative,positive": [
+        [
+          0.8125,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "west,center,negative": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          0.1875,
+          0.75,
+          1.0
+        ]
+      ],
+      "west,center,center": [
+        [
+          0.40625,
+          0.25,
+          0.0,
+          0.59375,
+          0.75,
+          1.0
+        ]
+      ],
+      "west,center,positive": [
+        [
+          0.8125,
+          0.25,
+          0.0,
+          1.0,
+          0.75,
+          1.0
+        ]
+      ],
+      "west,positive,negative": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          0.1875,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,positive,center": [
+        [
+          0.40625,
+          0.5,
+          0.0,
+          0.59375,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,positive,positive": [
+        [
+          0.8125,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    },
+    "up": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "east",
+        "west"
+      ]
+    },
+    "side": {
+      "type": "enum",
+      "values": [
+        "front",
+        "both"
+      ]
+    },
+    "y_alignment": {
+      "type": "enum",
+      "values": [
+        "negative",
+        "center",
+        "positive"
+      ]
+    },
+    "z_alignment": {
+      "type": "enum",
+      "values": [
+        "negative",
+        "center",
+        "positive"
+      ]
+    }
+  },
+  "default_state": {
+    "down": "false",
+    "up": "false",
+    "facing": "north",
+    "side": "front",
+    "y_alignment": "center",
+    "z_alignment": "center"
+  }
+}
