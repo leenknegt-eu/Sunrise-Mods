@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:iron_trapdoor",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true
+}

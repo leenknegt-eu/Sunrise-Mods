@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "blaze": {
+      "type": "enum",
+      "values": [
+        "fading",
+        "kindled",
+        "seething",
+        "smouldering"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "blaze": "kindled",
+    "facing": "north"
+  }
+}

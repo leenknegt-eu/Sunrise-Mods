@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "key": {
+    "A": "create:andesite_alloy",
+    "I": "#c:plates/iron",
+    "G": "#c:glass_panes/colorless",
+    "P": "create:precision_mechanism",
+    "C": "#c:plates/copper"
+  },
+  "pattern": [
+    "AIA",
+    "IGI",
+    "IPI",
+    "ACA"
+  ],
+  "result": {
+    "id": "createrailwaysnavigator:navigator",
+    "count": 1
+  }
+}

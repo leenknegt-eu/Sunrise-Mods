@@ -1,0 +1,13 @@
+[package]
+name = "upgrade-jar-data"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Writes 26.3 overrides for the recipes, loot tables and advancements of a 1.21.1 [[jar]]"
+
+[workspace]
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+# The Sunrise checkout beside this repository: its carry step holds the 26.3 upgrade rules.
+sunrise-port-pack = { path = "../../../sunrise/crates/sunrise-port-pack" }

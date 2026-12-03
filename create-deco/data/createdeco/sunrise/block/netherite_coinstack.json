@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 1.0,
+    "sounds": "minecraft:chain",
+    "occludes": false
+  },
+  "item": true,
+  "use_block_description_prefix": false,
+  "state_properties": {
+    "layers": {
+      "type": "enum",
+      "values": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "layers": "1",
+    "waterlogged": "false"
+  }
+}

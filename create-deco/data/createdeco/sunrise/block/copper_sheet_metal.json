@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:oak_log",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block"
+  },
+  "item": true
+}

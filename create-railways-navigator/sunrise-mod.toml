@@ -1,0 +1,16 @@
+id = "createrailwaysnavigator"
+name = "Create Railways Navigator"
+version = "0.1.0"
+description = ""
+authors = []
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "createrailwaysnavigator"
+version = "0.10.1-beta"
+sha512 = "a8382196254eb9ec60c2eaacdd7519c715e925222c4f938db0ebad18644a1e7e798b02605c81a19d3daff2ec5c63c0f0d018362002cd948f90f47c07e7a46ee5"

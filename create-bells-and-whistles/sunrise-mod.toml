@@ -1,0 +1,22 @@
+id = "bellsandwhistles"
+name = "Create: Bells & Whistles"
+version = "0.4.7-sunrise.1"
+description = "Create: Bells & Whistles for Sunrise: train pilots, bogie steps, grab rails, metro casings/panels/doors/windows/trapdoors, headlights, and station platforms"
+authors = ["sudoLev", "Sunrise-Mods Contributors"]
+license = "GPL-3.0-or-later"
+homepage = "https://modrinth.com/mod/bellsandwhistles"
+issues = "https://github.com/sudoLev/BellsAndWhistlesMod/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "bellsandwhistles"
+version = "0.4.7-1.21.1"
+sha512 = "482ee096477b89ed8ec5ce008a4a8ac0ae853079a4f5ce16ad0e0dd9b2eb12b3326f17acaaca1eae0bc51ad238f4e51c8d5b93ded71fe7240717ac8600041c59"

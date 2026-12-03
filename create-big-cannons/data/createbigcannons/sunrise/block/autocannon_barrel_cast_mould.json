@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:oak_planks",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 3.0,
+    "requires_tool": false,
+    "sounds": "minecraft:wood",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "sand": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "sand": "false"
+  }
+}

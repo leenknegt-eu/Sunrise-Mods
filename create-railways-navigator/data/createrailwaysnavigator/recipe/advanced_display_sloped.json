@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "B B",
+    " B "
+  ],
+  "key": {
+    "B": [
+      "createrailwaysnavigator:advanced_display_small"
+    ]
+  },
+  "result": {
+    "id": "createrailwaysnavigator:advanced_display_sloped",
+    "count": 3
+  }
+}

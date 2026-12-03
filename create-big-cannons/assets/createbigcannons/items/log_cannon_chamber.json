@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "createbigcannons:item/log_cannon_chamber"
+  }
+}
