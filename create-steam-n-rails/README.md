@@ -19,6 +19,10 @@
 - A track switch shows a direction when used; it routes nothing and forgets it.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **Create's port, trains:** another mod's track, bogey or train part can't join Create's trains yet.
+
 ## Licence
 
 Manifest: `LGPL-3.0-only`. Upstream's licence text is in [LICENSE](LICENSE).

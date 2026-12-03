@@ -18,6 +18,11 @@
 - The fluid hatch and the fragile tanks hold nothing. Ending and freezing recipes load, and nothing runs them. Fluids don't interact.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The fluid hatch and tanks need it.
+- **Create's port, fans:** its fans run only Create's own four processing types, not an addon's. Ending and freezing are fan recipes.
+
 ## Licence
 
 Manifest: `LGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).

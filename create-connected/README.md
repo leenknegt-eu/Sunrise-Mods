@@ -20,6 +20,11 @@
 - Linked buttons and levers send no redstone link signal. The copycats show no material.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Gearboxes, clutches, brakes, shear pins and the battery's output need it.
+- **This port:** silos and vessels (item storage works today), linked button and lever signals, copycat materials.
+
 ## Licence
 
 Manifest: `AGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).

@@ -19,6 +19,11 @@
 - All advancements of the jar are left out (32 real ones).
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The printer, the blaze enchanter and forger and the disenchanter move liquid experience.
+- **This port:** the grindstone, at the speed of a shaft beside it; keeping a block's experience when it is broken.
+
 ## Licence
 
 Manifest: `LGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).

@@ -19,6 +19,11 @@
 - Nuclear fuel only lights the reactor's rods and heaters.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
+## Waits on
+
+- **This port:** energy. Sunrise has stock energy storage, so generators, energisers, wires, solar plates and heat can be ported now, with generators working from a shaft's speed.
+- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Motors and the Stirling engine need it, and a generator can't load the shaft it turns.
+
 ## Licence
 
 Manifest: `GPL-3.0-or-later AND BSD-3-Clause`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
