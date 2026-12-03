@@ -15,7 +15,7 @@
 ## What doesn't
 
 - It draws no stress, and works beside a shaft, not on one. Stations and trains don't carry loaders.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 

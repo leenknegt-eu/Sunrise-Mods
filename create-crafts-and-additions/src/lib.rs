@@ -8,11 +8,12 @@
 mod engine;
 mod held;
 mod placement;
+mod rolling_mill;
 mod saved;
 
 use engine::{
-    ChargingRecipe, EnergyGrid, NodeKind, RollingRecipe, WireSpec, alternator_fe_from_rpm,
-    builtin_rolling_output, next_connector_mode, rotate_horizontal,
+    ChargingRecipe, EnergyGrid, NodeKind, WireSpec, alternator_fe_from_rpm, next_connector_mode,
+    rotate_horizontal,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide,
@@ -31,7 +32,6 @@ const RECIPE_TYPES: [&str; 3] = [
 
 #[derive(Default)]
 struct LoadedRecipes {
-    rolling: Vec<RollingRecipe>,
     charging: Vec<ChargingRecipe>,
 }
 
@@ -48,11 +48,28 @@ struct CraftsAndAdditions;
 impl Hooks for CraftsAndAdditions {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
+        rolling_mill::register(r);
         saved::register(r, "createaddition:machines");
         for id in RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
         }
+    }
+
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
@@ -66,31 +83,7 @@ impl Hooks for CraftsAndAdditions {
             return;
         }
         let mut loaded = LoadedRecipes::default();
-        for recipe in cx.recipes_of_type("createaddition:rolling").iter() {
-            let ing = recipe.json.get("ingredients").and_then(|v| v.as_array());
-            let res = recipe.json.get("results").and_then(|v| v.as_array());
-            if let (Some(ings), Some(ress)) = (ing, res) {
-                if let (Some(i0), Some(r0)) = (ings.first(), ress.first()) {
-                    if let Some(out_id) = r0.get("id").and_then(|v| v.as_str()) {
-                        let out_count =
-                            r0.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
-                        loaded.rolling.push(RollingRecipe {
-                            // 26.3 writes an ingredient as `"id"`, a tag as `"#id"`.
-                            input_item: i0
-                                .as_str()
-                                .filter(|id| !id.starts_with('#'))
-                                .map(str::to_owned),
-                            input_tag: i0
-                                .as_str()
-                                .and_then(|id| id.strip_prefix('#'))
-                                .map(str::to_owned),
-                            output_item: out_id.to_owned(),
-                            output_count: out_count,
-                        });
-                    }
-                }
-            }
-        }
+        rolling_mill::load(cx);
         for recipe in cx.recipes_of_type("createaddition:charging").iter() {
             let energy_fe = recipe
                 .json
@@ -129,7 +122,6 @@ impl Hooks for CraftsAndAdditions {
         if old_kind == new_kind {
             return;
         }
-        saved::changed();
         GRIDS.with_borrow_mut(|grids| {
             let grid = grids.entry(dim).or_default();
             if old_kind.is_some() {
@@ -151,8 +143,6 @@ impl Hooks for CraftsAndAdditions {
         let Some(level) = host.level(&dim) else {
             return;
         };
-        let now = level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
 
         // Sample adjacent Create kinetic shaft speeds for every tracked Alternator.
         let alternator_positions: Vec<[i32; 3]> = GRIDS.with_borrow(|grids| {
@@ -195,10 +185,6 @@ impl Hooks for CraftsAndAdditions {
                 }
             }
         }
-        if GRIDS.with_borrow(|g| g.values().any(|g| !g.nodes.is_empty())) {
-            saved::running();
-        }
-        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -285,7 +271,6 @@ impl Hooks for CraftsAndAdditions {
                                     {
                                         let _ = player.give_stack(host, spool);
                                     }
-                                    saved::changed();
                                     level.play_sound(
                                         host,
                                         "minecraft:block.copper.place",
@@ -326,33 +311,6 @@ impl Hooks for CraftsAndAdditions {
             }
         }
 
-        // 4. Rolling Mill item processing.
-        if block_id == "createaddition:rolling_mill" {
-            if let Some(ref item_id) = held_id {
-                if item_id != "create:wrench" {
-                    if let Some((out_id, out_count)) = lookup_rolling(item_id) {
-                        if let Some(stack) = make_stack(host, &out_id, out_count) {
-                            if !held::use_one(host, player, click.hand) {
-                                return Flow::Continue;
-                            }
-                            let _ = player.give_stack(host, stack);
-                            level.play_sound(
-                                host,
-                                "minecraft:block.anvil.use",
-                                center(click.pos),
-                                SoundSource::Blocks,
-                                0.5,
-                                1.4,
-                                None,
-                            );
-                            *event.cancellation_result = InteractionResult::Success;
-                            return Flow::Cancel;
-                        }
-                    }
-                }
-            }
-        }
-
         // 5. Tesla Coil charging.
         if block_id == "createaddition:tesla_coil" {
             if let Some(ref item_id) = held_id {
@@ -363,7 +321,6 @@ impl Hooks for CraftsAndAdditions {
                             .is_some_and(|g| g.drain(click.pos, cost_fe.min(40_000)))
                     });
                     if drained {
-                        saved::changed();
                         if let Some(stack) = make_stack(host, &out_id, 1) {
                             if !held::use_one(host, player, click.hand) {
                                 return Flow::Continue;
@@ -522,16 +479,6 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     let ident = Identifier::parse(id).ok()?;
     let key = host.item_key(&ident)?;
     ItemStack::new(key, count)
-}
-
-fn lookup_rolling(item_id: &str) -> Option<(String, u32)> {
-    let from_dp = RECIPES.with_borrow(|r| {
-        r.rolling
-            .iter()
-            .find(|rec| rec.input_item.as_deref() == Some(item_id))
-            .map(|rec| (rec.output_item.clone(), rec.output_count))
-    });
-    from_dp.or_else(|| builtin_rolling_output(item_id).map(|(o, c)| (o.to_owned(), c)))
 }
 
 fn lookup_charging(item_id: &str) -> Option<(String, u64)> {

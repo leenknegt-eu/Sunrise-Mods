@@ -17,7 +17,7 @@
 
 - Engines, pumpjacks, distillation, fermenting, moulding, the burner and the sprayer do nothing. Engines take no fuel.
 - Its recipe types load, and no machine runs them.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 

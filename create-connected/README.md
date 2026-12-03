@@ -18,7 +18,7 @@
 
 - A battery gives nothing back. Gearboxes, clutches, brakes, shear pins, silos, vessels, bridges and the sequenced pulse generator do nothing.
 - Linked buttons and levers send no redstone link signal. The copycats show no material.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 

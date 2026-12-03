@@ -31,6 +31,22 @@ impl Hooks for PowerLoader {
         saved::register(r, "create_power_loader:machines");
     }
 
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         RELEASED.with_borrow_mut(Vec::clear);
@@ -51,7 +67,6 @@ impl Hooks for PowerLoader {
             if let Some((_, chunks)) = LOADERS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos))) {
                 // Let go in the level's next tick, where the level can be written.
                 RELEASED.with_borrow_mut(|r| r.push((dim, pos, chunks)));
-                saved::changed();
             }
         } else if let Some(bid) = new_l {
             LOADERS.with_borrow_mut(|m| {
@@ -60,7 +75,6 @@ impl Hooks for PowerLoader {
                     .or_insert_with(|| (String::new(), Vec::new()))
                     .0 = bid;
             });
-            saved::changed();
         }
     }
 
@@ -74,8 +88,6 @@ impl Hooks for PowerLoader {
         let Some(level) = host.level(&dim) else {
             return;
         };
-        let now = level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
         let entries: Vec<([i32; 3], String)> = LOADERS.with_borrow(|m| {
             m.iter()
                 .filter(|((d, _), _)| d == &dim)
@@ -111,9 +123,7 @@ impl Hooks for PowerLoader {
                     *cur = want;
                 }
             });
-            saved::changed();
         }
-        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

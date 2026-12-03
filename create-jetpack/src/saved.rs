@@ -1,9 +1,11 @@
-// Copied from shared/saved.rs by tools/sync_shared.py: edit it there.
-//! The mod's machine state, saved with the world in one attachment on the overworld.
+//! The mod's machine state, saved with the world in a file of its folder: `<namespace>/<path>.nbt`
+//! for the id it is registered with.
 //!
-//! It is read in the overworld's first tick and written at the end of an overworld tick: the one
-//! after a player changed something (`changed`), or every 100 ticks while machines only run
-//! (`running`), which bounds what a crash loses.
+//! It is read as the overworld opens, before anything ticks, and written with each save of the
+//! world. No level's tick is involved: the game skips a level nobody is in, the overworld too.
+//!
+//! Earlier versions kept it in an attachment on the overworld, which is still read when there is
+//! no file.
 #![allow(dead_code)]
 
 use mod_api::{
@@ -11,17 +13,17 @@ use mod_api::{
     Tag,
 };
 use std::cell::Cell;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::RwLock;
 
 const OVERWORLD: &str = "minecraft:overworld";
-const INTERVAL: i64 = 100;
 
-static KEY: OnceLock<AttachmentKey<Compound>> = OnceLock::new();
+/// Replaced by each registration: the game refuses an earlier one's key.
+static KEY: RwLock<Option<(&str, AttachmentKey<Compound>)>> = RwLock::new(None);
 
 thread_local! {
-    static LOADED: Cell<bool> = const { Cell::new(false) };
-    static CHANGED: Cell<bool> = const { Cell::new(false) };
-    static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// The state was read, or there was none: without that nothing is written over it.
+    static OPENED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn register(r: &mut dyn Registrar, id: &'static str) {
@@ -29,56 +31,99 @@ pub fn register(r: &mut dyn Registrar, id: &'static str) {
         encode: |data| Ok(data.clone()),
         decode: |data| Ok(data.clone()),
     });
-    if let Ok(key) = r.register_attachment_type(descriptor) {
-        let _ = KEY.set(key);
+    if let Ok(key) = r.register_attachment_type(descriptor)
+        && let Ok(mut current) = KEY.write()
+    {
+        *current = Some((id, key));
     }
-}
-
-pub fn changed() {
-    CHANGED.set(true);
-}
-
-pub fn running() {
-    RUNNING.set(true);
 }
 
 /// The world closed: the next one is read again.
 pub fn forget() {
-    LOADED.set(false);
-    CHANGED.set(false);
-    RUNNING.set(false);
+    OPENED.set(false);
 }
 
-/// Reads the state once, before a level's machines tick.
-pub fn load(host: &mut dyn ServerHost, dim: &str, read: impl FnOnce(&Compound)) {
-    if LOADED.get() || dim != OVERWORLD {
+/// For `level_load`: reads the state as the overworld opens, the first level to.
+pub fn open(host: &mut dyn ServerHost, dimension: &str, read: impl FnOnce(&Compound)) {
+    if dimension != OVERWORLD {
         return;
     }
-    let Some(key) = KEY.get() else {
+    OPENED.set(false);
+    let Some((id, key)) = KEY.read().ok().and_then(|k| k.clone()) else {
         return;
     };
-    // Unreadable now: the next tick asks again, and nothing is written over it before.
-    if let Ok(()) = key.get_existing(host, Holder::Level, |data| {
-        if let Some(data) = data {
-            read(data);
+    let Some(path) = path(host, id) else {
+        log::error!("{id}: the world has no folder: nothing is read or saved");
+        return;
+    };
+    let data = read_file(&path).and_then(|file| match file {
+        Some(data) => Ok(Some(data)),
+        None => key
+            .get_existing(host, Holder::Level, |data| data.cloned())
+            .map_err(|e| format!("the overworld's attachment: {e:?}")),
+    });
+    match data {
+        Ok(data) => {
+            if let Some(data) = &data {
+                read(data);
+            }
+            OPENED.set(true);
         }
-    }) {
-        LOADED.set(true);
+        Err(e) => log::error!("{}: not read, and not saved over: {e}", path.display()),
     }
 }
 
-/// Writes the state when it is due.
-pub fn flush(host: &mut dyn ServerHost, dim: &str, now: i64, write: impl FnOnce() -> Compound) {
-    let due = CHANGED.get() || (RUNNING.get() && now % INTERVAL == 0);
-    if !due || !LOADED.get() || dim != OVERWORLD {
+/// For `world_saved`: writes the state beside the world just saved.
+pub fn save(host: &dyn ServerHost, write: impl FnOnce() -> Compound) {
+    if !OPENED.get() {
         return;
     }
-    if let Some(key) = KEY.get()
-        && key.set(host, Holder::Level, write()).is_ok()
+    let id = KEY.read().ok().and_then(|k| k.as_ref().map(|(id, _)| *id));
+    if let Some(path) = id.and_then(|id| path(host, id))
+        && let Err(e) = write_file(&path, write())
     {
-        CHANGED.set(false);
-        RUNNING.set(false);
+        log::error!("{}: not written: {e}", path.display());
     }
+}
+
+/// The file of `namespace:path` in the open world's folder.
+pub fn path(host: &dyn ServerHost, id: &str) -> Option<PathBuf> {
+    let (namespace, name) = id.split_once(':')?;
+    Some(
+        host.world_dir()?
+            .join(namespace)
+            .join(format!("{name}.nbt")),
+    )
+}
+
+/// `None` when there is no file yet.
+pub fn read_file(path: &Path) -> Result<Option<Compound>, String> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    match Tag::from_network_bytes(&bytes, Some(1 << 28)) {
+        Ok((Tag::Compound(data), _)) => Ok(Some(data)),
+        Ok(_) => Err("not a compound".into()),
+        Err(e) => Err(format!("{e:?}")),
+    }
+}
+
+/// Beside the file first, so that a crash leaves the old one or the new one whole.
+pub fn write_file(path: &Path, data: Compound) -> Result<(), String> {
+    let bytes = Tag::Compound(data)
+        .to_network_bytes()
+        .map_err(|e| format!("{e:?}"))?;
+    let text = |e: std::io::Error| e.to_string();
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(text)?;
+    }
+    let new = path.with_extension("nbt_new");
+    let mut out = std::fs::File::create(&new).map_err(text)?;
+    std::io::Write::write_all(&mut out, &bytes).map_err(text)?;
+    out.sync_all().map_err(text)?;
+    std::fs::rename(&new, path).map_err(text)
 }
 
 /// A compound naming a block.
@@ -160,5 +205,23 @@ mod tests {
             Some(("minecraft:the_nether".into(), [1, -2, 3]))
         );
         assert_eq!((long(read[0], "Fe"), int(read[0], "Fe")), (1 << 40, 0));
+    }
+
+    #[test]
+    fn a_file_reads_back_and_a_broken_one_is_not_an_empty_one() {
+        let dir = std::env::temp_dir().join(format!(
+            "saved_{}_{}",
+            module_path!().replace("::", "_"),
+            std::process::id()
+        ));
+        let path = dir.join("mod").join("machines.nbt");
+        assert_eq!(read_file(&path), Ok(None), "a new world");
+        let data = Compound::from([("Charge".into(), Tag::Int(7))]);
+        write_file(&path, data.clone()).unwrap();
+        write_file(&path, data.clone()).unwrap();
+        assert_eq!(read_file(&path), Ok(Some(data)));
+        std::fs::write(&path, [1, 2, 3]).unwrap();
+        assert!(read_file(&path).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

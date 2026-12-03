@@ -51,24 +51,28 @@ struct CreateJetpack;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateJetpack {
-    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
-        let HostSide::Server(host) = host else {
-            return;
-        };
-        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
-            return;
-        };
-        let now = event.level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
-        saved::flush(host, &dim, now, write_state);
-    }
-
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         saved::register(r, "create_jetpack:machines");
         let id = "create_jetpack:copy_components_mechanical_crafting";
         r.register_recipe_type(id);
         r.register_raw_recipe_serializer(id, id);
+    }
+
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
@@ -105,7 +109,6 @@ impl Hooks for CreateJetpack {
                     }
                 }
             });
-            saved::changed();
             let _ = player.tell(host, Text::literal(msg));
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
@@ -148,7 +151,6 @@ impl Hooks for CreateJetpack {
             )
         });
         if let Some(vy) = next_vy {
-            saved::running();
             ent.set_velocity(host, [vel[0], vy, vel[2]]);
         }
     }

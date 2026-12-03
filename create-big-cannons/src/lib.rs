@@ -62,7 +62,6 @@ impl Hooks for CreateBigCannons {
         if let Some(mut load) = WORLD.with_borrow_mut(|w| w.mounts.remove(&(dim.to_owned(), pos))) {
             let items = load.charge_items.drain(..).chain(load.shell_item.take());
             DROPS.with_borrow_mut(|d| d.extend(items.map(|i| (dim.to_owned(), pos, i))));
-            saved::changed();
         }
     }
 
@@ -83,6 +82,22 @@ impl Hooks for CreateBigCannons {
         let _ = SMOKE_PARTICLE.set(r.particle_key("minecraft:large_smoke"));
     }
 
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         DROPS.with_borrow_mut(Vec::clear);
@@ -99,8 +114,6 @@ impl Hooks for CreateBigCannons {
         let Some(level) = host.level(&dim) else {
             return;
         };
-        let now = level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
         let gone =
             DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
         for (_, pos, id) in gone {
@@ -164,7 +177,6 @@ impl Hooks for CreateBigCannons {
         if !remaining.is_empty() {
             WORLD.with_borrow_mut(|w| w.projectiles.extend(remaining));
         }
-        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -243,7 +255,6 @@ impl Hooks for CreateBigCannons {
                             });
                             return Flow::Continue;
                         }
-                        saved::changed();
                         level.play_sound(
                             host,
                             "minecraft:block.wool.place",
@@ -273,7 +284,6 @@ impl Hooks for CreateBigCannons {
                             });
                             return Flow::Continue;
                         }
-                        saved::changed();
                         level.play_sound(
                             host,
                             "minecraft:block.anvil.place",
@@ -315,7 +325,6 @@ impl Hooks for CreateBigCannons {
                         (items, load.unload().1)
                     });
                     if !items.is_empty() || shell.is_some() {
-                        saved::changed();
                         for item in items {
                             if let Some(s) = make_stack(host, &item, 1) {
                                 let _ = player.give_stack(host, s);
@@ -340,7 +349,6 @@ impl Hooks for CreateBigCannons {
                     }
                     entry.charge_items.clear();
                     let (charges, shell) = entry.unload();
-                    saved::changed();
                     Some((charges, shell?))
                 });
                 if let Some((charges, shell_id)) = fired {

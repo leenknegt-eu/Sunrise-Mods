@@ -12,14 +12,15 @@
 
 - 23 blocks, 2 fluids and 27 items, with recipes and loot.
 - Wires between connectors with a spool (an empty spool comes back). Alternators read a neighbouring Create shaft and feed accumulators, Tesla coils and light connectors. Grids are saved with the world.
-- Rolling mill and Tesla coil recipes by hand: the held item is used up.
+- The rolling mill: one input slot and nine output slots, filled and emptied by hand, by hoppers and by Create's funnels, chutes and arms. It works at the speed of a turning Create shaft beside it, rolls upstream's recipes (tags included), and drops its contents when broken.
+- Tesla coil recipes by hand: the held item is used up.
 
 ## What doesn't
 
-- The rolling mill needs no rotation. A Tesla coil recipe costs at most the coil's 40,000 FE, whatever it asks for.
+- The rolling mill puts no stress on the shaft beside it, and shows no animation or particles. One placed by an earlier version may need placing again. A Tesla coil recipe costs at most the coil's 40,000 FE, whatever it asks for.
 - Electric motors, the electric pump, the portable energy interface, the digital adapter and the liquid blaze burner have no effect.
 - Wires are not drawn, and a broken connector does not give back its wire.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Only the rolling mill offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 

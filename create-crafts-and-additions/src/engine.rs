@@ -375,15 +375,6 @@ pub fn alternator_fe_from_rpm(rpm: f32) -> u64 {
     ((abs_rpm / 256.0) * 180.0).round().max(1.0) as u64
 }
 
-/// A parsed `createaddition:rolling` recipe.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RollingRecipe {
-    pub input_item: Option<String>,
-    pub input_tag: Option<String>,
-    pub output_item: String,
-    pub output_count: u32,
-}
-
 /// A parsed `createaddition:charging` recipe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChargingRecipe {
@@ -399,22 +390,6 @@ pub struct LiquidFuelRecipe {
     pub fluid_or_tag: String,
     pub burn_time: u32,
     pub superheated: bool,
-}
-
-/// Built-in fallback rolling recipes for standard Create / vanilla ingots when tags aren't resolved.
-pub fn builtin_rolling_output(item_id: &str) -> Option<(&'static str, u32)> {
-    match item_id {
-        "minecraft:iron_ingot" => Some(("createaddition:iron_rod", 2)),
-        "minecraft:copper_ingot" => Some(("createaddition:copper_rod", 2)),
-        "minecraft:gold_ingot" => Some(("createaddition:gold_rod", 2)),
-        "create:brass_ingot" => Some(("createaddition:brass_rod", 2)),
-        "createaddition:electrum_ingot" => Some(("createaddition:electrum_rod", 2)),
-        "create:iron_sheet" => Some(("createaddition:iron_wire", 2)),
-        "create:copper_sheet" => Some(("createaddition:copper_wire", 2)),
-        "create:golden_sheet" => Some(("createaddition:gold_wire", 2)),
-        "createaddition:electrum_sheet" => Some(("createaddition:electrum_wire", 2)),
-        _ => None,
-    }
 }
 
 /// Cycle connector mode (`none -> push -> pull -> none`).
@@ -479,13 +454,9 @@ mod tests {
     }
 
     #[test]
-    fn alternator_rolling_and_saved_names() {
+    fn alternator_and_saved_names() {
         assert_eq!(alternator_fe_from_rpm(0.0), 0);
         assert_eq!(alternator_fe_from_rpm(256.0), 180);
-        assert_eq!(
-            builtin_rolling_output("create:brass_ingot"),
-            Some(("createaddition:brass_rod", 2))
-        );
         for kind in [
             NodeKind::Alternator,
             NodeKind::LightConnector,
