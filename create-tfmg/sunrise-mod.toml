@@ -1,0 +1,22 @@
+id = "tfmg"
+name = "Create: The Factory Must Grow"
+version = "1.2.0-sunrise.1"
+description = "Heavy Engineering & Oil For The Create Mod"
+authors = ["DrMangoTea", "Pepa", "Luna", "Sunrise-Mods Contributors"]
+license = "LicenseRef-MIT-NON-AI-License"
+homepage = "https://modrinth.com/mod/create-tfmg"
+issues = "https://github.com/DrMango14/Create-The_Factory_Must_Grow/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "tfmg"
+version = "1.2.0"
+sha512 = "03f2ad28c78ef565ef203c5650280acb0b846d6105dc5c84b2e31187f501be5c59733ef3adb623fbaa32c3233d113d608905259128661ffab06b26b270b1b38c"

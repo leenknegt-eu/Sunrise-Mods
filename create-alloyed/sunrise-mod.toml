@@ -1,0 +1,22 @@
+id = "alloyed"
+name = "Alloyed"
+version = "3.0.12-sunrise.1"
+description = "A mod adding Bronze and Steel, crafted in a Forge and used for compatibility and decoration!"
+authors = ["cassiancc", "asof", "Bagels", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-alloyed"
+issues = "https://github.com/cassiancc/Alloyed/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "alloyed"
+version = "3.0.12+1.21.1"
+sha512 = "59dab4ba91ff9dae67c5094a8e5c3769756b7a396e670041985f6ecfb6f529fc31b4585979295167dcc5784a8121e7d1e31f867c6bd18d3fbe084b6f9aa85a4b"

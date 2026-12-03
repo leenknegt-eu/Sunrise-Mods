@@ -1,0 +1,22 @@
+id = "create_structures_arise"
+name = "Create: Structures Arise"
+version = "176.49.49-sunrise.1"
+description = "This mod added 28 new create structures to your minecraft world."
+authors = ["SmartStreamLabs", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-structures-arise"
+issues = "https://github.com/SmartStreamLabs/Create--Structures-Arise/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_structures_arise"
+version = "176.49.49"
+sha512 = "e5864441b5f7ab76841057b269afd52327682aa35119c1346adab02b890b43664b5ffe13519c7f36d2e831b7b3d4d9df4ac9e8032250d704f54faadf957f973b"

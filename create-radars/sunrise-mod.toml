@@ -1,0 +1,22 @@
+id = "create_radar"
+name = "Create: Radars"
+version = "5.1.3-sunrise.1"
+description = "Adding Radars (& more) to Create!"
+authors = ["Aycer", "HappySG", "CeoOfGoogle", "Kipti", "OndatraCZE", "Ray(furuochen)", "KrimZik", "Sunrise-Mods Contributors"]
+license = "LicenseRef-Arsenalists-of-Create-Source-Available-License"
+homepage = "https://modrinth.com/mod/create-radars"
+issues = "https://github.com/Arsenalists-of-Create/Create-Radar/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_radar"
+version = "5.1.3-1.21.1"
+sha512 = "ec7901d75bf16ca6c1f0507840a0d8e65629e67940b4959401d776b68e45ef3c4e07c329a2507cb9ec70eb1ea4e1bbaf84435585e28e04acc40ce08f0313802a"

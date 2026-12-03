@@ -1,0 +1,22 @@
+id = "create_ltab"
+name = "Create: Let The Adventure Begin"
+version = "4.1.1-sunrise.1"
+description = "A addon that implements many unique and balanced, create themed structures"
+authors = ["Sunrise-Mods Contributors"]
+license = "GPL-3.0-only"
+homepage = "https://modrinth.com/mod/create-let-the-adventure-begin"
+issues = "https://github.com/not-jun0/Create-Let-The-Adventure-Begin/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_ltab"
+version = "4.1.0"
+sha512 = "4cdf61c00401058517f617f7c18ead3f8f09ce94c2901163a277ce46e5a4fb4d40713c2018043c1d130838d72cb46806a58709596ecf8cf6a610ea84781a510a"

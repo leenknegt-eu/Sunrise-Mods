@@ -1,0 +1,22 @@
+id = "extendedwrenches"
+name = "Create: Extended Wrenches"
+version = "2.0.2-sunrise.1"
+description = "Modify your Create wrench to fit your aesthetic"
+authors = ["Vercte", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/extended-wrenches"
+issues = "https://github.com/vercte/extended-wrenches/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "extendedwrenches"
+version = "2.0.2"
+sha512 = "dfd0f7e343bf5232a43eea440ff0734db80ca011121d461b22a9247e46a9a3377a2fe0f78cfb84986e92ce4b9f3ccc7c630d452396ce9c615d741e21c6e9e4c3"

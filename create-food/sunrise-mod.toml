@@ -1,0 +1,22 @@
+id = "createfood"
+name = "Create: Food"
+version = "3.2.0-sunrise.1"
+description = "Create: Food is an add-on based on expanding food content found in Minecraft."
+authors = ["average_anime", "Sunrise-Mods Contributors"]
+license = "GPL-3.0-only"
+homepage = "https://modrinth.com/mod/create-food"
+issues = "https://github.com/AverageAnime/create-food-multiloader/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "createfood"
+version = "3.2.0"
+sha512 = "bd9696ec5c00d76567134b4bcce09052571223d68a0a86a280a8a5dfb49a88b6c1073e3ea671301b170e2a3db2cb0b2e1d50ec28a745c977f6c38ae6f17bbb24"

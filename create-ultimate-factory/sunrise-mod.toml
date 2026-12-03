@@ -1,0 +1,21 @@
+id = "create_ultimate_factory"
+name = "Create: Ultimate Factory"
+version = "2.2.4-sunrise.1"
+description = "An addon for the Create mod developed to increase automation possibilities, adding 30 (reasonably) balanced recipes to the game."
+authors = ["robinfrt", "Sunrise-Mods Contributors"]
+license = "LicenseRef-All-Rights-Reserved"
+homepage = "https://modrinth.com/mod/create-ultimate-factory"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_ultimate_factory"
+version = "2.2.4"
+sha512 = "2a1d1e6e27aa0744d131ad12dcc4e3bcae2d5d10c620cc566cb0300c63a66bced1c55be0b636998f3773e3a7b384e74ef06395ec7ee6a90649f7702c9a893b0d"
