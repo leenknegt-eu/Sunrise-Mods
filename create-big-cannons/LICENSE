@@ -1,0 +1,49 @@
+Copyright (c) 2022- Cannoneers of Create
+
+This project is free software. There is no warranty; not even for
+merchantability or fitness for a particular purpose.
+
+You may use, copy, modify and redistribute all source code files, as
+well as localization files, both handwritten and generated[1], included
+in this distribution, individually or in aggregate, subject to the terms
+and conditions of the MIT license. See [LICENSE-MIT](LICENSE-MIT.md) for
+details.
+
+In addition, you may also use, copy, modify and redistribute all handmade
+textures and models included in this distribution[2] according to the terms
+and conditions of the Creative Commons Attribution-NonCommercial-ShareAlike
+4.0 International License. See [LICENSE-CCBYNCSA](LICENSE-CCBYNCSA.md) for
+details.
+
+[1] Handwritten localization files are located under
+[`src/main/resources/assets/createbigcannons/lang`](src/main/resources/assets/createbigcannons/lang).
+Generated localization files are located under
+[`src/generated/resources/assets/createbigcannons/lang`](src/generated/resources/assets/createbigcannons/lang) and
+[`src/generated/resources/assets/createbigcannons/lang`](src/generated/resources/assets/createbigcannons/lang).
+
+[2] All handmade textures and models are located under
+[`src/main/resources/assets/createbigcannons`](src/main/resources/assets/createbigcannons).
+
+---
+
+MIT License
+
+Copyright (c) 2022- Cannoneers of Create
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,6 +1,7 @@
 //! Create: Dreams & Desires native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod placement;
 
 use engine::{DNDESIRES_RECIPE_TYPES, cycle_axis, rotate_horizontal};
 use mod_api::{
@@ -14,6 +15,7 @@ struct DreamsAndDesires;
 #[mod_api::sunrise_mod]
 impl Hooks for DreamsAndDesires {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         for id in DNDESIRES_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -28,7 +30,9 @@ impl Hooks for DreamsAndDesires {
         if click.hand != Hand::Main {
             return Flow::Continue;
         }
-        let held_id = click.stack.and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
         if held_id.as_deref() != Some("create:wrench") {
             return Flow::Continue;
         }
@@ -39,7 +43,11 @@ impl Hooks for DreamsAndDesires {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
         if !block_id.starts_with("dndesires:") {
             return Flow::Continue;
         }
@@ -67,7 +75,11 @@ impl Hooks for DreamsAndDesires {
             level.play_sound(
                 host,
                 "minecraft:block.lever.click",
-                [f64::from(click.pos[0]) + 0.5, f64::from(click.pos[1]) + 0.5, f64::from(click.pos[2]) + 0.5],
+                [
+                    f64::from(click.pos[0]) + 0.5,
+                    f64::from(click.pos[1]) + 0.5,
+                    f64::from(click.pos[2]) + 0.5,
+                ],
                 SoundSource::Blocks,
                 0.7,
                 1.2,

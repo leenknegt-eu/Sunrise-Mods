@@ -5,7 +5,9 @@
 //! across all 43 placeable Copycats+ block shapes.
 
 mod engine;
+mod held;
 mod jar_recipes;
+mod saved;
 
 use engine::{COPYCAT_BLOCKS, CopycatStore, is_copycat_block};
 use mod_api::{
@@ -16,6 +18,7 @@ use mod_api::{
 use std::cell::RefCell;
 
 thread_local! {
+    static DROPS: RefCell<Vec<(String, [i32; 3], String)>> = const { RefCell::new(Vec::new()) };
     static STORE: RefCell<CopycatStore> = RefCell::new(CopycatStore::default());
 }
 
@@ -33,6 +36,23 @@ impl mod_api::LoadCondition for FeatureEnabled {
 
 #[mod_api::sunrise_mod]
 impl Hooks for CopycatsPlus {
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let now = event.level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
+        let gone =
+            DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
+        for (_, pos, id) in gone {
+            held::drop_at(host, event.level, pos, &id, 1);
+        }
+        saved::flush(host, &dim, now, write_state);
+    }
+
     /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
     fn register_load_conditions(
         &self,
@@ -62,6 +82,7 @@ impl Hooks for CopycatsPlus {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        saved::register(r, "copycats:machines");
         for block_id in COPYCAT_BLOCKS {
             let key = r.block_key(block_id);
             r.block_part(key, CopycatBlockPart);
@@ -69,6 +90,8 @@ impl Hooks for CopycatsPlus {
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
+        DROPS.with_borrow_mut(Vec::clear);
         STORE.with_borrow_mut(CopycatStore::clear);
     }
 
@@ -78,9 +101,11 @@ impl Hooks for CopycatsPlus {
         if old_is_cc && !new_is_cc {
             let dim = event.dimension.key().id();
             let pos = [event.pos.x, event.pos.y, event.pos.z];
-            STORE.with_borrow_mut(|s| {
-                s.remove(dim, pos);
-            });
+            // The material was taken from a player: it drops in the level's next tick.
+            if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(dim, pos)) {
+                DROPS.with_borrow_mut(|d| d.push((dim.to_owned(), pos, entry.material_id)));
+                saved::changed();
+            }
         }
     }
 
@@ -136,6 +161,9 @@ impl Hooks for CopycatsPlus {
                     let facts = host.block_states();
                     if let Some(next) = facts.states_of(key).and_then(|r| r.iter().next()) {
                         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                        if !held::use_one(host, player, click.hand) {
+                            return Flow::Continue;
+                        }
                         let _ = level.set_block(host, target_pos, next, flags);
                         level.play_sound(
                             host,
@@ -161,6 +189,7 @@ impl Hooks for CopycatsPlus {
         if held_id.as_deref() == Some("create:wrench") {
             if sneaking {
                 if let Some(ct) = STORE.with_borrow_mut(|s| s.toggle_ct(&dim, click.pos)) {
+                    saved::changed();
                     let msg = if ct {
                         "Copycat Connected Textures: Enabled"
                     } else {
@@ -171,6 +200,7 @@ impl Hooks for CopycatsPlus {
                     return Flow::Cancel;
                 }
             } else if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(&dim, click.pos)) {
+                saved::changed();
                 if player.is_creative(&*host) != Some(true) {
                     if let Some(stack) = make_stack(host, &entry.material_id, 1) {
                         let _ = player.give_stack(host, stack);
@@ -201,6 +231,11 @@ impl Hooks for CopycatsPlus {
             if host.block_key(item_id).is_some() {
                 let applied = STORE.with_borrow_mut(|s| s.apply(&dim, click.pos, item_id));
                 if applied {
+                    if !held::use_one(host, player, click.hand) {
+                        STORE.with_borrow_mut(|s| s.remove(&dim, click.pos));
+                        return Flow::Continue;
+                    }
+                    saved::changed();
                     let _ = level.check_light(host, click.pos);
                     level.play_sound(
                         host,
@@ -248,6 +283,40 @@ impl BlockPart for CopycatBlockPart {
         let light = STORE.with_borrow(|s| s.light_at(dim, pos));
         (light > 0).then_some(light)
     }
+}
+
+fn write_state() -> mod_api::Compound {
+    let blocks = STORE.with_borrow(|s| {
+        saved::list(s.iter().map(|((dim, pos), e)| {
+            let mut c = saved::at(dim, *pos);
+            saved::put(
+                &mut c,
+                "Material",
+                mod_api::Tag::String(e.material_id.as_str().into()),
+            );
+            saved::put(
+                &mut c,
+                "Connected",
+                mod_api::Tag::Int(i32::from(e.ct_enabled)),
+            );
+            c
+        }))
+    });
+    mod_api::Compound::from([("Blocks".into(), blocks)])
+}
+
+fn read_state(data: &mod_api::Compound) {
+    STORE.with_borrow_mut(|s| {
+        for c in saved::entries(data, "Blocks") {
+            if let (Some((dim, pos)), Some(material)) =
+                (saved::place(c), saved::text(c, "Material"))
+                && s.apply(&dim, pos, &material)
+                && saved::int(c, "Connected") == 0
+            {
+                s.toggle_ct(&dim, pos);
+            }
+        }
+    });
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {

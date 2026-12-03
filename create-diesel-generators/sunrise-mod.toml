@@ -3,7 +3,7 @@ name = "Create: Diesel Generators"
 version = "1.3.16-sunrise.1"
 description = "Create: Diesel Generators for Sunrise: crude oil scanning, distillation towers, diesel/biodiesel/gasoline/ethanol engines, pumpjacks, bulk fermenters, oil barrels, canisters, and cement fluids"
 authors = ["Jeszz / George8188625", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-diesel-generators"
 issues = "https://github.com/george8188625/Create-Diesel-Generators/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

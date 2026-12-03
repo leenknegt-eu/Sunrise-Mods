@@ -3,7 +3,7 @@ name = "Create: Dreams & Desires"
 version = "2.3.0-sunrise.1"
 description = "Create: Dreams & Desires for Sunrise: hydraulic press, industrial fan, lumber saw, alloys, milkshakes, and expanded Create automation"
 authors = ["LopyLuna", "Sunrise-Mods Contributors"]
-license = "LicenseRef-MIT-Code-AND-ARR-Art"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-dreams-and-desires"
 issues = "https://github.com/LopyLuna/Create-Flavored/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

@@ -18,6 +18,15 @@ pub struct XpStore {
 }
 
 impl XpStore {
+    pub fn iter(&self) -> impl Iterator<Item = (&(String, [i32; 3]), &u32)> {
+        self.pools.iter()
+    }
+
+    /// The block is gone: true when it held a tank.
+    pub fn remove(&mut self, dim: &str, pos: [i32; 3]) -> bool {
+        self.pools.remove(&(dim.to_owned(), pos)).is_some()
+    }
+
     pub fn deposit(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32, cap_mb: u32) -> u32 {
         let entry = self.pools.entry((dim.to_owned(), pos)).or_insert(0);
         let space = cap_mb.saturating_sub(*entry);
@@ -56,7 +65,7 @@ pub fn bookshelf_power(block_id: &str) -> Option<f32> {
 /// XP points yielded by a consumable XP item or bucket.
 pub fn xp_value_of_item(item_id: &str) -> Option<u32> {
     match item_id {
-        "create_enchantment_industry:super_experience_nugget" => Some(100),
+        "create_enchantment_industry:super_experience_nugget" => Some(3),
         "create_enchantment_industry:experience_bucket" => Some(1000),
         "create_enchantment_industry:experience_cake" => Some(300),
         "create_enchantment_industry:experience_cake_slice" => Some(75),
@@ -109,10 +118,19 @@ mod tests {
     #[test]
     fn deposits_and_withdraws_liquid_xp_within_capacity() {
         let mut store = XpStore::default();
-        assert_eq!(store.deposit("minecraft:overworld", [0, 64, 0], 1000, 4000), 1000);
-        assert_eq!(store.deposit("minecraft:overworld", [0, 64, 0], 5000, 4000), 3000);
+        assert_eq!(
+            store.deposit("minecraft:overworld", [0, 64, 0], 1000, 4000),
+            1000
+        );
+        assert_eq!(
+            store.deposit("minecraft:overworld", [0, 64, 0], 5000, 4000),
+            3000
+        );
         assert_eq!(store.amount("minecraft:overworld", [0, 64, 0]), 4000);
-        assert_eq!(store.withdraw("minecraft:overworld", [0, 64, 0], 1500), 1500);
+        assert_eq!(
+            store.withdraw("minecraft:overworld", [0, 64, 0], 1500),
+            1500
+        );
         assert_eq!(store.amount("minecraft:overworld", [0, 64, 0]), 2500);
     }
 

@@ -6,6 +6,8 @@
 //! cycling, and `create:wrench` mode/orientation toggling.
 
 mod engine;
+mod held;
+mod placement;
 
 use engine::{
     CNA_RECIPE_TYPE, builtin_energising, cycle_axis, energiser_tier_name, generator_fe_per_tick,
@@ -28,6 +30,7 @@ struct CreateNewAge;
 #[mod_api::sunrise_mod]
 impl Hooks for CreateNewAge {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         r.register_recipe_type(CNA_RECIPE_TYPE);
         r.register_raw_recipe_serializer(CNA_RECIPE_TYPE, CNA_RECIPE_TYPE);
     }
@@ -102,6 +105,9 @@ impl Hooks for CreateNewAge {
                 if item_id != "create:wrench" {
                     if let Some((out_id, cost)) = lookup_energising(item_id) {
                         if let Some(stack) = make_stack(host, &out_id, 1) {
+                            if !held::use_one(host, player, click.hand) {
+                                return Flow::Continue;
+                            }
                             let _ = player.give_stack(host, stack);
                             level.play_sound(
                                 host,
@@ -114,7 +120,9 @@ impl Hooks for CreateNewAge {
                             );
                             let _ = player.tell(
                                 host,
-                                Text::literal(format!("{tier} Energiser overcharged -> {out_id} ({cost} FE)")),
+                                Text::literal(format!(
+                                    "{tier} Energiser overcharged -> {out_id} ({cost} FE)"
+                                )),
                             );
                             *event.cancellation_result = InteractionResult::Success;
                             return Flow::Cancel;
@@ -128,6 +136,9 @@ impl Hooks for CreateNewAge {
         if block_id == "create_new_age:reactor_fuel_acceptor"
             && held_id.as_deref() == Some("create_new_age:nuclear_fuel")
         {
+            if !held::use_one(host, player, click.hand) {
+                return Flow::Continue;
+            }
             let mut lit_rods = 0u32;
             for dx in -2..=2 {
                 for dy in -2..=2 {
@@ -168,7 +179,9 @@ impl Hooks for CreateNewAge {
             );
             let _ = player.tell(
                 host,
-                Text::literal(format!("Loaded Nuclear Fuel (ignited {lit_rods} reactor rods)")),
+                Text::literal(format!(
+                    "Loaded Nuclear Fuel (ignited {lit_rods} reactor rods)"
+                )),
             );
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
@@ -213,7 +226,11 @@ impl Hooks for CreateNewAge {
         if held_id.is_none() && block_id == "create_new_age:street_light" {
             let next_state = {
                 let facts = host.block_states();
-                let cur = state.property(&facts, "light_level").ok().flatten().unwrap_or("0");
+                let cur = state
+                    .property(&facts, "light_level")
+                    .ok()
+                    .flatten()
+                    .unwrap_or("0");
                 let next = if cur == "0" { "15" } else { "0" };
                 state.with(&facts, "light_level", next).ok()
             };
@@ -229,7 +246,11 @@ impl Hooks for CreateNewAge {
             let (next_state, msg) = {
                 let facts = host.block_states();
                 if block_id == "create_new_age:electrical_connector" {
-                    let cur = state.property(&facts, "mode").ok().flatten().unwrap_or("inert");
+                    let cur = state
+                        .property(&facts, "mode")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("inert");
                     let next = if cur == "inert" { "pull" } else { "inert" };
                     (
                         state.with(&facts, "mode", next).ok(),

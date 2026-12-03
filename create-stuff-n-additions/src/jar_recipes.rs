@@ -32,7 +32,11 @@ impl ServerReloadListener for JarRecipes {
                 Some((format!("recipe/{}:jar/{}", self.0, id.path()), recipe))
             })
             .collect();
-        log::info!("{}: {} of the jar's recipes converted", self.0, converted.len());
+        log::info!(
+            "{}: {} of the jar's recipes converted",
+            self.0,
+            converted.len()
+        );
         *CONVERTED.lock().unwrap_or_else(PoisonError::into_inner) = converted;
         Ok(Box::new(|| {}))
     }

@@ -3,7 +3,7 @@ name = "Create: Oxidized"
 version = "0.1.3-sunrise.1"
 description = "Create: Oxidized for Sunrise: 45 automated Create spout-filling recipes for oxidizing all copper blocks"
 authors = ["Create: Oxidized Contributors", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create_oxidized"
 issues = "https://modrinth.com/mod/create_oxidized"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

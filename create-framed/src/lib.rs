@@ -3,6 +3,8 @@
 //! Declares all 489 colored, tinted, and reinforced framed glass blocks, panes, doors, and
 //! trapdoors, with `create:wrench` horizontal rotation support.
 
+mod placement;
+
 use mod_api::{
     self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
     RightClickBlockEvent, SoundSource,
@@ -32,6 +34,10 @@ fn overrides() -> Vec<(String, Vec<u8>)> {
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateFramed {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+    }
+
     /// The jar's loot tables and advancements in other mods' namespaces, in 26.3's form. A mod's
     /// `data/` may not hold them (`tools/upgrade-jar-data`).
     fn data_pack_files(
@@ -50,7 +56,9 @@ impl Hooks for CreateFramed {
         if click.hand != Hand::Main {
             return Flow::Continue;
         }
-        let held_id = click.stack.and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
         if held_id.as_deref() != Some("create:wrench") {
             return Flow::Continue;
         }
@@ -61,7 +69,11 @@ impl Hooks for CreateFramed {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
         if !block_id.starts_with("createframed:") {
             return Flow::Continue;
         }
@@ -79,7 +91,11 @@ impl Hooks for CreateFramed {
             level.play_sound(
                 host,
                 "minecraft:block.glass.place",
-                [f64::from(click.pos[0]) + 0.5, f64::from(click.pos[1]) + 0.5, f64::from(click.pos[2]) + 0.5],
+                [
+                    f64::from(click.pos[0]) + 0.5,
+                    f64::from(click.pos[1]) + 0.5,
+                    f64::from(click.pos[2]) + 0.5,
+                ],
                 SoundSource::Blocks,
                 0.7,
                 1.1,
@@ -107,6 +123,10 @@ mod overrides_tests {
     fn the_overrides_parse_and_are_keyed_for_the_hook() {
         let files = super::overrides();
         assert!(!files.is_empty());
-        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+        assert!(
+            files
+                .iter()
+                .all(|(key, _)| key.contains('/') && key.contains(':'))
+        );
     }
 }

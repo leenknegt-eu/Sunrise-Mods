@@ -6,13 +6,16 @@
 - **Upstream Source:** https://modrinth.com/mod/create_oxidized
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Recipes only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-All 45 automated `create:filling` copper oxidation recipes loaded via `[[jar]]` and natively executed by `create-sunrise`'s Spout.
+- 45 spout recipes that oxidize copper, in the 26.3 format, for Create's spout to run.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Modrinth says MIT; upstream publishes no source or licence text.
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

@@ -52,8 +52,14 @@ pub fn wrench_dndecor<'a>(
     if path.ends_with("_catwalk") {
         let layer = get_prop("layer").unwrap_or("1");
         let next = match layer {
-            "1" => "2", "2" => "3", "3" => "4", "4" => "5",
-            "5" => "6", "6" => "7", "7" => "8", _ => "1",
+            "1" => "2",
+            "2" => "3",
+            "3" => "4",
+            "4" => "5",
+            "5" => "6",
+            "6" => "7",
+            "7" => "8",
+            _ => "1",
         };
         return Some(("layer", next));
     }
@@ -86,19 +92,23 @@ mod tests {
     #[test]
     fn wrenches_bolts_boilers_lamps_and_catwalks() {
         assert_eq!(
-            wrench_dndecor("dndecor:andesite_cross_bolt", false, |p| (p == "rotation").then_some("45")),
+            wrench_dndecor("dndecor:andesite_cross_bolt", false, |p| (p == "rotation")
+                .then_some("45")),
             Some(("rotation", "90"))
         );
         assert_eq!(
-            wrench_dndecor("dndecor:brass_boiler", true, |p| (p == "size").then_some("normal")),
+            wrench_dndecor("dndecor:brass_boiler", true, |p| (p == "size")
+                .then_some("normal")),
             Some(("size", "medium"))
         );
         assert_eq!(
-            wrench_dndecor("dndecor:copper_frontlight", false, |p| (p == "lit").then_some("true")),
+            wrench_dndecor("dndecor:copper_frontlight", false, |p| (p == "lit")
+                .then_some("true")),
             Some(("lit", "false"))
         );
         assert_eq!(
-            wrench_dndecor("dndecor:brass_catwalk", false, |p| (p == "layer").then_some("7")),
+            wrench_dndecor("dndecor:brass_catwalk", false, |p| (p == "layer")
+                .then_some("7")),
             Some(("layer", "8"))
         );
     }

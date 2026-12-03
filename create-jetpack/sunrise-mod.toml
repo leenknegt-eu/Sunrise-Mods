@@ -3,7 +3,7 @@ name = "Create Jetpack"
 version = "5.2.1-sunrise.1"
 description = "Create Jetpack for Sunrise: copper and netherite pressurized-air jetpacks with flight, hover mode, and kinetic recharging"
 authors = ["PssbleTrngle", "Sunrise-Mods Contributors"]
-license = "LicenseRef-Custom"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-jetpack"
 issues = "https://github.com/PssbleTrngle/CreateJetpack/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

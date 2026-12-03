@@ -5,18 +5,20 @@
 //! `create:kinetic` block entity data.
 
 mod engine;
+mod placement;
 
 use engine::is_goggle_helmet;
-use mod_api::{
-    self, EquipmentSlot, Flow, Hand, Hooks, HostSide, InteractionResult, RightClickBlockEvent, Tag,
-    Text,
-};
+use mod_api::{self, EquipmentSlot, Flow, Hand, Hooks, HostSide, RightClickBlockEvent, Tag, Text};
 
 #[derive(Default)]
 struct CreateGoggles;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateGoggles {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+    }
+
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else {
             return Flow::Continue;
@@ -44,17 +46,18 @@ impl Hooks for CreateGoggles {
         let Some(level) = host.level(&dim) else {
             return Flow::Continue;
         };
-        if let Some(tag) = host.block_entity(level, click.pos).and_then(|be| be.data(&*host)) {
+        if let Some(tag) = host
+            .block_entity(level, click.pos)
+            .and_then(|be| be.data(&*host))
+        {
             if let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into()) {
                 let rpm = f32::from_bits(*theory_bits);
                 let over = matches!(tag.get(&"Over".into()), Some(Tag::Byte(b)) if *b != 0);
                 let status = if over { "OVERSTRESSED" } else { "OK" };
-                let _ = player.tell(
+                let _ = player.action_bar(
                     host,
                     Text::literal(format!("Goggles Readout: {rpm:.1} RPM ({status})")),
                 );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
             }
         }
         Flow::Continue

@@ -6,6 +6,8 @@
 //! and smokestack particle animation.
 
 mod engine;
+mod held;
+mod placement;
 
 use engine::{
     SMOKESTACK_BLOCKS, SwitchDirection, repaint_locometal, resolve_variant_item, smokestack_smoke,
@@ -34,6 +36,7 @@ struct SteamNRails;
 #[mod_api::sunrise_mod]
 impl Hooks for SteamNRails {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         let _ = SMOKE_PARTICLE.set(r.particle_key("minecraft:campfire_cosy_smoke"));
         for block_id in SMOKESTACK_BLOCKS {
             let key = r.block_key(block_id);
@@ -94,6 +97,7 @@ impl Hooks for SteamNRails {
             if let Some(placement) = resolve_variant_item(item_id) {
                 let target_pos = offset_pos(click.pos, click.hit.face);
                 if place_variant(host, level, player, target_pos, &placement) {
+                    let _ = held::use_one(host, player, click.hand);
                     let at = center(target_pos);
                     level.play_sound(
                         host,
@@ -331,5 +335,7 @@ fn place_variant(
         }
     }
     let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-    level.set_block(host, target_pos, state, flags).unwrap_or(false)
+    level
+        .set_block(host, target_pos, state, flags)
+        .unwrap_or(false)
 }

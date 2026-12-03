@@ -3,7 +3,7 @@ name = "Create Big Cannons"
 version = "5.11.7-sunrise.1"
 description = "Create Big Cannons for Sunrise: multi-block artillery, cannon mounts, breech/barrel assembly, shells, powder charges, fuzes, molten metal casting, and autocannons"
 authors = ["Cannoneers of Create", "Sunrise-Mods Contributors"]
-license = "LicenseRef-Create-Big-Cannons-License"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-big-cannons"
 issues = "https://github.com/Cannoneers-of-Create/CreateBigCannons/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

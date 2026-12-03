@@ -1,9 +1,7 @@
 //! Pure Rust rules for Create: Dragons Plus (no game types, unit-tested directly).
 
-pub const CDP_RECIPE_TYPES: [&str; 2] = [
-    "create_dragons_plus:ending",
-    "create_dragons_plus:freezing",
-];
+pub const CDP_RECIPE_TYPES: [&str; 2] =
+    ["create_dragons_plus:ending", "create_dragons_plus:freezing"];
 
 /// Next cauldron level (`1..=4`) when filling/draining a Dragon Breath Cauldron.
 pub fn cauldron_step(current: &str, fill: bool) -> Option<&'static str> {

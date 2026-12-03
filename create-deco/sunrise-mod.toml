@@ -3,7 +3,7 @@ name = "Create Deco"
 version = "2.1.3-sunrise.1"
 description = "Create Deco for Sunrise: industrial bricks, sheet metal, catwalks, cage lamps, doors, trapdoors, ladders, bars, placards, decals, shipping containers, and coins"
 authors = ["Talrey", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-deco"
 issues = "https://github.com/talrey/CreateDeco/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

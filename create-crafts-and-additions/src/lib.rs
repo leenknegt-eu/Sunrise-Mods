@@ -3,13 +3,16 @@
 //! Registers `createaddition:rolling`, `createaddition:charging`, and `createaddition:liquid_burning`
 //! recipe types, simulates electrical networks across connectors/wires/accumulators/alternators/
 //! electric motors/Tesla coils/light connectors, and implements rolling mill processing,
-//! Tesla coil charging, liquid blaze burner fueling, and wrench adjustments.
+//! Tesla coil charging, and wrench adjustments.
 
 mod engine;
+mod held;
+mod placement;
+mod saved;
 
 use engine::{
     ChargingRecipe, EnergyGrid, NodeKind, RollingRecipe, WireSpec, alternator_fe_from_rpm,
-    builtin_rolling_output, liquid_bucket_burn_ticks, next_connector_mode, rotate_horizontal,
+    builtin_rolling_output, next_connector_mode, rotate_horizontal,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide,
@@ -44,6 +47,8 @@ struct CraftsAndAdditions;
 #[mod_api::sunrise_mod]
 impl Hooks for CraftsAndAdditions {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
+        saved::register(r, "createaddition:machines");
         for id in RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -51,6 +56,7 @@ impl Hooks for CraftsAndAdditions {
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
         GRIDS.with_borrow_mut(HashMap::clear);
         PENDING_WIRE.with_borrow_mut(HashMap::clear);
     }
@@ -66,10 +72,8 @@ impl Hooks for CraftsAndAdditions {
             if let (Some(ings), Some(ress)) = (ing, res) {
                 if let (Some(i0), Some(r0)) = (ings.first(), ress.first()) {
                     if let Some(out_id) = r0.get("id").and_then(|v| v.as_str()) {
-                        let out_count = r0
-                            .get("count")
-                            .and_then(|v| v.as_u64())
-                            .unwrap_or(1) as u32;
+                        let out_count =
+                            r0.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as u32;
                         loaded.rolling.push(RollingRecipe {
                             // 26.3 writes an ingredient as `"id"`, a tag as `"#id"`.
                             input_item: i0
@@ -125,6 +129,7 @@ impl Hooks for CraftsAndAdditions {
         if old_kind == new_kind {
             return;
         }
+        saved::changed();
         GRIDS.with_borrow_mut(|grids| {
             let grid = grids.entry(dim).or_default();
             if old_kind.is_some() {
@@ -146,6 +151,8 @@ impl Hooks for CraftsAndAdditions {
         let Some(level) = host.level(&dim) else {
             return;
         };
+        let now = level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
 
         // Sample adjacent Create kinetic shaft speeds for every tracked Alternator.
         let alternator_positions: Vec<[i32; 3]> = GRIDS.with_borrow(|grids| {
@@ -188,6 +195,10 @@ impl Hooks for CraftsAndAdditions {
                 }
             }
         }
+        if GRIDS.with_borrow(|g| g.values().any(|g| !g.nodes.is_empty())) {
+            saved::running();
+        }
+        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -224,6 +235,9 @@ impl Hooks for CraftsAndAdditions {
                 let facts = host.block_states();
                 if let Some(next) = facts.states_of(key).and_then(|r| r.iter().next()) {
                     let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                    if !held::use_one(host, player, click.hand) {
+                        return Flow::Continue;
+                    }
                     let _ = level.set_block(host, click.pos, next, flags);
                     level.play_sound(
                         host,
@@ -235,30 +249,6 @@ impl Hooks for CraftsAndAdditions {
                         None,
                     );
                     let _ = player.tell(host, Text::literal("Installed Straw on Blaze Burner"));
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
-        }
-
-        // 2. Fueling Liquid Blaze Burner with bioethanol / seed oil / lava bucket.
-        if block_id == "createaddition:liquid_blaze_burner" {
-            if let Some(ref item_id) = held_id {
-                if let Some((ticks, superheated)) = liquid_bucket_burn_ticks(item_id) {
-                    level.play_sound(
-                        host,
-                        "minecraft:item.bucket.empty",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.8,
-                        1.0,
-                        None,
-                    );
-                    let heat = if superheated { "Superheated" } else { "Heated" };
-                    let _ = player.tell(
-                        host,
-                        Text::literal(format!("Liquid Blaze Burner fueled ({heat}, {ticks} ticks)")),
-                    );
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
                 }
@@ -286,6 +276,16 @@ impl Hooks for CraftsAndAdditions {
                             });
                             match res {
                                 Ok(()) => {
+                                    let item = item_id.clone();
+                                    if held::use_one(host, player, click.hand)
+                                        && player.is_creative(&*host) != Some(true)
+                                        && item != "createaddition:spool"
+                                        && let Some(spool) =
+                                            make_stack(host, "createaddition:spool", 1)
+                                    {
+                                        let _ = player.give_stack(host, spool);
+                                    }
+                                    saved::changed();
                                     level.play_sound(
                                         host,
                                         "minecraft:block.copper.place",
@@ -314,7 +314,9 @@ impl Hooks for CraftsAndAdditions {
                             });
                             let _ = player.tell(
                                 host,
-                                Text::literal("Wire start selected — click another connector to link"),
+                                Text::literal(
+                                    "Wire start selected — click another connector to link",
+                                ),
                             );
                         }
                     }
@@ -330,6 +332,9 @@ impl Hooks for CraftsAndAdditions {
                 if item_id != "create:wrench" {
                     if let Some((out_id, out_count)) = lookup_rolling(item_id) {
                         if let Some(stack) = make_stack(host, &out_id, out_count) {
+                            if !held::use_one(host, player, click.hand) {
+                                return Flow::Continue;
+                            }
                             let _ = player.give_stack(host, stack);
                             level.play_sound(
                                 host,
@@ -358,7 +363,11 @@ impl Hooks for CraftsAndAdditions {
                             .is_some_and(|g| g.drain(click.pos, cost_fe.min(40_000)))
                     });
                     if drained {
+                        saved::changed();
                         if let Some(stack) = make_stack(host, &out_id, 1) {
+                            if !held::use_one(host, player, click.hand) {
+                                return Flow::Continue;
+                            }
                             let _ = player.give_stack(host, stack);
                             level.play_sound(
                                 host,
@@ -446,6 +455,59 @@ impl Hooks for CraftsAndAdditions {
 
         Flow::Continue
     }
+}
+
+/// The grids as saved: each block with its energy, each wire with its spool.
+fn write_state() -> mod_api::Compound {
+    GRIDS.with_borrow(|grids| {
+        let nodes = grids.iter().flat_map(|(dim, g)| {
+            g.nodes.iter().map(move |(&pos, n)| {
+                let mut c = saved::at(dim, pos);
+                saved::put(&mut c, "Block", Tag::String(n.kind.block_id().into()));
+                saved::put(&mut c, "Energy", Tag::Long(n.stored_fe as i64));
+                c
+            })
+        });
+        let wires = grids.iter().flat_map(|(dim, g)| {
+            g.links.iter().map(move |l| {
+                let mut c = saved::at(dim, l.a);
+                saved::put(&mut c, "To", Tag::IntArray(l.b.to_vec()));
+                saved::put(
+                    &mut c,
+                    "Spool",
+                    Tag::String(l.spec.kind.spool_item().into()),
+                );
+                c
+            })
+        });
+        mod_api::Compound::from([
+            ("Nodes".into(), saved::list(nodes)),
+            ("Wires".into(), saved::list(wires)),
+        ])
+    })
+}
+
+fn read_state(data: &mod_api::Compound) {
+    GRIDS.with_borrow_mut(|grids| {
+        for c in saved::entries(data, "Nodes") {
+            if let (Some((dim, pos)), Some(kind)) = (
+                saved::place(c),
+                saved::text(c, "Block").and_then(|b| NodeKind::from_block_id(&b)),
+            ) {
+                let node = grids.entry(dim).or_default().ensure_node(pos, kind);
+                node.stored_fe = saved::long(c, "Energy").max(0) as u64;
+            }
+        }
+        for c in saved::entries(data, "Wires") {
+            if let (Some((dim, a)), Some(b), Some(spec)) = (
+                saved::place(c),
+                saved::position(c, "To"),
+                saved::text(c, "Spool").and_then(|s| WireSpec::from_spool_item(&s)),
+            ) {
+                let _ = grids.entry(dim).or_default().connect(a, b, spec);
+            }
+        }
+    });
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {

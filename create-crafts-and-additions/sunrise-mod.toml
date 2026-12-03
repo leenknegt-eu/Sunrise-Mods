@@ -3,7 +3,7 @@ name = "Create Crafts & Additions"
 version = "1.7.2-sunrise.1"
 description = "Create Crafts & Additions for Sunrise: rolling mill, electricity (alternators, electric motors, connectors, wires, accumulators, Tesla coils), bioethanol, seed oil, liquid blaze burners, and cakes"
 authors = ["MRH0", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/createaddition"
 issues = "https://github.com/mrh0/createaddition/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

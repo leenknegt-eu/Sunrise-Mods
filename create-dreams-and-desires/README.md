@@ -6,13 +6,22 @@
 - **Upstream Source:** https://github.com/LopyLuna/Create-Flavored
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-80 blocks, 5 milkshake world fluids with buckets, 8 items, all 5 custom recipe types (`dragon_breathing`, `freezing`, `hydraulic_compacting`, `sanding`, `seething`), and native Rust wrench controls.
+- 80 blocks, 5 fluids and 8 items, with recipes and loot. The wrench turns blocks.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## What doesn't
+
+- Every machine. Its recipe types load, and nothing runs them.
+- The five bottled milkshakes are not declared.
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE). Upstream's code is MIT; its art is All Rights Reserved and is read from the jar.
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

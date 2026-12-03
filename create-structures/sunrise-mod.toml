@@ -3,7 +3,7 @@ name = "Create: Structures"
 version = "1.1.0-sunrise.1"
 description = "Create: Structures for Sunrise: naturally generating world structures containing early-game Create contraptions and windmills"
 authors = ["FusionSwarly", "Sunrise-Mods Contributors"]
-license = "LicenseRef-All-Rights-Reserved"
+license = "GPL-3.0-or-later"
 homepage = "https://modrinth.com/mod/create-structures"
 issues = "https://github.com/FusionSwarly/Create-Structures/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

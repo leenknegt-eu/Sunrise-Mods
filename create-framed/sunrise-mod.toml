@@ -3,7 +3,7 @@ name = "Create: Framed"
 version = "1.8.2-sunrise.1"
 description = "Create: Framed for Sunrise: colored, tinted, and reinforced framed glass blocks, panes, doors, and trapdoors"
 authors = ["DakotaPride", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-framed"
 issues = "https://github.com/DakotaPride/create-framed/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

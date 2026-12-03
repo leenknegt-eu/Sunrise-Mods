@@ -3,7 +3,7 @@ name = "Create Encased"
 version = "1.10.1-sunrise.1"
 description = "Create Encased for Sunrise: brass, copper, railway, industrial iron, and creative casings on shafts, cogwheels, gearboxes, presses, mixers, and depots"
 authors = ["iglee42", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-encased"
 issues = "https://github.com/iglee42/CreateCasing/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

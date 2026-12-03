@@ -58,20 +58,6 @@ impl OreVein {
             Self::WaterWell => "Underground Water Well",
         }
     }
-
-    pub fn drop_item(self) -> Option<&'static str> {
-        match self {
-            Self::Iron => Some("minecraft:raw_iron"),
-            Self::Copper => Some("minecraft:raw_copper"),
-            Self::Zinc => Some("create:raw_zinc"),
-            Self::Coal => Some("minecraft:coal"),
-            Self::Gold => Some("minecraft:raw_gold"),
-            Self::Redstone => Some("createoreexcavation:raw_redstone"),
-            Self::Diamond => Some("createoreexcavation:raw_diamond"),
-            Self::Emerald => Some("createoreexcavation:raw_emerald"),
-            _ => None,
-        }
-    }
 }
 
 pub fn rotate_horizontal(facing: &str) -> &'static str {
@@ -88,10 +74,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn samples_deterministic_veins_and_drops() {
+    fn samples_deterministic_veins() {
         assert_eq!(OreVein::sample_chunk(3, 6), OreVein::sample_chunk(4, 7));
-        assert_eq!(OreVein::Diamond.drop_item(), Some("createoreexcavation:raw_diamond"));
-        assert_eq!(OreVein::Zinc.drop_item(), Some("create:raw_zinc"));
-        assert_eq!(OreVein::None.drop_item(), None);
     }
 }

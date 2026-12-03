@@ -5,16 +5,19 @@
 //! drag, smoke trails, and impact explosions, breech/mount wrench controls, and block armor inspection.
 
 mod engine;
+mod held;
+mod placement;
+mod saved;
 
 use engine::{
     ActiveProjectile, CBC_RECIPE_TYPES, CannonMaterial, CannonWorld, ShellSpec, facing_vector,
     is_propellant, rotate_horizontal,
 };
 use mod_api::{
-    self, DataPackFilesEvent, BlockUpdateFlags, ExplosionInteraction, ExplosionSettings, Flow, Hand, Hooks,
-    HostBlockStates, HostSide, Identifier, InteractionResult, ItemStack, LevelTickPostEvent,
-    ParticleKey, ParticleOptions, Registrar, RegistrationContext, RightClickBlockEvent, ServerHost,
-    ServerStoppedEvent, SoundSource, Text,
+    self, BlockUpdateFlags, DataPackFilesEvent, ExplosionInteraction, ExplosionSettings, Flow,
+    Hand, Hooks, HostBlockStates, HostSide, Identifier, InteractionResult, ItemStack,
+    LevelTickPostEvent, ParticleKey, ParticleOptions, Registrar, RegistrationContext,
+    RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Text,
 };
 use std::cell::RefCell;
 use std::sync::OnceLock;
@@ -23,6 +26,7 @@ static EXPLOSION_PARTICLE: OnceLock<ParticleKey> = OnceLock::new();
 static SMOKE_PARTICLE: OnceLock<ParticleKey> = OnceLock::new();
 
 thread_local! {
+    static DROPS: RefCell<Vec<(String, [i32; 3], String)>> = const { RefCell::new(Vec::new()) };
     static WORLD: RefCell<CannonWorld> = RefCell::new(CannonWorld::default());
 }
 
@@ -41,6 +45,27 @@ fn overrides() -> Vec<(String, Vec<u8>)> {
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateBigCannons {
+    /// A block gone takes its state with it; what it held drops in the level's next tick.
+    fn block_changed(
+        &self,
+        level: &dyn mod_api::LevelHost,
+        event: &mut mod_api::BlockChangedEvent,
+    ) {
+        let old = level.state_block(event.old);
+        if !old.is_some_and(|b| b.starts_with("createbigcannons:"))
+            || old == level.state_block(event.new)
+        {
+            return;
+        }
+        let dim = event.dimension.key().id();
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if let Some(mut load) = WORLD.with_borrow_mut(|w| w.mounts.remove(&(dim.to_owned(), pos))) {
+            let items = load.charge_items.drain(..).chain(load.shell_item.take());
+            DROPS.with_borrow_mut(|d| d.extend(items.map(|i| (dim.to_owned(), pos, i))));
+            saved::changed();
+        }
+    }
+
     /// The jar's advancements in other mods' namespaces, left out. A mod's `data/` may not hold
     /// them (`tools/upgrade-jar-data`).
     fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
@@ -48,6 +73,8 @@ impl Hooks for CreateBigCannons {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
+        saved::register(r, "createbigcannons:machines");
         for id in CBC_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -57,6 +84,8 @@ impl Hooks for CreateBigCannons {
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
+        DROPS.with_borrow_mut(Vec::clear);
         WORLD.with_borrow_mut(CannonWorld::clear);
     }
 
@@ -70,6 +99,13 @@ impl Hooks for CreateBigCannons {
         let Some(level) = host.level(&dim) else {
             return;
         };
+        let now = level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
+        let gone =
+            DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
+        for (_, pos, id) in gone {
+            held::drop_at(host, level, pos, &id, 1);
+        }
 
         let mut remaining = Vec::new();
         let active: Vec<ActiveProjectile> = WORLD.with_borrow_mut(|w| {
@@ -128,6 +164,7 @@ impl Hooks for CreateBigCannons {
         if !remaining.is_empty() {
             WORLD.with_borrow_mut(|w| w.projectiles.extend(remaining));
         }
+        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -162,7 +199,10 @@ impl Hooks for CreateBigCannons {
             let tier = CannonMaterial::from_block_id(&block_id)
                 .map(|m| format!("{m:?} (max {} charges)", m.max_safe_charges()))
                 .unwrap_or_else(|| "Standard block".to_owned());
-            let _ = player.tell(host, Text::literal(format!("Armor Inspect [{block_id}]: {tier}")));
+            let _ = player.tell(
+                host,
+                Text::literal(format!("Armor Inspect [{block_id}]: {tier}")),
+            );
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
         }
@@ -187,12 +227,23 @@ impl Hooks for CreateBigCannons {
                     let loaded = WORLD.with_borrow_mut(|w| {
                         let entry = w.mounts.entry(key.clone()).or_default();
                         if entry.load_charge(max_charges) {
+                            entry.charge_items.push(item_id.clone());
                             Some(entry.charges)
                         } else {
                             None
                         }
                     });
                     if let Some(charges) = loaded {
+                        if !held::use_one(host, player, click.hand) {
+                            WORLD.with_borrow_mut(|w| {
+                                if let Some(load) = w.mounts.get_mut(&key) {
+                                    load.charges -= 1;
+                                    load.charge_items.pop();
+                                }
+                            });
+                            return Flow::Continue;
+                        }
+                        saved::changed();
                         level.play_sound(
                             host,
                             "minecraft:block.wool.place",
@@ -214,6 +265,15 @@ impl Hooks for CreateBigCannons {
                         w.mounts.entry(key.clone()).or_default().load_shell(item_id)
                     });
                     if loaded {
+                        if !held::use_one(host, player, click.hand) {
+                            WORLD.with_borrow_mut(|w| {
+                                if let Some(load) = w.mounts.get_mut(&key) {
+                                    load.shell_item = None;
+                                }
+                            });
+                            return Flow::Continue;
+                        }
+                        saved::changed();
                         level.play_sound(
                             host,
                             "minecraft:block.anvil.place",
@@ -223,12 +283,14 @@ impl Hooks for CreateBigCannons {
                             1.1,
                             None,
                         );
-                        let _ = player.tell(host, Text::literal(format!("Loaded shell: {item_id}")));
+                        let _ =
+                            player.tell(host, Text::literal(format!("Loaded shell: {item_id}")));
                         *event.cancellation_result = InteractionResult::Success;
                         return Flow::Cancel;
                     }
                 } else if item_id == "createbigcannons:ram_rod" {
-                    let ok = WORLD.with_borrow_mut(|w| w.mounts.entry(key.clone()).or_default().ram());
+                    let ok =
+                        WORLD.with_borrow_mut(|w| w.mounts.entry(key.clone()).or_default().ram());
                     if ok {
                         level.play_sound(
                             host,
@@ -239,17 +301,23 @@ impl Hooks for CreateBigCannons {
                             1.0,
                             None,
                         );
-                        let _ = player.tell(host, Text::literal("Rammed cannon chamber — ready to fire!"));
+                        let _ = player.tell(
+                            host,
+                            Text::literal("Rammed cannon chamber — ready to fire!"),
+                        );
                         *event.cancellation_result = InteractionResult::Success;
                         return Flow::Cancel;
                     }
                 } else if item_id == "createbigcannons:worm" {
-                    let (charges, shell) = WORLD.with_borrow_mut(|w| {
-                        w.mounts.entry(key.clone()).or_default().unload()
+                    let (items, shell) = WORLD.with_borrow_mut(|w| {
+                        let load = w.mounts.entry(key.clone()).or_default();
+                        let items = std::mem::take(&mut load.charge_items);
+                        (items, load.unload().1)
                     });
-                    if charges > 0 || shell.is_some() {
-                        if charges > 0 {
-                            if let Some(s) = make_stack(host, "createbigcannons:powder_charge", charges) {
+                    if !items.is_empty() || shell.is_some() {
+                        saved::changed();
+                        for item in items {
+                            if let Some(s) = make_stack(host, &item, 1) {
                                 let _ = player.give_stack(host, s);
                             }
                         }
@@ -270,7 +338,9 @@ impl Hooks for CreateBigCannons {
                     if !entry.ready_to_fire() {
                         return None;
                     }
+                    entry.charge_items.clear();
                     let (charges, shell) = entry.unload();
+                    saved::changed();
                     Some((charges, shell?))
                 });
                 if let Some((charges, shell_id)) = fired {
@@ -307,11 +377,21 @@ impl Hooks for CreateBigCannons {
                         );
                         if let Some(&exp) = EXPLOSION_PARTICLE.get() {
                             let opts = ParticleOptions::simple(exp);
-                            level.send_particles(host, &opts, None, muzzle, [0.3, 0.3, 0.3], 0.05, 5);
+                            level.send_particles(
+                                host,
+                                &opts,
+                                None,
+                                muzzle,
+                                [0.3, 0.3, 0.3],
+                                0.05,
+                                5,
+                            );
                         }
                         let _ = player.tell(
                             host,
-                            Text::literal(format!("Cannon fired {shell_id} with {charges} charges!")),
+                            Text::literal(format!(
+                                "Cannon fired {shell_id} with {charges} charges!"
+                            )),
                         );
                         *event.cancellation_result = InteractionResult::Success;
                         return Flow::Cancel;
@@ -358,6 +438,51 @@ impl Hooks for CreateBigCannons {
     }
 }
 
+/// What is loaded; a shell in flight is not saved.
+fn write_state() -> mod_api::Compound {
+    let string = |s: &String| mod_api::Tag::String(s.as_str().into());
+    let mounts = WORLD.with_borrow(|w| {
+        saved::list(w.mounts.iter().map(|((dim, pos), l)| {
+            let mut c = saved::at(dim, *pos);
+            let charges = l.charge_items.iter().map(string).collect();
+            saved::put(&mut c, "Charges", mod_api::Tag::List(charges));
+            if let Some(shell) = &l.shell_item {
+                saved::put(&mut c, "Shell", string(shell));
+            }
+            saved::put(&mut c, "Rammed", mod_api::Tag::Int(i32::from(l.rammed)));
+            c
+        }))
+    });
+    mod_api::Compound::from([("Mounts".into(), mounts)])
+}
+
+fn read_state(data: &mod_api::Compound) {
+    WORLD.with_borrow_mut(|w| {
+        for c in saved::entries(data, "Mounts") {
+            let Some(place) = saved::place(c) else {
+                continue;
+            };
+            let charge_items: Vec<String> = match c.get(&"Charges".into()) {
+                Some(mod_api::Tag::List(l)) => l
+                    .iter()
+                    .filter_map(|t| match t {
+                        mod_api::Tag::String(s) => Some(s.to_string_lossy()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            let load = engine::CannonLoad {
+                charges: charge_items.len() as u32,
+                charge_items,
+                shell_item: saved::text(c, "Shell"),
+                rammed: saved::int(c, "Rammed") != 0,
+            };
+            w.mounts.insert(place, load);
+        }
+    });
+}
+
 fn center(pos: [i32; 3]) -> [f64; 3] {
     [
         f64::from(pos[0]) + 0.5,
@@ -378,6 +503,10 @@ mod overrides_tests {
     fn the_overrides_parse_and_are_keyed_for_the_hook() {
         let files = super::overrides();
         assert!(!files.is_empty());
-        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+        assert!(
+            files
+                .iter()
+                .all(|(key, _)| key.contains('/') && key.contains(':'))
+        );
     }
 }

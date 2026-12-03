@@ -6,19 +6,23 @@
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateEnchantmentIndustry
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-- **Content declarations (`data/create_enchantment_industry/sunrise/` + `assets/create_enchantment_industry/items/`):**
-  - All **16 blocks** (Blaze Enchanter, Classic Blaze Enchanter, Blaze Forger, Blaze Composer, Brass Bookshelf, Creative Bookshelf, Experience Hatch, Experience Lantern with 0..15 `state_light`, Grindstone Drain, Mechanical Grindstone, Printer, Super Experience Block, Affix Augmentor, Ender Woven Bag, Gem Cutter, Infuser).
-  - All **4 world fluids** (`experience`, `infused_dragon_breath`, `apotheotic_essence`, `crystal_essence`) with auto-generated flowing fluid blocks and buckets.
-  - All **14 items** (Super Experience Nugget, Experience Cake / Base / Slice, Enchanting & Super Enchanting Templates, Blaze's Enchanting Handbook, Affix Templates).
-  - Creative tab, all client item definitions, and all recipes/loot/tags from the verified `[[jar]]`.
-- **Native Rust engine & glue (`src/engine.rs`, `src/lib.rs`):**
-  - Registers custom recipe types (`create_enchantment_industry:grinding`, `create_enchantment_industry:infusing`).
-  - Real `BlockPart::enchant_power_bonus` for Brass Bookshelf (+3.0 enchanting power) and Creative Bookshelf (+15.0).
-  - Liquid XP deposit/withdrawal on Experience Hatch & machines, Experience Lantern brightness scaling, Super Experience Nugget absorption, and `create:wrench` rotation & Blaze Enchanter heat cycling.
+- 16 blocks, the experience fluid and 14 items, with recipes and loot. Bookshelves give their enchanting power.
+- The experience nugget gives 3 XP. Items with experience go into a block by hand, the hatch gives it back as XP, and a lantern shines by its fill. Amounts are saved; breaking the block loses them.
+
+## What doesn't
+
+- Printing, forging, grinding, the blaze enchanter and the other machines do nothing.
+- All advancements of the jar are left out (32 real ones).
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `LGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

@@ -6,18 +6,23 @@
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-- **Content declarations (`data/createdieselgenerators/sunrise/` + `assets/createdieselgenerators/items/`):**
-  - All **43 blocks** (Diesel / Large / Huge Diesel Engines, Distillation Tank, Basin Lid, Bulk Fermenter, Burner, Canister, Chemical Turret, Oil Barrel, Pumpjack Bearing/Crank/Head/Hole, Andesite Girder & Struts, Asphalt & Chip Wood blocks/slabs/stairs, Sheet Metal Panel, and 16 Concrete-Encased Fluid Pipes).
-  - All **22 world fluids** (`crude_oil`, `diesel`, `biodiesel`, `gasoline`, `ethanol`, `plant_oil`, plus 16 colored `*_cement` fluids) with auto-generated flowing fluid blocks and bucket items.
-  - All **15 items** (Oil Scanner, Distillation Controller, Engine Piston/Silencer/Turbocharger, Chemical Sprayer, Lighter, Hammer, Wire Cutters, Mold, Entity Filter, Kelp Handle, Track Layers Bag, Wood Chip).
-  - Creative tab (`itemGroup.cdg_creative_tab`), all client item definitions, and all recipes/loot/tags from the verified `[[jar]]`.
-- **Native Rust engine & glue (`src/engine.rs`, `src/lib.rs`):**
-  - Registers all 7 custom `createdieselgenerators:*` recipe types (`distillation`, `basin_fermenting`, `bulk_fermenting`, `compression_molding`, `casting`, `hammering`, `wire_cutting`).
-  - Deterministic chunk oil deposit scanner (`oil_scanner`), diesel engine fueling & silencer/turbocharger upgrades, distillation controller conversion on `create:fluid_tank`, oil barrel dyeing, basin lid toggling, and wrench interactions.
+- 43 blocks, 22 fluids and 15 items, with recipes and loot.
+- The oil scanner names a made-up deposit per area. Oil barrels take dye, basin lids open, and a distillation controller turns a fluid tank into a distillation tank.
+
+## What doesn't
+
+- Engines, pumpjacks, distillation, fermenting, moulding, the burner and the sprayer do nothing. Engines take no fuel.
+- Its recipe types load, and no machine runs them.
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

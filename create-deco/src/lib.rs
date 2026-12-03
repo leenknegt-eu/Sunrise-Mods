@@ -4,11 +4,13 @@
 //! wedge/shipping container wrench interactions, and placard/decal orientation.
 
 mod engine;
+mod held;
+mod placement;
 
 use engine::{next_coinstack_layer, wrench_deco};
 use mod_api::{
-    self, DataPackFilesEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    RightClickBlockEvent, ServerHost, SoundSource, Text,
+    self, BlockUpdateFlags, DataPackFilesEvent, Flow, Hand, Hooks, HostBlockStates, HostSide,
+    InteractionResult, RightClickBlockEvent, ServerHost, SoundSource, Text,
 };
 
 #[derive(Default)]
@@ -26,6 +28,10 @@ fn overrides() -> Vec<(String, Vec<u8>)> {
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateDeco {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+    }
+
     /// The jar's advancements in other mods' namespaces, left out. A mod's `data/` may not hold
     /// them (`tools/upgrade-jar-data`).
     fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
@@ -69,11 +75,18 @@ impl Hooks for CreateDeco {
             if let Some(ref item_id) = held_id {
                 let next_state = {
                     let facts = host.block_states();
-                    let cur = state.property(&facts, "layers").ok().flatten().unwrap_or("1");
+                    let cur = state
+                        .property(&facts, "layers")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("1");
                     next_coinstack_layer(&block_id, item_id, cur)
                         .and_then(|next| state.with(&facts, "layers", next).ok())
                 };
                 if let Some(next_state) = next_state {
+                    if !held::use_one(host, player, click.hand) {
+                        return Flow::Continue;
+                    }
                     let _ = level.set_block(host, click.pos, next_state, flags);
                     level.play_sound(
                         host,
@@ -94,7 +107,11 @@ impl Hooks for CreateDeco {
         if held_id.is_none() && block_id.ends_with("_lamp") {
             let next_state = {
                 let facts = host.block_states();
-                let lit = state.property(&facts, "lit").ok().flatten().unwrap_or("true");
+                let lit = state
+                    .property(&facts, "lit")
+                    .ok()
+                    .flatten()
+                    .unwrap_or("true");
                 let next = if lit == "true" { "false" } else { "true" };
                 state.with(&facts, "lit", next).ok()
             };
@@ -162,6 +179,10 @@ mod overrides_tests {
     fn the_overrides_parse_and_are_keyed_for_the_hook() {
         let files = super::overrides();
         assert!(!files.is_empty());
-        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+        assert!(
+            files
+                .iter()
+                .all(|(key, _)| key.contains('/') && key.contains(':'))
+        );
     }
 }
