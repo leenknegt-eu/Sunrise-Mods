@@ -10,11 +10,11 @@
 
 ## What works
 
-- 846 blocks and one item, with recipes and loot. Lamps switch by hand, and the wrench turns and restyles blocks.
+- 847 blocks (including `text_plate` with its iron/zinc recipes and loot) and one item, with recipes and loot. Lamps switch by hand, and the wrench turns and restyles blocks.
 
 ## What doesn't
 
-- The text plate is not ported. Most shapes are full cubes, and connected textures are missing.
+- Text plate text editing UI is not ported yet. Most shapes are full cubes, and connected textures are missing.
 - Boilers, containers and display boards only look the part.
 
 ## Licence

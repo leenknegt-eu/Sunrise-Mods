@@ -10,8 +10,8 @@ mod placement;
 mod saved;
 
 use engine::{
-    ActiveProjectile, CBC_RECIPE_TYPES, CannonMaterial, CannonWorld, ShellSpec, facing_vector,
-    is_propellant, rotate_horizontal,
+    ActiveProjectile, CBC_RECIPE_TYPES, CannonMaterial, CannonWorld, FuzeKind, ShellSpec,
+    facing_vector, is_propellant, rotate_horizontal,
 };
 use mod_api::{
     self, BlockUpdateFlags, DataPackFilesEvent, ExplosionInteraction, ExplosionSettings, Flow,
@@ -120,6 +120,20 @@ impl Hooks for CreateBigCannons {
             held::drop_at(host, level, pos, &id, 1);
         }
 
+        // Redstone firing: any loaded mount/breech receiving a redstone signal fires automatically.
+        let ready_mounts: Vec<[i32; 3]> = WORLD.with_borrow(|w| {
+            w.mounts
+                .iter()
+                .filter(|((d, _), load)| d == &dim && load.ready_to_fire())
+                .map(|((_, pos), _)| *pos)
+                .collect()
+        });
+        for mpos in ready_mounts {
+            if level.has_neighbor_signal(&*host, mpos) {
+                let _ = fire_cannon(host, level, &dim, mpos);
+            }
+        }
+
         let mut remaining = Vec::new();
         let active: Vec<ActiveProjectile> = WORLD.with_borrow_mut(|w| {
             let mut here = Vec::new();
@@ -150,7 +164,40 @@ impl Hooks for CreateBigCannons {
                         "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
                     )
                 });
-            if hit_solid || proj.age_ticks >= 200 || proj.pos[1] < -64.0 {
+            let timed_detonate = proj.fuze == Some(FuzeKind::Timed) && proj.age_ticks >= 25;
+            let prox_detonate = if proj.fuze == Some(FuzeKind::Proximity) && proj.age_ticks >= 4 {
+                let min = [proj.pos[0] - 3.5, proj.pos[1] - 3.5, proj.pos[2] - 3.5];
+                let max = [proj.pos[0] + 3.5, proj.pos[1] + 3.5, proj.pos[2] + 3.5];
+                let mut near = false;
+                let _ = level.visit_entities_in(&*host, min, max, &mut |e| {
+                    if host.living(e).is_some() {
+                        near = true;
+                        std::ops::ControlFlow::Break(())
+                    } else {
+                        std::ops::ControlFlow::Continue(())
+                    }
+                });
+                near
+            } else {
+                false
+            };
+            if hit_solid && proj.fuze == Some(FuzeKind::DelayedImpact) && proj.delay_countdown.is_none()
+            {
+                proj.delay_countdown = Some(6);
+            }
+            let delayed_done = if let Some(ref mut c) = proj.delay_countdown {
+                *c = c.saturating_sub(1);
+                *c == 0
+            } else {
+                false
+            };
+            let should_explode = (hit_solid && proj.fuze != Some(FuzeKind::DelayedImpact))
+                || timed_detonate
+                || prox_detonate
+                || delayed_done
+                || proj.age_ticks >= 200
+                || proj.pos[1] < -64.0;
+            if should_explode {
                 let interaction = if proj.spec.breaks_blocks {
                     ExplosionInteraction::Tnt
                 } else {
@@ -231,11 +278,36 @@ impl Hooks for CreateBigCannons {
 
         if is_mount_or_breech {
             let key = (dim.clone(), click.pos);
-            let max_charges = CannonMaterial::from_block_id(&block_id)
-                .map_or(6, CannonMaterial::max_safe_charges);
+            let max_charges = 8u32; // Allow overcharging up to 8 so weaker barrels can burst!
 
             if let Some(ref item_id) = held_id {
-                if is_propellant(item_id) {
+                if let Some(fuze) = FuzeKind::from_item_id(item_id) {
+                    let armed = WORLD.with_borrow_mut(|w| {
+                        let entry = w.mounts.get_mut(&key)?;
+                        if entry.shell_item.is_some() && entry.fuze.is_none() {
+                            entry.fuze = Some(fuze);
+                            Some(fuze)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(fuze) = armed {
+                        if !held::use_one(host, player, click.hand) {
+                            WORLD.with_borrow_mut(|w| {
+                                if let Some(e) = w.mounts.get_mut(&key) {
+                                    e.fuze = None;
+                                }
+                            });
+                            return Flow::Continue;
+                        }
+                        let _ = player.action_bar(
+                            host,
+                            Text::literal(format!("Armed loaded shell with {}", fuze.name())),
+                        );
+                        *event.cancellation_result = InteractionResult::Success;
+                        return Flow::Cancel;
+                    }
+                } else if is_propellant(item_id) {
                     let loaded = WORLD.with_borrow_mut(|w| {
                         let entry = w.mounts.entry(key.clone()).or_default();
                         if entry.load_charge(max_charges) {
@@ -341,69 +413,11 @@ impl Hooks for CreateBigCannons {
                     }
                 }
             } else {
-                // Bare-hand click on a loaded mount/breech fires the cannon!
-                let fired = WORLD.with_borrow_mut(|w| {
-                    let entry = w.mounts.get_mut(&key)?;
-                    if !entry.ready_to_fire() {
-                        return None;
-                    }
-                    entry.charge_items.clear();
-                    let (charges, shell) = entry.unload();
-                    Some((charges, shell?))
-                });
-                if let Some((charges, shell_id)) = fired {
-                    if let Some(spec) = ShellSpec::from_item_id(&shell_id) {
-                        let dir_str = {
-                            let facts = host.block_states();
-                            state
-                                .property(&facts, "facing")
-                                .ok()
-                                .flatten()
-                                .unwrap_or("north")
-                                .to_owned()
-                        };
-                        let mut dir = facing_vector(&dir_str);
-                        // Slight upward elevation when horizontal so artillery arcs cleanly.
-                        if dir[1].abs() < 0.01 {
-                            dir[1] = 0.25;
-                        }
-                        let muzzle = [
-                            f64::from(click.pos[0]) + 0.5 + dir[0] * 2.0,
-                            f64::from(click.pos[1]) + 1.5 + dir[1] * 2.0,
-                            f64::from(click.pos[2]) + 0.5 + dir[2] * 2.0,
-                        ];
-                        let proj = ActiveProjectile::launch(dim, muzzle, dir, charges, 4, spec);
-                        WORLD.with_borrow_mut(|w| w.projectiles.push(proj));
-                        level.play_sound(
-                            host,
-                            "minecraft:entity.generic.explode",
-                            muzzle,
-                            SoundSource::Blocks,
-                            2.0,
-                            0.7,
-                            None,
-                        );
-                        if let Some(&exp) = EXPLOSION_PARTICLE.get() {
-                            let opts = ParticleOptions::simple(exp);
-                            level.send_particles(
-                                host,
-                                &opts,
-                                None,
-                                muzzle,
-                                [0.3, 0.3, 0.3],
-                                0.05,
-                                5,
-                            );
-                        }
-                        let _ = player.tell(
-                            host,
-                            Text::literal(format!(
-                                "Cannon fired {shell_id} with {charges} charges!"
-                            )),
-                        );
-                        *event.cancellation_result = InteractionResult::Success;
-                        return Flow::Cancel;
-                    }
+                // Bare-hand click on a loaded mount/breech fires the cannon (scanning real barrel).
+                if let Some(msg) = fire_cannon(host, level, &dim, click.pos) {
+                    let _ = player.action_bar(host, Text::literal(msg));
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
                 }
             }
         }
@@ -484,6 +498,7 @@ fn read_state(data: &mod_api::Compound) {
                 charges: charge_items.len() as u32,
                 charge_items,
                 shell_item: saved::text(c, "Shell"),
+                fuze: saved::text(c, "Fuze").and_then(|s| FuzeKind::from_item_id(&s)),
                 rammed: saved::int(c, "Rammed") != 0,
             };
             w.mounts.insert(place, load);
@@ -497,6 +512,136 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
+}
+
+/// Scan connected cannon barrel blocks along the facing direction, check material strength for
+/// overcharge bursting, and fire the shell from the real muzzle position.
+fn fire_cannon(
+    host: &mut dyn ServerHost,
+    level: mod_api::LevelRef,
+    dim: &str,
+    pos: [i32; 3],
+) -> Option<String> {
+    let key = (dim.to_owned(), pos);
+    let (charges, shell_id, fuze) = WORLD.with_borrow_mut(|w| {
+        let entry = w.mounts.get_mut(&key)?;
+        if !entry.ready_to_fire() {
+            return None;
+        }
+        let fuze = entry.fuze;
+        entry.charge_items.clear();
+        let (charges, shell) = entry.unload();
+        Some((charges, shell?, fuze))
+    })?;
+    let spec = ShellSpec::from_item_id(&shell_id)?;
+    let state = level.block_state(&*host, pos)?;
+    let block_id = state.block().id(&*host).unwrap_or("").to_owned();
+    let dir_str = {
+        let facts = host.block_states();
+        state
+            .property(&facts, "facing")
+            .ok()
+            .flatten()
+            .unwrap_or("north")
+            .to_owned()
+    };
+    let step_vec = facing_vector(&dir_str);
+    let step_i = [
+        step_vec[0].round() as i32,
+        step_vec[1].round() as i32,
+        step_vec[2].round() as i32,
+    ];
+
+    let mut weakest_mat = CannonMaterial::from_block_id(&block_id);
+    let mut weakest_pos = pos;
+    let mut barrel_len = 0u32;
+    let mut muzzle_block = pos;
+    for i in 1..=16 {
+        let check = [
+            pos[0] + step_i[0] * i,
+            pos[1] + step_i[1] * i,
+            pos[2] + step_i[2] * i,
+        ];
+        let Some(bid) = level
+            .block_state(&*host, check)
+            .and_then(|s| s.block().id(&*host).map(str::to_owned))
+        else {
+            break;
+        };
+        if bid.starts_with("createbigcannons:")
+            && (bid.contains("barrel")
+                || bid.contains("chamber")
+                || bid.contains("end")
+                || bid.contains("breech"))
+        {
+            barrel_len += 1;
+            muzzle_block = check;
+            if let Some(mat) = CannonMaterial::from_block_id(&bid)
+                && weakest_mat.is_none_or(|cur| mat < cur)
+            {
+                weakest_mat = Some(mat);
+                weakest_pos = check;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Overcharge barrel bursting (`AbstractBigCannonBlockEntity`: charges > max_safe_charges).
+    if let Some(mat) = weakest_mat
+        && charges > mat.max_safe_charges()
+    {
+        let burst = center(weakest_pos);
+        let _ = level.explode(
+            host,
+            None,
+            burst,
+            3.5,
+            true,
+            ExplosionInteraction::Tnt,
+            ExplosionSettings::default(),
+        );
+        return Some(format!(
+            "Cannon barrel burst! ({mat:?} max {} charges, fired {charges})",
+            mat.max_safe_charges()
+        ));
+    }
+
+    let mut dir = step_vec;
+    if dir[1].abs() < 0.01 {
+        dir[1] = 0.25;
+    }
+    let muzzle = [
+        f64::from(muzzle_block[0]) + 0.5 + dir[0] * 1.2,
+        f64::from(muzzle_block[1]) + 0.8 + dir[1] * 1.2,
+        f64::from(muzzle_block[2]) + 0.5 + dir[2] * 1.2,
+    ];
+    let proj = ActiveProjectile::launch_fuzed(
+        dim.to_owned(),
+        muzzle,
+        dir,
+        charges,
+        barrel_len.max(1),
+        spec,
+        fuze,
+    );
+    WORLD.with_borrow_mut(|w| w.projectiles.push(proj));
+    level.play_sound(
+        host,
+        "minecraft:entity.generic.explode",
+        muzzle,
+        SoundSource::Blocks,
+        2.0,
+        0.7,
+        None,
+    );
+    if let Some(&exp) = EXPLOSION_PARTICLE.get() {
+        let opts = ParticleOptions::simple(exp);
+        level.send_particles(host, &opts, None, muzzle, [0.3, 0.3, 0.3], 0.05, 5);
+    }
+    Some(format!(
+        "Cannon fired {shell_id} ({charges} charges, barrel {barrel_len}m)"
+    ))
 }
 
 fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {

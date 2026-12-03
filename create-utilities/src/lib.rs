@@ -1,4 +1,12 @@
 //! Create Utilities native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! 1:1 features:
+//! - Void Chest: 27 slots per channel shared across all levels, exposed via Sunrise `ITEMS`
+//!   (compatible with hoppers and Create funnels/chutes/arms), persisted with the world.
+//! - Void Battery: 200,000 FE per channel shared across all levels, exposed via Sunrise `ENERGY`
+//!   (compatible with Crafts & Additions, New Age, and any other Sunrise energy mod!).
+//! - Void Tank: 32,000 mB per channel shared across all levels, fillable/emptiable by hand with buckets.
+//! - Wrench cycles channels (0..=15); sneak-wrench toggles private player ownership on any Void block.
 
 mod engine;
 mod held;
@@ -6,12 +14,15 @@ mod placement;
 mod saved;
 mod void_chest;
 
-use engine::VoidNetwork;
+use engine::{CHANNELS, VOID_BATTERY_CAPACITY, VOID_TANK_CAPACITY_MB, VoidNetwork};
 use mod_api::{
-    self, Flow, Hand, Hooks, HostSide, InteractionResult, RightClickBlockEvent, ServerHost,
-    ServerStoppedEvent, SoundSource, Text,
+    self, ENERGY, EnergyHandler, Flow, Hand, Hooks, HostSide, HostTransaction, InteractionResult,
+    ModEnergyBuffer, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag, Text,
 };
 use std::cell::RefCell;
+
+const VOID_BATTERY: &str = "createutilities:void_battery";
+const VOID_TANK: &str = "createutilities:void_tank";
 
 thread_local! {
     pub(crate) static VOID_NET: RefCell<VoidNetwork> = RefCell::new(VoidNetwork::default());
@@ -22,7 +33,7 @@ struct CreateUtilities;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateUtilities {
-    fn level_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPreEvent) {
+    fn level_tick_pre(&self, host: HostSide, event: &mut mod_api::LevelTickPreEvent) {
         if let HostSide::Server(host) = host
             && let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned)
         {
@@ -30,9 +41,38 @@ impl Hooks for CreateUtilities {
         }
     }
 
-    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
-        if let HostSide::Server(host) = host {
-            void_chest::take_back(host, event.level);
+    fn level_tick_post(&self, host: HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let level = event.level;
+        void_chest::take_back(host, level);
+
+        // Synchronize placed Void Batteries in this level with their shared wireless FE channel.
+        let Some(dim) = level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let positions: Vec<[i32; 3]> = VOID_NET.with_borrow(|n| {
+            n.batteries
+                .keys()
+                .filter(|(d, _)| d == &dim)
+                .map(|(_, p)| *p)
+                .collect()
+        });
+        for pos in positions {
+            let Some(cap) = level.capability(host, &ENERGY, pos, None) else {
+                continue;
+            };
+            let local = cap.amount(host) as u64;
+            let synced = VOID_NET.with_borrow_mut(|n| n.sync_battery(&dim, pos, local));
+            let target = synced.min(cap.capacity(host) as u64);
+            if target > local {
+                let diff = (target - local).min(u32::MAX as u64) as u32;
+                let _ = host.transaction(|host, tx| cap.insert(host, tx, diff));
+            } else if local > target {
+                let diff = (local - target).min(u32::MAX as u64) as u32;
+                let _ = host.transaction(|host, tx| cap.extract(host, tx, diff));
+            }
         }
     }
 
@@ -44,26 +84,47 @@ impl Hooks for CreateUtilities {
         void_chest::save(host);
     }
 
-    /// A block gone takes its channel with it; the channel keeps its items.
+    /// Track placed/broken Void blocks.
     fn block_changed(
         &self,
         level: &dyn mod_api::LevelHost,
         event: &mut mod_api::BlockChangedEvent,
     ) {
         let old = level.state_block(event.old);
-        if !old.is_some_and(|b| b.starts_with("createutilities:"))
-            || old == level.state_block(event.new)
-        {
+        let new = level.state_block(event.new);
+        if old == new {
             return;
         }
-        let dim = event.dimension.key().id();
+        let dim = event.dimension.key().id().to_owned();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        VOID_NET.with_borrow_mut(|n| n.block_channel.remove(&(dim.to_owned(), pos)));
+        VOID_NET.with_borrow_mut(|n| {
+            if old.is_some_and(|b| b.starts_with("createutilities:")) {
+                n.block_channel.remove(&(dim.clone(), pos));
+                n.block_owner.remove(&(dim.clone(), pos));
+                n.batteries.remove(&(dim.clone(), pos));
+            }
+            if new == Some(VOID_BATTERY) {
+                let ch = usize::from(n.channel_of(&dim, pos));
+                n.batteries.insert((dim, pos), n.battery_energy[ch]);
+            }
+        });
     }
 
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         void_chest::register(r);
+        let bat = r.block_key(VOID_BATTERY);
+        r.block_energy(
+            &bat,
+            ModEnergyBuffer {
+                capacity: VOID_BATTERY_CAPACITY as i32,
+                max_insert: 4_096,
+                max_extract: 4_096,
+                insert_faces: [true; 6],
+                extract_faces: [true; 6],
+            },
+        );
+        let _ = r.block_entity_type("void_battery").blocks(&[VOID_BATTERY]).build();
     }
 
     fn server_stopped(&self, host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
@@ -100,32 +161,142 @@ impl Hooks for CreateUtilities {
         let held_id = click
             .stack
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
 
-        // 1. Wrench cycles frequency channel (0..=15) on any Void block.
-        if held_id.as_deref() == Some("create:wrench") {
-            let ch = VOID_NET.with_borrow_mut(|n| n.cycle_channel(&dim, click.pos));
-            level.play_sound(
-                host,
-                "minecraft:block.end_portal_frame.fill",
-                [
-                    f64::from(click.pos[0]) + 0.5,
-                    f64::from(click.pos[1]) + 0.5,
-                    f64::from(click.pos[2]) + 0.5,
-                ],
-                SoundSource::Blocks,
-                0.6,
-                1.0 + (ch as f32) * 0.04,
-                None,
-            );
-            let _ = player.tell(host, Text::literal(format!("Void Channel set to #{ch}")));
+        // Enforce private ownership if locked by another player.
+        if !VOID_NET.with_borrow(|n| n.can_access(&dim, click.pos, click.player)) {
+            let _ = player.action_bar(host, Text::literal("This Void block is private to its owner"));
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
         }
 
-        // 2. A stack into the void chest's channel, or out of it with an empty hand.
+        // 1. Wrench cycles channel (or sneak-wrench toggles private ownership).
+        if held_id.as_deref() == Some("create:wrench") {
+            if sneaking {
+                if let Some(private) =
+                    VOID_NET.with_borrow_mut(|n| n.toggle_owner(&dim, click.pos, click.player))
+                {
+                    let msg = if private {
+                        "Void Block: Private (locked to you)"
+                    } else {
+                        "Void Block: Public"
+                    };
+                    let _ = player.action_bar(host, Text::literal(msg));
+                }
+            } else {
+                let ch = VOID_NET.with_borrow_mut(|n| {
+                    let ch = n.cycle_channel(&dim, click.pos);
+                    if block_id == VOID_BATTERY {
+                        n.batteries
+                            .insert((dim.clone(), click.pos), n.battery_energy[usize::from(ch)]);
+                    }
+                    ch
+                });
+                level.play_sound(
+                    host,
+                    "minecraft:block.end_portal_frame.fill",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.6,
+                    1.0 + (ch as f32) * 0.04,
+                    None,
+                );
+                let _ = player.action_bar(host, Text::literal(format!("Void Channel set to #{ch}")));
+            }
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
+        // 2. Void Chest: item insert/extract by hand.
         if block_id == void_chest::BLOCK {
             let channel = VOID_NET.with_borrow(|n| usize::from(n.channel_of(&dim, click.pos)));
             if void_chest::click(host, level, &dim, channel, player, click.hand) {
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
+
+        // 3. Void Battery: register + bare-hand charge inspection.
+        if block_id == VOID_BATTERY && held_id.is_none() {
+            let (ch, fe) = VOID_NET.with_borrow_mut(|n| {
+                let ch = n.channel_of(&dim, click.pos);
+                let fe = n.battery_energy[usize::from(ch)];
+                n.batteries.entry((dim.clone(), click.pos)).or_insert(fe);
+                (ch, fe)
+            });
+            let _ = player.action_bar(
+                host,
+                Text::literal(format!(
+                    "Void Battery #{ch}: {fe} / {VOID_BATTERY_CAPACITY} FE"
+                )),
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
+        // 4. Void Tank: wireless bucket fill/empty + bare-hand inspection.
+        if block_id == VOID_TANK {
+            let ch = VOID_NET.with_borrow(|n| usize::from(n.channel_of(&dim, click.pos)));
+            if let Some(ref item) = held_id {
+                if item == "minecraft:bucket" {
+                    let extracted =
+                        VOID_NET.with_borrow_mut(|n| n.tank_fluids[ch].extract_bucket());
+                    if let Some(filled) = extracted
+                        && held::use_one(host, player, click.hand)
+                        && let Some(stack) = held::stack(&*host, &filled, 1)
+                    {
+                        let _ = player.give_stack(host, stack);
+                        level.play_sound(
+                            host,
+                            "minecraft:item.bucket.fill",
+                            center(click.pos),
+                            SoundSource::Blocks,
+                            0.7,
+                            1.0,
+                            None,
+                        );
+                        *event.cancellation_result = InteractionResult::Success;
+                        return Flow::Cancel;
+                    }
+                } else if item.ends_with("_bucket") {
+                    let inserted =
+                        VOID_NET.with_borrow_mut(|n| n.tank_fluids[ch].insert_bucket(item));
+                    if inserted {
+                        if !held::empty_one(host, player, click.hand, item) {
+                            let _ = VOID_NET.with_borrow_mut(|n| n.tank_fluids[ch].extract_bucket());
+                            return Flow::Continue;
+                        }
+                        level.play_sound(
+                            host,
+                            "minecraft:item.bucket.empty",
+                            center(click.pos),
+                            SoundSource::Blocks,
+                            0.7,
+                            1.0,
+                            None,
+                        );
+                        *event.cancellation_result = InteractionResult::Success;
+                        return Flow::Cancel;
+                    }
+                }
+            } else {
+                let (fluid, mb) = VOID_NET.with_borrow(|n| {
+                    let f = &n.tank_fluids[ch];
+                    (
+                        if f.bucket_item.is_empty() {
+                            "Empty".to_owned()
+                        } else {
+                            f.bucket_item.trim_end_matches("_bucket").to_owned()
+                        },
+                        f.amount_mb,
+                    )
+                });
+                let _ = player.action_bar(
+                    host,
+                    Text::literal(format!(
+                        "Void Tank #{ch}: {fluid} ({mb} / {VOID_TANK_CAPACITY_MB} mB)"
+                    )),
+                );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
@@ -135,15 +306,49 @@ impl Hooks for CreateUtilities {
     }
 }
 
-/// Each block's channel, into the void chests' file.
+fn center(pos: [i32; 3]) -> [f64; 3] {
+    [
+        f64::from(pos[0]) + 0.5,
+        f64::from(pos[1]) + 0.5,
+        f64::from(pos[2]) + 0.5,
+    ]
+}
+
+/// Each block's channel, owner, batteries, and wireless FE/fluid channels into the void chests' file.
 fn write_blocks(data: &mut mod_api::Compound) {
     VOID_NET.with_borrow(|n| {
         let blocks = n.block_channel.iter().map(|((dim, pos), channel)| {
             let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Channel", mod_api::Tag::Int(i32::from(*channel)));
+            saved::put(&mut c, "Channel", Tag::Int(i32::from(*channel)));
+            if let Some(owner) = n.block_owner.get(&(dim.clone(), *pos)) {
+                let id = format!("{owner:032x}");
+                saved::put(&mut c, "Owner", Tag::String(id.as_str().into()));
+            }
             c
         });
         saved::put(data, "Blocks", saved::list(blocks));
+
+        let batteries = n.batteries.keys().map(|(dim, pos)| saved::at(dim, *pos));
+        saved::put(data, "Batteries", saved::list(batteries));
+
+        let energy = n.battery_energy.iter().enumerate().map(|(ch, &fe)| {
+            mod_api::Compound::from([
+                ("Channel".into(), Tag::Int(ch as i32)),
+                ("Fe".into(), Tag::Long(fe as i64)),
+            ])
+        });
+        saved::put(data, "BatteryEnergy", saved::list(energy));
+
+        let tanks = n.tank_fluids.iter().enumerate().filter_map(|(ch, f)| {
+            (f.amount_mb > 0 && !f.bucket_item.is_empty()).then(|| {
+                mod_api::Compound::from([
+                    ("Channel".into(), Tag::Int(ch as i32)),
+                    ("Bucket".into(), Tag::String(f.bucket_item.as_str().into())),
+                    ("Amount".into(), Tag::Int(f.amount_mb as i32)),
+                ])
+            })
+        });
+        saved::put(data, "TankFluids", saved::list(tanks));
     });
 }
 
@@ -152,7 +357,36 @@ fn read_blocks(data: &mod_api::Compound) {
         for c in saved::entries(data, "Blocks") {
             if let Some(place) = saved::place(c) {
                 n.block_channel
-                    .insert(place, saved::int(c, "Channel") as u8 % 16);
+                    .insert(place.clone(), saved::int(c, "Channel") as u8 % (CHANNELS as u8));
+                if let Some(owner) =
+                    saved::text(c, "Owner").and_then(|s| u128::from_str_radix(&s, 16).ok())
+                {
+                    n.block_owner.insert(place, owner);
+                }
+            }
+        }
+        for c in saved::entries(data, "BatteryEnergy") {
+            let ch = saved::int(c, "Channel");
+            if (0..CHANNELS as i32).contains(&ch) {
+                n.battery_energy[ch as usize] =
+                    (saved::long(c, "Fe").max(0) as u64).min(VOID_BATTERY_CAPACITY);
+            }
+        }
+        for c in saved::entries(data, "Batteries") {
+            if let Some(place) = saved::place(c) {
+                let ch = usize::from(n.channel_of(&place.0, place.1));
+                n.batteries.insert(place, n.battery_energy[ch]);
+            }
+        }
+        for c in saved::entries(data, "TankFluids") {
+            let ch = saved::int(c, "Channel");
+            if (0..CHANNELS as i32).contains(&ch)
+                && let Some(bucket) = saved::text(c, "Bucket")
+            {
+                n.tank_fluids[ch as usize] = engine::FluidSlot {
+                    bucket_item: bucket,
+                    amount_mb: (saved::int(c, "Amount").max(0) as u32).min(VOID_TANK_CAPACITY_MB),
+                };
             }
         }
     });

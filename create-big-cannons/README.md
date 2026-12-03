@@ -11,12 +11,12 @@
 ## What works
 
 - 135 blocks, 4 molten fluids and 60 items, with recipes and loot.
-- Loading a mount or breech with charges and a shell, ramming, the worm, and firing a shell that flies and explodes. What is loaded is used up, saved, and drops when the block breaks.
+- Loading a mount or breech with charges, a shell, and a fuze (Impact, Timed, Proximity, or Delayed Impact), ramming, the worm, and firing via redstone signal or bare-hand click. What is loaded is used up, saved, and drops when the block breaks.
+- Multi-block cannon barrel scanning along the facing axis (muzzle position and velocity scale with barrel length) and overcharge barrel bursting when charges exceed the weakest barrel block's `CannonMaterial` limit.
 
 ## What doesn't
 
-- A cannon is the one block clicked: barrels, length and assembly don't matter, and it fires on an empty-handed click. Nothing bursts.
-- Casting, boring, autocannons, fuzes, armour and mounts that aim are not ported. A shell in flight is not saved.
+- Casting, boring, autocannons, armour penetration and mounts that aim/pitch are not ported. A shell in flight is not saved.
 - Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
 
 ## Licence

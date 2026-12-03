@@ -52,7 +52,10 @@ pub const COPYCAT_BLOCKS: [&str; 43] = [
 /// Stored copycat slot state at a world position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopycatEntry {
+    /// Block ID of the consumed item (e.g. `minecraft:oak_log`).
     pub material_id: String,
+    /// Full block state string rendered on the client (e.g. `minecraft:oak_log[axis=x]`).
+    pub material_state: String,
     pub light_level: u8,
     pub ct_enabled: bool,
 }
@@ -70,6 +73,17 @@ impl CopycatStore {
 
     /// Apply a material block to an empty copycat slot. Returns `false` if already filled or invalid.
     pub fn apply(&mut self, dim: &str, pos: [i32; 3], material_id: &str) -> bool {
+        self.apply_with_state(dim, pos, material_id, material_id)
+    }
+
+    /// Apply a material block with a specific rendered block state string.
+    pub fn apply_with_state(
+        &mut self,
+        dim: &str,
+        pos: [i32; 3],
+        material_id: &str,
+        material_state: &str,
+    ) -> bool {
         if !is_valid_material(material_id) {
             return false;
         }
@@ -81,10 +95,20 @@ impl CopycatStore {
             key,
             CopycatEntry {
                 material_id: material_id.to_owned(),
+                material_state: material_state.to_owned(),
                 light_level: material_light_level(material_id),
                 ct_enabled: true,
             },
         );
+        true
+    }
+
+    /// Update the rendered state of an existing copycat (e.g. after `cycleMaterial`).
+    pub fn set_state(&mut self, dim: &str, pos: [i32; 3], material_state: String) -> bool {
+        let Some(entry) = self.entries.get_mut(&(dim.to_owned(), pos)) else {
+            return false;
+        };
+        entry.material_state = material_state;
         true
     }
 
@@ -114,6 +138,38 @@ impl CopycatStore {
 
     pub fn clear(&mut self) {
         self.entries.clear();
+    }
+}
+
+/// Next value when cycling a material block's orientation property (`CopycatBlock.cycleMaterial`).
+pub fn next_cycle_value(prop: &str, current: &str) -> Option<&'static str> {
+    match prop {
+        "facing" => Some(match current {
+            "north" => "east",
+            "east" => "south",
+            "south" => "west",
+            "west" => "up",
+            "up" => "down",
+            _ => "north",
+        }),
+        "axis" => Some(match current {
+            "x" => "y",
+            "y" => "z",
+            _ => "x",
+        }),
+        "half" => Some(if current == "top" { "bottom" } else { "top" }),
+        "open" | "lit" => Some(if current == "true" { "false" } else { "true" }),
+        _ => None,
+    }
+}
+
+/// Friction of special vanilla materials (`CopycatBlock.getFriction`).
+pub fn material_friction(block_id: &str) -> Option<f32> {
+    match block_id {
+        "minecraft:ice" | "minecraft:packed_ice" | "minecraft:frosted_ice" => Some(0.98),
+        "minecraft:blue_ice" => Some(0.989),
+        "minecraft:slime_block" => Some(0.8),
+        _ => None,
     }
 }
 
@@ -181,24 +237,28 @@ mod tests {
         let pos = [4, 70, -2];
         assert_eq!(store.light_at("minecraft:overworld", pos), 0);
 
-        // Denied materials rejected
         assert!(!store.apply("minecraft:overworld", pos, "copycats:copycat_slab"));
         assert!(!store.apply("minecraft:overworld", pos, "minecraft:barrier"));
 
-        // Emissive material accepted and sets light
         assert!(store.apply("minecraft:overworld", pos, "minecraft:sea_lantern"));
         assert_eq!(store.light_at("minecraft:overworld", pos), 15);
-        // Second apply while occupied rejected
         assert!(!store.apply("minecraft:overworld", pos, "minecraft:oak_planks"));
 
-        // Toggle CT
         assert_eq!(store.toggle_ct("minecraft:overworld", pos), Some(false));
         assert_eq!(store.toggle_ct("minecraft:overworld", pos), Some(true));
 
-        // Remove restores material and clears light
         let removed = store.remove("minecraft:overworld", pos).unwrap();
         assert_eq!(removed.material_id, "minecraft:sea_lantern");
         assert_eq!(store.light_at("minecraft:overworld", pos), 0);
+    }
+
+    #[test]
+    fn cycles_material_properties_and_friction() {
+        assert_eq!(next_cycle_value("axis", "x"), Some("y"));
+        assert_eq!(next_cycle_value("axis", "z"), Some("x"));
+        assert_eq!(next_cycle_value("facing", "north"), Some("east"));
+        assert_eq!(material_friction("minecraft:blue_ice"), Some(0.989));
+        assert_eq!(material_friction("minecraft:stone"), None);
     }
 
     #[test]

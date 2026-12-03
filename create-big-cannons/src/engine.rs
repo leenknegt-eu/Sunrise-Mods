@@ -121,6 +121,36 @@ pub fn is_propellant(item_id: &str) -> bool {
     )
 }
 
+/// Fuze attached to a loaded shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FuzeKind {
+    Impact,
+    Timed,
+    Proximity,
+    DelayedImpact,
+}
+
+impl FuzeKind {
+    pub fn from_item_id(id: &str) -> Option<Self> {
+        match id {
+            "createbigcannons:impact_fuze" => Some(Self::Impact),
+            "createbigcannons:timed_fuze" => Some(Self::Timed),
+            "createbigcannons:proximity_fuze" => Some(Self::Proximity),
+            "createbigcannons:delayed_impact_fuze" => Some(Self::DelayedImpact),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Impact => "Impact Fuze",
+            Self::Timed => "Timed Fuze",
+            Self::Proximity => "Proximity Fuze",
+            Self::DelayedImpact => "Delayed Impact Fuze",
+        }
+    }
+}
+
 /// Loaded state of a cannon mount at a given position.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CannonLoad {
@@ -128,6 +158,7 @@ pub struct CannonLoad {
     /// The items the charges were, to give back.
     pub charge_items: Vec<String>,
     pub shell_item: Option<String>,
+    pub fuze: Option<FuzeKind>,
     pub rammed: bool,
 }
 
@@ -162,6 +193,7 @@ impl CannonLoad {
         let charges = self.charges;
         let shell = self.shell_item.take();
         self.charges = 0;
+        self.fuze = None;
         self.rammed = false;
         (charges, shell)
     }
@@ -178,10 +210,13 @@ pub struct ActiveProjectile {
     pub pos: [f64; 3],
     pub vel: [f64; 3],
     pub spec: ShellSpec,
+    pub fuze: Option<FuzeKind>,
+    pub delay_countdown: Option<u32>,
     pub age_ticks: u32,
 }
 
 impl ActiveProjectile {
+    #[allow(dead_code)]
     pub fn launch(
         dim: String,
         muzzle_pos: [f64; 3],
@@ -190,13 +225,27 @@ impl ActiveProjectile {
         barrel_length: u32,
         spec: ShellSpec,
     ) -> Self {
-        let speed = (0.9 + (charges as f64) * 0.55 + (barrel_length.min(8) as f64) * 0.12)
+        Self::launch_fuzed(dim, muzzle_pos, dir, charges, barrel_length, spec, None)
+    }
+
+    pub fn launch_fuzed(
+        dim: String,
+        muzzle_pos: [f64; 3],
+        dir: [f64; 3],
+        charges: u32,
+        barrel_length: u32,
+        spec: ShellSpec,
+        fuze: Option<FuzeKind>,
+    ) -> Self {
+        let speed = (0.9 + (charges as f64) * 0.55 + (barrel_length.min(12) as f64) * 0.12)
             / f64::from(spec.mass);
         Self {
             dim,
             pos: muzzle_pos,
             vel: [dir[0] * speed, dir[1] * speed, dir[2] * speed],
             spec,
+            fuze,
+            delay_countdown: None,
             age_ticks: 0,
         }
     }

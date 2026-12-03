@@ -1,0 +1,8 @@
+{
+  "asset_name": "goggle_material",
+  "palette_id": "goggle_material",
+  "description": {
+    "color": "#B57C12",
+    "translate": "trim_material.creategoggles.goggle_material"
+  }
+}

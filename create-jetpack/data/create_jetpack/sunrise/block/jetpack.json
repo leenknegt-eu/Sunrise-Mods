@@ -11,8 +11,18 @@
   "components": {
     "minecraft:max_stack_size": 1,
     "minecraft:equippable": {
-      "slot": "chest"
-    }
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_gold"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 4.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
   },
   "state_properties": {
     "facing": {

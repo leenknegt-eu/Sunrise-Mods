@@ -1,7 +1,14 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:never"
-    }
-  ]
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:ingots/zinc",
+    "#c:nuggets/zinc",
+    "#c:nuggets/zinc",
+    "#c:ingots/zinc"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dndecor:text_plate"
+  }
 }

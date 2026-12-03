@@ -9,6 +9,7 @@ mod engine;
 mod held;
 mod placement;
 mod saved;
+mod silo_and_copycats;
 
 use engine::{
     battery_levels, cycle_axis, fill_fan_catalyst, is_filled_fan_catalyst, link_redstone_input,
@@ -45,6 +46,7 @@ impl mod_api::LoadCondition for FeatureEnabled {
 impl Hooks for CreateConnected {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
+        silo_and_copycats::register(r);
         saved::register(r, "create_connected:machines");
     }
 
@@ -78,13 +80,19 @@ impl Hooks for CreateConnected {
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         BATTERIES.with_borrow_mut(HashMap::clear);
+        silo_and_copycats::clear();
     }
 
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
         let dim = event.dimension.key().id().to_owned();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        let old_bat = level.state_block(event.old) == Some("create_connected:kinetic_battery");
-        let new_bat = level.state_block(event.new) == Some("create_connected:kinetic_battery");
+        let old_id = level.state_block(event.old);
+        let new_id = level.state_block(event.new);
+        if old_id.is_some_and(silo_and_copycats::is_copycat) && old_id != new_id {
+            silo_and_copycats::on_block_removed(&dim, pos);
+        }
+        let old_bat = old_id == Some("create_connected:kinetic_battery");
+        let new_bat = new_id == Some("create_connected:kinetic_battery");
         if old_bat && !new_bat {
             BATTERIES.with_borrow_mut(|m| {
                 m.remove(&(dim, pos));
@@ -106,6 +114,7 @@ impl Hooks for CreateConnected {
         let Some(level) = host.level(&dim) else {
             return;
         };
+        silo_and_copycats::flush_drops(host, level, &dim);
         let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
             m.keys()
                 .filter(|(d, _)| d == &dim)
@@ -303,6 +312,22 @@ impl Hooks for CreateConnected {
             }
         }
 
+        // 3b. Copycat material apply / wrench extract on Create: Connected copycats.
+        if silo_and_copycats::is_copycat(&block_id)
+            && silo_and_copycats::handle_copycat_click(
+                host,
+                level,
+                &dim,
+                click.pos,
+                player,
+                click.hand,
+                held_id.as_deref(),
+            )
+        {
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
         // 4. Wrench interactions on Create: Connected blocks.
         if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("create_connected:")
         {
@@ -406,7 +431,9 @@ fn write_state() -> mod_api::Compound {
             c
         }))
     });
-    mod_api::Compound::from([("Batteries".into(), batteries)])
+    let mut data = mod_api::Compound::from([("Batteries".into(), batteries)]);
+    silo_and_copycats::write_saved(&mut data);
+    data
 }
 
 fn read_state(data: &mod_api::Compound) {
@@ -417,6 +444,7 @@ fn read_state(data: &mod_api::Compound) {
             }
         }
     });
+    silo_and_copycats::read_saved(data);
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {

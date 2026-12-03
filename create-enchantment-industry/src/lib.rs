@@ -6,6 +6,7 @@
 //! fueling, super experience nugget consumption, and `create:wrench` adjustments.
 
 mod engine;
+mod grindstone;
 mod held;
 mod placement;
 mod saved;
@@ -16,15 +17,18 @@ use engine::{
 };
 use mod_api::{
     self, BlockPart, BlockUpdateFlags, EnchantPowerBonusEvent, Flow, Hand, Hooks, Host,
-    HostBlockStates, HostSide, InteractionResult, Registrar, RegistrationContext,
-    RightClickBlockEvent, RightClickItemEvent, ServerHost, ServerStoppedEvent, SoundSource, Text,
+    HostBlockStates, HostSide, InteractionResult, LevelTickPostEvent, Registrar,
+    RegistrationContext, ReloadContext, RightClickBlockEvent, RightClickItemEvent, ServerHost,
+    ServerStoppedEvent, SoundSource, TagsUpdateCause, TagsUpdatedEvent, Text,
 };
 use std::cell::RefCell;
 
-const MACHINE_XP_CAP_MB: u32 = 8000;
+pub(crate) const MACHINE_XP_CAP_MB: u32 = 8000;
 
 thread_local! {
-    static XP: RefCell<XpStore> = RefCell::new(XpStore::default());
+    pub(crate) static XP: RefCell<XpStore> = RefCell::new(XpStore::default());
+    /// Dropped XP nuggets from broken machines `(dim, pos, nugget_count)`.
+    static XP_DROPS: RefCell<Vec<(String, [i32; 3], u32)>> = const { RefCell::new(Vec::new()) };
 }
 
 #[derive(Default)]
@@ -46,11 +50,46 @@ impl Hooks for EnchantmentIndustry {
         }
         let dim = event.dimension.key().id();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        XP.with_borrow_mut(|s| s.remove(dim, pos));
+        let lost_xp = XP.with_borrow_mut(|s| {
+            let amt = s.amount(dim, pos);
+            s.remove(dim, pos);
+            amt
+        });
+        let nuggets = lost_xp / 3;
+        if nuggets > 0 {
+            XP_DROPS.with_borrow_mut(|d| d.push((dim.to_owned(), pos, nuggets)));
+        }
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let drops =
+            XP_DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
+        for (_, pos, nuggets) in drops {
+            held::drop_at(
+                host,
+                event.level,
+                pos,
+                "create_enchantment_industry:super_experience_nugget",
+                nuggets,
+            );
+        }
+    }
+
+    fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
+        if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
+            grindstone::load(cx);
+        }
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
+        grindstone::register(r);
         saved::register(r, "create_enchantment_industry:machines");
         for id in CEI_RECIPE_TYPES {
             r.register_recipe_type(id);
@@ -84,6 +123,7 @@ impl Hooks for EnchantmentIndustry {
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         XP.with_borrow_mut(XpStore::clear);
+        XP_DROPS.with_borrow_mut(Vec::clear);
     }
 
     fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow {
@@ -188,6 +228,51 @@ impl Hooks for EnchantmentIndustry {
                     return Flow::Cancel;
                 }
             }
+        }
+
+        // 1b. Printer copies enchanted books / written books / name tags for 100 mB liquid XP.
+        if block_id == "create_enchantment_industry:printer"
+            && let Some(stack) = click.stack
+            && matches!(
+                held_id.as_deref(),
+                Some(
+                    "minecraft:enchanted_book"
+                        | "minecraft:written_book"
+                        | "minecraft:name_tag"
+                )
+            )
+        {
+            let cost = 100u32;
+            let paid = XP.with_borrow_mut(|s| {
+                if s.amount(&dim, click.pos) >= cost {
+                    s.withdraw(&dim, click.pos, cost) == cost
+                } else {
+                    false
+                }
+            });
+            if paid {
+                let mut copy = stack.clone();
+                let _ = copy.set_count(1);
+                let _ = player.give_stack(host, copy);
+                level.play_sound(
+                    host,
+                    "minecraft:block.enchantment_table.use",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.2,
+                    None,
+                );
+                let _ = player.action_bar(host, Text::literal("Printer duplicated item (-100 mB XP)"));
+            } else {
+                let has = XP.with_borrow(|s| s.amount(&dim, click.pos));
+                let _ = player.action_bar(
+                    host,
+                    Text::literal(format!("Printer needs {cost} mB XP (has {has} mB)")),
+                );
+            }
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
         }
 
         // 2. Bare-hand interaction on Experience Hatch withdraws XP; on Lantern cycles brightness.

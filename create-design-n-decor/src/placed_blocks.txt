@@ -418,6 +418,7 @@ dndecor:teal_large_fan
 dndecor:teal_large_industrial_cogwheel
 dndecor:teal_large_metal_girder
 dndecor:teal_sheet_metal
+dndecor:text_plate
 dndecor:tuff_crushing_wheel
 dndecor:verdant_cogwheel
 dndecor:verdant_container
