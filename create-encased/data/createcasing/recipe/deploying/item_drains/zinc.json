@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:item_drains",
+    "#c:plates/zinc"
+  ],
+  "results": [
+    {
+      "id": "createcasing:zinc_item_drain"
+    }
+  ]
+}

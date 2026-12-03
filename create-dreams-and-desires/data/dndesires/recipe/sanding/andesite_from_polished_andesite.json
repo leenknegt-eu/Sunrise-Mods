@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:polished_andesite"
+  ],
+  "results": [
+    {
+      "id": "minecraft:andesite"
+    }
+  ]
+}

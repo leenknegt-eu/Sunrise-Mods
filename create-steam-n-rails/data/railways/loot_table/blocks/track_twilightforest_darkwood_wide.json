@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "railways:track_twilightforest_darkwood_wide"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "railways:blocks/track_twilightforest_darkwood_wide",
+  "condition": {
+    "modid": "twilightforest",
+    "type": "neoforge:mod_loaded"
+  }
+}

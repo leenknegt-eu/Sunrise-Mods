@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:clutches",
+    "#c:plates/brass"
+  ],
+  "results": [
+    {
+      "id": "createcasing:brass_clutch"
+    }
+  ]
+}

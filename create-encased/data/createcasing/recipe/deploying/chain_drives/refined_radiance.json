@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_drives",
+    "#c:plates/refined_radiance"
+  ],
+  "results": [
+    {
+      "id": "createcasing:refined_radiance_encased_chain_drive"
+    }
+  ]
+}

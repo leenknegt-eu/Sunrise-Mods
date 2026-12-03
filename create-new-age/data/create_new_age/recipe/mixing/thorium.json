@@ -1,0 +1,19 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    "create_new_age:thorium",
+    "#c:stones",
+    "minecraft:clay",
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "create_new_age:thorium"
+    }
+  ]
+}

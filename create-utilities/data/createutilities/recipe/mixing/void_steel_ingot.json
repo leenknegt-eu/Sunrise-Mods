@@ -1,0 +1,13 @@
+{
+  "type": "create:mixing",
+  "heatRequirement": "heated",
+  "ingredients": [
+    "minecraft:netherite_ingot",
+    "minecraft:ender_pearl"
+  ],
+  "results": [
+    {
+      "id": "createutilities:void_steel_ingot"
+    }
+  ]
+}

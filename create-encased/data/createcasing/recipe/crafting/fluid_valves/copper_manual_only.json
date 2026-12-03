@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:fluid_valves",
+    "#c:plates/copper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create:fluid_valve"
+  }
+}

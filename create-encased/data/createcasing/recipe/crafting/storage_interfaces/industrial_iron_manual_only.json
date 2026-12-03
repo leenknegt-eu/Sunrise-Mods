@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:storage_interfaces",
+    "#c:plates/industrial_iron"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:industrial_iron_portable_storage_interface"
+  }
+}

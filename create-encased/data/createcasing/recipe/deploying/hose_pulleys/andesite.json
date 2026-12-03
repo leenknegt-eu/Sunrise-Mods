@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:hose_pulleys",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createcasing:andesite_hose_pulley"
+    }
+  ]
+}

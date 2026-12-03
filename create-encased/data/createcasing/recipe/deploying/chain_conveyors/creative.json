@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_conveyors",
+    "#c:plates/chorium"
+  ],
+  "results": [
+    {
+      "id": "createcasing:creative_chain_conveyor"
+    }
+  ]
+}

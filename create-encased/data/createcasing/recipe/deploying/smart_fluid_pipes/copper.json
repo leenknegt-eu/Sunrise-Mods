@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:smart_fluid_pipes",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:smart_fluid_pipe"
+    }
+  ]
+}

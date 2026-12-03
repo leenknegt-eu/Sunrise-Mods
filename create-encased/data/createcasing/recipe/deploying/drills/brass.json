@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:drills",
+    "#c:plates/brass"
+  ],
+  "results": [
+    {
+      "id": "createcasing:brass_mechanical_drill"
+    }
+  ]
+}

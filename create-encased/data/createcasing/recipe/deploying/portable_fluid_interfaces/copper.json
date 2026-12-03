@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:portable_fluid_interfaces",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:portable_fluid_interface"
+    }
+  ]
+}

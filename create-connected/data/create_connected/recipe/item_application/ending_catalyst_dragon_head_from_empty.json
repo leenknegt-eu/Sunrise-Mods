@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create_dragons_plus"
+    }
+  ],
+  "type": "create:item_application",
+  "ingredients": [
+    "create_connected:empty_fan_catalyst",
+    "minecraft:dragon_head"
+  ],
+  "results": [
+    {
+      "id": "create_connected:fan_ending_catalyst_dragon_head"
+    }
+  ]
+}

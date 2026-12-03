@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:mud"
+  ],
+  "results": [
+    {
+      "id": "minecraft:packed_mud"
+    }
+  ]
+}

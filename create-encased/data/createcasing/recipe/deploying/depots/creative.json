@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:depots",
+    "#c:plates/chorium"
+  ],
+  "results": [
+    {
+      "id": "createcasing:creative_depot"
+    }
+  ]
+}

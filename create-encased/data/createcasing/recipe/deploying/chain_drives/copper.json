@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_drives",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "createcasing:copper_encased_chain_drive"
+    }
+  ]
+}

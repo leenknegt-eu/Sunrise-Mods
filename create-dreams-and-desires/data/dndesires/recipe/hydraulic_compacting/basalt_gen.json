@@ -1,0 +1,25 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "minecraft:blue_ice",
+    "minecraft:soul_soil",
+    {
+      "type": "neoforge:tag",
+      "amount": 100,
+      "tag": "c:lava"
+    }
+  ],
+  "results": [
+    {
+      "count": 10,
+      "id": "minecraft:basalt"
+    },
+    {
+      "id": "minecraft:blue_ice"
+    },
+    {
+      "id": "minecraft:soul_soil"
+    }
+  ]
+}

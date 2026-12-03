@@ -1,0 +1,20 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "I": "#c:ingots/iron",
+    "S": "#minecraft:wooden_slabs",
+    "T": "#createbigcannons:high_explosive_materials"
+  },
+  "pattern": [
+    " I ",
+    "ITI",
+    "ITI",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:he_shell"
+  }
+}

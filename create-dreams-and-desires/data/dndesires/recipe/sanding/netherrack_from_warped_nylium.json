@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:warped_nylium"
+  ],
+  "results": [
+    {
+      "id": "minecraft:netherrack"
+    }
+  ]
+}

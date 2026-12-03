@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/granite/doors",
+  "result": {
+    "count": 1,
+    "id": "railways:granite_folding_locometal_door"
+  }
+}

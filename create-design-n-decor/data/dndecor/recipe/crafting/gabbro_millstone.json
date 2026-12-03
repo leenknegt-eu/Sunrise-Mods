@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "dndecor:gabbro",
+    "#c:create/millstones"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:gabbro_millstone"
+  }
+}

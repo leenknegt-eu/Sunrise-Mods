@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:hose_pulleys",
+    "#c:plates/andesite_alloy"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:andesite_hose_pulley"
+  }
+}

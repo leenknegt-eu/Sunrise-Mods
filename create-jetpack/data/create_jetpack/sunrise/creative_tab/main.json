@@ -1,0 +1,8 @@
+{
+  "title": "item.create_jetpack.jetpack",
+  "icon": "create_jetpack:jetpack",
+  "items": [
+    "create_jetpack:jetpack",
+    "create_jetpack:netherite_jetpack"
+  ]
+}

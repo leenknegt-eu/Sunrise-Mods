@@ -1,0 +1,15 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "minecraft:ancient_debris"
+  ],
+  "results": [
+    {
+      "id": "minecraft:netherite_scrap"
+    },
+    {
+      "chance": 0.15,
+      "id": "minecraft:netherite_scrap"
+    }
+  ]
+}

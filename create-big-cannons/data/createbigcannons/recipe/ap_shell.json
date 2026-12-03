@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "C": "#c:ingots/cast_iron",
+    "I": "#c:ingots/iron",
+    "S": "#minecraft:wooden_slabs",
+    "T": "#createbigcannons:high_explosive_materials"
+  },
+  "pattern": [
+    " C ",
+    "ICI",
+    "ITI",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:ap_shell"
+  }
+}

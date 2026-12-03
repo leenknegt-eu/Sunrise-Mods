@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:cogwheels",
+    "#c:plates/brass"
+  ],
+  "results": [
+    {
+      "id": "createcasing:brass_cogwheel"
+    }
+  ]
+}

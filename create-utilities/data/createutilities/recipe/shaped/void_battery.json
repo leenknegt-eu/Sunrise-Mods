@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "X": "createutilities:graviton_tube",
+    "Y": "createutilities:void_casing",
+    "Z": "#c:copper_plates",
+    "W": "#c:gold_nuggets"
+  },
+  "pattern": [
+    " X ",
+    "ZYZ",
+    " W "
+  ],
+  "result": {
+    "id": "createutilities:void_battery"
+  }
+}

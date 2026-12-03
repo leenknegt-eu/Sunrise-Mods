@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:wooden_trapdoors",
+    "railways:scorchia_riveted_locometal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:scorchia_locometal_trapdoor"
+  }
+}

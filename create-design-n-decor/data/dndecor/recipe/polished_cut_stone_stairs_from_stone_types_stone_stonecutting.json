@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#dndecor:stone_types/stone",
+  "result": {
+    "count": 1,
+    "id": "dndecor:polished_cut_stone_stairs"
+  }
+}

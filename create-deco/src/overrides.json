@@ -1,0 +1,1052 @@
+{
+  "advancement/minecraft:recipes/building_blocks/mossy_blue_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_blue_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_dean_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_dean_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_dusk_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_dusk_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_pearl_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_pearl_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_red_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_red_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_scarlet_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_scarlet_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_umber_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_umber_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_verdant_bricks_from_moss_block": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/building_blocks/mossy_verdant_bricks_from_vine": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_bars": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_bars_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/andesite_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/black_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/black_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/black_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/black_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/blue_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/blue_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/blue_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/blue_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_bars": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_bars_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brass_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brown_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brown_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brown_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/brown_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_bars_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/copper_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/cyan_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/cyan_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/cyan_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/cyan_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/gray_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/gray_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/gray_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/gray_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/green_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/green_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/green_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/green_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_bars": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_bars_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_ladder_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/industrial_iron_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_ladder_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/iron_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_blue_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_blue_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_blue_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_blue_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_gray_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_gray_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_gray_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/light_gray_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/lime_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/lime_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/lime_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/lime_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/magenta_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/magenta_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/magenta_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/magenta_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/orange_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/orange_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/orange_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/orange_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/pink_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/pink_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/pink_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/pink_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/purple_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/purple_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/purple_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/purple_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/red_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/red_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/red_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/red_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/white_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/white_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/yellow_placard": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/yellow_placard_from_dyeing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/yellow_shipping_container": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/yellow_shipping_container_from_dyeing_vaults": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_bars": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_bars_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_bars_overlay": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_bars_overlay_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_catwalk_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_catwalk_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_catwalk_railing_forge": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_catwalk_railing_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_catwalk_stairs_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_hull_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_ladder_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_mesh_fence_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/decorations/zinc_support_wedge_from_stonecutting": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "createbigcannons:steel_ingot"
+  ],
+  "result": {
+    "count": 9,
+    "id": "createbigcannons:steel_scrap"
+  }
+}

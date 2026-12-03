@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:flywheel",
+    "railways:white_riveted_locometal"
+  ],
+  "results": [
+    {
+      "id": "railways:white_locometal_flywheel"
+    }
+  ]
+}

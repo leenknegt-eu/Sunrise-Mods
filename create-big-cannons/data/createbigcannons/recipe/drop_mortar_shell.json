@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "createbigcannons:powder_charge",
+    "I": "#c:plates/iron",
+    "S": "create:shaft",
+    "X": "#createbigcannons:high_explosive_materials"
+  },
+  "pattern": [
+    " X ",
+    "ISI",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:drop_mortar_shell"
+  }
+}

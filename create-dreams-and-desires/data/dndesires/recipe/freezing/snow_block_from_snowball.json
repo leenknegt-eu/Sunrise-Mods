@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:freezing",
+  "ingredients": [
+    "minecraft:snowball"
+  ],
+  "results": [
+    {
+      "id": "minecraft:snow_block"
+    }
+  ]
+}

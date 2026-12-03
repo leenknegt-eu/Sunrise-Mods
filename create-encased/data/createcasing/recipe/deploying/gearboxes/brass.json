@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:gearboxes",
+    "#c:plates/brass"
+  ],
+  "results": [
+    {
+      "id": "createcasing:brass_gearbox"
+    }
+  ]
+}

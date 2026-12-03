@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:blackstone",
+    "#c:create/millstones"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:blackstone_millstone"
+  }
+}

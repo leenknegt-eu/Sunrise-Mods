@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "pattern": [
+    "GGG",
+    "GRG",
+    "CSC"
+  ],
+  "key": {
+    "G": "#c:glass_blocks",
+    "R": "minecraft:respawn_anchor",
+    "S": "create:shaft",
+    "C": "create:andesite_casing"
+  },
+  "result": {
+    "id": "create_power_loader:empty_andesite_chunk_loader"
+  }
+}

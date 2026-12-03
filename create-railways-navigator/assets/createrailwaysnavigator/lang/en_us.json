@@ -1,0 +1,6 @@
+{
+  "createrailwaysnavigator.sunrise.hint.from": "From",
+  "createrailwaysnavigator.sunrise.hint.to": "To",
+  "createrailwaysnavigator.sunrise.hint.station": "Station (* matches any text)",
+  "createrailwaysnavigator.sunrise.hint.text": "Fixed text instead of departures"
+}

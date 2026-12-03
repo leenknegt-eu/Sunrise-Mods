@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:harvesters",
+    "#c:plates/refined_radiance"
+  ],
+  "results": [
+    {
+      "id": "createcasing:refined_radiance_mechanical_harvester"
+    }
+  ]
+}

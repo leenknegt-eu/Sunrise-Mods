@@ -1,0 +1,15 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    "minecraft:sugar",
+    "create:cinder_flour",
+    "createaddition:biomass",
+    "createaddition:biomass"
+  ],
+  "results": [
+    {
+      "amount": 125,
+      "id": "createaddition:bioethanol"
+    }
+  ]
+}

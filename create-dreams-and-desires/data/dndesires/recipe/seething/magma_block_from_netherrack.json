@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "minecraft:netherrack"
+  ],
+  "results": [
+    {
+      "id": "minecraft:magma_block"
+    }
+  ]
+}

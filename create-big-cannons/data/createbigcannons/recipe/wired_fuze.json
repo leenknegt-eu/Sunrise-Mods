@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "#c:ingots/copper",
+    "W": "#createbigcannons:dusts_redstone"
+  },
+  "pattern": [
+    "WIW"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createbigcannons:wired_fuze"
+  }
+}

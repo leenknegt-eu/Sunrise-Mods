@@ -1,0 +1,27 @@
+{
+  "title": "itemGroup.create_dragons_plus.base",
+  "icon": "create_dragons_plus:fluid_hatch",
+  "items": [
+    "create_dragons_plus:fluid_hatch",
+    "create_dragons_plus:fragile_fluid_tank",
+    "create_dragons_plus:levitite_fragile_fluid_tank",
+    "create_dragons_plus:black_dye_bucket",
+    "create_dragons_plus:blue_dye_bucket",
+    "create_dragons_plus:brown_dye_bucket",
+    "create_dragons_plus:cyan_dye_bucket",
+    "create_dragons_plus:dragon_breath_bucket",
+    "create_dragons_plus:gray_dye_bucket",
+    "create_dragons_plus:green_dye_bucket",
+    "create_dragons_plus:light_blue_dye_bucket",
+    "create_dragons_plus:light_gray_dye_bucket",
+    "create_dragons_plus:lime_dye_bucket",
+    "create_dragons_plus:magenta_dye_bucket",
+    "create_dragons_plus:orange_dye_bucket",
+    "create_dragons_plus:pink_dye_bucket",
+    "create_dragons_plus:purple_dye_bucket",
+    "create_dragons_plus:red_dye_bucket",
+    "create_dragons_plus:white_dye_bucket",
+    "create_dragons_plus:yellow_dye_bucket",
+    "create_dragons_plus:blaze_upgrade_smithing_template"
+  ]
+}

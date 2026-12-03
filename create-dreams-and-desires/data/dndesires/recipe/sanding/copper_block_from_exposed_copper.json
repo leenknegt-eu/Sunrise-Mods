@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:exposed_copper"
+  ],
+  "results": [
+    {
+      "id": "minecraft:copper_block"
+    }
+  ]
+}

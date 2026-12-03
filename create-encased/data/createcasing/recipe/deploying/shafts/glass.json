@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:shafts",
+    "#c:glass_blocks/colorless"
+  ],
+  "results": [
+    {
+      "id": "createcasing:glass_shaft"
+    }
+  ]
+}

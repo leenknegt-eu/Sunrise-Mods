@@ -1,0 +1,562 @@
+{
+  "loot_table/create:blocks/amber_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/amber_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/amber_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/amber_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/amber_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/aqua_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/aqua_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/aqua_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/aqua_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/aqua_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/beige_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/beige_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/beige_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/beige_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/beige_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/coral_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/coral_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/coral_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/coral_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/coral_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/forest_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/forest_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/forest_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/forest_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/forest_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/ginger_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/ginger_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/ginger_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/ginger_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/ginger_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/indigo_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/indigo_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/indigo_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/indigo_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/indigo_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/maroon_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/maroon_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/maroon_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/maroon_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/maroon_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/mint_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/mint_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/mint_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/mint_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/mint_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/navy_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/navy_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/navy_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/navy_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/navy_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/olive_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/olive_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/olive_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/olive_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/olive_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/rose_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/rose_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/rose_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/rose_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/rose_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/slate_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/slate_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/slate_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/slate_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/slate_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/tan_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/tan_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/tan_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/tan_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/tan_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/teal_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/teal_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/teal_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/teal_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/teal_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/verdant_postbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/verdant_seat": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/verdant_table_cloth": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/verdant_toolbox": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "loot_table/create:blocks/verdant_valve_handle": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  }
+}

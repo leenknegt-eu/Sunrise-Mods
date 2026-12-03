@@ -1,0 +1,15 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "#c:ingots/iron",
+    "#c:ingots/iron",
+    "#minecraft:coals"
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "createbigcannons:steel_ingot"
+    }
+  ]
+}

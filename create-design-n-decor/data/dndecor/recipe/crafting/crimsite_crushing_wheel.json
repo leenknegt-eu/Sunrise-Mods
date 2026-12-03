@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:crimsite",
+    "#c:create/crushing_wheels"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:crimsite_crushing_wheel"
+  }
+}

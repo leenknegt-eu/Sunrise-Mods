@@ -1,0 +1,13 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#createframed:dyed_cardboard_window_panes"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "createframed:cardboard_window_pane"
+      }
+    }
+  ]
+}

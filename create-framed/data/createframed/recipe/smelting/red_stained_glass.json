@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "category": "blocks",
+  "cookingtime": 50,
+  "experience": 0.0,
+  "ingredient": "#createframed:red/glass",
+  "result": {
+    "id": "minecraft:red_stained_glass"
+  }
+}

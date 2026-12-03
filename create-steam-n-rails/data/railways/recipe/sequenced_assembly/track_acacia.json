@@ -1,0 +1,55 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:acacia_slab",
+  "results": [
+    {
+      "id": "railways:track_acacia"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_acacia",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_acacia"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_acacia",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_acacia"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_acacia"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_acacia"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_acacia"
+  }
+}

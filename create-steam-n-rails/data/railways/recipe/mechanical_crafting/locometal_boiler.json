@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "#": "railways:slashed_locometal",
+    "/": "minecraft:blaze_rod",
+    "u": "minecraft:bucket"
+  },
+  "pattern": [
+    "  #  ",
+    " #u# ",
+    "#///#",
+    " #/# ",
+    "  #  "
+  ],
+  "result": {
+    "count": 4,
+    "id": "railways:locometal_boiler"
+  }
+}

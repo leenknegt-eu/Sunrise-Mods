@@ -1,0 +1,30 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    "minecraft:sugar",
+    "minecraft:sugar",
+    "minecraft:snowball",
+    "minecraft:snowball",
+    "minecraft:snowball",
+    "minecraft:snowball",
+    [
+      "minecraft:dandelion",
+      "minecraft:blue_orchid"
+    ],
+    [
+      "minecraft:dandelion",
+      "minecraft:blue_orchid"
+    ],
+    {
+      "type": "neoforge:tag",
+      "amount": 250,
+      "tag": "c:milk"
+    }
+  ],
+  "results": [
+    {
+      "amount": 500,
+      "id": "dndesires:vanilla_milkshake"
+    }
+  ]
+}

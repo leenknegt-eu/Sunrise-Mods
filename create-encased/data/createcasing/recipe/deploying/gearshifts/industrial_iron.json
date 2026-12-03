@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:gearshifts",
+    "#c:plates/industrial_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:industrial_iron_gearshift"
+    }
+  ]
+}

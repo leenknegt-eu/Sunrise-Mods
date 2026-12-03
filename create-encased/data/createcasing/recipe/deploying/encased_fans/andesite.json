@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:encased_fans",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "create:encased_fan"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "#c:plates/iron",
+    "G": "#createbigcannons:gunpowder",
+    "S": "createbigcannons:shot_balls"
+  },
+  "pattern": [
+    "S",
+    "G",
+    "C"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createbigcannons:flak_autocannon_round"
+  }
+}

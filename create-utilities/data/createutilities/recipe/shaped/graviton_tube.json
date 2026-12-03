@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "X": "createutilities:polished_amethyst",
+    "Y": "createutilities:void_steel_sheet"
+  },
+  "pattern": [
+    "X",
+    "Y"
+  ],
+  "result": {
+    "id": "createutilities:graviton_tube"
+  }
+}

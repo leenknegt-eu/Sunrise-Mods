@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createutilities:void_steel_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "createutilities:void_steel_ingot"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:deepslate",
+    "#c:create/crushing_wheels"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:deepslate_crushing_wheel"
+  }
+}

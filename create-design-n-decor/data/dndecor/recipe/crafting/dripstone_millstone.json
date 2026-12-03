@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:dripstone_block",
+    "#c:create/millstones"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:dripstone_millstone"
+  }
+}

@@ -1,0 +1,22 @@
+id = "interiors"
+name = "Create: Interiors"
+version = "0.6.1-sunrise.1"
+description = "Create: Interiors for Sunrise: cushioned chairs, floor chairs, cushions, kelp seats, and wall-mounted tables compatible with Create"
+authors = ["sudoLev", "Sunrise-Mods Contributors"]
+license = "GPL-3.0-or-later"
+homepage = "https://modrinth.com/mod/interiors"
+issues = "https://github.com/sudolev/CreateInteriorsMod/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "interiors"
+version = "0.6.1-sunrise.1"
+sha512 = "68b0d915e41fb0ce9d12a8c580d688a604770ded2b21e963058aa6d80cbc5661c481416d051a541395b5c79f461edcb658046e53cfcfb405179a450662ed01b5"

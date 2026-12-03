@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:harvesters",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "create:mechanical_harvester"
+    }
+  ]
+}

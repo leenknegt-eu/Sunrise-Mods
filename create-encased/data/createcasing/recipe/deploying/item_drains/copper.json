@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:item_drains",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:item_drain"
+    }
+  ]
+}

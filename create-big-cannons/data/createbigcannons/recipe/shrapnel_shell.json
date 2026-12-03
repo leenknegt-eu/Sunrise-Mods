@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "I": "#c:ingots/iron",
+    "L": "createbigcannons:shot_balls",
+    "P": "#createbigcannons:gunpowder",
+    "S": "#minecraft:wooden_slabs"
+  },
+  "pattern": [
+    " I ",
+    "ILI",
+    "IPI",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:shrapnel_shell"
+  }
+}

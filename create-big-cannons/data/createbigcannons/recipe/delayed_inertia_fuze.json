@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "createbigcannons:timed_fuze",
+    "createbigcannons:inertia_fuze"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:delayed_inertia_fuze"
+  }
+}

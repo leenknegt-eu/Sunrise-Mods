@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:mechanical_pumps",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createcasing:andesite_mechanical_pump"
+    }
+  ]
+}

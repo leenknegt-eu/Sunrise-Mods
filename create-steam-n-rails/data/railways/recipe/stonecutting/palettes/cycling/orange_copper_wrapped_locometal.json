@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/orange/wrapped_copper",
+  "result": {
+    "count": 1,
+    "id": "railways:orange_copper_wrapped_locometal"
+  }
+}

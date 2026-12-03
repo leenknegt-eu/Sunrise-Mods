@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndecor:copper_lamp"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dndecor:copper_frontlight"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#interiors:chairs",
+    "#c:blue_dyes"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:blue_chair"
+  }
+}

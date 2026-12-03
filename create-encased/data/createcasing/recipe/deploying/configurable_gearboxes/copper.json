@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "createcasing:copper_configurable_gearbox"
+    }
+  ]
+}

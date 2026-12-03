@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:sand",
+    "minecraft:sand",
+    "minecraft:dirt",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:casting_sand"
+  }
+}

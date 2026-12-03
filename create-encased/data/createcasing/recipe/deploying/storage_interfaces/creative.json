@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:storage_interfaces",
+    "#c:plates/chorium"
+  ],
+  "results": [
+    {
+      "id": "createcasing:creative_portable_storage_interface"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "#c:ingots/shadow_steel"
+  ],
+  "results": [
+    {
+      "id": "createcasing:shadow_steel_sheet"
+    }
+  ]
+}

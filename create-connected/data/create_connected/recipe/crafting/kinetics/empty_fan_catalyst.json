@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "create:brass_ingot",
+    "i": "minecraft:iron_bars"
+  },
+  "pattern": [
+    "bib",
+    "i i",
+    "bib"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:empty_fan_catalyst"
+  }
+}

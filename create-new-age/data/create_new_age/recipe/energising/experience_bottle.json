@@ -1,0 +1,12 @@
+{
+  "type": "create_new_age:energising",
+  "energy_needed": 50000,
+  "ingredients": [
+    "minecraft:glass_bottle"
+  ],
+  "results": [
+    {
+      "id": "minecraft:experience_bottle"
+    }
+  ]
+}

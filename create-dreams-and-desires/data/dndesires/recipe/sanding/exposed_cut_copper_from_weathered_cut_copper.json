@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:weathered_cut_copper"
+  ],
+  "results": [
+    {
+      "id": "minecraft:exposed_cut_copper"
+    }
+  ]
+}

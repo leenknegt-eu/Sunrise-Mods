@@ -1,0 +1,8 @@
+{
+  "filters": [
+    {
+      "id": "create:cutting/shaft",
+      "remove": true
+    }
+  ]
+}

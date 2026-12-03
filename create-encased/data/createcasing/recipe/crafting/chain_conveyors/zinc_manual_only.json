@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:chain_conveyors",
+    "#c:plates/zinc"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:zinc_chain_conveyor"
+  }
+}

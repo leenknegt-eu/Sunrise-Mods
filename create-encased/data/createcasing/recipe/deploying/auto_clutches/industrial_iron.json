@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:auto_clutches",
+    "#c:plates/industrial_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:industrial_iron_automatic_clutch"
+    }
+  ]
+}

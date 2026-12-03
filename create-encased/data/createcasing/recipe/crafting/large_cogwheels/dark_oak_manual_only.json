@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:dark_oak_planks"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:dark_oak_large_cogwheel"
+  }
+}

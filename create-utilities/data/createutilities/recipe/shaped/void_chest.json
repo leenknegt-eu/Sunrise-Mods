@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "X": "createutilities:graviton_tube",
+    "Y": "createutilities:void_casing",
+    "Z": "minecraft:chest"
+  },
+  "pattern": [
+    "X",
+    "Z",
+    "Y"
+  ],
+  "result": {
+    "id": "createutilities:void_chest"
+  }
+}

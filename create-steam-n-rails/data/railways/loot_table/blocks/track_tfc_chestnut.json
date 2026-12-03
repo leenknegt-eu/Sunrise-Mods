@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "railways:track_tfc_chestnut"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "railways:blocks/track_tfc_chestnut",
+  "condition": {
+    "modid": "tfc",
+    "type": "neoforge:mod_loaded"
+  }
+}

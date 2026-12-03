@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "create:green_seat"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:green_floor_chair"
+  }
+}

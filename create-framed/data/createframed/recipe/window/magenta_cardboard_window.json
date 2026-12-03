@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "minecraft:magenta_dye",
+    "createframed:cardboard_window"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createframed:magenta_cardboard_window"
+  }
+}

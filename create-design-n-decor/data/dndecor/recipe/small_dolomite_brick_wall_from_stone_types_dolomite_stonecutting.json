@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#dndecor:stone_types/dolomite",
+  "result": {
+    "count": 1,
+    "id": "dndecor:small_dolomite_brick_wall"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#minecraft:logs"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:autocannon_breech_cast_mould"
+    }
+  ]
+}

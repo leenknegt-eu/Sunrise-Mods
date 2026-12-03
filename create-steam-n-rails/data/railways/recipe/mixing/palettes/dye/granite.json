@@ -1,0 +1,24 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "minecraft:granite",
+    "#railways:binding_agents",
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "amount": 1000,
+      "components": {
+        "minecraft:custom_data": {
+          "Color": "granite"
+        }
+      },
+      "id": "railways:paint"
+    }
+  ]
+}

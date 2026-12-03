@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:steam_engines",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:steam_engine"
+    }
+  ]
+}

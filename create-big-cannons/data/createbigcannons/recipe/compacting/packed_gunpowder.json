@@ -1,0 +1,13 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    "#createbigcannons:gunpowder",
+    "#createbigcannons:gunpowder",
+    "#createbigcannons:gunpowder"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:packed_gunpowder"
+    }
+  ]
+}

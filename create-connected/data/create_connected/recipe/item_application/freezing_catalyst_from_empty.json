@@ -1,0 +1,34 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:or",
+      "values": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "dndesires"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "garnished"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "create_dragons_plus"
+        }
+      ]
+    }
+  ],
+  "type": "create:item_application",
+  "ingredients": [
+    "create_connected:empty_fan_catalyst",
+    "minecraft:powder_snow_bucket"
+  ],
+  "results": [
+    {
+      "id": "create_connected:fan_freezing_catalyst"
+    }
+  ]
+}

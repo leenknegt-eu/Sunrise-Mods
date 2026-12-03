@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "#c:plates/brass",
+    "L": "minecraft:lever",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "L",
+    "B",
+    "R"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:stepped_lever"
+  }
+}

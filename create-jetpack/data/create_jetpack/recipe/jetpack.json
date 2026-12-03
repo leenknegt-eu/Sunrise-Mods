@@ -1,0 +1,22 @@
+{
+  "type": "create_jetpack:copy_components_mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "pattern": [
+    " PSP ",
+    "PYXYP",
+    "PCECP",
+    " C C "
+  ],
+  "key": {
+    "E": "minecraft:elytra",
+    "C": "create:chute",
+    "X": "create:copper_backtank",
+    "S": "create:shaft",
+    "Y": "create:precision_mechanism",
+    "P": "#c:plates/brass"
+  },
+  "result": {
+    "id": "create_jetpack:jetpack"
+  }
+}

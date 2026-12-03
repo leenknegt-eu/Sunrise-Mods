@@ -48,8 +48,9 @@ impl Hooks for CreateNewAge {
                 .get("ingredients")
                 .and_then(|v| v.as_array())
                 .and_then(|a| a.first())
-                .and_then(|o| o.get("item"))
-                .and_then(|v| v.as_str());
+                // 26.3 writes an ingredient as `"id"`, a tag as `"#id"`.
+                .and_then(|v| v.as_str())
+                .filter(|id| !id.starts_with('#'));
             let out = recipe
                 .json
                 .get("results")

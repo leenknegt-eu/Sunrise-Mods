@@ -1,0 +1,49 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:lime_wool",
+  "results": [
+    {
+      "id": "railways:lime_conductor_cap"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:lime_incomplete_conductor_cap"
+      ],
+      "results": [
+        {
+          "id": "railways:lime_incomplete_conductor_cap"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:lime_incomplete_conductor_cap",
+        "create:precision_mechanism"
+      ],
+      "results": [
+        {
+          "id": "railways:lime_incomplete_conductor_cap"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:lime_incomplete_conductor_cap",
+        "minecraft:string"
+      ],
+      "results": [
+        {
+          "id": "railways:lime_incomplete_conductor_cap"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:lime_incomplete_conductor_cap"
+  }
+}

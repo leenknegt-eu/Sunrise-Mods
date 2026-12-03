@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minecraft:string",
+    "W": "#minecraft:wool"
+  },
+  "pattern": [
+    "S",
+    "W",
+    "S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:empty_powder_charge"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "filters": [
+    {
+      "id": "create:crushing/ochrum",
+      "remove": true
+    },
+    {
+      "id": "create:crushing/ochrum_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:crushing/tuff",
+      "remove": true
+    },
+    {
+      "id": "create:crushing/tuff_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:rolling/bamboo",
+      "remove": true
+    },
+    {
+      "id": "create:rolling/paper",
+      "remove": true
+    }
+  ]
+}

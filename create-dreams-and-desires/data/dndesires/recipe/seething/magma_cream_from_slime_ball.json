@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "minecraft:slime_ball"
+  ],
+  "results": [
+    {
+      "id": "minecraft:magma_cream"
+    }
+  ]
+}

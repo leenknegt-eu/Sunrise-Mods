@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:planks",
+    "minecraft:light_gray_wool"
+  ],
+  "result": {
+    "count": 2,
+    "id": "interiors:light_gray_cushion"
+  }
+}

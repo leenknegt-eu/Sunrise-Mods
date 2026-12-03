@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:auto_clutches",
+    "#c:plates/obsidian"
+  ],
+  "results": [
+    {
+      "id": "createcasing:railway_automatic_clutch"
+    }
+  ]
+}

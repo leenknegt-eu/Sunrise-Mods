@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "minecraft:obsidian",
+    "createutilities:void_steel_ingot"
+  ],
+  "results": [
+    {
+      "id": "createutilities:void_casing"
+    }
+  ]
+}

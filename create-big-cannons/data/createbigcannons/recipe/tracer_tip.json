@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#createbigcannons:dust_glowstone",
+    "minecraft:blaze_powder"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createbigcannons:tracer_tip"
+  }
+}

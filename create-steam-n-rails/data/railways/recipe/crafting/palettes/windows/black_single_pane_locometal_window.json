@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:glass_blocks/colorless",
+    "railways:black_riveted_locometal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:black_single_pane_locometal_window"
+  }
+}

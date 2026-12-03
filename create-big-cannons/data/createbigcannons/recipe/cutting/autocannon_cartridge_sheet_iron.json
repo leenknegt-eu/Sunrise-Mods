@@ -1,0 +1,12 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#c:plates/iron"
+  ],
+  "results": [
+    {
+      "count": 3,
+      "id": "createbigcannons:autocannon_cartridge_sheet"
+    }
+  ]
+}

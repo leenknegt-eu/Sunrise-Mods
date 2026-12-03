@@ -1,0 +1,26 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "createbigcannons:empty_autocannon_cartridge",
+  "results": [
+    {
+      "id": "createbigcannons:filled_autocannon_cartridge"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "createbigcannons:partially_filled_autocannon_cartridge",
+        "#createbigcannons:gunpowder"
+      ],
+      "results": [
+        {
+          "id": "createbigcannons:partially_filled_autocannon_cartridge"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "createbigcannons:partially_filled_autocannon_cartridge"
+  }
+}

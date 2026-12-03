@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:storage_interfaces",
+    "#c:plates/obsidian"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:railway_portable_storage_interface"
+  }
+}

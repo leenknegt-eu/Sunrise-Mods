@@ -1,0 +1,13 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#createframed:dyed_bound_cardboard_blocks"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:bound_cardboard_block"
+      }
+    }
+  ]
+}

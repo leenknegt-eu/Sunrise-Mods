@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:creative_autocannon_ammo_container"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "modifier": [
+        {
+          "source": "block_entity",
+          "type": "minecraft:copy_name"
+        },
+        {
+          "source": "block_entity",
+          "include": [
+            "createbigcannons:ammo",
+            "createbigcannons:tracers",
+            "createbigcannons:tracer_spacing",
+            "createbigcannons:current_index"
+          ],
+          "type": "minecraft:copy_components"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "createbigcannons:blocks/creative_autocannon_ammo_container"
+}

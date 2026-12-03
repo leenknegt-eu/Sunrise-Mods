@@ -1,0 +1,13 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#createframed:stained_framed_glass_doors"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:framed_glass_door"
+      }
+    }
+  ]
+}

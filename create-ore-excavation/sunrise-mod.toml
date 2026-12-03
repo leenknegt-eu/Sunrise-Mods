@@ -1,0 +1,22 @@
+id = "createoreexcavation"
+name = "Create Ore Excavation"
+version = "1.6.8-sunrise.1"
+description = "Create Ore Excavation for Sunrise: chunk ore veins, vein finder, drilling machine, fluid extractor, and diamond/netherite drills"
+authors = ["tom5454", "Sunrise-Mods Contributors"]
+license = "MIT"
+homepage = "https://modrinth.com/mod/create-ore-excavation"
+issues = "https://github.com/tom5454/Create-Ore-Excavation/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "createoreexcavation"
+version = "1.6.8-sunrise.1"
+sha512 = "844ae32ff0d22f4d3c83db3bae2f6edc0f74cd1a530f900bf18829838d5a354b1e439e52688416130d9fd9a52c3310458bbdbc7458f4c1c1d8ffb088ae802d32"

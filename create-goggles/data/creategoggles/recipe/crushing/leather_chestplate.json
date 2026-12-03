@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    "creategoggles:leather_backtank"
+  ],
+  "processing_time": 150,
+  "results": [
+    {
+      "id": "minecraft:leather_chestplate"
+    },
+    {
+      "id": "create:copper_backtank"
+    }
+  ]
+}

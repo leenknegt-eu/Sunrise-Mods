@@ -1,0 +1,10 @@
+{
+  "title": "itemGroup.create_power_loader.main",
+  "icon": "create_power_loader:brass_chunk_loader",
+  "items": [
+    "create_power_loader:andesite_chunk_loader",
+    "create_power_loader:brass_chunk_loader",
+    "create_power_loader:empty_andesite_chunk_loader",
+    "create_power_loader:empty_brass_chunk_loader"
+  ]
+}

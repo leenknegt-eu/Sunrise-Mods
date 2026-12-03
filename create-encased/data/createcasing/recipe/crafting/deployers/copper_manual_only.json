@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:deployers",
+    "#c:plates/copper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:copper_deployer"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create_new_age:reactor_casing",
+    "create_new_age:reactor_casing",
+    "create_new_age:heat_pipe",
+    "create_new_age:heat_pipe"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_new_age:reactor_heat_vent"
+  }
+}

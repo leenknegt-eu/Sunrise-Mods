@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:cogwheel",
+    "G": "#c:plates/gold",
+    "S": "#c:rods/wooden",
+    "Z": "#c:plates/andesite_alloy"
+  },
+  "pattern": [
+    "ZZ",
+    "GC",
+    " S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:recaser"
+  }
+}

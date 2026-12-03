@@ -1,0 +1,372 @@
+{
+  "filters": [
+    {
+      "id": "create_sa:andesite_exoskeleton_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:andesite_jetpack_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:blazing_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:blazing_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:blazing_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:blazing_sword_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:block_picker_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:book_and_quill_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brain_tube_coral_revive",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_boots_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_chestplate_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_cube_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_drill_head_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_drone_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_exoskeleton_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_helmet_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_hoe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_jetpack_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_leggings_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:brass_sword_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_boots_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_chestplate_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_exoskeleton_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_helmet_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_hoe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_leggings_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_magnet_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_propeler_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:copper_sword_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:curios_jetpack_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:dead_bubble_coral_revive",
+      "remove": true
+    },
+    {
+      "id": "create_sa:dead_fire_coral_revive",
+      "remove": true
+    },
+    {
+      "id": "create_sa:dead_horn_coral_revive",
+      "remove": true
+    },
+    {
+      "id": "create_sa:dead_tube_coral_revive",
+      "remove": true
+    },
+    {
+      "id": "create_sa:deepslate_pressing_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:drone_controller_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:experience_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:experience_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:experience_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:experience_sword_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:fan_component_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:flamethrower_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:grapplin_whisk_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:heap_of_experience_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:heat_engine_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:hydraulic_engine_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:incomplete_book_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:incomplete_web_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:iron_boots_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:iron_chestplate_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:iron_helmet_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:iron_leggings_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:large_filling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:large_fueling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:magma_cream_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:medium_filling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:medium_fueling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:netherite_exoskeleton_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:netherite_jetpack_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:netherrack_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:obsidian_haunting",
+      "remove": true
+    },
+    {
+      "id": "create_sa:portable_drill_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:quartz_gem_crushing",
+      "remove": true
+    },
+    {
+      "id": "create_sa:rose_quartz_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:rose_quartz_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:rose_quartz_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:rose_quartz_sword_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:slime_boots_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:slime_helmet_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:small_filling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:small_fueling_tank_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:sponge_filling",
+      "remove": true
+    },
+    {
+      "id": "create_sa:sponge_pressing",
+      "remove": true
+    },
+    {
+      "id": "create_sa:steam_engine_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:vault_component_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:vault_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_axe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_boots_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_chestplate_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_handle_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_helmet_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_hoe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_leggings_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_pickaxe_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_shovel_recipe",
+      "remove": true
+    },
+    {
+      "id": "create_sa:zinc_sword_recipe",
+      "remove": true
+    }
+  ]
+}

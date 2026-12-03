@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "create:item_vault",
+  "result": {
+    "count": 1,
+    "id": "dndecor:container"
+  }
+}

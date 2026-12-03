@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "create:shaft",
+    "dndecor:dark_metal_block",
+    "dndecor:dark_metal_block"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:large_dark_metal_cogwheel"
+  }
+}

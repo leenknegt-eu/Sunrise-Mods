@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create_connected:inventory_access_port",
+    "create_connected:inventory_access_port"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:inventory_bridge"
+  }
+}

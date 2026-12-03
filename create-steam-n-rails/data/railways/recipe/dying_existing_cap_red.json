@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#railways:conductor_caps",
+    "#c:dyes/red"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:red_conductor_cap"
+  }
+}

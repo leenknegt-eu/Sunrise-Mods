@@ -1,0 +1,17 @@
+{
+  "title": "itemGroup.createoreexcavation.create_ore_excavation",
+  "icon": "createoreexcavation:drilling_machine",
+  "items": [
+    "createoreexcavation:drilling_machine",
+    "createoreexcavation:extractor",
+    "createoreexcavation:sample_drill",
+    "createoreexcavation:diamond_drill",
+    "createoreexcavation:drill",
+    "createoreexcavation:netherite_drill",
+    "createoreexcavation:raw_diamond",
+    "createoreexcavation:raw_emerald",
+    "createoreexcavation:raw_redstone",
+    "createoreexcavation:vein_atlas",
+    "createoreexcavation:vein_finder"
+  ]
+}

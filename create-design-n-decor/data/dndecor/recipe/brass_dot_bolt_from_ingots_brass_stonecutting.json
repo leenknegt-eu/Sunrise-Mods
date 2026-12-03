@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:ingots/brass",
+  "result": {
+    "count": 4,
+    "id": "dndecor:brass_dot_bolt"
+  }
+}

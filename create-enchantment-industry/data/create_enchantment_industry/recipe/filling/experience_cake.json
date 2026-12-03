@@ -1,0 +1,16 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    "create_enchantment_industry:experience_cake_base",
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "create_enchantment_industry:experience"
+    }
+  ],
+  "results": [
+    {
+      "id": "create_enchantment_industry:experience_cake"
+    }
+  ]
+}

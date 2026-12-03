@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "#c:plates/iron",
+    "L": "minecraft:lever",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "L",
+    "B",
+    "R"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:breaker_switch"
+  }
+}

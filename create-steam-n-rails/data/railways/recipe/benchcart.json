@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:minecart",
+    "#c:workbench"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:benchcart"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "create:industrial_iron_block",
+  "result": {
+    "count": 4,
+    "id": "dndecor:industrial_flat_bolt"
+  }
+}

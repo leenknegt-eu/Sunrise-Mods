@@ -1,0 +1,48 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "railways:track_phantom",
+  "results": [
+    {
+      "id": "railways:track_phantom_wide"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_phantom_wide"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom_wide"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_phantom_wide",
+        "#railways:compat_slabs/railways/phantom"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom_wide"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_phantom_wide"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom_wide"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_phantom_wide"
+  }
+}

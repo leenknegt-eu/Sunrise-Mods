@@ -1,0 +1,13 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#createframed:stained_framed_glass_panes"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:framed_glass_pane"
+      }
+    }
+  ]
+}

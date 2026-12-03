@@ -1,0 +1,17 @@
+{
+  "type": "createdieselgenerators:wire_cutting",
+  "ingredients": [
+    "#c:ingots/copper"
+  ],
+  "results": [
+    {
+      "id": "createaddition:copper_rod"
+    }
+  ],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "createaddition"
+    }
+  ]
+}

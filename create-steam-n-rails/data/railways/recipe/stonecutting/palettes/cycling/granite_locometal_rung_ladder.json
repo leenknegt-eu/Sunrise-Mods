@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/granite/ladders",
+  "result": {
+    "count": 1,
+    "id": "railways:granite_locometal_rung_ladder"
+  }
+}

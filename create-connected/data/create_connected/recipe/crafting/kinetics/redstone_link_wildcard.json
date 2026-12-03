@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:transmitter",
+    "create:crafter_slot_cover"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:redstone_link_wildcard"
+  }
+}

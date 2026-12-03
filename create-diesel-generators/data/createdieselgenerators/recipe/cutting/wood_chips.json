@@ -1,0 +1,12 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#c:rods/wooden"
+  ],
+  "results": [
+    {
+      "id": "createdieselgenerators:wood_chip",
+      "count": 1
+    }
+  ]
+}

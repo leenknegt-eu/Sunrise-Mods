@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:andesite_casing",
+    "create:shaft",
+    "create:iron_sheet",
+    "create:speedometer"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:centrifugal_clutch"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:planks",
+    "create:white_seat"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:white_chair"
+  }
+}

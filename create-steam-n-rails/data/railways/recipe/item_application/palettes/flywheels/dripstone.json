@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:flywheel",
+    "railways:dripstone_riveted_locometal"
+  ],
+  "results": [
+    {
+      "id": "railways:dripstone_locometal_flywheel"
+    }
+  ]
+}

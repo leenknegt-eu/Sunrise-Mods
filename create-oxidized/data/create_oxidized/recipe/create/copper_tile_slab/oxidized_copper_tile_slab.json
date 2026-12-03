@@ -1,0 +1,18 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    "create:weathered_copper_tile_slab",
+    {
+      "type": "fluid_stack",
+      "amount": 250,
+      "fluid": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:oxidized_copper_tile_slab"
+      }
+    }
+  ]
+}

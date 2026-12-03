@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:nethersteel_nugget"
+        }
+      ],
+      "rolls": 1.0,
+      "modifier": [
+        {
+          "add": false,
+          "count": 64.0,
+          "type": "minecraft:set_count"
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:nethersteel_nugget"
+        }
+      ],
+      "rolls": 1.0,
+      "modifier": [
+        {
+          "add": false,
+          "count": {
+            "type": "minecraft:uniform",
+            "max": 49.0,
+            "min": 39.0
+          },
+          "type": "minecraft:set_count"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "createbigcannons:boring_scrap/unbored_large_nethersteel_cannon_layer"
+}

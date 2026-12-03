@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "railways:track_biomesoplenty_jacaranda_narrow"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "railways:blocks/track_biomesoplenty_jacaranda_narrow",
+  "condition": {
+    "modid": "biomesoplenty",
+    "type": "neoforge:mod_loaded"
+  }
+}

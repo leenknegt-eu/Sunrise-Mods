@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "create:brass_casing",
+    "c": "create:clutch",
+    "s": "create:shaft"
+  },
+  "pattern": [
+    " b ",
+    "scs",
+    " b "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:kinetic_bridge"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:portable_fluid_interfaces",
+    "#c:plates/copper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create:portable_fluid_interface"
+  }
+}

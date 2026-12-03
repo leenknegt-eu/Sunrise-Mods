@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:filling",
+  "ingredients": [
+    "create_connected:empty_fan_catalyst",
+    {
+      "type": "neoforge:single",
+      "amount": 1000,
+      "fluid": "minecraft:lava"
+    }
+  ],
+  "results": [
+    {
+      "id": "create_connected:fan_blasting_catalyst"
+    }
+  ]
+}

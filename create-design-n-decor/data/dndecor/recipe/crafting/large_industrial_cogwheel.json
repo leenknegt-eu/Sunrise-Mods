@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "create:shaft",
+    "dndecor:industrial_plating_block",
+    "dndecor:industrial_plating_block"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:large_industrial_cogwheel"
+  }
+}

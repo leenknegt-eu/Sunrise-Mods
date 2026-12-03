@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "minecraft:iron_nugget"
+  ],
+  "results": [
+    {
+      "id": "createdeco:iron_coin"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 5.0,
+  "ingredient": "createbigcannons:congealed_nitro",
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:hardened_nitro"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/vermilion/base",
+  "result": {
+    "count": 1,
+    "id": "railways:vermilion_locometal_pillar"
+  }
+}

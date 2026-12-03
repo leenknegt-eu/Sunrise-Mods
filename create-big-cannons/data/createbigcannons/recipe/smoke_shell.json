@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "H": "minecraft:hay_block",
+    "I": "#c:ingots/iron",
+    "P": "#c:plates/iron"
+  },
+  "pattern": [
+    "PHP",
+    "PHP",
+    "PIP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:smoke_shell"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "title": "itemGroup.createutilities.base",
+  "icon": "createutilities:void_motor",
+  "items": [
+    "createutilities:amethyst_tiles",
+    "createutilities:gearcube",
+    "createutilities:lshaped_gearbox",
+    "createutilities:small_amethyst_tiles",
+    "createutilities:void_battery",
+    "createutilities:void_casing",
+    "createutilities:void_chest",
+    "createutilities:void_motor",
+    "createutilities:void_steel_bars",
+    "createutilities:void_steel_block",
+    "createutilities:void_steel_ladder",
+    "createutilities:void_steel_scaffolding",
+    "createutilities:void_tank",
+    "createutilities:graviton_tube",
+    "createutilities:polished_amethyst",
+    "createutilities:void_steel_ingot",
+    "createutilities:void_steel_sheet"
+  ]
+}

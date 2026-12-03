@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:ingots/gold",
+  "result": {
+    "count": 4,
+    "id": "dndecor:large_gold_chain"
+  }
+}

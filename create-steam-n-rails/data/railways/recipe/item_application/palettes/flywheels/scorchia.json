@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:flywheel",
+    "railways:scorchia_riveted_locometal"
+  ],
+  "results": [
+    {
+      "id": "railways:scorchia_locometal_flywheel"
+    }
+  ]
+}

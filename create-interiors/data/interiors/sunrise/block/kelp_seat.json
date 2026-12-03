@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:white_wool",
+  "properties": {
+    "hardness": 0.8,
+    "explosion_resistance": 1.0,
+    "sounds": "minecraft:wool",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  }
+}

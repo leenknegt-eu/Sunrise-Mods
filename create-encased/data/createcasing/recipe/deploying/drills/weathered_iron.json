@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:drills",
+    "#c:plates/weathered_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:weathered_iron_mechanical_drill"
+    }
+  ]
+}

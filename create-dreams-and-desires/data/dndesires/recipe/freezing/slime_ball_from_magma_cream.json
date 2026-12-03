@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:freezing",
+  "ingredients": [
+    "minecraft:magma_cream"
+  ],
+  "results": [
+    {
+      "id": "minecraft:slime_ball"
+    }
+  ]
+}

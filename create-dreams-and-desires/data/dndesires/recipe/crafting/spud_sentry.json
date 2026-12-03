@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "create:andesite_alloy",
+    "B": "minecraft:copper_block",
+    "C": "create:copper_casing",
+    "I": "minecraft:copper_ingot",
+    "P": "create:potato_cannon"
+  },
+  "pattern": [
+    "AII",
+    "P  ",
+    "BC "
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:spud_sentry"
+  }
+}

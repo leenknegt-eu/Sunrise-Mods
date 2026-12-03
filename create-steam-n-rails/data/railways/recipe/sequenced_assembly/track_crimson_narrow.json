@@ -1,0 +1,48 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:crimson_slab",
+  "results": [
+    {
+      "id": "railways:track_crimson_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_crimson_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_crimson_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_crimson_narrow",
+        "minecraft:gold_nugget"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_crimson_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_crimson_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_crimson_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_crimson_narrow"
+  }
+}

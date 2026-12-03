@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:mangrove_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:mangrove_large_cogwheel"
+    }
+  ]
+}

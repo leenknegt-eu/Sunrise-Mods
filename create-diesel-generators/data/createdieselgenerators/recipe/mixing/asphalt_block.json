@@ -1,0 +1,21 @@
+{
+  "type": "create:mixing",
+  "ingredients": [
+    "minecraft:gravel",
+    "minecraft:gravel",
+    "minecraft:sand",
+    "minecraft:sand",
+    {
+      "type": "fluid_tag",
+      "fluid_tag": "c:crude_oil",
+      "amount": 100
+    }
+  ],
+  "heatRequirement": "heated",
+  "results": [
+    {
+      "id": "createdieselgenerators:asphalt_block",
+      "count": 4
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/diorite/doors",
+  "result": {
+    "count": 1,
+    "id": "railways:diorite_folding_locometal_door"
+  }
+}

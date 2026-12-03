@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:andesite_casing",
+    "G": "#createbigcannons:gunpowder",
+    "I": "#c:plates/iron"
+  },
+  "pattern": [
+    " I ",
+    "GCG"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:fixed_cannon_mount"
+  }
+}

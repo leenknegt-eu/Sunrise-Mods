@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "create:andesite_alloy",
+    "B": "#c:ingots/brass",
+    "C": "create:brass_casing",
+    "G": "create:cogwheel"
+  },
+  "pattern": [
+    "BGA",
+    "CA "
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:handheld_drill"
+  }
+}

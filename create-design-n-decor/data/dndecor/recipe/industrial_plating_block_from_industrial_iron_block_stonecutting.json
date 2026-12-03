@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "create:industrial_iron_block",
+  "result": {
+    "count": 1,
+    "id": "dndecor:industrial_plating_block"
+  }
+}

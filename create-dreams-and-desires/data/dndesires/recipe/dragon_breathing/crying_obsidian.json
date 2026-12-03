@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:dragon_breathing",
+  "ingredients": [
+    "minecraft:obsidian"
+  ],
+  "results": [
+    {
+      "id": "minecraft:crying_obsidian"
+    }
+  ]
+}

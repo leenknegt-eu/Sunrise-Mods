@@ -1,0 +1,13 @@
+{
+  "type": "create:compacting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "#c:ingots/iron",
+    "#minecraft:coals"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:cast_iron_ingot"
+    }
+  ]
+}

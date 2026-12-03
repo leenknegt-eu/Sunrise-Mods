@@ -11,7 +11,7 @@ use engine::{
     is_propellant, rotate_horizontal,
 };
 use mod_api::{
-    self, BlockUpdateFlags, ExplosionInteraction, ExplosionSettings, Flow, Hand, Hooks,
+    self, DataPackFilesEvent, BlockUpdateFlags, ExplosionInteraction, ExplosionSettings, Flow, Hand, Hooks,
     HostBlockStates, HostSide, Identifier, InteractionResult, ItemStack, LevelTickPostEvent,
     ParticleKey, ParticleOptions, Registrar, RegistrationContext, RightClickBlockEvent, ServerHost,
     ServerStoppedEvent, SoundSource, Text,
@@ -29,8 +29,24 @@ thread_local! {
 #[derive(Default)]
 struct CreateBigCannons;
 
+/// `overrides.json` as `data_pack_files` takes it: each file by its key.
+fn overrides() -> Vec<(String, Vec<u8>)> {
+    let files: mod_api::serde_json::Map<String, mod_api::serde_json::Value> =
+        mod_api::serde_json::from_str(include_str!("overrides.json")).unwrap_or_default();
+    files
+        .into_iter()
+        .map(|(key, file)| (key, file.to_string().into_bytes()))
+        .collect()
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for CreateBigCannons {
+    /// The jar's advancements in other mods' namespaces, left out. A mod's `data/` may not hold
+    /// them (`tools/upgrade-jar-data`).
+    fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
+        event.files.extend(overrides());
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         for id in CBC_RECIPE_TYPES {
             r.register_recipe_type(id);
@@ -354,4 +370,14 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     let ident = Identifier::parse(id).ok()?;
     let key = host.item_key(&ident)?;
     ItemStack::new(key, count)
+}
+
+#[cfg(test)]
+mod overrides_tests {
+    #[test]
+    fn the_overrides_parse_and_are_keyed_for_the_hook() {
+        let files = super::overrides();
+        assert!(!files.is_empty());
+        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+    }
 }

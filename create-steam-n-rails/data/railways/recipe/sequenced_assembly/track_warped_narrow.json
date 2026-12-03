@@ -1,0 +1,48 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:warped_slab",
+  "results": [
+    {
+      "id": "railways:track_warped_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_warped_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_warped_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_warped_narrow",
+        "minecraft:gold_nugget"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_warped_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_warped_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_warped_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_warped_narrow"
+  }
+}

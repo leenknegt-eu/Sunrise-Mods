@@ -1,0 +1,11 @@
+{
+  "type": "createdieselgenerators:hammering",
+  "ingredients": [
+    "#c:ingots/gold"
+  ],
+  "results": [
+    {
+      "id": "create:golden_sheet"
+    }
+  ]
+}

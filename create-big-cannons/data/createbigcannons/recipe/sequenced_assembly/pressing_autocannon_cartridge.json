@@ -1,0 +1,26 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "createbigcannons:autocannon_cartridge_sheet",
+  "loops": 6,
+  "results": [
+    {
+      "id": "createbigcannons:empty_autocannon_cartridge"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "createbigcannons:partially_formed_autocannon_cartridge"
+      ],
+      "results": [
+        {
+          "id": "createbigcannons:partially_formed_autocannon_cartridge"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "createbigcannons:partially_formed_autocannon_cartridge"
+  }
+}

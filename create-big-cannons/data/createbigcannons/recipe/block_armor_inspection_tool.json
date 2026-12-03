@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "M": "create:precision_mechanism",
+    "P": "minecraft:iron_bars",
+    "S": "createbigcannons:recoil_spring"
+  },
+  "pattern": [
+    "M",
+    "S",
+    "P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:block_armor_inspection_tool"
+  }
+}

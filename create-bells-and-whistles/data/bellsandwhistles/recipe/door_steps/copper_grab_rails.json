@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "misc",
+  "pattern": [
+    "#I#"
+  ],
+  "key": {
+    "#": "#c:ingots/copper",
+    "I": "#c:nuggets/copper"
+  },
+  "result": {
+    "id": "bellsandwhistles:copper_door_step",
+    "count": 8
+  }
+}

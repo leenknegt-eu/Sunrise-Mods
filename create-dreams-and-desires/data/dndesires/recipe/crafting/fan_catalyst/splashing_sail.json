@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:water_bucket",
+    "R": "#c:storage_blocks/cardboard",
+    "S": "create:sail_frame"
+  },
+  "pattern": [
+    "SCS",
+    "CRC",
+    "SCS"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dndesires:splashing_sail"
+  }
+}

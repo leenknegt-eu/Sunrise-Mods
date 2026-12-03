@@ -1,0 +1,22 @@
+{
+  "type": "createdieselgenerators:basin_fermenting",
+  "ingredients": [
+    "minecraft:spider_eye",
+    "minecraft:sugar",
+    {
+      "type": "fluid_stack",
+      "fluid": "minecraft:water",
+      "amount": 100
+    }
+  ],
+  "processing_time": 200,
+  "results": [
+    {
+      "id": "minecraft:fermented_spider_eye"
+    },
+    {
+      "id": "createdieselgenerators:ethanol",
+      "amount": 100
+    }
+  ]
+}

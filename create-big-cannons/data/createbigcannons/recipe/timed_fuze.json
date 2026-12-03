@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:clock",
+    "I": "#c:ingots/iron",
+    "R": "#createbigcannons:dusts_redstone"
+  },
+  "pattern": [
+    "I",
+    "C",
+    "R"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createbigcannons:timed_fuze"
+  }
+}

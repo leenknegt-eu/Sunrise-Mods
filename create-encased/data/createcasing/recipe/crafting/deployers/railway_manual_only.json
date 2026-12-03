@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:deployers",
+    "#c:plates/obsidian"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:railway_deployer"
+  }
+}

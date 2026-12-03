@@ -1,0 +1,14 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "createframed:karpboard_block",
+    "minecraft:gold_block"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "createframed:shiny_karpboard_block"
+      }
+    }
+  ]
+}

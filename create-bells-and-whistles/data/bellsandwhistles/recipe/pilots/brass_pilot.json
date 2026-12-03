@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "pilots",
+  "pattern": [
+    " I ",
+    "# #",
+    "III"
+  ],
+  "key": {
+    "#": "create:brass_sheet",
+    "I": "create:brass_nugget"
+  },
+  "result": {
+    "id": "bellsandwhistles:brass_pilot"
+  }
+}

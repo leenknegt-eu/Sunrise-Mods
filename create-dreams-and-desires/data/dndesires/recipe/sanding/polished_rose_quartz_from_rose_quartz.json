@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "create:rose_quartz"
+  ],
+  "results": [
+    {
+      "id": "create:polished_rose_quartz"
+    }
+  ]
+}

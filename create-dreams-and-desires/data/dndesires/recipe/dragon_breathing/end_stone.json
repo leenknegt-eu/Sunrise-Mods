@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:dragon_breathing",
+  "ingredients": [
+    "minecraft:deepslate"
+  ],
+  "results": [
+    {
+      "id": "minecraft:end_stone"
+    }
+  ]
+}

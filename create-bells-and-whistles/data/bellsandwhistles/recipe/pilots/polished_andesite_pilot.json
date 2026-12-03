@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_pilots",
+  "pattern": [
+    " I ",
+    "# #",
+    "#I#"
+  ],
+  "key": {
+    "#": "polished_andesite",
+    "I": "polished_andesite_stairs"
+  },
+  "result": {
+    "id": "bellsandwhistles:polished_andesite_pilot"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "create:compacting",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "#c:stones",
+    "#c:dusts/redstone",
+    "#c:ingots/iron",
+    "minecraft:quartz"
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "create_new_age:blank_circuit"
+    }
+  ]
+}

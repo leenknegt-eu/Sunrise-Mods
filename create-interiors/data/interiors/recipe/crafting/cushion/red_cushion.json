@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:planks",
+    "minecraft:red_wool"
+  ],
+  "result": {
+    "count": 2,
+    "id": "interiors:red_cushion"
+  }
+}

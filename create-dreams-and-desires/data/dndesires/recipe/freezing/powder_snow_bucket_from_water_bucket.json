@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:freezing",
+  "ingredients": [
+    "minecraft:water_bucket"
+  ],
+  "results": [
+    {
+      "id": "minecraft:powder_snow_bucket"
+    }
+  ]
+}

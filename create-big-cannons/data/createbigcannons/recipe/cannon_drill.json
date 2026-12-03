@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:andesite_casing",
+    "D": "#c:ingots/iron",
+    "P": "create:piston_extension_pole",
+    "p": "create:fluid_pipe"
+  },
+  "pattern": [
+    " D ",
+    "pCp",
+    " P "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:cannon_drill"
+  }
+}

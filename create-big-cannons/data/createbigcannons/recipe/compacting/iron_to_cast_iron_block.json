@@ -1,0 +1,13 @@
+{
+  "type": "create:compacting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "#c:storage_blocks/iron",
+    "#c:storage_blocks/coal"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:cast_iron_block"
+    }
+  ]
+}

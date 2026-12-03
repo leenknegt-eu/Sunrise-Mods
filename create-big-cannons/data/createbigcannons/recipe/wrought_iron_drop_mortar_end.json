@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:iron_bars",
+    "E": "createbigcannons:wrought_iron_cannon_end"
+  },
+  "pattern": [
+    "E",
+    "B"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:wrought_iron_drop_mortar_end"
+  }
+}

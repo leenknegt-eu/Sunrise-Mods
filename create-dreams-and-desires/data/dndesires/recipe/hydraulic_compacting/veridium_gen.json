@@ -1,0 +1,24 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "minecraft:granite",
+    "minecraft:granite",
+    {
+      "type": "neoforge:tag",
+      "amount": 500,
+      "tag": "c:lava"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 100,
+      "fluid": "dndesires:chocolate_milkshake"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "create:veridium"
+    }
+  ]
+}

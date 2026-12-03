@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "create:orange_seat"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:orange_floor_chair"
+  }
+}

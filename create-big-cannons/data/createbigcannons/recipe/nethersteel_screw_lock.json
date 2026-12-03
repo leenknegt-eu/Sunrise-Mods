@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "createbigcannons:nethersteel_ingot",
+    "S": "create:shaft"
+  },
+  "pattern": [
+    " S ",
+    "III"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:nethersteel_screw_lock"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "misc",
+  "pattern": [
+    "I I",
+    "# #",
+    "I I"
+  ],
+  "key": {
+    "#": "#c:ingots/copper",
+    "I": "#c:nuggets/copper"
+  },
+  "result": {
+    "id": "bellsandwhistles:copper_grab_rails",
+    "count": 8
+  }
+}

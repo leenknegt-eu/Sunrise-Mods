@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:jungle_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:jungle_large_cogwheel"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/granite/base",
+  "result": {
+    "count": 1,
+    "id": "railways:granite_flat_slashed_locometal"
+  }
+}
