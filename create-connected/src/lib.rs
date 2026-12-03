@@ -59,6 +59,22 @@ impl Hooks for CreateConnected {
         }
     }
 
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         BATTERIES.with_borrow_mut(HashMap::clear);
@@ -69,9 +85,6 @@ impl Hooks for CreateConnected {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let old_bat = level.state_block(event.old) == Some("create_connected:kinetic_battery");
         let new_bat = level.state_block(event.new) == Some("create_connected:kinetic_battery");
-        if old_bat != new_bat {
-            saved::changed();
-        }
         if old_bat && !new_bat {
             BATTERIES.with_borrow_mut(|m| {
                 m.remove(&(dim, pos));
@@ -93,8 +106,6 @@ impl Hooks for CreateConnected {
         let Some(level) = host.level(&dim) else {
             return;
         };
-        let now = level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
         let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
             m.keys()
                 .filter(|(d, _)| d == &dim)
@@ -133,10 +144,6 @@ impl Hooks for CreateConnected {
                 }
             }
         }
-        if BATTERIES.with_borrow(|m| !m.is_empty()) {
-            saved::running();
-        }
-        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

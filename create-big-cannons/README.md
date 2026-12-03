@@ -17,7 +17,7 @@
 
 - A cannon is the one block clicked: barrels, length and assembly don't matter, and it fires on an empty-handed click. Nothing bursts.
 - Casting, boring, autocannons, fuzes, armour and mounts that aim are not ported. A shell in flight is not saved.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 

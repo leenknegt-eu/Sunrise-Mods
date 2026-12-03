@@ -32,18 +32,6 @@ struct EnchantmentIndustry;
 
 #[mod_api::sunrise_mod]
 impl Hooks for EnchantmentIndustry {
-    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
-        let HostSide::Server(host) = host else {
-            return;
-        };
-        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
-            return;
-        };
-        let now = event.level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
-        saved::flush(host, &dim, now, write_state);
-    }
-
     /// A block gone takes its state with it; what it held drops in the level's next tick.
     fn block_changed(
         &self,
@@ -58,9 +46,7 @@ impl Hooks for EnchantmentIndustry {
         }
         let dim = event.dimension.key().id();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        if XP.with_borrow_mut(|s| s.remove(dim, pos)) {
-            saved::changed();
-        }
+        XP.with_borrow_mut(|s| s.remove(dim, pos));
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
@@ -77,6 +63,22 @@ impl Hooks for EnchantmentIndustry {
             let key = r.block_key(shelf);
             r.block_part(key, CeiBookshelfPart);
         }
+    }
+
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
@@ -158,7 +160,6 @@ impl Hooks for EnchantmentIndustry {
                         XP.with_borrow_mut(|s| s.withdraw(&dim, click.pos, added));
                         return Flow::Continue;
                     }
-                    saved::changed();
                     let total = XP.with_borrow(|s| s.amount(&dim, click.pos));
                     if block_id == "create_enchantment_industry:experience_lantern" {
                         let light_str = lantern_light_from_xp(total);
@@ -195,7 +196,6 @@ impl Hooks for EnchantmentIndustry {
                 let taken = XP.with_borrow_mut(|s| s.withdraw(&dim, click.pos, 100));
                 if taken > 0 {
                     let _ = player.give_experience_points(host, taken as i32);
-                    saved::changed();
                     level.play_sound(
                         host,
                         "minecraft:entity.experience_orb.pickup",

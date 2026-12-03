@@ -43,14 +43,11 @@ impl Hooks for CopycatsPlus {
         let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
             return;
         };
-        let now = event.level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
         let gone =
             DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
         for (_, pos, id) in gone {
             held::drop_at(host, event.level, pos, &id, 1);
         }
-        saved::flush(host, &dim, now, write_state);
     }
 
     /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
@@ -89,6 +86,22 @@ impl Hooks for CopycatsPlus {
         }
     }
 
+    fn level_load(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, read_state);
+    }
+
+    fn world_saved(
+        &self,
+        host: &mut dyn mod_api::ServerHost,
+        _event: &mut mod_api::WorldSavedEvent,
+    ) {
+        saved::save(host, write_state);
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         DROPS.with_borrow_mut(Vec::clear);
@@ -104,7 +117,6 @@ impl Hooks for CopycatsPlus {
             // The material was taken from a player: it drops in the level's next tick.
             if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(dim, pos)) {
                 DROPS.with_borrow_mut(|d| d.push((dim.to_owned(), pos, entry.material_id)));
-                saved::changed();
             }
         }
     }
@@ -189,7 +201,6 @@ impl Hooks for CopycatsPlus {
         if held_id.as_deref() == Some("create:wrench") {
             if sneaking {
                 if let Some(ct) = STORE.with_borrow_mut(|s| s.toggle_ct(&dim, click.pos)) {
-                    saved::changed();
                     let msg = if ct {
                         "Copycat Connected Textures: Enabled"
                     } else {
@@ -200,7 +211,6 @@ impl Hooks for CopycatsPlus {
                     return Flow::Cancel;
                 }
             } else if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(&dim, click.pos)) {
-                saved::changed();
                 if player.is_creative(&*host) != Some(true) {
                     if let Some(stack) = make_stack(host, &entry.material_id, 1) {
                         let _ = player.give_stack(host, stack);
@@ -235,7 +245,6 @@ impl Hooks for CopycatsPlus {
                         STORE.with_borrow_mut(|s| s.remove(&dim, click.pos));
                         return Flow::Continue;
                     }
-                    saved::changed();
                     let _ = level.check_light(host, click.pos);
                     level.play_sound(
                         host,

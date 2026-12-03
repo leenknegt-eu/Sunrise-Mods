@@ -4,16 +4,17 @@ mod engine;
 mod held;
 mod placement;
 mod saved;
+mod void_chest;
 
 use engine::VoidNetwork;
 use mod_api::{
-    self, Flow, Hand, Hooks, HostSide, Identifier, InteractionResult, ItemStack,
-    RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Text,
+    self, Flow, Hand, Hooks, HostSide, InteractionResult, RightClickBlockEvent, ServerHost,
+    ServerStoppedEvent, SoundSource, Text,
 };
 use std::cell::RefCell;
 
 thread_local! {
-    static VOID_NET: RefCell<VoidNetwork> = RefCell::new(VoidNetwork::default());
+    pub(crate) static VOID_NET: RefCell<VoidNetwork> = RefCell::new(VoidNetwork::default());
 }
 
 #[derive(Default)]
@@ -21,19 +22,29 @@ struct CreateUtilities;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateUtilities {
-    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
-        let HostSide::Server(host) = host else {
-            return;
-        };
-        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
-            return;
-        };
-        let now = event.level.game_time(&*host).unwrap_or(0);
-        saved::load(host, &dim, read_state);
-        saved::flush(host, &dim, now, write_state);
+    fn level_tick_pre(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPreEvent) {
+        if let HostSide::Server(host) = host
+            && let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned)
+        {
+            void_chest::lend(host, event.level, &dim);
+        }
     }
 
-    /// A block gone takes its state with it; what it held drops in the level's next tick.
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        if let HostSide::Server(host) = host {
+            void_chest::take_back(host, event.level);
+        }
+    }
+
+    fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
+        void_chest::open(host);
+    }
+
+    fn world_saved(&self, host: &mut dyn ServerHost, _: &mut mod_api::WorldSavedEvent) {
+        void_chest::save(host);
+    }
+
+    /// A block gone takes its channel with it; the channel keeps its items.
     fn block_changed(
         &self,
         level: &dyn mod_api::LevelHost,
@@ -47,21 +58,16 @@ impl Hooks for CreateUtilities {
         }
         let dim = event.dimension.key().id();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        if VOID_NET
-            .with_borrow_mut(|n| n.block_channel.remove(&(dim.to_owned(), pos)))
-            .is_some()
-        {
-            saved::changed();
-        }
+        VOID_NET.with_borrow_mut(|n| n.block_channel.remove(&(dim.to_owned(), pos)));
     }
 
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
-        saved::register(r, "createutilities:machines");
+        void_chest::register(r);
     }
 
-    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
-        saved::forget();
+    fn server_stopped(&self, host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        void_chest::close(host);
         VOID_NET.with_borrow_mut(VoidNetwork::clear);
     }
 
@@ -98,7 +104,6 @@ impl Hooks for CreateUtilities {
         // 1. Wrench cycles frequency channel (0..=15) on any Void block.
         if held_id.as_deref() == Some("create:wrench") {
             let ch = VOID_NET.with_borrow_mut(|n| n.cycle_channel(&dim, click.pos));
-            saved::changed();
             level.play_sound(
                 host,
                 "minecraft:block.end_portal_frame.fill",
@@ -117,39 +122,10 @@ impl Hooks for CreateUtilities {
             return Flow::Cancel;
         }
 
-        // 2. Void Chest cross-dimensional item deposit / withdrawal on shared channel.
-        if block_id == "createutilities:void_chest" {
-            let ch = VOID_NET.with_borrow(|n| n.channel_of(&dim, click.pos));
-            if let Some(ref item_id) = held_id {
-                // The network keeps plain items only: one with a name, enchantments or contents
-                // would lose them.
-                let plain = click.stack.is_some_and(|s| {
-                    held::stack(host, item_id, s.count()).is_some_and(|plain| plain == *s)
-                });
-                if !plain || !held::use_one(host, player, click.hand) {
-                    return Flow::Continue;
-                }
-                if player.is_creative(&*host) != Some(true) {
-                    VOID_NET.with_borrow_mut(|n| n.store_item(ch, item_id, 1));
-                    saved::changed();
-                }
-                let _ = player.tell(
-                    host,
-                    Text::literal(format!("Stored {item_id} in Void Channel #{ch}")),
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            } else if let Some((out_id, count)) = VOID_NET.with_borrow_mut(|n| n.take_item(ch)) {
-                saved::changed();
-                if let Some(stack) = make_stack(host, &out_id, count) {
-                    let _ = player.give_stack(host, stack);
-                }
-                let _ = player.tell(
-                    host,
-                    Text::literal(format!(
-                        "Retrieved {count}x {out_id} from Void Channel #{ch}"
-                    )),
-                );
+        // 2. A stack into the void chest's channel, or out of it with an empty hand.
+        if block_id == void_chest::BLOCK {
+            let channel = VOID_NET.with_borrow(|n| usize::from(n.channel_of(&dim, click.pos)));
+            if void_chest::click(host, level, &dim, channel, player, click.hand) {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
@@ -159,31 +135,19 @@ impl Hooks for CreateUtilities {
     }
 }
 
-/// The channels and what they hold; a channel's items outlive its chests.
-fn write_state() -> mod_api::Compound {
+/// Each block's channel, into the void chests' file.
+fn write_blocks(data: &mut mod_api::Compound) {
     VOID_NET.with_borrow(|n| {
         let blocks = n.block_channel.iter().map(|((dim, pos), channel)| {
             let mut c = saved::at(dim, *pos);
             saved::put(&mut c, "Channel", mod_api::Tag::Int(i32::from(*channel)));
             c
         });
-        let items = n.channel_items.iter().flat_map(|(channel, items)| {
-            items.iter().map(move |(id, count)| {
-                mod_api::Compound::from([
-                    ("Channel".into(), mod_api::Tag::Int(i32::from(*channel))),
-                    ("Item".into(), mod_api::Tag::String(id.as_str().into())),
-                    ("Count".into(), mod_api::Tag::Int(*count as i32)),
-                ])
-            })
-        });
-        mod_api::Compound::from([
-            ("Blocks".into(), saved::list(blocks)),
-            ("Items".into(), saved::list(items)),
-        ])
-    })
+        saved::put(data, "Blocks", saved::list(blocks));
+    });
 }
 
-fn read_state(data: &mod_api::Compound) {
+fn read_blocks(data: &mod_api::Compound) {
     VOID_NET.with_borrow_mut(|n| {
         for c in saved::entries(data, "Blocks") {
             if let Some(place) = saved::place(c) {
@@ -191,17 +155,5 @@ fn read_state(data: &mod_api::Compound) {
                     .insert(place, saved::int(c, "Channel") as u8 % 16);
             }
         }
-        for c in saved::entries(data, "Items") {
-            if let Some(item) = saved::text(c, "Item") {
-                let count = saved::int(c, "Count").max(0) as u32;
-                n.store_item(saved::int(c, "Channel") as u8 % 16, &item, count);
-            }
-        }
     });
-}
-
-fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
-    let ident = Identifier::parse(id).ok()?;
-    let key = host.item_key(&ident)?;
-    ItemStack::new(key, count)
 }

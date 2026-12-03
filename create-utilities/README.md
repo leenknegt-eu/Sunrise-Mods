@@ -10,13 +10,14 @@
 
 ## What works
 
-- 13 blocks and 4 items, with recipes and loot. The void chest shares plain items between chests on one of 16 channels, across levels: an item goes in and out by hand. Items and channels are saved.
+- 13 blocks and 4 items, with recipes and loot. The void chest: 27 slots on each of 16 channels, shared by every chest on the channel across levels. A stack goes in or out by hand, and hoppers and Create's funnels, chutes and arms reach it. Items keep their name, enchantments and contents. Items and channels are saved in `createutilities/void_chests.nbt` in the world's folder.
 
 ## What doesn't
 
-- It has no inventory screen and takes no items with a name, enchantments or contents. Hoppers don't reach it.
+- It has no inventory screen, lid animation, or private channels: upstream's are set by an owner and three items, here by a wrench from 0 to 15.
+- Void chest contents and channels saved by an earlier version of this port are not carried over.
 - The void motor, tank and battery and the graviton tube do nothing.
-- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+- Only the void chest offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and its rotation and trains have no interface for addons.
 
 ## Licence
 
