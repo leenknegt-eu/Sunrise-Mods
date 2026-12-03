@@ -1,0 +1,22 @@
+id = "railways"
+name = "Create: Steam 'n' Rails"
+version = "0.3.0-sunrise.1"
+description = "Create: Steam 'n' Rails for Sunrise: custom tracks, bogeys, locometal palettes, smokestacks, couplers, switches, semaphores, and conductor caps"
+authors = ["Layers of Railways", "Sunrise-Mods Contributors"]
+license = "LGPL-3.0-only"
+homepage = "https://modrinth.com/mod/create-steam-n-rails"
+issues = "https://github.com/Layers-of-Railways/Railway/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "railways"
+version = "0.3.0-beta.2+neoforge-mc1.21.1"
+sha512 = "def5c767467bf7863e2efc1a8cc3bf3442e1090ee1504e447c4120b9ff4ff6780de93d2a7d1bf696cd19407010d465b99f00bbf780776b0a9648804fa1b45f75"

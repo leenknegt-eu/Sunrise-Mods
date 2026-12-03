@@ -1,0 +1,51 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 4.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true,
+  "use_block_description_prefix": false,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "part": {
+      "type": "enum",
+      "values": [
+        "double",
+        "segment",
+        "single"
+      ]
+    },
+    "style": {
+      "type": "enum",
+      "values": [
+        "brass",
+        "brass_cap_copper",
+        "brass_cap_steel",
+        "copper",
+        "copper_cap_brass",
+        "copper_cap_steel",
+        "iron_cap_brass",
+        "iron_cap_copper",
+        "iron_cap_steel",
+        "steel"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "part": "single",
+    "style": "steel"
+  }
+}

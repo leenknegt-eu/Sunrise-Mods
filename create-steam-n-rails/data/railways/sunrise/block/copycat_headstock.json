@@ -1,0 +1,43 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 4.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "item": true,
+  "use_block_description_prefix": false,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "style": {
+      "type": "enum",
+      "values": [
+        "buffer",
+        "knuckle",
+        "knuckle_split",
+        "link",
+        "linkless",
+        "plain",
+        "screwlink"
+      ]
+    },
+    "upside_down": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "style": "plain",
+    "upside_down": "false"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:oak_pressure_plate",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 4.0,
+    "sounds": "minecraft:stone",
+    "occludes": false,
+    "dynamic_light": true
+  },
+  "item": true
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:leather_helmet",
+  "max_stack_size": 1,
+  "components": {
+    "!minecraft:damage": {},
+    "!minecraft:max_damage": {},
+    "minecraft:equippable": {
+      "slot": "head"
+    }
+  }
+}

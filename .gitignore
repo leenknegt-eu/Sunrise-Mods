@@ -1,0 +1,14 @@
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+
+# Sunrise SDK caches and Rust build artifacts
+.sunrise/
+target/
+*.smod
+*.page.tar
+
