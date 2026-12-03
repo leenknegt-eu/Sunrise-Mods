@@ -1,6 +1,7 @@
 //! Create: Bells & Whistles native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod placement;
 
 use engine::wrench_target;
 use mod_api::{
@@ -13,6 +14,10 @@ struct BellsAndWhistles;
 
 #[mod_api::sunrise_mod]
 impl Hooks for BellsAndWhistles {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+    }
+
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else {
             return Flow::Continue;
@@ -48,8 +53,10 @@ impl Hooks for BellsAndWhistles {
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         let next_state = {
             let facts = host.block_states();
-            wrench_target(&block_id, sneaking, |p| state.property(&facts, p).ok().flatten())
-                .and_then(|(prop, val)| state.with(&facts, prop, val).ok())
+            wrench_target(&block_id, sneaking, |p| {
+                state.property(&facts, p).ok().flatten()
+            })
+            .and_then(|(prop, val)| state.with(&facts, prop, val).ok())
         };
         if let Some(next_state) = next_state {
             let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;

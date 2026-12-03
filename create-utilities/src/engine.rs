@@ -12,7 +12,10 @@ pub struct VoidNetwork {
 
 impl VoidNetwork {
     pub fn channel_of(&self, dim: &str, pos: [i32; 3]) -> u8 {
-        self.block_channel.get(&(dim.to_owned(), pos)).copied().unwrap_or(0)
+        self.block_channel
+            .get(&(dim.to_owned(), pos))
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn cycle_channel(&mut self, dim: &str, pos: [i32; 3]) -> u8 {
@@ -31,8 +34,16 @@ impl VoidNetwork {
     }
 
     pub fn take_item(&mut self, channel: u8) -> Option<(String, u32)> {
+        // A stack at a time: the rest stays.
         let list = self.channel_items.get_mut(&channel)?;
-        list.pop()
+        let (id, count) = list.last_mut()?;
+        let taken = (*count).min(64);
+        let out = (id.clone(), taken);
+        *count -= taken;
+        if *count == 0 {
+            list.pop();
+        }
+        Some(out)
     }
 
     pub fn clear(&mut self) {

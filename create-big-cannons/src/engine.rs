@@ -125,6 +125,8 @@ pub fn is_propellant(item_id: &str) -> bool {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CannonLoad {
     pub charges: u32,
+    /// The items the charges were, to give back.
+    pub charge_items: Vec<String>,
     pub shell_item: Option<String>,
     pub rammed: bool,
 }

@@ -3,7 +3,7 @@ name = "Create: New Age"
 version = "1.2.0-sunrise.1"
 description = "Create: New Age for Sunrise: magnetic generators, carbon brushes, electrical connectors, energisers, electric motors, solar heating, heat pipes, Stirling engines, and nuclear reactors"
 authors = ["Antarctic Gardens", "Sunrise-Mods Contributors"]
-license = "BSD-3-Clause"
+license = "GPL-3.0-or-later AND BSD-3-Clause"
 homepage = "https://modrinth.com/mod/create-new-age"
 issues = "https://gitlab.com/antarcticgardens/create-new-age/-/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

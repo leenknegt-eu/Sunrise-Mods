@@ -6,13 +6,21 @@
 - **Upstream Source:** https://github.com/Robocraft999/CreateGoggles
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Simplified. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-5 blocks & 17 goggle helmet / armored backtank items, plus native Rust kinetic RPM & overstress readout when wearing any goggle helmet.
+- 5 blocks and 17 items, with recipes and loot. Wearing a goggle helmet, an empty-handed click on a Create block shows its speed above the hotbar.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## What doesn't
+
+- It is not Create's goggle overlay. Every helmet protects like iron, whatever it is made of.
+- The goggle armour trim is left out.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

@@ -1,6 +1,8 @@
 //! Create: Dragons Plus native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod held;
+mod placement;
 
 use engine::{CDP_RECIPE_TYPES, cauldron_step, rotate_horizontal};
 use mod_api::{
@@ -15,6 +17,7 @@ struct DragonsPlus;
 #[mod_api::sunrise_mod]
 impl Hooks for DragonsPlus {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         for id in CDP_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -39,8 +42,14 @@ impl Hooks for DragonsPlus {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
-        let held_id = click.stack.and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
 
         // 1. Dragon Breath Cauldron filling (dragon_breath) / bottling (glass_bottle).
@@ -48,10 +57,17 @@ impl Hooks for DragonsPlus {
             if held_id.as_deref() == Some("minecraft:glass_bottle") {
                 let next_state = {
                     let facts = host.block_states();
-                    let cur = state.property(&facts, "level").ok().flatten().unwrap_or("1");
+                    let cur = state
+                        .property(&facts, "level")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("1");
                     cauldron_step(cur, false).and_then(|n| state.with(&facts, "level", n).ok())
                 };
                 if let Some(next_state) = next_state {
+                    if !held::use_one(host, player, click.hand) {
+                        return Flow::Continue;
+                    }
                     let _ = level.set_block(host, click.pos, next_state, flags);
                     if let Some(stack) = make_stack(host, "minecraft:dragon_breath", 1) {
                         let _ = player.give_stack(host, stack);
@@ -71,10 +87,17 @@ impl Hooks for DragonsPlus {
             } else if held_id.as_deref() == Some("minecraft:dragon_breath") {
                 let next_state = {
                     let facts = host.block_states();
-                    let cur = state.property(&facts, "level").ok().flatten().unwrap_or("1");
+                    let cur = state
+                        .property(&facts, "level")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("1");
                     cauldron_step(cur, true).and_then(|n| state.with(&facts, "level", n).ok())
                 };
                 if let Some(next_state) = next_state {
+                    if !held::empty_one(host, player, click.hand, "minecraft:dragon_breath") {
+                        return Flow::Continue;
+                    }
                     let _ = level.set_block(host, click.pos, next_state, flags);
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
@@ -83,7 +106,9 @@ impl Hooks for DragonsPlus {
         }
 
         // 2. Wrench rotation on Fluid Hatch.
-        if block_id == "create_dragons_plus:fluid_hatch" && held_id.as_deref() == Some("create:wrench") {
+        if block_id == "create_dragons_plus:fluid_hatch"
+            && held_id.as_deref() == Some("create:wrench")
+        {
             let next_state = {
                 let facts = host.block_states();
                 state

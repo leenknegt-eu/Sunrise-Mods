@@ -80,13 +80,8 @@ pub const HEADSTOCK_STYLES: [&str; 7] = [
     "screwlink",
 ];
 
-pub const LINK_AND_PIN_STYLES: [&str; 5] = [
-    "link",
-    "linkless",
-    "knuckle",
-    "knuckle_split",
-    "screwlink",
-];
+pub const LINK_AND_PIN_STYLES: [&str; 5] =
+    ["link", "linkless", "knuckle", "knuckle_split", "screwlink"];
 
 pub const COUPLER_MODES: [&str; 3] = ["both", "coupling", "decoupling"];
 
@@ -580,7 +575,10 @@ mod tests {
     #[test]
     fn repaints_locometal_preserving_suffix() {
         assert_eq!(
-            repaint_locometal("railways:red_riveted_locometal", "railways:light_blue_paint_pitcher"),
+            repaint_locometal(
+                "railways:red_riveted_locometal",
+                "railways:light_blue_paint_pitcher"
+            ),
             Some("railways:light_blue_riveted_locometal".to_owned())
         );
         assert_eq!(
@@ -592,7 +590,10 @@ mod tests {
         );
         // Same color returns None
         assert_eq!(
-            repaint_locometal("railways:red_riveted_locometal", "railways:red_paint_pitcher"),
+            repaint_locometal(
+                "railways:red_riveted_locometal",
+                "railways:red_paint_pitcher"
+            ),
             None
         );
         // Non-locometal returns None

@@ -39,10 +39,22 @@ mod tests {
 
     #[test]
     fn computes_chunk_loader_radii_and_chunks() {
-        assert_eq!(chunk_load_radius("create_power_loader:andesite_chunk_loader", 8.0), None);
-        assert_eq!(chunk_load_radius("create_power_loader:andesite_chunk_loader", 32.0), Some(0));
-        assert_eq!(chunk_load_radius("create_power_loader:brass_chunk_loader", 64.0), Some(1));
-        assert_eq!(chunk_load_radius("create_power_loader:brass_chunk_loader", 128.0), Some(2));
+        assert_eq!(
+            chunk_load_radius("create_power_loader:andesite_chunk_loader", 8.0),
+            None
+        );
+        assert_eq!(
+            chunk_load_radius("create_power_loader:andesite_chunk_loader", 32.0),
+            Some(0)
+        );
+        assert_eq!(
+            chunk_load_radius("create_power_loader:brass_chunk_loader", 64.0),
+            Some(1)
+        );
+        assert_eq!(
+            chunk_load_radius("create_power_loader:brass_chunk_loader", 128.0),
+            Some(2)
+        );
         assert_eq!(loaded_chunks([0, 64, 0], 1).len(), 9);
         assert_eq!(loaded_chunks([0, 64, 0], 2).len(), 25);
     }

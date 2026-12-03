@@ -3,8 +3,22 @@
 pub const ARMREST_MODES: [&str; 4] = ["none", "left", "right", "both"];
 
 pub const DYE_COLORS: [&str; 16] = [
-    "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray",
-    "cyan", "purple", "blue", "brown", "green", "red", "black",
+    "white",
+    "orange",
+    "magenta",
+    "light_blue",
+    "yellow",
+    "lime",
+    "pink",
+    "gray",
+    "light_gray",
+    "cyan",
+    "purple",
+    "blue",
+    "brown",
+    "green",
+    "red",
+    "black",
 ];
 
 pub fn next_armrest(cur: &str) -> &'static str {
@@ -23,7 +37,9 @@ pub fn rotate_horizontal(facing: &str) -> &'static str {
 
 /// Recolor any `interiors:<color>_{chair,floor_chair,cushion}` block with a vanilla dye item.
 pub fn recolor_furniture(block_id: &str, dye_item_id: &str) -> Option<String> {
-    let new_color = dye_item_id.strip_prefix("minecraft:")?.strip_suffix("_dye")?;
+    let new_color = dye_item_id
+        .strip_prefix("minecraft:")?
+        .strip_suffix("_dye")?;
     if !DYE_COLORS.contains(&new_color) {
         return None;
     }
@@ -55,7 +71,10 @@ mod tests {
             recolor_furniture("interiors:light_blue_floor_chair", "minecraft:red_dye"),
             Some("interiors:red_floor_chair".to_owned())
         );
-        assert_eq!(recolor_furniture("interiors:red_chair", "minecraft:red_dye"), None);
+        assert_eq!(
+            recolor_furniture("interiors:red_chair", "minecraft:red_dye"),
+            None
+        );
         assert_eq!(next_armrest("none"), "left");
         assert_eq!(next_armrest("both"), "none");
     }

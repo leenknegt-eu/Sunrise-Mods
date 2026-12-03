@@ -3,7 +3,7 @@ name = "Create: Copycats+"
 version = "3.0.11-sunrise.1"
 description = "Create: Copycats+ for Sunrise: 40+ decorative and functional copycat block shapes with material application, wrench extraction, and dynamic light emission"
 authors = ["Copycats+ Team", "Sunrise-Mods Contributors"]
-license = "LicenseRef-All-Rights-Reserved"
+license = "GPL-3.0-or-later"
 homepage = "https://modrinth.com/mod/copycats"
 issues = "https://github.com/copycats-plus/copycats/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

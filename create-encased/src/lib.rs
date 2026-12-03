@@ -3,6 +3,8 @@
 //! Declares all 771 encased shaft, cogwheel, gearbox, pipe, press, mixer, depot, and chain-drive
 //! variants with `create:wrench` axis & facing rotation.
 
+mod placement;
+
 use mod_api::{
     self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
     RightClickBlockEvent, SoundSource,
@@ -30,6 +32,10 @@ struct CreateEncased;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateEncased {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+    }
+
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else {
             return Flow::Continue;
@@ -38,7 +44,9 @@ impl Hooks for CreateEncased {
         if click.hand != Hand::Main {
             return Flow::Continue;
         }
-        let held_id = click.stack.and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
         if held_id.as_deref() != Some("create:wrench") {
             return Flow::Continue;
         }
@@ -49,7 +57,11 @@ impl Hooks for CreateEncased {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
         if !block_id.starts_with("createcasing:") {
             return Flow::Continue;
         }
@@ -77,7 +89,11 @@ impl Hooks for CreateEncased {
             level.play_sound(
                 host,
                 "minecraft:block.wood.place",
-                [f64::from(click.pos[0]) + 0.5, f64::from(click.pos[1]) + 0.5, f64::from(click.pos[2]) + 0.5],
+                [
+                    f64::from(click.pos[0]) + 0.5,
+                    f64::from(click.pos[1]) + 0.5,
+                    f64::from(click.pos[2]) + 0.5,
+                ],
                 SoundSource::Blocks,
                 0.7,
                 1.15,

@@ -1,22 +1,10 @@
-//! Create: Structures native mod for Sunrise, compatible with `create-sunrise`.
-//!
-//! Supplies all 47 upstream Create worldgen structures (windmills, workshops, outposts, ruins
-//! built from Create blocks) via the verified `[[jar]]` pack layer.
+//! Create: Structures for Sunrise: the jar's data alone, with no code. The jar's village buildings
+//! are in a form 26.3 does not read; see the README.
 
-use mod_api::{self, Hooks};
-
-pub const STRUCTURE_COUNT: usize = 47;
+use mod_api::Hooks;
 
 #[derive(Default)]
 struct CreateStructures;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateStructures {}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn tracks_upstream_structure_pack() {
-        assert_eq!(super::STRUCTURE_COUNT, 47);
-    }
-}

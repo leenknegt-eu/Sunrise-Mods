@@ -6,18 +6,22 @@
 - **Upstream Source:** https://github.com/talrey/CreateDeco
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-- **Content declarations (`data/createdeco/sunrise/` + `assets/createdeco/items/`):**
-  - All **389 blocks** (industrial bricks/slabs/stairs/walls, sheet metal, catwalks, catwalk railings & stairs, cage lamps with `state_light` 15, doors, trapdoors, ladders, metal bars, mesh fences, windows & panes, decals, placards, hulls, supports, support wedges, coinstacks, 16-color shipping containers).
-  - All **13 items** (coins, industrial iron ingot/nugget/sheet, andesite/zinc sheets, netherite nugget).
-  - **2 creative tabs** (`Create Deco Bricks` and `Create Deco Props`), all client item definitions, and all **1,569 recipes** (including Create pressing, stonecutting, crafting, smelting/blasting) from the verified `[[jar]]`.
-- **Native Rust engine & glue (`src/engine.rs`, `src/lib.rs`):**
-  - Coin stacking (1..=8 layers) when right-clicking coinstacks with matching coins/coinstacks.
-  - Cage lamp bare-hand toggling and sneak+wrench inversion.
-  - `create:wrench` adjustments on catwalks (`bottom`), catwalk stairs (`railing_left`/`railing_right`/rotation), support wedges (`orientation` 1..4 / rotation), shipping containers (`axis`/`large`), placards, and decals.
+- 389 blocks and 13 items, with recipes and loot. Coin stacks grow by a coin stack at a time.
+- Lamps switch by hand, and the wrench turns and restyles blocks.
+
+## What doesn't
+
+- Catwalks and most other shapes are full cubes, and connected textures are missing.
+- The jar's 1,700 recipe-book advancements are left out.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE). Upstream's repository is CC0 (the text here), Modrinth says MIT and the jar says All Rights Reserved.
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

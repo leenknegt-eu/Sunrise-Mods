@@ -3,7 +3,7 @@ name = "Create: Power Loader"
 version = "2.0.5-sunrise.1"
 description = "Create: Power Loader for Sunrise: rotational andesite and brass chunk loaders"
 authors = ["hlysine", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-power-loader"
 issues = "https://github.com/hlysine/create_power_loader/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

@@ -3,7 +3,7 @@ name = "Create: Design n' Decor"
 version = "2.2.0-sunrise.1"
 description = "Create: Design n' Decor for Sunrise: industrial boilers, catwalks, lamps, frontlights, bolts, containers, display boards, diagonal girders, and decorative machinery"
 authors = ["DrMango14", "Sunrise-Mods Contributors"]
-license = "LicenseRef-MIT-Code-AND-ARR-Art"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-design-n-decor"
 issues = "https://github.com/DrMango14/Create-Design-n-Decor/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

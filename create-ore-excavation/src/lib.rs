@@ -1,12 +1,12 @@
 //! Create Ore Excavation native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod placement;
 
 use engine::{COE_RECIPE_TYPES, OreVein, rotate_horizontal};
 use mod_api::{
-    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, Identifier,
-    InteractionResult, ItemStack, Registrar, RegistrationContext, RightClickBlockEvent,
-    RightClickItemEvent, ServerHost, SoundSource, Text,
+    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
+    Registrar, RegistrationContext, RightClickBlockEvent, RightClickItemEvent, Text,
 };
 
 #[derive(Default)]
@@ -35,6 +35,7 @@ impl Hooks for OreExcavation {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         for id in COE_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -55,7 +56,10 @@ impl Hooks for OreExcavation {
                 let cx = (pos[0].floor() as i32).div_euclid(16);
                 let cz = (pos[2].floor() as i32).div_euclid(16);
                 let vein = OreVein::sample_chunk(cx, cz);
-                let _ = player.tell(host, Text::literal(format!("Vein Finder: {}", vein.label())));
+                let _ = player.tell(
+                    host,
+                    Text::literal(format!("Vein Finder: {}", vein.label())),
+                );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
@@ -81,11 +85,17 @@ impl Hooks for OreExcavation {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
         if !block_id.starts_with("createoreexcavation:") {
             return Flow::Continue;
         }
-        let held_id = click.stack.and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
 
         // Clicking Drilling Machine or Sample Drill extracts/reports the chunk's vein.
         if matches!(
@@ -96,23 +106,10 @@ impl Hooks for OreExcavation {
             let cx = click.pos[0].div_euclid(16);
             let cz = click.pos[2].div_euclid(16);
             let vein = OreVein::sample_chunk(cx, cz);
-            if block_id == "createoreexcavation:drilling_machine" {
-                if let Some(drop_id) = vein.drop_item() {
-                    if let Some(stack) = make_stack(host, drop_id, 1) {
-                        let _ = player.give_stack(host, stack);
-                        level.play_sound(
-                            host,
-                            "minecraft:block.stone.break",
-                            [f64::from(click.pos[0]) + 0.5, f64::from(click.pos[1]) + 0.5, f64::from(click.pos[2]) + 0.5],
-                            SoundSource::Blocks,
-                            0.7,
-                            0.9,
-                            None,
-                        );
-                    }
-                }
-            }
-            let _ = player.tell(host, Text::literal(format!("Excavator chunk vein: {}", vein.label())));
+            let _ = player.tell(
+                host,
+                Text::literal(format!("Excavator chunk vein: {}", vein.label())),
+            );
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
         }
@@ -137,18 +134,16 @@ impl Hooks for OreExcavation {
     }
 }
 
-fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
-    let ident = Identifier::parse(id).ok()?;
-    let key = host.item_key(&ident)?;
-    ItemStack::new(key, count)
-}
-
 #[cfg(test)]
 mod overrides_tests {
     #[test]
     fn the_overrides_parse_and_are_keyed_for_the_hook() {
         let files = super::overrides();
         assert!(!files.is_empty());
-        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+        assert!(
+            files
+                .iter()
+                .all(|(key, _)| key.contains('/') && key.contains(':'))
+        );
     }
 }

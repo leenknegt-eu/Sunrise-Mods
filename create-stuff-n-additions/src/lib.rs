@@ -3,10 +3,10 @@
 mod engine;
 mod jar_recipes;
 
-use engine::{is_sa_gadget, is_sa_jetpack, jetpack_lift_velocity};
+use engine::{is_sa_jetpack, jetpack_lift_velocity};
 use mod_api::{
     self, EquipmentSlot, Flow, Hooks, HostSide, InteractionResult, PlayerTickPostEvent,
-    RightClickItemEvent, SoundSource, Text,
+    RightClickItemEvent, SoundSource,
 };
 
 #[derive(Default)]
@@ -37,22 +37,22 @@ impl Hooks for StuffNAdditions {
         };
         let click = event.click;
         let held_id = click.stack.item().id(&*host).map(str::to_owned);
-        if let Some(ref id) = held_id {
-            if is_sa_gadget(id) {
-                if let Some(player) = host.player(click.player) {
-                    if id == "create_sa:grapplin_whisk" {
-                        let ent = player.entity();
-                        let v = ent.velocity(&*host).unwrap_or([0.0; 3]);
-                        ent.set_velocity(host, [v[0], (v[1] + 0.65).min(0.9), v[2]]);
-                        player.play_sound(host, "minecraft:entity.fishing_bobber.throw", SoundSource::Players, 0.8, 1.2);
-                    } else if id == "create_sa:flamethrower" {
-                        player.play_sound(host, "minecraft:item.firecharge.use", SoundSource::Players, 0.8, 1.0);
-                    }
-                    let _ = player.tell(host, Text::literal(format!("Activated {id}")));
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
+        if held_id.as_deref() != Some("create_sa:grapplin_whisk") {
+            return Flow::Continue;
+        }
+        if let Some(player) = host.player(click.player) {
+            let ent = player.entity();
+            let v = ent.velocity(&*host).unwrap_or([0.0; 3]);
+            ent.set_velocity(host, [v[0], (v[1] + 0.65).min(0.9), v[2]]);
+            player.play_sound(
+                host,
+                "minecraft:entity.fishing_bobber.throw",
+                SoundSource::Players,
+                0.8,
+                1.2,
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
         }
         Flow::Continue
     }

@@ -3,7 +3,7 @@ name = "Create Utilities"
 version = "0.3.0-sunrise.1"
 description = "Create Utilities for Sunrise: void motors, void chests, void tanks, void batteries, void steel, and gravitron tubes"
 authors = ["Duqueeee", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-utilities"
 issues = "https://github.com/Duqueeee/create-utilities/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

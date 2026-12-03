@@ -6,6 +6,9 @@
 //! `create:kinetic` shafts, and wrench cycling on gearboxes, clutches, silos, and fluid vessels.
 
 mod engine;
+mod held;
+mod placement;
+mod saved;
 
 use engine::{
     battery_levels, cycle_axis, fill_fan_catalyst, is_filled_fan_catalyst, link_redstone_input,
@@ -40,6 +43,11 @@ impl mod_api::LoadCondition for FeatureEnabled {
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateConnected {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+        saved::register(r, "create_connected:machines");
+    }
+
     /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
     fn register_load_conditions(
         &self,
@@ -52,6 +60,7 @@ impl Hooks for CreateConnected {
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
         BATTERIES.with_borrow_mut(HashMap::clear);
     }
 
@@ -60,6 +69,9 @@ impl Hooks for CreateConnected {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let old_bat = level.state_block(event.old) == Some("create_connected:kinetic_battery");
         let new_bat = level.state_block(event.new) == Some("create_connected:kinetic_battery");
+        if old_bat != new_bat {
+            saved::changed();
+        }
         if old_bat && !new_bat {
             BATTERIES.with_borrow_mut(|m| {
                 m.remove(&(dim, pos));
@@ -81,6 +93,8 @@ impl Hooks for CreateConnected {
         let Some(level) = host.level(&dim) else {
             return;
         };
+        let now = level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
         let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
             m.keys()
                 .filter(|(d, _)| d == &dim)
@@ -119,6 +133,10 @@ impl Hooks for CreateConnected {
                 }
             }
         }
+        if BATTERIES.with_borrow(|m| !m.is_empty()) {
+            saved::running();
+        }
+        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -156,18 +174,24 @@ impl Hooks for CreateConnected {
                 if let Some(key) = host.block_key(linked_id) {
                     let next_state = {
                         let facts = host.block_states();
-                        facts.states_of(key).and_then(|r| r.iter().next()).map(|mut s| {
-                            for prop in ["face", "facing", "powered"] {
-                                if let Ok(Some(v)) = state.property(&facts, prop) {
-                                    if let Ok(u) = s.with(&facts, prop, v) {
-                                        s = u;
+                        facts
+                            .states_of(key)
+                            .and_then(|r| r.iter().next())
+                            .map(|mut s| {
+                                for prop in ["face", "facing", "powered"] {
+                                    if let Ok(Some(v)) = state.property(&facts, prop) {
+                                        if let Ok(u) = s.with(&facts, prop, v) {
+                                            s = u;
+                                        }
                                     }
                                 }
-                            }
-                            s
-                        })
+                                s
+                            })
                     };
                     if let Some(next_state) = next_state {
+                        if !held::use_one(host, player, click.hand) {
+                            return Flow::Continue;
+                        }
                         let _ = level.set_block(host, click.pos, next_state, flags);
                         level.play_sound(
                             host,
@@ -215,6 +239,9 @@ impl Hooks for CreateConnected {
                             })
                         };
                         if let Some(next_state) = next_state {
+                            if !held::use_one(host, player, click.hand) {
+                                return Flow::Continue;
+                            }
                             let _ = level.set_block(host, target_pos, next_state, flags);
                             if item_id == "create_connected:charged_kinetic_battery" {
                                 BATTERIES.with_borrow_mut(|m| {
@@ -248,6 +275,9 @@ impl Hooks for CreateConnected {
                             facts.states_of(key).and_then(|r| r.iter().next())
                         };
                         if let Some(next_state) = next_state {
+                            if !held::empty_one(host, player, click.hand, item_id) {
+                                return Flow::Continue;
+                            }
                             let _ = level.set_block(host, click.pos, next_state, flags);
                             level.play_sound(
                                 host,
@@ -267,7 +297,8 @@ impl Hooks for CreateConnected {
         }
 
         // 4. Wrench interactions on Create: Connected blocks.
-        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("create_connected:") {
+        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("create_connected:")
+        {
             if is_filled_fan_catalyst(&block_id) {
                 if let Some(key) = host.block_key("create_connected:empty_fan_catalyst") {
                     let next_state = {
@@ -294,19 +325,35 @@ impl Hooks for CreateConnected {
                     let next = if cur == "true" { "false" } else { "true" };
                     state.with(&facts, "face_1_flipped", next).ok()
                 } else if block_id == "create_connected:item_silo" {
-                    let cur = state.property(&facts, "large").ok().flatten().unwrap_or("false");
+                    let cur = state
+                        .property(&facts, "large")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("false");
                     let next = if cur == "true" { "false" } else { "true" };
                     state.with(&facts, "large", next).ok()
                 } else if matches!(
                     block_id.as_str(),
                     "create_connected:fluid_vessel" | "create_connected:creative_fluid_vessel"
                 ) {
-                    let cur = state.property(&facts, "shape").ok().flatten().unwrap_or("plain");
+                    let cur = state
+                        .property(&facts, "shape")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("plain");
                     let next = if cur == "plain" { "window" } else { "plain" };
                     state.with(&facts, "shape", next).ok()
                 } else if block_id == "create_connected:overstress_clutch" && sneaking {
-                    let cur = state.property(&facts, "state").ok().flatten().unwrap_or("coupled");
-                    let next = if cur == "coupled" { "uncoupled" } else { "coupled" };
+                    let cur = state
+                        .property(&facts, "state")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("coupled");
+                    let next = if cur == "coupled" {
+                        "uncoupled"
+                    } else {
+                        "coupled"
+                    };
                     state.with(&facts, "state", next).ok()
                 } else if let Ok(Some(axis)) = state.property(&facts, "axis") {
                     if matches!(axis, "x" | "y" | "z") {
@@ -342,6 +389,27 @@ impl Hooks for CreateConnected {
 
         Flow::Continue
     }
+}
+
+fn write_state() -> mod_api::Compound {
+    let batteries = BATTERIES.with_borrow(|m| {
+        saved::list(m.iter().map(|((dim, pos), charge)| {
+            let mut c = saved::at(dim, *pos);
+            saved::put(&mut c, "Charge", Tag::Int(*charge as i32));
+            c
+        }))
+    });
+    mod_api::Compound::from([("Batteries".into(), batteries)])
+}
+
+fn read_state(data: &mod_api::Compound) {
+    BATTERIES.with_borrow_mut(|m| {
+        for c in saved::entries(data, "Batteries") {
+            if let Some(place) = saved::place(c) {
+                m.insert(place, saved::int(c, "Charge").max(0) as u32);
+            }
+        }
+    });
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {

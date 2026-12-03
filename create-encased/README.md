@@ -6,13 +6,21 @@
 - **Upstream Source:** https://github.com/iglee42/CreateCasing
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-771 encased shaft, cogwheel, gearbox, pipe, press, mixer, depot, and chain-drive blocks + 19 items, 563 recipes via `[[jar]]`, and native Rust wrench axis/facing rotation.
+- 771 blocks and 19 items, with recipes and loot. The wrench turns blocks.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## What doesn't
+
+- Every encased shaft, cogwheel, gearbox, press, mixer, depot and pipe is a still block.
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

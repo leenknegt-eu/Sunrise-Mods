@@ -1,6 +1,8 @@
 //! Create: Power Loader native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod placement;
+mod saved;
 
 use engine::{chunk_load_radius, loaded_chunks};
 use mod_api::{
@@ -10,7 +12,10 @@ use mod_api::{
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+static TICKETS: std::sync::OnceLock<mod_api::TicketController> = std::sync::OnceLock::new();
+
 thread_local! {
+    static RELEASED: RefCell<Vec<(String, [i32; 3], Vec<[i32; 2]>)>> = const { RefCell::new(Vec::new()) };
     static LOADERS: RefCell<HashMap<(String, [i32; 3]), (String, Vec<[i32; 2]>)>> =
         RefCell::new(HashMap::new());
 }
@@ -20,7 +25,15 @@ struct PowerLoader;
 
 #[mod_api::sunrise_mod]
 impl Hooks for PowerLoader {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        placement::register(r);
+        let _ = TICKETS.set(r.register_ticket_controller("loaders", None));
+        saved::register(r, "create_power_loader:machines");
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
+        RELEASED.with_borrow_mut(Vec::clear);
         LOADERS.with_borrow_mut(HashMap::clear);
     }
 
@@ -35,13 +48,19 @@ impl Hooks for PowerLoader {
             .filter(|n| n.starts_with("create_power_loader:") && n.ends_with("_chunk_loader"))
             .map(str::to_owned);
         if old_l && new_l.is_none() {
-            LOADERS.with_borrow_mut(|m| {
-                m.remove(&(dim, pos));
-            });
+            if let Some((_, chunks)) = LOADERS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos))) {
+                // Let go in the level's next tick, where the level can be written.
+                RELEASED.with_borrow_mut(|r| r.push((dim, pos, chunks)));
+                saved::changed();
+            }
         } else if let Some(bid) = new_l {
             LOADERS.with_borrow_mut(|m| {
-                m.entry((dim, pos)).or_insert_with(|| (bid, Vec::new()));
+                // An empty frame filled, or the reverse, keeps its chunks until the next tick.
+                m.entry((dim, pos))
+                    .or_insert_with(|| (String::new(), Vec::new()))
+                    .0 = bid;
             });
+            saved::changed();
         }
     }
 
@@ -55,23 +74,46 @@ impl Hooks for PowerLoader {
         let Some(level) = host.level(&dim) else {
             return;
         };
+        let now = level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
         let entries: Vec<([i32; 3], String)> = LOADERS.with_borrow(|m| {
             m.iter()
                 .filter(|((d, _), _)| d == &dim)
                 .map(|((_, p), (bid, _))| (*p, bid.clone()))
                 .collect()
         });
+        let released =
+            RELEASED.with_borrow_mut(|r| r.extract_if(.., |(d, ..)| *d == dim).collect::<Vec<_>>());
+        for (_, pos, chunks) in released {
+            hold(host, level, pos, &chunks, false);
+        }
         for (pos, bid) in entries {
+            // Its chunk is still loading: nothing is known of its shaft yet.
+            if level.block_state(&*host, pos).is_none() {
+                continue;
+            }
             let rpm = sample_adjacent_create_rpm(host, level, pos);
             let want = chunk_load_radius(&bid, rpm)
                 .map(|r| loaded_chunks(pos, r))
                 .unwrap_or_default();
+            let cur = LOADERS.with_borrow(|m| m.get(&(dim.clone(), pos)).map(|l| l.1.clone()));
+            let cur = cur.unwrap_or_default();
+            if cur == want {
+                continue;
+            }
+            let of = |a: &[[i32; 2]], b: &[[i32; 2]]| -> Vec<[i32; 2]> {
+                a.iter().filter(|c| !b.contains(c)).copied().collect()
+            };
+            hold(host, level, pos, &of(&want, &cur), true);
+            hold(host, level, pos, &of(&cur, &want), false);
             LOADERS.with_borrow_mut(|m| {
                 if let Some((_, cur)) = m.get_mut(&(dim.clone(), pos)) {
                     *cur = want;
                 }
             });
+            saved::changed();
         }
+        saved::flush(host, &dim, now, write_state);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -92,7 +134,11 @@ impl Hooks for PowerLoader {
         let Some(state) = level.block_state(&*host, click.pos) else {
             return Flow::Continue;
         };
-        let block_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+        let block_id = state
+            .block()
+            .id(&*host)
+            .map(str::to_owned)
+            .unwrap_or_default();
         if !block_id.starts_with("create_power_loader:") {
             return Flow::Continue;
         }
@@ -108,6 +154,45 @@ impl Hooks for PowerLoader {
         *event.cancellation_result = InteractionResult::Success;
         Flow::Cancel
     }
+}
+
+/// Takes or lets go the loader's tickets on `chunks`.
+fn hold(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], chunks: &[[i32; 2]], on: bool) {
+    let Some(&tickets) = TICKETS.get() else {
+        return;
+    };
+    for &chunk in chunks {
+        if let Some(chunk) = level.chunk_ref(&*host, chunk) {
+            chunk.set_mod_forced(host, tickets, mod_api::TicketOwner::Block(pos), on, false);
+        }
+    }
+}
+
+fn write_state() -> mod_api::Compound {
+    let loaders = LOADERS.with_borrow(|m| {
+        saved::list(m.iter().map(|((dim, pos), (block, chunks))| {
+            let mut c = saved::at(dim, *pos);
+            saved::put(&mut c, "Block", Tag::String(block.as_str().into()));
+            let flat = chunks.iter().flatten().copied().collect();
+            saved::put(&mut c, "Chunks", Tag::IntArray(flat));
+            c
+        }))
+    });
+    mod_api::Compound::from([("Loaders".into(), loaders)])
+}
+
+fn read_state(data: &mod_api::Compound) {
+    LOADERS.with_borrow_mut(|m| {
+        for c in saved::entries(data, "Loaders") {
+            if let (Some(place), Some(block)) = (saved::place(c), saved::text(c, "Block")) {
+                let chunks = match c.get(&"Chunks".into()) {
+                    Some(Tag::IntArray(v)) => v.chunks_exact(2).map(|c| [c[0], c[1]]).collect(),
+                    _ => Vec::new(),
+                };
+                m.insert(place, (block, chunks));
+            }
+        }
+    });
 }
 
 fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {

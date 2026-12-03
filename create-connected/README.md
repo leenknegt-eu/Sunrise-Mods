@@ -6,19 +6,24 @@
 - **Upstream Source:** https://github.com/hlysine/create_connected
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-- **Content declarations (`data/create_connected/sunrise/` + `assets/create_connected/items/`):**
-  - All **109 blocks** (Item Silo, Fluid Vessel, Creative Fluid Vessel, Kinetic Battery, Brass/Parallel/Six-Way Gearboxes, Inverted Clutch/Gearshift, Centrifugal/Freewheel/Overstress Clutches, Brake, Shear Pin, Encased Chain Cogwheel, Cross Connectors, Crank Wheels, Brass Chute, Sequenced Pulse Generator, Inventory Bridge & Access Port, Kinetic Bridge, Dashboard, Linked Levers/Buttons, Copycat extensions, Empty & Filled Fan Catalysts).
-  - All **12 items** (vertical gearbox variants, charged kinetic battery, control chip, copycat box/catwalk, linked transmitter, redstone link wildcard, music discs).
-  - Creative tab (`itemGroup.create_connected.main`), all client item definitions, and all **275 recipes** + tags (including `#create:fan_processing_catalysts/*` compatible with `create-sunrise`!) from the verified `[[jar]]`.
-- **Native Rust engine & glue (`src/engine.rs`, `src/lib.rs`):**
-  - Empty fan catalyst filling (water/lava/campfire/soul campfire/powder snow/dyes) and wrench emptying.
-  - Vertical gearbox & charged kinetic battery placement, and linked transmitter upgrading of vanilla levers/buttons.
-  - Kinetic battery charging from adjacent `create:kinetic` shaft speeds (updating `level` 0..5 and `power` 0..15).
-  - `create:wrench` adjustments on brass gearboxes, item silos, fluid vessels, overstress clutches, and axis/facing blocks.
+- 109 blocks and 12 items, with recipes and loot.
+- Linked transmitters on levers and buttons, filling and emptying fan catalysts (the filling is used up), and wrench settings.
+- A kinetic battery charges from a neighbouring Create shaft; its charge is saved.
+
+## What doesn't
+
+- A battery gives nothing back. Gearboxes, clutches, brakes, shear pins, silos, vessels, bridges and the sequenced pulse generator do nothing.
+- Linked buttons and levers send no redstone link signal. The copycats show no material.
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `AGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

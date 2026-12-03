@@ -60,7 +60,33 @@ pub enum NodeKind {
     RedstoneRelay,
 }
 
+impl WireKind {
+    pub fn spool_item(self) -> &'static str {
+        match self {
+            Self::Copper => "createaddition:copper_spool",
+            Self::Gold => "createaddition:gold_spool",
+            Self::Electrum => "createaddition:electrum_spool",
+            Self::Festive => "createaddition:festive_spool",
+        }
+    }
+}
+
 impl NodeKind {
+    /// A block of this kind, which `from_block_id` reads back.
+    pub fn block_id(self) -> &'static str {
+        match self {
+            Self::CreativeEnergy => "createaddition:creative_energy",
+            Self::Alternator => "createaddition:alternator",
+            Self::ElectricMotor => "createaddition:electric_motor",
+            Self::ModularAccumulator => "createaddition:modular_accumulator",
+            Self::TeslaCoil => "createaddition:tesla_coil",
+            Self::Connector => "createaddition:connector",
+            Self::LargeConnector => "createaddition:large_connector",
+            Self::LightConnector => "createaddition:small_light_connector",
+            Self::RedstoneRelay => "createaddition:redstone_relay",
+        }
+    }
+
     pub fn from_block_id(id: &str) -> Option<Self> {
         match id {
             "createaddition:creative_energy" => Some(Self::CreativeEnergy),
@@ -391,16 +417,6 @@ pub fn builtin_rolling_output(item_id: &str) -> Option<(&'static str, u32)> {
     }
 }
 
-/// Liquid fuel burn time in ticks for buckets inserted into a Liquid Blaze Burner.
-pub fn liquid_bucket_burn_ticks(bucket_item_id: &str) -> Option<(u32, bool)> {
-    match bucket_item_id {
-        "createaddition:bioethanol_bucket" => Some((24_000, true)),
-        "createaddition:seed_oil_bucket" => Some((4_800, false)),
-        "minecraft:lava_bucket" => Some((20_000, false)),
-        _ => None,
-    }
-}
-
 /// Cycle connector mode (`none -> push -> pull -> none`).
 pub fn next_connector_mode(current: &str) -> &'static str {
     match current {
@@ -428,7 +444,10 @@ mod tests {
     fn wire_connect_validates_distance_and_duplicates() {
         let mut grid = EnergyGrid::default();
         let copper = WireSpec::from_spool_item("createaddition:copper_spool").unwrap();
-        assert_eq!(grid.connect([0, 64, 0], [0, 64, 0], copper), Err(ConnectError::SamePosition));
+        assert_eq!(
+            grid.connect([0, 64, 0], [0, 64, 0], copper),
+            Err(ConnectError::SamePosition)
+        );
         assert!(matches!(
             grid.connect([0, 64, 0], [20, 64, 0], copper),
             Err(ConnectError::TooFar { .. })
@@ -460,17 +479,22 @@ mod tests {
     }
 
     #[test]
-    fn alternator_and_rolling_and_liquid_burn_rules() {
+    fn alternator_rolling_and_saved_names() {
         assert_eq!(alternator_fe_from_rpm(0.0), 0);
         assert_eq!(alternator_fe_from_rpm(256.0), 180);
         assert_eq!(
             builtin_rolling_output("create:brass_ingot"),
             Some(("createaddition:brass_rod", 2))
         );
-        assert_eq!(
-            liquid_bucket_burn_ticks("createaddition:bioethanol_bucket"),
-            Some((24_000, true))
-        );
+        for kind in [
+            NodeKind::Alternator,
+            NodeKind::LightConnector,
+            NodeKind::RedstoneRelay,
+        ] {
+            assert_eq!(NodeKind::from_block_id(kind.block_id()), Some(kind));
+        }
+        let gold = WireSpec::from_spool_item(WireKind::Gold.spool_item()).unwrap();
+        assert_eq!(gold.kind, WireKind::Gold);
         assert_eq!(next_connector_mode("none"), "push");
         assert_eq!(next_connector_mode("push"), "pull");
         assert_eq!(next_connector_mode("pull"), "none");

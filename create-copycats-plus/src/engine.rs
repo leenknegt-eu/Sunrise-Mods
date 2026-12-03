@@ -64,6 +64,10 @@ pub struct CopycatStore {
 }
 
 impl CopycatStore {
+    pub fn iter(&self) -> impl Iterator<Item = (&(String, [i32; 3]), &CopycatEntry)> {
+        self.entries.iter()
+    }
+
     /// Apply a material block to an empty copycat slot. Returns `false` if already filled or invalid.
     pub fn apply(&mut self, dim: &str, pos: [i32; 3], material_id: &str) -> bool {
         if !is_valid_material(material_id) {

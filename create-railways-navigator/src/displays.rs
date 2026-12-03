@@ -328,6 +328,18 @@ fn face_offset(d: Direction) -> [i32; 3] {
     }
 }
 
+/// The block's default state turned to the player.
+fn facing_player(level: LevelSide, event: &StateForPlacementEvent<'_>) -> Option<BlockState> {
+    let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
+    let yaw = match event.context.source {
+        PlacementSource::Player { yaw, .. } => yaw,
+        _ => return None,
+    };
+    let facing = ["north", "east", "south", "west"]
+        [((yaw / 90.0 + 0.5).floor() as i32).rem_euclid(4) as usize];
+    level.state_with_property(event.state, "facing", facing)
+}
+
 /// Rows of text a board of this height has room for.
 fn rows(height: i32, half: bool) -> usize {
     let height = height as usize;
@@ -590,7 +602,9 @@ impl BlockPart for Clock {
         level: LevelSide,
         event: &mut StateForPlacementEvent<'_>,
     ) -> Option<Option<BlockState>> {
-        placement(level, event)
+        // Only turned to the player: the state of a clock it is placed against, double, is not
+        // taken over, which would make two clocks of one.
+        facing_player(level, event).map(Some)
     }
 }
 

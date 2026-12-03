@@ -47,15 +47,19 @@ mod tests {
     #[test]
     fn rotates_pilots_and_toggles_headlight_and_doors() {
         assert_eq!(
-            wrench_target("bellsandwhistles:brass_pilot", false, |p| (p == "facing").then_some("north")),
+            wrench_target("bellsandwhistles:brass_pilot", false, |p| (p == "facing")
+                .then_some("north")),
             Some(("facing", "east"))
         );
         assert_eq!(
-            wrench_target("bellsandwhistles:headlight", true, |p| (p == "face").then_some("wall")),
+            wrench_target("bellsandwhistles:headlight", true, |p| (p == "face")
+                .then_some("wall")),
             Some(("face", "floor"))
         );
         assert_eq!(
-            wrench_target("bellsandwhistles:sliding_metro_door", true, |p| (p == "visible").then_some("true")),
+            wrench_target("bellsandwhistles:sliding_metro_door", true, |p| (p
+                == "visible")
+                .then_some("true")),
             Some(("visible", "false"))
         );
     }

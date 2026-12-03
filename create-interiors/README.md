@@ -6,13 +6,20 @@
 - **Upstream Source:** https://github.com/sudolev/CreateInteriorsMod
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-53 blocks (16 chairs, 16 floor chairs, 16 cushions, kelp seat, wall-mounted table), 136 recipes via `[[jar]]`, and native Rust dye recoloring + armrest/cropped-back/rotation wrench controls.
+- 53 blocks, with recipes and loot. Dye recolours furniture (and is used up); the wrench sets armrests, backs and direction.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## What doesn't
+
+- Nobody can sit. Every piece is a full cube to walk into.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

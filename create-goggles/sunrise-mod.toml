@@ -3,7 +3,7 @@ name = "Create Goggles"
 version = "6.1.1-sunrise.1"
 description = "Create Goggles for Sunrise: goggle-equipped helmets across all armor tiers and armored copper/netherite backtanks"
 authors = ["Robocraft999", "Sunrise-Mods Contributors"]
-license = "MIT"
+license = "GPL-3.0-or-later AND MIT"
 homepage = "https://modrinth.com/mod/create-goggles"
 issues = "https://github.com/Robocraft999/CreateGoggles/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.

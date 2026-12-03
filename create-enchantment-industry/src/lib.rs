@@ -6,6 +6,9 @@
 //! fueling, super experience nugget consumption, and `create:wrench` adjustments.
 
 mod engine;
+mod held;
+mod placement;
+mod saved;
 
 use engine::{
     CEI_RECIPE_TYPES, XpStore, bookshelf_power, lantern_light_from_xp, next_blaze_state,
@@ -29,7 +32,40 @@ struct EnchantmentIndustry;
 
 #[mod_api::sunrise_mod]
 impl Hooks for EnchantmentIndustry {
+    fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let now = event.level.game_time(&*host).unwrap_or(0);
+        saved::load(host, &dim, read_state);
+        saved::flush(host, &dim, now, write_state);
+    }
+
+    /// A block gone takes its state with it; what it held drops in the level's next tick.
+    fn block_changed(
+        &self,
+        level: &dyn mod_api::LevelHost,
+        event: &mut mod_api::BlockChangedEvent,
+    ) {
+        let old = level.state_block(event.old);
+        if !old.is_some_and(|b| b.starts_with("create_enchantment_industry:"))
+            || old == level.state_block(event.new)
+        {
+            return;
+        }
+        let dim = event.dimension.key().id();
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if XP.with_borrow_mut(|s| s.remove(dim, pos)) {
+            saved::changed();
+        }
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
+        saved::register(r, "create_enchantment_industry:machines");
         for id in CEI_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
@@ -44,6 +80,7 @@ impl Hooks for EnchantmentIndustry {
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        saved::forget();
         XP.with_borrow_mut(XpStore::clear);
     }
 
@@ -55,6 +92,11 @@ impl Hooks for EnchantmentIndustry {
         let held_id = click.stack.item().id(&*host).map(str::to_owned);
         if held_id.as_deref() == Some("create_enchantment_industry:super_experience_nugget") {
             if let Some(player) = host.player(click.player) {
+                // `ExperienceNuggetItem`: 3 points.
+                if !held::use_one(host, player, click.hand) {
+                    return Flow::Continue;
+                }
+                let _ = player.give_experience_points(host, 3);
                 player.play_sound(
                     host,
                     "minecraft:entity.experience_orb.pickup",
@@ -62,7 +104,6 @@ impl Hooks for EnchantmentIndustry {
                     0.8,
                     1.2,
                 );
-                let _ = player.tell(host, Text::literal("Absorbed Super Experience Nugget (+100 XP)"));
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
@@ -107,7 +148,17 @@ impl Hooks for EnchantmentIndustry {
             if let Some(xp_val) = xp_value_of_item(item_id) {
                 let added =
                     XP.with_borrow_mut(|s| s.deposit(&dim, click.pos, xp_val, MACHINE_XP_CAP_MB));
+                // Only what fits whole is taken: no part of an item is lost.
+                if added > 0 && added < xp_val {
+                    XP.with_borrow_mut(|s| s.withdraw(&dim, click.pos, added));
+                    return Flow::Continue;
+                }
                 if added > 0 {
+                    if !held::empty_one(host, player, click.hand, item_id) {
+                        XP.with_borrow_mut(|s| s.withdraw(&dim, click.pos, added));
+                        return Flow::Continue;
+                    }
+                    saved::changed();
                     let total = XP.with_borrow(|s| s.amount(&dim, click.pos));
                     if block_id == "create_enchantment_industry:experience_lantern" {
                         let light_str = lantern_light_from_xp(total);
@@ -143,6 +194,8 @@ impl Hooks for EnchantmentIndustry {
             if block_id == "create_enchantment_industry:experience_hatch" {
                 let taken = XP.with_borrow_mut(|s| s.withdraw(&dim, click.pos, 100));
                 if taken > 0 {
+                    let _ = player.give_experience_points(host, taken as i32);
+                    saved::changed();
                     level.play_sound(
                         host,
                         "minecraft:entity.experience_orb.pickup",
@@ -162,27 +215,7 @@ impl Hooks for EnchantmentIndustry {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
-            if block_id == "create_enchantment_industry:experience_lantern" {
-                let next_state = {
-                    let facts = host.block_states();
-                    let cur: u32 = state
-                        .property(&facts, "light")
-                        .ok()
-                        .flatten()
-                        .and_then(|v| v.parse().ok())
-                        .unwrap_or(0);
-                    let next = (cur + 3) % 16;
-                    state.with(&facts, "light", &next.to_string()).ok()
-                };
-                if let Some(next_state) = next_state {
-                    let _ = level.set_block(host, click.pos, next_state, flags);
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
         }
-
-        // 3. Wrench rotation & Blaze Enchanter/Forger heat cycling.
         if held_id.as_deref() == Some("create:wrench") {
             let next_state = {
                 let facts = host.block_states();
@@ -233,6 +266,27 @@ impl BlockPart for CeiBookshelfPart {
             }
         }
     }
+}
+
+fn write_state() -> mod_api::Compound {
+    let tanks = XP.with_borrow(|s| {
+        saved::list(s.iter().map(|((dim, pos), amount)| {
+            let mut c = saved::at(dim, *pos);
+            saved::put(&mut c, "Amount", mod_api::Tag::Int(*amount as i32));
+            c
+        }))
+    });
+    mod_api::Compound::from([("Tanks".into(), tanks)])
+}
+
+fn read_state(data: &mod_api::Compound) {
+    XP.with_borrow_mut(|s| {
+        for c in saved::entries(data, "Tanks") {
+            if let Some((dim, pos)) = saved::place(c) {
+                s.deposit(&dim, pos, saved::int(c, "Amount").max(0) as u32, u32::MAX);
+            }
+        }
+    });
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {

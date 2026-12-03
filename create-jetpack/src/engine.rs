@@ -23,7 +23,12 @@ impl Default for JetpackState {
 
 impl JetpackState {
     /// Compute vertical thrust velocity delta when airborne, consuming pressurized air.
-    pub fn tick_flight(&mut self, thrusting: bool, descending: bool, current_vy: f64) -> Option<f64> {
+    pub fn tick_flight(
+        &mut self,
+        thrusting: bool,
+        descending: bool,
+        current_vy: f64,
+    ) -> Option<f64> {
         if !self.engine_on || self.air_ticks == 0 {
             return None;
         }
@@ -56,7 +61,10 @@ impl JetpackRegistry {
 }
 
 pub fn is_jetpack_item(id: &str) -> bool {
-    matches!(id, "create_jetpack:jetpack" | "create_jetpack:netherite_jetpack")
+    matches!(
+        id,
+        "create_jetpack:jetpack" | "create_jetpack:netherite_jetpack"
+    )
 }
 
 #[cfg(test)]

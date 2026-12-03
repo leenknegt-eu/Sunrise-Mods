@@ -1,0 +1,14 @@
+createaddition:accumulator
+createaddition:alternator
+createaddition:barbed_wire
+createaddition:connector
+createaddition:connector_old
+createaddition:electric_motor
+createaddition:electric_pump
+createaddition:large_connector
+createaddition:portable_energy_interface
+createaddition:redstone_relay
+createaddition:rolling_mill
+createaddition:servo_motor
+createaddition:small_light_connector
+createaddition:tesla_coil

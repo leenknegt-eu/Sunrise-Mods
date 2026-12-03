@@ -6,13 +6,22 @@
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateDragonsPlus
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Ported (verified with `cargo test` and `cargo sunrise-mod check`)
+- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## What Is Ported
+## What works
 
-4 blocks (`fluid_hatch`, `dragon_breath_cauldron`, fragile fluid tanks), 52 world fluids (dragon breath + tinted liquid dyes with auto-generated buckets), `blaze_upgrade_smithing_template`, `ending` & `freezing` recipe types, and native Rust cauldron bottling & wrench logic.
+- 4 blocks, 52 fluids and one item, with recipes and loot.
+- Dragon's breath goes in and out of its cauldron by the bottle.
 
-Original jar textures, models, and sounds are referenced externally via `[[jar]]` in `sunrise-mod.toml` and are never committed to this repository.
+## What doesn't
+
+- The fluid hatch and the fragile tanks hold nothing. Ending and freezing recipes load, and nothing runs them. Fluids don't interact.
+- Create's port runs only its own blocks, so nothing here joins its rotation, fluid, item or train networks.
+
+## Licence
+
+Manifest: `LGPL-3.0-or-later`. Upstream's licence text is in [LICENSE](LICENSE).
+Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation
 

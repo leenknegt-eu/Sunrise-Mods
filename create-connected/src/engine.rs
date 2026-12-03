@@ -148,8 +148,12 @@ mod tests {
             fill_fan_catalyst("minecraft:cyan_dye").as_deref(),
             Some("create_connected:cyan_fan_dyeing_catalyst")
         );
-        assert!(is_filled_fan_catalyst("create_connected:fan_blasting_catalyst"));
-        assert!(!is_filled_fan_catalyst("create_connected:empty_fan_catalyst"));
+        assert!(is_filled_fan_catalyst(
+            "create_connected:fan_blasting_catalyst"
+        ));
+        assert!(!is_filled_fan_catalyst(
+            "create_connected:empty_fan_catalyst"
+        ));
     }
 
     #[test]

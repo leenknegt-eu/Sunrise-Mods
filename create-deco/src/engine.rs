@@ -1,11 +1,17 @@
 //! Pure Rust rules for Create Deco (no game types, unit-tested directly).
 
 /// Return the next layer string (`"1"`..=`"8"`) when stacking a coin/coinstack onto a coinstack block.
-pub fn next_coinstack_layer(block_id: &str, held_item_id: &str, current_layer: &str) -> Option<&'static str> {
-    let metal = block_id.strip_prefix("createdeco:")?.strip_suffix("_coinstack")?;
-    let expected_coin = format!("createdeco:{metal}_coin");
+pub fn next_coinstack_layer(
+    block_id: &str,
+    held_item_id: &str,
+    current_layer: &str,
+) -> Option<&'static str> {
+    let metal = block_id
+        .strip_prefix("createdeco:")?
+        .strip_suffix("_coinstack")?;
     let expected_stack = format!("createdeco:{metal}_coinstack");
-    if held_item_id != expected_coin && held_item_id != expected_stack {
+    // A layer drops a stack's four coins: one coin adds none.
+    if held_item_id != expected_stack {
         return None;
     }
     match current_layer {
@@ -168,15 +174,27 @@ mod tests {
     #[test]
     fn stacks_matching_coins_up_to_8() {
         assert_eq!(
-            next_coinstack_layer("createdeco:brass_coinstack", "createdeco:brass_coin", "1"),
+            next_coinstack_layer(
+                "createdeco:brass_coinstack",
+                "createdeco:brass_coinstack",
+                "1"
+            ),
             Some("2")
         );
         assert_eq!(
-            next_coinstack_layer("createdeco:brass_coinstack", "createdeco:brass_coinstack", "7"),
+            next_coinstack_layer(
+                "createdeco:brass_coinstack",
+                "createdeco:brass_coinstack",
+                "7"
+            ),
             Some("8")
         );
         assert_eq!(
-            next_coinstack_layer("createdeco:brass_coinstack", "createdeco:brass_coin", "8"),
+            next_coinstack_layer(
+                "createdeco:brass_coinstack",
+                "createdeco:brass_coinstack",
+                "8"
+            ),
             None
         );
         assert_eq!(
