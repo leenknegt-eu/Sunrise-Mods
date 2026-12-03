@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:mixers",
+    "#c:plates/chorium"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:creative_mixer"
+  }
+}

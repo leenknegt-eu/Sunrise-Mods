@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "stone_pilots",
+  "pattern": [
+    " I ",
+    "# #",
+    "#I#"
+  ],
+  "key": {
+    "#": "create:polished_cut_scorchia",
+    "I": "create:polished_cut_scorchia_stairs"
+  },
+  "result": {
+    "id": "bellsandwhistles:polished_scorchia_pilot"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "minecraft:ender_pearl"
+  ],
+  "results": [
+    {
+      "id": "minecraft:ender_eye"
+    }
+  ]
+}

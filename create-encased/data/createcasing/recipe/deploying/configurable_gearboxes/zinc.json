@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/zinc"
+  ],
+  "results": [
+    {
+      "id": "createcasing:zinc_configurable_gearbox"
+    }
+  ]
+}

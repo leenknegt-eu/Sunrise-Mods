@@ -1,0 +1,55 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:glass_pane",
+  "results": [
+    {
+      "id": "railways:track_tieless"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_tieless",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_tieless"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_tieless",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_tieless"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_tieless"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_tieless"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_tieless"
+  }
+}

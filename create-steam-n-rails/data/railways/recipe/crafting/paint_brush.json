@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": "minecraft:feather",
+    "_": "#c:ingots/iron",
+    "|": "minecraft:stick"
+  },
+  "pattern": [
+    "F",
+    "_",
+    "|"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:paint_brush"
+  }
+}

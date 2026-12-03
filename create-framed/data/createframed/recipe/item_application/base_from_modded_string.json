@@ -1,0 +1,14 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:cardboard_block",
+    "#c:strings"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:bound_cardboard_block"
+      }
+    }
+  ]
+}

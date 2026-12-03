@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:calcite",
+    "#c:create/crushing_wheels"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:calcite_crushing_wheel"
+  }
+}

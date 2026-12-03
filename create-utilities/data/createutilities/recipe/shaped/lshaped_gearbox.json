@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "X": "create:cogwheel",
+    "Y": "create:andesite_casing"
+  },
+  "pattern": [
+    " X",
+    "XY"
+  ],
+  "result": {
+    "id": "createutilities:lshaped_gearbox"
+  }
+}

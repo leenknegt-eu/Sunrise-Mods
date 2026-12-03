@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:hand_crank",
+    "create:large_cogwheel"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:large_crank_wheel"
+  }
+}

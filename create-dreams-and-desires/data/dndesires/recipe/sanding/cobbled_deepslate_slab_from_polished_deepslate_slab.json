@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:polished_deepslate_slab"
+  ],
+  "results": [
+    {
+      "id": "minecraft:cobbled_deepslate_slab"
+    }
+  ]
+}

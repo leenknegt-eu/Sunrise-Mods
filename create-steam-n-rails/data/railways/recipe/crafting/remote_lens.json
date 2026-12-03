@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:precision_mechanism",
+    "minecraft:ender_eye",
+    "#c:plates/brass"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:remote_lens"
+  }
+}

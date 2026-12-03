@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createframed:tan_stained_framed_glass_door",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createframed:tan_stained_framed_glass_door",
+            "state": {
+              "half": "lower"
+            }
+          }
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "random_sequence": "createframed:blocks/tan_stained_framed_glass_door"
+}

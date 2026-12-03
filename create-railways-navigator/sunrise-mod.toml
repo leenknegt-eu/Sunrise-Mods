@@ -1,10 +1,16 @@
 id = "createrailwaysnavigator"
 name = "Create Railways Navigator"
-version = "0.1.0"
-description = ""
-authors = []
+version = "0.10.1-sunrise.1"
+description = "Create Railways Navigator for Sunrise: search train connections with the Navigator, and advanced displays and station clocks fed by the live Create railway"
+authors = ["MrJulsen", "Sunrise-Mods Contributors"]
+license = "LGPL-3.0-or-later"
+homepage = "https://modrinth.com/mod/create-railways-navigator"
+issues = "https://github.com/MisterJulsen/Create-Train-Navigator/issues"
 # A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
 side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
 
 [native]
 game = "26.3"

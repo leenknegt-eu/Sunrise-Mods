@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "minecraft:gold_nugget"
+  ],
+  "results": [
+    {
+      "id": "createdeco:gold_coin"
+    }
+  ]
+}

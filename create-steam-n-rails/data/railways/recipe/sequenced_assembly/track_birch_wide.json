@@ -1,0 +1,48 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "railways:track_birch",
+  "results": [
+    {
+      "id": "railways:track_birch_wide"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_birch_wide"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_birch_wide"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_birch_wide",
+        "minecraft:birch_slab"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_birch_wide"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_birch_wide"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_birch_wide"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_birch_wide"
+  }
+}

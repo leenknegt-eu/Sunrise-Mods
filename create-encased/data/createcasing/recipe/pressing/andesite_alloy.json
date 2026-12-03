@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "#c:ingots/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createcasing:andesite_sheet"
+    }
+  ]
+}

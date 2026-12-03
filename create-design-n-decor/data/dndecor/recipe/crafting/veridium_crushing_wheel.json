@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:veridium",
+    "#c:create/crushing_wheels"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:veridium_crushing_wheel"
+  }
+}

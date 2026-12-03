@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "#createbigcannons:dusts_redstone",
+    "T": "#createbigcannons:impact_fuze_head"
+  },
+  "pattern": [
+    "T",
+    "R"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createbigcannons:impact_fuze"
+  }
+}

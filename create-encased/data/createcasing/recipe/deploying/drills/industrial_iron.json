@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:drills",
+    "#c:plates/industrial_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:industrial_iron_mechanical_drill"
+    }
+  ]
+}

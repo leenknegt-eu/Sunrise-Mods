@@ -1,0 +1,51 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:cherry_slab",
+  "results": [
+    {
+      "id": "railways:track_cherry_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_cherry_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_cherry_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_cherry_narrow",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_cherry_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_cherry_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_cherry_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_cherry_narrow"
+  }
+}

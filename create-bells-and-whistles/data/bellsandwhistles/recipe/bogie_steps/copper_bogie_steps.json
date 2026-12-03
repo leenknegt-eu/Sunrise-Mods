@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "misc",
+  "pattern": [
+    "I I",
+    "# #",
+    "III"
+  ],
+  "key": {
+    "#": "#c:ingots/copper",
+    "I": "#c:nuggets/copper"
+  },
+  "result": {
+    "id": "bellsandwhistles:copper_bogie_steps",
+    "count": 6
+  }
+}

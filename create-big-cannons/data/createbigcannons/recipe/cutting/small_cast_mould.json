@@ -1,0 +1,11 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#minecraft:logs"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:small_cast_mould"
+    }
+  ]
+}

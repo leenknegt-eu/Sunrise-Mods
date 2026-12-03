@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/shadow_steel"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:shadow_steel_configurable_gearbox"
+  }
+}

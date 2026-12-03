@@ -1,0 +1,64 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:powder_charge"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createbigcannons:powder_charge",
+            "state": {
+              "damp": "true"
+            }
+          }
+        ]
+      },
+      "modifier": [
+        {
+          "components": {
+            "createbigcannons:damp": true
+          },
+          "type": "minecraft:set_components"
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:powder_charge"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createbigcannons:powder_charge",
+            "state": {
+              "damp": "false"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "random_sequence": "createbigcannons:blocks/powder_charge"
+}

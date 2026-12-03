@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create_connected:charged_kinetic_battery"
+  ],
+  "result": {
+    "components": {
+      "create_connected:kinetic_battery_charge": 36864000.0
+    },
+    "count": 1,
+    "id": "create_connected:kinetic_battery"
+  }
+}

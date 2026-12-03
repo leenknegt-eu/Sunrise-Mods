@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:chain_drives",
+    "#c:plates/weathered_iron"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:weathered_iron_encased_chain_drive"
+  }
+}

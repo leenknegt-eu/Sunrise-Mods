@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "#createbigcannons:stone",
+    "s": "#minecraft:wooden_slabs"
+  },
+  "pattern": [
+    " S ",
+    "SSS",
+    " s "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:mortar_stone"
+  }
+}

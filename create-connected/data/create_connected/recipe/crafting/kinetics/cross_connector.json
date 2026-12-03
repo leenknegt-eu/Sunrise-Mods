@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "create:gearbox",
+    "s": "create:shaft"
+  },
+  "pattern": [
+    " s ",
+    "sgs",
+    " s "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:cross_connector"
+  }
+}

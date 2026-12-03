@@ -1,0 +1,8 @@
+{
+  "filters": [
+    {
+      "id": "minecraft:netherite_drill_smithing",
+      "remove": true
+    }
+  ]
+}

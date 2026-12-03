@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#dndecor:stone_types/amethyst",
+  "result": {
+    "count": 1,
+    "id": "dndecor:amethyst_pillar"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:dragon_breathing",
+  "ingredients": [
+    "minecraft:glass_bottle"
+  ],
+  "results": [
+    {
+      "id": "minecraft:dragon_breath"
+    }
+  ]
+}

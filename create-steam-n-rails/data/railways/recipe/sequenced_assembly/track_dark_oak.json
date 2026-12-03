@@ -1,0 +1,55 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:dark_oak_slab",
+  "results": [
+    {
+      "id": "railways:track_dark_oak"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_dark_oak",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_dark_oak"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_dark_oak",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_dark_oak"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_dark_oak"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_dark_oak"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_dark_oak"
+  }
+}

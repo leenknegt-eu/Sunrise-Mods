@@ -1,0 +1,12 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "minecraft:coal_block"
+  ],
+  "results": [
+    {
+      "chance": 0.25,
+      "id": "dndesires:diamond_shard"
+    }
+  ]
+}

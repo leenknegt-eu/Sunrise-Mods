@@ -1,0 +1,11 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#dndecor:dyed_velvet_block"
+  ],
+  "results": [
+    {
+      "id": "dndecor:white_velvet_block"
+    }
+  ]
+}

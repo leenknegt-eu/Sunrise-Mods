@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "#c:nuggets/brass",
+    "W": "minecraft:purple_wool"
+  },
+  "pattern": [
+    "WB",
+    "BW"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dndecor:purple_velvet_block"
+  }
+}

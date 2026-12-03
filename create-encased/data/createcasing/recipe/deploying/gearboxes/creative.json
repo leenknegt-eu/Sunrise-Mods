@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:gearboxes",
+    "#c:plates/chorium"
+  ],
+  "results": [
+    {
+      "id": "createcasing:creative_gearbox"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "create:industrial_iron_block"
+  ],
+  "results": [
+    {
+      "id": "createcasing:industrial_iron_sheet"
+    }
+  ]
+}

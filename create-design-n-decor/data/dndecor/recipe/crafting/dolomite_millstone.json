@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "dndecor:dolomite",
+    "#c:create/millstones"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:dolomite_millstone"
+  }
+}

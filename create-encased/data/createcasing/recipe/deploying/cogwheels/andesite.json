@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:cogwheels",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createcasing:andesite_cogwheel"
+    }
+  ]
+}

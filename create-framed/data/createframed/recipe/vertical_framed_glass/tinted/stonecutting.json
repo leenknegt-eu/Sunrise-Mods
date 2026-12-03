@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:glass_blocks/tinted",
+  "result": {
+    "id": "createframed:vertical_tinted_framed_glass"
+  }
+}

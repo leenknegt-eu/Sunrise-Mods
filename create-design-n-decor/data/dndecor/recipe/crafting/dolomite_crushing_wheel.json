@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "dndecor:dolomite",
+    "#c:create/crushing_wheels"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:dolomite_crushing_wheel"
+  }
+}

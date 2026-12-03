@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "create:fluid_tank",
+    "B": "create:mechanical_press",
+    "C": "minecraft:copper_block"
+  },
+  "pattern": [
+    "A",
+    "B",
+    "C"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:hydraulic_press"
+  }
+}

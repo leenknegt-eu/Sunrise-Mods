@@ -1,0 +1,16 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    "createaddition:cake_base_baked",
+    {
+      "type": "neoforge:tag",
+      "amount": 1000,
+      "tag": "c:milk"
+    }
+  ],
+  "results": [
+    {
+      "id": "minecraft:cake"
+    }
+  ]
+}

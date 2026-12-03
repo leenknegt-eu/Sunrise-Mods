@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    "creategoggles:goggle_netherite_helmet"
+  ],
+  "processing_time": 150,
+  "results": [
+    {
+      "id": "minecraft:netherite_helmet"
+    },
+    {
+      "id": "create:goggles"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:fluid_valves",
+    "#c:plates/brass"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:brass_fluid_valve"
+  }
+}

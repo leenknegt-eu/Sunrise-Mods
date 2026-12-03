@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "createframed:cyan_cardboard_block",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createframed:bound_cyan_cardboard_block"
+  }
+}

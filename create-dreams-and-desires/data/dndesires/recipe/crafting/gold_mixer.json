@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "create:precision_mechanism",
+    "B": "create:brass_casing",
+    "C": "dndesires:gold_whisk"
+  },
+  "pattern": [
+    "A",
+    "B",
+    "C"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:gold_mixer"
+  }
+}

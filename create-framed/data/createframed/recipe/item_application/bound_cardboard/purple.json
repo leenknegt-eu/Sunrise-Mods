@@ -1,0 +1,14 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "createframed:purple_cardboard_block",
+    "#c:strings"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "createframed:bound_purple_cardboard_block"
+      }
+    }
+  ]
+}

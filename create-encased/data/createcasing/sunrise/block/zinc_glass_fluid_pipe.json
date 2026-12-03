@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "item": false,
+  "state_properties": {
+    "alt": {
+      "type": "boolean"
+    },
+    "axis": {
+      "type": "enum",
+      "values": [
+        "x",
+        "y",
+        "z"
+      ]
+    }
+  },
+  "default_state": {
+    "alt": "false",
+    "axis": "y"
+  }
+}

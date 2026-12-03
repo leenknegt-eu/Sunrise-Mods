@@ -1,0 +1,51 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:mangrove_slab",
+  "results": [
+    {
+      "id": "railways:track_mangrove_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_mangrove_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_mangrove_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_mangrove_narrow",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_mangrove_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_mangrove_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_mangrove_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_mangrove_narrow"
+  }
+}

@@ -1,0 +1,22 @@
+id = "create_dragons_plus"
+name = "Create: Dragons Plus"
+version = "1.11.9-sunrise.1"
+description = "Create: Dragons Plus for Sunrise: fluid hatch, dragon breath cauldron, fragile fluid tanks, liquid dyes, and bulk ending/freezing fan recipes"
+authors = ["DragonsPlus", "Sunrise-Mods Contributors"]
+license = "LGPL-3.0-or-later"
+homepage = "https://modrinth.com/mod/create-dragons-plus"
+issues = "https://github.com/DragonsPlusMinecraft/CreateDragonsPlus/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_dragons_plus"
+version = "1.11.9-sunrise.1"
+sha512 = "43299e49afe7132515aa8ad545b8c9566d90f12cfb39456b3d6e1ebc8e03f05787fbc420e7cc9495df4d6b585d13e7a4c4c7385f82f20aeb829c9491b725af53"

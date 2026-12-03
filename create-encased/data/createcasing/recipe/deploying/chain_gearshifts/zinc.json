@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_gearshifts",
+    "#c:plates/zinc"
+  ],
+  "results": [
+    {
+      "id": "createcasing:zinc_adjustable_chain_gearshift"
+    }
+  ]
+}

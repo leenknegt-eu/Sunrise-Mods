@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "createframed:horizontal_lime_stained_framed_glass"
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 16,
+    "id": "createframed:horizontal_lime_stained_framed_glass_pane"
+  }
+}

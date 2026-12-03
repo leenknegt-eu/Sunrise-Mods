@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:warped_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:warped_large_cogwheel"
+    }
+  ]
+}

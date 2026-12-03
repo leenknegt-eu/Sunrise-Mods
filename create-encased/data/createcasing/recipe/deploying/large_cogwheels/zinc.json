@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "#c:plates/zinc"
+  ],
+  "results": [
+    {
+      "id": "createcasing:zinc_large_cogwheel"
+    }
+  ]
+}

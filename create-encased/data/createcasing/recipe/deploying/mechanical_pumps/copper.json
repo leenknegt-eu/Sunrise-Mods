@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:mechanical_pumps",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:mechanical_pump"
+    }
+  ]
+}

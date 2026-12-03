@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:gearshifts",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "createcasing:copper_gearshift"
+    }
+  ]
+}

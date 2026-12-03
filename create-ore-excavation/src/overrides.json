@@ -1,0 +1,9 @@
+{
+  "advancement/minecraft:recipes/misc/netherite_drill_smithing": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  }
+}

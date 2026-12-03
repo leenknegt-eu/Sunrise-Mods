@@ -1,0 +1,24 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "minecraft:cobbled_deepslate",
+    "minecraft:cobbled_deepslate",
+    {
+      "type": "neoforge:tag",
+      "amount": 500,
+      "tag": "c:lava"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 100,
+      "fluid": "dndesires:strawberry_milkshake"
+    }
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "create:crimsite"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:gearshifts",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "create:gearshift"
+    }
+  ]
+}

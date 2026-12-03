@@ -1,31 +1,53 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create Railways Navigator for Sunrise, beside `create-sunrise`.
+//!
+//! `engine` holds the timetable and the connection search with no game types. `railway` reads the
+//! trains and stations Create saves with the world, `displays` is the boards and the station
+//! clock, and `navigator` the item, its lectern and the screens.
+
+mod displays;
+mod engine;
+mod navigator;
+mod railway;
+
+use mod_api::{
+    ClientHost, Hooks, HostSide, LevelTickPostEvent, Registrar, RegistrationContext,
+    ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent,
+};
 
 #[derive(Default)]
-struct Mod;
+struct RailwaysNavigator;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
+impl Hooks for RailwaysNavigator {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        railway::register(r);
+        displays::register(r);
+        navigator::register(r);
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        railway::forget();
+    }
+
+    /// Create keeps the whole railway with the overworld.
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        if event.level.dimension().id(&*host) != Some("minecraft:overworld") {
+            return;
+        }
+        let now = event.level.game_time(&*host).unwrap_or(0);
+        if now % railway::REFRESH_TICKS == 0 {
+            railway::refresh(host, now);
         }
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("createrailwaysnavigator says hello, {player}!")
-}
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        navigator::screen_init(host, event);
+    }
 
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "createrailwaysnavigator says hello, Alex!");
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        navigator::screen_render(host, event);
     }
 }

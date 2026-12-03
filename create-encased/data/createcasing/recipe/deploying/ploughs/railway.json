@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:ploughs",
+    "#c:plates/obsidian"
+  ],
+  "results": [
+    {
+      "id": "createcasing:railway_mechanical_plough"
+    }
+  ]
+}

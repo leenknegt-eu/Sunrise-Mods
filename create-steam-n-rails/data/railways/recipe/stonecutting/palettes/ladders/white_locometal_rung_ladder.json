@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/white/base",
+  "result": {
+    "count": 2,
+    "id": "railways:white_locometal_rung_ladder"
+  }
+}

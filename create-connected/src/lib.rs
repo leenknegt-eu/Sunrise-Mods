@@ -29,8 +29,28 @@ thread_local! {
 #[derive(Default)]
 struct CreateConnected;
 
+/// `FeatureEnabledCondition`: every feature is on by default.
+struct FeatureEnabled;
+
+impl mod_api::LoadCondition for FeatureEnabled {
+    fn test(&self, _: &mod_api::serde_json::Value) -> Result<bool, mod_api::ConditionError> {
+        Ok(true)
+    }
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for CreateConnected {
+    /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
+    fn register_load_conditions(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterLoadConditionsEvent<'_>,
+    ) {
+        if let Ok(name) = mod_api::Identifier::parse("create_connected:feature_enabled") {
+            let _ = event.conditions.register(name, FeatureEnabled);
+        }
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         BATTERIES.with_borrow_mut(HashMap::clear);
     }

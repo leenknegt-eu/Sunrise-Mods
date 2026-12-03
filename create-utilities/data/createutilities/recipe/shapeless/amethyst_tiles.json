@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createutilities:small_amethyst_tiles"
+  ],
+  "result": {
+    "id": "createutilities:amethyst_tiles"
+  }
+}

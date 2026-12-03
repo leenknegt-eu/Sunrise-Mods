@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#minecraft:wooden_doors",
+    "railways:yellow_riveted_locometal"
+  ],
+  "result": {
+    "count": 1,
+    "id": "railways:yellow_hinged_locometal_door"
+  }
+}

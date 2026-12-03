@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:spruce_planks"
+  ],
+  "results": [
+    {
+      "id": "create:large_cogwheel"
+    }
+  ]
+}

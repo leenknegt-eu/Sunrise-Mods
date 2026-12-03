@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:shafts",
+    "minecraft:blackstone"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:mldeg_shaft"
+  }
+}

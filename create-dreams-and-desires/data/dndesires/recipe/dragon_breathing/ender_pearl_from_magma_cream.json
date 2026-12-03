@@ -1,0 +1,12 @@
+{
+  "type": "dndesires:dragon_breathing",
+  "ingredients": [
+    "minecraft:magma_cream"
+  ],
+  "results": [
+    {
+      "chance": 0.15,
+      "id": "minecraft:ender_pearl"
+    }
+  ]
+}

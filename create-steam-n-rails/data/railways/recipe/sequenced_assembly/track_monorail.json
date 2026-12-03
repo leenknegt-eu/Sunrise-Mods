@@ -1,0 +1,50 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "create:metal_girder",
+  "results": [
+    {
+      "count": 6,
+      "id": "railways:track_monorail"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_monorail",
+        "create:metal_bracket"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_monorail"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_monorail",
+        "create:iron_sheet"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_monorail"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_monorail"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_monorail"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_monorail"
+  }
+}

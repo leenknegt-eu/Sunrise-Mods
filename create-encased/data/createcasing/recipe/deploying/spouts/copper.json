@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:spouts",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:spout"
+    }
+  ]
+}

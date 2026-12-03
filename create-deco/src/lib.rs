@@ -7,15 +7,31 @@ mod engine;
 
 use engine::{next_coinstack_layer, wrench_deco};
 use mod_api::{
-    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    RightClickBlockEvent, SoundSource, Text,
+    self, DataPackFilesEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
+    RightClickBlockEvent, ServerHost, SoundSource, Text,
 };
 
 #[derive(Default)]
 struct CreateDeco;
 
+/// `overrides.json` as `data_pack_files` takes it: each file by its key.
+fn overrides() -> Vec<(String, Vec<u8>)> {
+    let files: mod_api::serde_json::Map<String, mod_api::serde_json::Value> =
+        mod_api::serde_json::from_str(include_str!("overrides.json")).unwrap_or_default();
+    files
+        .into_iter()
+        .map(|(key, file)| (key, file.to_string().into_bytes()))
+        .collect()
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for CreateDeco {
+    /// The jar's advancements in other mods' namespaces, left out. A mod's `data/` may not hold
+    /// them (`tools/upgrade-jar-data`).
+    fn data_pack_files(&self, _host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
+        event.files.extend(overrides());
+    }
+
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
         let HostSide::Server(host) = host else {
             return Flow::Continue;
@@ -138,4 +154,14 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
+}
+
+#[cfg(test)]
+mod overrides_tests {
+    #[test]
+    fn the_overrides_parse_and_are_keyed_for_the_hook() {
+        let files = super::overrides();
+        assert!(!files.is_empty());
+        assert!(files.iter().all(|(key, _)| key.contains('/') && key.contains(':')));
+    }
 }

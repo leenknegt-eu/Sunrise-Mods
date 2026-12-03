@@ -71,8 +71,15 @@ impl Hooks for CraftsAndAdditions {
                             .and_then(|v| v.as_u64())
                             .unwrap_or(1) as u32;
                         loaded.rolling.push(RollingRecipe {
-                            input_item: i0.get("item").and_then(|v| v.as_str()).map(str::to_owned),
-                            input_tag: i0.get("tag").and_then(|v| v.as_str()).map(str::to_owned),
+                            // 26.3 writes an ingredient as `"id"`, a tag as `"#id"`.
+                            input_item: i0
+                                .as_str()
+                                .filter(|id| !id.starts_with('#'))
+                                .map(str::to_owned),
+                            input_tag: i0
+                                .as_str()
+                                .and_then(|id| id.strip_prefix('#'))
+                                .map(str::to_owned),
                             output_item: out_id.to_owned(),
                             output_count: out_count,
                         });
@@ -91,7 +98,7 @@ impl Hooks for CraftsAndAdditions {
             if let (Some(ings), Some(ress)) = (ing, res) {
                 if let (Some(i0), Some(r0)) = (ings.first(), ress.first()) {
                     if let (Some(in_id), Some(out_id)) = (
-                        i0.get("item").and_then(|v| v.as_str()),
+                        i0.as_str().filter(|id| !id.starts_with('#')),
                         r0.get("id").and_then(|v| v.as_str()),
                     ) {
                         loaded.charging.push(ChargingRecipe {

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:cogwheel",
+    "I": "dndesires:industrial_casing",
+    "P": "create:propeller"
+  },
+  "pattern": [
+    "C",
+    "I",
+    "P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:industrial_fan"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_conveyors",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "create:chain_conveyor"
+    }
+  ]
+}

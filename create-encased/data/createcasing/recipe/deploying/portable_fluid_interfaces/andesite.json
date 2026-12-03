@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:portable_fluid_interfaces",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createcasing:andesite_portable_fluid_interface"
+    }
+  ]
+}

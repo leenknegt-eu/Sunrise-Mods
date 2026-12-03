@@ -1,0 +1,15 @@
+{
+  "type": "dndesires:seething",
+  "ingredients": [
+    "create:crushed_raw_zinc"
+  ],
+  "results": [
+    {
+      "id": "create:zinc_ingot"
+    },
+    {
+      "chance": 0.25,
+      "id": "create:zinc_ingot"
+    }
+  ]
+}

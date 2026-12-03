@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_drives",
+    "#c:plates/shadow_steel"
+  ],
+  "results": [
+    {
+      "id": "createcasing:shadow_steel_encased_chain_drive"
+    }
+  ]
+}

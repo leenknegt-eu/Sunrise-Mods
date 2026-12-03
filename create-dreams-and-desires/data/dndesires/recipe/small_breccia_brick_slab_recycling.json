@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndesires:small_breccia_brick_slab",
+    "dndesires:small_breccia_brick_slab"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:small_breccia_bricks"
+  }
+}

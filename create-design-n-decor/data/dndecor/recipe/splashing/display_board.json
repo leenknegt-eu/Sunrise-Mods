@@ -1,0 +1,11 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#c:create/dyed_display_boards"
+  ],
+  "results": [
+    {
+      "id": "create:display_board"
+    }
+  ]
+}

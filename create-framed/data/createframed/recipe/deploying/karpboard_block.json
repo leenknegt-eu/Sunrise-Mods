@@ -1,0 +1,14 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "create:cardboard_block",
+    "#minecraft:fishes"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "createframed:karpboard_block"
+      }
+    }
+  ]
+}

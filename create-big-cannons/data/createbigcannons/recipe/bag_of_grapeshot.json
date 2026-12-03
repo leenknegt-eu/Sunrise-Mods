@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": "minecraft:string",
+    "L": "createbigcannons:shot_balls",
+    "S": "#minecraft:wooden_slabs",
+    "W": "#minecraft:wool"
+  },
+  "pattern": [
+    "DDD",
+    "WLW",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:bag_of_grapeshot"
+  }
+}

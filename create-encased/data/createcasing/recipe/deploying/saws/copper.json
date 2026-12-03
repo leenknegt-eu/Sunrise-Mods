@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:saws",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "createcasing:copper_mechanical_saw"
+    }
+  ]
+}

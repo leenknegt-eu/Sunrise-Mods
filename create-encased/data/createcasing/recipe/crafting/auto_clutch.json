@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:andesite_casing",
+    "create:shaft",
+    "create:electron_tube"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:andesite_automatic_clutch"
+  }
+}

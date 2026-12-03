@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    "creategoggles:goggle_cardboard_helmet"
+  ],
+  "processing_time": 150,
+  "results": [
+    {
+      "id": "create:cardboard_helmet"
+    },
+    {
+      "id": "create:goggles"
+    }
+  ]
+}

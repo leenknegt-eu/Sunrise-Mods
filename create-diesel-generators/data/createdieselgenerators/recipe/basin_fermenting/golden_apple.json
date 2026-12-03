@@ -1,0 +1,36 @@
+{
+  "type": "createdieselgenerators:basin_fermenting",
+  "ingredients": [
+    "minecraft:apple",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    "#c:ingots/gold",
+    {
+      "type": "fluid_stack",
+      "fluid": "create:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:awkward"
+        }
+      },
+      "amount": 250
+    }
+  ],
+  "processing_time": 400,
+  "results": [
+    {
+      "id": "minecraft:golden_apple"
+    },
+    {
+      "id": "create:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:awkward"
+        }
+      },
+      "amount": 250
+    }
+  ]
+}

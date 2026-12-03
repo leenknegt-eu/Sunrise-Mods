@@ -1,0 +1,90 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:big_cartridge"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createbigcannons:big_cartridge",
+            "state": {
+              "damp": "true"
+            }
+          }
+        ]
+      },
+      "modifier": [
+        {
+          "add": false,
+          "count": 1.0,
+          "type": "minecraft:set_count"
+        },
+        {
+          "source": "block_entity",
+          "include": [
+            "createbigcannons:power"
+          ],
+          "type": "minecraft:copy_components"
+        },
+        {
+          "components": {
+            "createbigcannons:damp": true
+          },
+          "type": "minecraft:set_components"
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createbigcannons:big_cartridge"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createbigcannons:big_cartridge",
+            "state": {
+              "damp": "false"
+            }
+          }
+        ]
+      },
+      "modifier": [
+        {
+          "add": false,
+          "count": 1.0,
+          "type": "minecraft:set_count"
+        },
+        {
+          "source": "block_entity",
+          "include": [
+            "createbigcannons:power"
+          ],
+          "type": "minecraft:copy_components"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "createbigcannons:blocks/big_cartridge"
+}

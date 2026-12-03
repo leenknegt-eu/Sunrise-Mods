@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_gearshifts",
+    "#c:plates/refined_radiance"
+  ],
+  "results": [
+    {
+      "id": "createcasing:refined_radiance_adjustable_chain_gearshift"
+    }
+  ]
+}

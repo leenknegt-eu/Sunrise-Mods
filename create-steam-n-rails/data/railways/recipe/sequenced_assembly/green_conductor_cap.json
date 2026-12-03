@@ -1,0 +1,49 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:green_wool",
+  "results": [
+    {
+      "id": "railways:green_conductor_cap"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:green_incomplete_conductor_cap"
+      ],
+      "results": [
+        {
+          "id": "railways:green_incomplete_conductor_cap"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:green_incomplete_conductor_cap",
+        "create:precision_mechanism"
+      ],
+      "results": [
+        {
+          "id": "railways:green_incomplete_conductor_cap"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:green_incomplete_conductor_cap",
+        "minecraft:string"
+      ],
+      "results": [
+        {
+          "id": "railways:green_incomplete_conductor_cap"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:green_incomplete_conductor_cap"
+  }
+}

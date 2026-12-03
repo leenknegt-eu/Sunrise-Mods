@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "create:industrial_iron_block",
+    "I": "railways:small_buffer",
+    "_": "#c:plates/iron"
+  },
+  "pattern": [
+    "#I_"
+  ],
+  "result": {
+    "count": 4,
+    "id": "railways:big_buffer"
+  }
+}

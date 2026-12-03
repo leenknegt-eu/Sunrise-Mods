@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:polished_diorite"
+  ],
+  "results": [
+    {
+      "id": "minecraft:diorite"
+    }
+  ]
+}

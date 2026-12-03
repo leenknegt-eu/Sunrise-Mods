@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:chain_conveyors",
+    "#c:plates/brass"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:brass_chain_conveyor"
+  }
+}

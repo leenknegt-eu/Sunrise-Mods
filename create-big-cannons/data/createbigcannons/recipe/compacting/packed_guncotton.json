@@ -1,0 +1,13 @@
+{
+  "type": "create:compacting",
+  "ingredients": [
+    "#createbigcannons:guncotton",
+    "#createbigcannons:guncotton",
+    "#createbigcannons:guncotton"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:packed_guncotton"
+    }
+  ]
+}

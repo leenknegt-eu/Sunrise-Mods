@@ -1,0 +1,16 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "create:cinder_flour",
+    "create:cinder_flour",
+    "dndesires:breccia",
+    "dndesires:breccia"
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:netherrack"
+    }
+  ]
+}

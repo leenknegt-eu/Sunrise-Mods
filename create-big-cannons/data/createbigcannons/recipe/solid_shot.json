@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "#c:ingots/iron",
+    "S": "#minecraft:wooden_slabs",
+    "i": "#c:nuggets/iron"
+  },
+  "pattern": [
+    "iIi",
+    "III",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:solid_shot"
+  }
+}

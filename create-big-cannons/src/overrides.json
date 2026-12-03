@@ -1,0 +1,23 @@
+{
+  "advancement/minecraft:recipes/misc/big_cannon_sheet_inexpensive": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/misc/cannon_welder_mirrored": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/misc/wrought_iron_drop_mortar_end_mirrored": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  }
+}

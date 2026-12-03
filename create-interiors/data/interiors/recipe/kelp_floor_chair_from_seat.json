@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "interiors:kelp_seat"
+  ],
+  "result": {
+    "id": "interiors:kelp_floor_chair"
+  }
+}

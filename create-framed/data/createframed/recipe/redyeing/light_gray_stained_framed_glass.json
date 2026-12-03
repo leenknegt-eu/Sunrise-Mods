@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "group": "stained_framed_glass",
+  "key": {
+    "#": "create:framed_glass",
+    "X": "minecraft:light_gray_dye"
+  },
+  "pattern": [
+    "###",
+    "#X#",
+    "###"
+  ],
+  "result": {
+    "count": 8,
+    "id": "createframed:light_gray_stained_framed_glass"
+  },
+  "show_notification": true
+}

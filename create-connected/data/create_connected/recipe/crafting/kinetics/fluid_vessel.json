@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "create:copper_sheet",
+    "C": "#c:barrels/wooden"
+  },
+  "pattern": [
+    "BCB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:fluid_vessel"
+  }
+}

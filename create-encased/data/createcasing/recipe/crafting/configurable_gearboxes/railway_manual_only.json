@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/obsidian"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:railway_configurable_gearbox"
+  }
+}

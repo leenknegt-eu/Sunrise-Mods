@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create_connected:fluid_vessel"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create:fluid_tank"
+  }
+}

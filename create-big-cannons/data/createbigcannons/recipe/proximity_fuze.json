@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "minecraft:iron_bars",
+    "C": "#createbigcannons:gems_quartz",
+    "I": "#c:ingots/iron",
+    "R": "#createbigcannons:dusts_redstone"
+  },
+  "pattern": [
+    " A ",
+    "RCR",
+    " I "
+  ],
+  "result": {
+    "count": 4,
+    "id": "createbigcannons:proximity_fuze"
+  }
+}

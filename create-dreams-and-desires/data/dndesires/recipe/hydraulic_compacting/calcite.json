@@ -1,0 +1,14 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "minecraft:bone_block",
+    "minecraft:diorite"
+  ],
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:calcite"
+    }
+  ]
+}

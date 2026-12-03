@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:andesite_casing",
+    "#c:plates/iron"
+  ],
+  "results": [
+    {
+      "id": "dndesires:overburden_casing"
+    }
+  ]
+}

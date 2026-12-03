@@ -1,0 +1,13 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "dndecor:waxed_weathered_copper_floor",
+    "#minecraft:axes"
+  ],
+  "keep_held_item": true,
+  "results": [
+    {
+      "id": "dndecor:weathered_copper_floor"
+    }
+  ]
+}

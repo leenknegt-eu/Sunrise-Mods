@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": "#c:stones",
+    "G": [
+      "minecraft:glowstone_dust",
+      "minecraft:prismarine_crystals",
+      "minecraft:blaze_rod"
+    ],
+    "M": "#c:ingots/brass"
+  },
+  "pattern": [
+    "GM",
+    "MB"
+  ],
+  "result": {
+    "count": 4,
+    "id": "dndecor:brass_frontlight"
+  }
+}

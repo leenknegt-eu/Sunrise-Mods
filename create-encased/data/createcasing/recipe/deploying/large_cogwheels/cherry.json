@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:cherry_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:cherry_large_cogwheel"
+    }
+  ]
+}

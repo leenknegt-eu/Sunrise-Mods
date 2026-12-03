@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#railways:palettes/cycle_groups/dripstone/base",
+  "result": {
+    "count": 1,
+    "id": "railways:dripstone_flat_slashed_locometal"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "dndecor:weathered_copper_floor",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndecor:waxed_weathered_copper_floor"
+  }
+}

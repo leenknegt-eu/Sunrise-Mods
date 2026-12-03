@@ -1,0 +1,12 @@
+{
+  "sprite": "create_dragons_plus:fluid/dye_still",
+  "tint": 4286629663,
+  "viscosity": 1000,
+  "density": 1000,
+  "world": {
+    "tick_delay": 5,
+    "drop_off": 1,
+    "slope_find_distance": 4,
+    "bucket": true
+  }
+}

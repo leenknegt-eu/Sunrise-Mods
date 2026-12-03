@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  },
+  "item": true,
+  "use_block_description_prefix": false,
+  "components": {
+    "minecraft:max_stack_size": 1,
+    "minecraft:equippable": {
+      "slot": "chest"
+    }
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    },
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "waterlogged": "false"
+  }
+}

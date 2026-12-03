@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "group": "misc",
+  "pattern": [
+    "I I",
+    "# #",
+    "I I"
+  ],
+  "key": {
+    "#": "#c:ingots/brass",
+    "I": "#c:nuggets/brass"
+  },
+  "result": {
+    "id": "bellsandwhistles:brass_grab_rails",
+    "count": 8
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": "#createbigcannons:gunpowder",
+    "I": "#c:plates/iron",
+    "K": "#c:ingots/iron"
+  },
+  "pattern": [
+    " K ",
+    "III",
+    " G "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:wrought_iron_cannon_end"
+  }
+}

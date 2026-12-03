@@ -1,0 +1,22 @@
+id = "create_sa"
+name = "Create Stuff 'N Additions"
+version = "2.1.5-sunrise.1"
+description = "Create Stuff 'N Additions for Sunrise: brass, copper, zinc, and rose quartz tools, armor, jetpacks, grapplin whisk, and portable gadgets"
+authors = ["Furti_Two", "Sunrise-Mods Contributors"]
+license = "LicenseRef-All-Rights-Reserved"
+homepage = "https://modrinth.com/mod/create-stuff-additions"
+issues = "https://modrinth.com/mod/create-stuff-additions"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+create = "=6.0.11-0.1.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+
+[[jar]]
+id = "create_sa"
+version = "2.1.5-sunrise.1"
+sha512 = "a33283618a85bb39256d554de7ebae623ecf3c0024f949eb77f234378ec7ec5bedd573b33e55bb4a4ff9db718a2d3d24f179510d2063247087a98178b29c06b6"

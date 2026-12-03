@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "create:copper_nugget"
+  ],
+  "results": [
+    {
+      "id": "createdeco:copper_coin"
+    }
+  ]
+}

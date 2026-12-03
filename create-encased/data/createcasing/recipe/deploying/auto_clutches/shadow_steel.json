@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:auto_clutches",
+    "#c:plates/shadow_steel"
+  ],
+  "results": [
+    {
+      "id": "createcasing:shadow_steel_automatic_clutch"
+    }
+  ]
+}

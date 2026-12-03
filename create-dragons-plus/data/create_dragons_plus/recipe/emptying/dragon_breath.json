@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:emptying",
+  "ingredients": [
+    "minecraft:dragon_breath"
+  ],
+  "results": [
+    {
+      "id": "minecraft:glass_bottle"
+    },
+    {
+      "amount": 250,
+      "id": "create_dragons_plus:dragon_breath"
+    }
+  ]
+}

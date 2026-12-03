@@ -1,0 +1,15 @@
+{
+  "type": "create:crushing",
+  "ingredients": [
+    "creategoggles:goggle_iron_helmet"
+  ],
+  "processing_time": 150,
+  "results": [
+    {
+      "id": "minecraft:iron_helmet"
+    },
+    {
+      "id": "create:goggles"
+    }
+  ]
+}

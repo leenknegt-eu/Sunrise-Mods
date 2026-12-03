@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:steam_whistles",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:steam_whistle"
+    }
+  ]
+}

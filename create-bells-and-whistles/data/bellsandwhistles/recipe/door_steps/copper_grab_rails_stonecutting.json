@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:ingots/copper",
+  "result": {
+    "count": 6,
+    "id": "bellsandwhistles:copper_door_step"
+  }
+}

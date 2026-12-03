@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:chain_conveyors",
+    "#c:plates/refined_radiance"
+  ],
+  "results": [
+    {
+      "id": "createcasing:refined_radiance_chain_conveyor"
+    }
+  ]
+}

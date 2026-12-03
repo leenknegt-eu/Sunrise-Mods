@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "create:brass_sheet",
+    "C": "create_connected:control_chip",
+    "E": "create:electron_tube",
+    "S": "#c:stones",
+    "T": "minecraft:redstone_torch"
+  },
+  "pattern": [
+    "EC ",
+    "EBT",
+    "SSS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:sequenced_pulse_generator"
+  }
+}

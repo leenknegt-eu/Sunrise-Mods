@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createdeco:corner_red_brick_slab",
+          "modifier": [
+            {
+              "add": false,
+              "type": "minecraft:set_count",
+              "count": 2.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createdeco:corner_red_brick_slab",
+                "state": {
+                  "type": "double"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "createdeco:blocks/corner_red_brick_slab"
+}

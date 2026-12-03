@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/refined_radiance"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:refined_radiance_configurable_gearbox"
+  }
+}

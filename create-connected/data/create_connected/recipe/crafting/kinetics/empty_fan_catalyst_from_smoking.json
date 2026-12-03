@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create_connected:fan_smoking_catalyst"
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_connected:empty_fan_catalyst"
+  }
+}

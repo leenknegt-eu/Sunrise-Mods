@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:ingots/netherite",
+  "result": {
+    "count": 2,
+    "id": "dndecor:netherite_sheet_metal"
+  }
+}

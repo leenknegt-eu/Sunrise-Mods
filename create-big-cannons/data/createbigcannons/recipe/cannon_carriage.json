@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "#minecraft:planks",
+    "S": "create:shaft",
+    "W": "createbigcannons:pair_of_cannon_wheels"
+  },
+  "pattern": [
+    " SP",
+    "PPP",
+    "W W"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:cannon_carriage"
+  }
+}

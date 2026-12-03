@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "create:industrial_iron_block",
+    ",": "#c:nuggets/iron",
+    "I": "create:shaft",
+    "_": "#c:plates/iron"
+  },
+  "pattern": [
+    "__ ",
+    "#I,",
+    "__ "
+  ],
+  "result": {
+    "count": 4,
+    "id": "railways:link_and_pin"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:flywheel",
+    "railways:diorite_riveted_locometal"
+  ],
+  "results": [
+    {
+      "id": "railways:diorite_locometal_flywheel"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:industrial_iron_block",
+    "createcasing:chorium_ingot"
+  ],
+  "results": [
+    {
+      "id": "createcasing:creative_casing"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "dndesires:sanding",
+  "ingredients": [
+    "minecraft:polished_granite"
+  ],
+  "results": [
+    {
+      "id": "minecraft:granite"
+    }
+  ]
+}

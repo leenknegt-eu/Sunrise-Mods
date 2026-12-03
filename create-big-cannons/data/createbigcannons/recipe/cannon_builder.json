@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:andesite_casing",
+    "H": "#c:plates/iron",
+    "P": "create:piston_extension_pole",
+    "h": "#c:nuggets/iron"
+  },
+  "pattern": [
+    "hHh",
+    " C ",
+    " P "
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:cannon_builder"
+  }
+}

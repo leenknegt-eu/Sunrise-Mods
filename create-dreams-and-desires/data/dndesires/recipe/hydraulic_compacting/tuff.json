@@ -1,0 +1,20 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "minecraft:gravel",
+    "minecraft:deepslate",
+    "minecraft:andesite",
+    {
+      "type": "neoforge:tag",
+      "amount": 500,
+      "tag": "c:lava"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "minecraft:tuff"
+    }
+  ]
+}

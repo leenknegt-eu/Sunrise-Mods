@@ -1,0 +1,24 @@
+{
+  "type": "dndesires:hydraulic_compacting",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "create:scorchia",
+    "create:scorchia",
+    {
+      "type": "neoforge:tag",
+      "amount": 500,
+      "tag": "c:lava"
+    },
+    {
+      "type": "neoforge:single",
+      "amount": 100,
+      "fluid": "dndesires:pumpkin_milkshake"
+    }
+  ],
+  "results": [
+    {
+      "count": 4,
+      "id": "dndesires:breccia"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:shafts",
+    "minecraft:blackstone"
+  ],
+  "results": [
+    {
+      "id": "createcasing:mldeg_shaft"
+    }
+  ]
+}

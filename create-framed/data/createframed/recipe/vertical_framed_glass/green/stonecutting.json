@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:glass_blocks/green",
+  "result": {
+    "id": "createframed:vertical_green_stained_framed_glass"
+  }
+}

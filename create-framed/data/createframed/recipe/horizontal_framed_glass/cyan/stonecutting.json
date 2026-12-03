@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:glass_blocks/cyan",
+  "result": {
+    "id": "createframed:horizontal_cyan_stained_framed_glass"
+  }
+}

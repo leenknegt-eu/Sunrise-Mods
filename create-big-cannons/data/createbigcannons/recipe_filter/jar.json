@@ -1,0 +1,16 @@
+{
+  "filters": [
+    {
+      "id": "minecraft:big_cannon_sheet_inexpensive",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cannon_welder_mirrored",
+      "remove": true
+    },
+    {
+      "id": "minecraft:wrought_iron_drop_mortar_end_mirrored",
+      "remove": true
+    }
+  ]
+}

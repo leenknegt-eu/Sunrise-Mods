@@ -1,0 +1,51 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:spruce_slab",
+  "results": [
+    {
+      "id": "railways:track_spruce_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_spruce_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_spruce_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_spruce_narrow",
+        [
+          "#c:nuggets/iron",
+          "#c:nuggets/zinc"
+        ]
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_spruce_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_spruce_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_spruce_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_spruce_narrow"
+  }
+}

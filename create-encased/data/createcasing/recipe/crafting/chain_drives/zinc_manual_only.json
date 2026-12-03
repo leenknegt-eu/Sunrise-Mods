@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:chain_drives",
+    "#c:plates/zinc"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:zinc_encased_chain_drive"
+  }
+}

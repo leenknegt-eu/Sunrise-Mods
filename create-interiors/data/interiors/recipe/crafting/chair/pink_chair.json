@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "#minecraft:planks",
+    "minecraft:pink_wool"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:pink_chair"
+  }
+}

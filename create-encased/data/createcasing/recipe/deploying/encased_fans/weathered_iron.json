@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:encased_fans",
+    "#c:plates/weathered_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:weathered_iron_encased_fan"
+    }
+  ]
+}

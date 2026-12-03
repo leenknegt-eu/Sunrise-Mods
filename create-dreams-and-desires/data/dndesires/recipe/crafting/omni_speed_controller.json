@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "create:rotation_speed_controller",
+    "C": "create:large_cogwheel"
+  },
+  "pattern": [
+    "CBC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:omni_speed_controller"
+  }
+}

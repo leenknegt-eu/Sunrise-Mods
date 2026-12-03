@@ -1,0 +1,50 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:phantom_membrane",
+  "results": [
+    {
+      "count": 32,
+      "id": "railways:track_phantom"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_phantom",
+        "#c:ingots/iron"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_phantom",
+        "#c:ingots/iron"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_phantom"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_phantom"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_phantom"
+  }
+}

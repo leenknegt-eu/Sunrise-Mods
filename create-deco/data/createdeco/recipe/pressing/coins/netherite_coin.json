@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "createdeco:netherite_nugget"
+  ],
+  "results": [
+    {
+      "id": "createdeco:netherite_coin"
+    }
+  ]
+}

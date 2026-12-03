@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:depots",
+    "#c:plates/weathered_iron"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:weathered_iron_depot"
+  }
+}

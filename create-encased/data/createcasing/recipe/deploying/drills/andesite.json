@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:drills",
+    "#c:plates/andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "create:mechanical_drill"
+    }
+  ]
+}

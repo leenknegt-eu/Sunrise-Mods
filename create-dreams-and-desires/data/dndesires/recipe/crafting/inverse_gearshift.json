@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:cogwheel",
+    "create:andesite_casing"
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:inverse_gearshift"
+  }
+}

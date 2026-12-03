@@ -1,0 +1,11 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "create:limestone"
+  ],
+  "results": [
+    {
+      "id": "dndecor:weathered_limestone"
+    }
+  ]
+}

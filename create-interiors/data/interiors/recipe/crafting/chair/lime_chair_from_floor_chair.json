@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "interiors:lime_floor_chair"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:lime_chair"
+  }
+}

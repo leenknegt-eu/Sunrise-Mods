@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:hose_pulleys",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "create:hose_pulley"
+    }
+  ]
+}

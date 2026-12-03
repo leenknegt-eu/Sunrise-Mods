@@ -1,0 +1,13 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "dndecor:oxidized_copper_floor",
+    "minecraft:honeycomb_block"
+  ],
+  "keep_held_item": true,
+  "results": [
+    {
+      "id": "dndecor:waxed_oxidized_copper_floor"
+    }
+  ]
+}

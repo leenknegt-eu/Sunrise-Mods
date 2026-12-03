@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:bamboo_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:bamboo_large_cogwheel"
+    }
+  ]
+}

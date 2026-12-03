@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:glass_blocks/purple",
+  "result": {
+    "id": "createframed:purple_stained_tiled_glass"
+  }
+}

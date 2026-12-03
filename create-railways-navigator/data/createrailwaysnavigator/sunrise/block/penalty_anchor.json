@@ -3,10 +3,10 @@
   "properties": {
     "hardness": 5.0,
     "explosion_resistance": 6.0,
-    "sounds": "minecraft:netherite_block"
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
   },
   "item": true,
-  "occludes": false,
   "state_properties": {
     "enabled": {
       "type": "boolean"

@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:copper_casing",
+    "#c:ingots/zinc"
+  ],
+  "results": [
+    {
+      "id": "dndesires:industrial_casing"
+    }
+  ]
+}

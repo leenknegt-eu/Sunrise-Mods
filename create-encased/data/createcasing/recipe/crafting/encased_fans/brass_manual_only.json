@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:encased_fans",
+    "#c:plates/brass"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:brass_encased_fan"
+  }
+}

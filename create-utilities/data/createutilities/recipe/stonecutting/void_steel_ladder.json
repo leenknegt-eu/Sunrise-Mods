@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "createutilities:void_steel_ingot",
+  "result": {
+    "id": "createutilities:void_steel_ladder",
+    "count": 2
+  }
+}

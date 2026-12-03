@@ -1,0 +1,604 @@
+{
+  "filters": [
+    {
+      "id": "minecraft:andesite_bars",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_bars_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:andesite_support_wedge_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:black_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:black_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:black_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:black_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:blue_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:blue_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:blue_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:blue_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_bars",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_bars_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brass_support_wedge_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brown_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brown_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brown_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:brown_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_bars_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:copper_support_wedge_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cyan_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cyan_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cyan_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cyan_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:gray_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:gray_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:gray_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:gray_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:green_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:green_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:green_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:green_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_bars",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_bars_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_ladder_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:industrial_iron_support_wedge_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_ladder_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:iron_support_wedge_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_blue_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_blue_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_blue_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_blue_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_gray_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_gray_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_gray_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:light_gray_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:lime_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:lime_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:lime_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:lime_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:magenta_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:magenta_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:magenta_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:magenta_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_blue_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_blue_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_dean_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_dean_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_dusk_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_dusk_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_pearl_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_pearl_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_red_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_red_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_scarlet_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_scarlet_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_umber_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_umber_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_verdant_bricks_from_moss_block",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mossy_verdant_bricks_from_vine",
+      "remove": true
+    },
+    {
+      "id": "minecraft:orange_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:orange_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:orange_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:orange_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:pink_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:pink_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:pink_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:pink_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:purple_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:purple_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:purple_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:purple_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:red_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:red_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:red_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:red_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:white_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:white_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:yellow_placard",
+      "remove": true
+    },
+    {
+      "id": "minecraft:yellow_placard_from_dyeing",
+      "remove": true
+    },
+    {
+      "id": "minecraft:yellow_shipping_container",
+      "remove": true
+    },
+    {
+      "id": "minecraft:yellow_shipping_container_from_dyeing_vaults",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_bars",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_bars_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_bars_overlay",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_bars_overlay_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_catwalk_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_catwalk_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_catwalk_railing_forge",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_catwalk_railing_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_catwalk_stairs_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_hull_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_ladder_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_mesh_fence_from_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "minecraft:zinc_support_wedge_from_stonecutting",
+      "remove": true
+    }
+  ]
+}

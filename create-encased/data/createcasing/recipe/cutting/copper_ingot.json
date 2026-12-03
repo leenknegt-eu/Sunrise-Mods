@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#c:ingots/copper"
+  ],
+  "processingTime": 200,
+  "results": [
+    {
+      "count": 6,
+      "id": "createcasing:copper_shaft"
+    }
+  ]
+}

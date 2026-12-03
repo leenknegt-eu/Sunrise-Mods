@@ -1,0 +1,11 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#c:plates/iron"
+  ],
+  "results": [
+    {
+      "id": "createbigcannons:spring_wire"
+    }
+  ]
+}

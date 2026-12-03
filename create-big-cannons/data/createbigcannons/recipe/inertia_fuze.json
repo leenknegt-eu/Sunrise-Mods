@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "#createbigcannons:dusts_redstone",
+    "S": "createbigcannons:recoil_spring",
+    "T": "#createbigcannons:impact_fuze_head"
+  },
+  "pattern": [
+    "T",
+    "S",
+    "R"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createbigcannons:inertia_fuze"
+  }
+}

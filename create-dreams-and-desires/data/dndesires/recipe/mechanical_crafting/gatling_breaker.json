@@ -1,0 +1,23 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "A": "create:andesite_alloy",
+    "D": "#c:gems/diamond",
+    "I": "#c:plates/iron",
+    "M": "create:precision_mechanism",
+    "N": "#c:ingots/netherite",
+    "O": "#c:obsidians",
+    "P": "#c:gems/prismarine"
+  },
+  "pattern": [
+    "  AIII",
+    "ONMDPP",
+    "OOOA  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "dndesires:gatling_breaker"
+  }
+}

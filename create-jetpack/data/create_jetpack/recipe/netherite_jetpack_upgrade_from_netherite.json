@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "create_jetpack:jetpack",
+  "base": "minecraft:netherite_chestplate",
+  "result": {
+    "id": "create_jetpack:netherite_jetpack"
+  },
+  "template": "minecraft:netherite_upgrade_smithing_template"
+}

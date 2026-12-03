@@ -1,0 +1,48 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:blackstone_slab",
+  "results": [
+    {
+      "id": "railways:track_blackstone_narrow"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "railways:track_incomplete_blackstone_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_blackstone_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "railways:track_incomplete_blackstone_narrow",
+        "minecraft:gold_nugget"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_blackstone_narrow"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "railways:track_incomplete_blackstone_narrow"
+      ],
+      "results": [
+        {
+          "id": "railways:track_incomplete_blackstone_narrow"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "railways:track_incomplete_blackstone_narrow"
+  }
+}

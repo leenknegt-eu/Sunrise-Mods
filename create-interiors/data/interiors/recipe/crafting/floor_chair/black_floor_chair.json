@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:wooden_slabs",
+    "#minecraft:wooden_slabs",
+    "minecraft:black_wool"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:black_floor_chair"
+  }
+}

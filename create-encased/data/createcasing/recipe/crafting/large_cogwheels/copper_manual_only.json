@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "#c:plates/copper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:copper_large_cogwheel"
+  }
+}

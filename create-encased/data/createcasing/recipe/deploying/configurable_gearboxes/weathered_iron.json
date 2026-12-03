@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/weathered_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:weathered_iron_configurable_gearbox"
+    }
+  ]
+}

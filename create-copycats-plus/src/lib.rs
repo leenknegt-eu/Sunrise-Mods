@@ -5,6 +5,7 @@
 //! across all 43 placeable Copycats+ block shapes.
 
 mod engine;
+mod jar_recipes;
 
 use engine::{COPYCAT_BLOCKS, CopycatStore, is_copycat_block};
 use mod_api::{
@@ -21,8 +22,45 @@ thread_local! {
 #[derive(Default)]
 struct CopycatsPlus;
 
+/// `FeatureEnabledCondition`: every feature is on by default, and `invert` turns the answer.
+struct FeatureEnabled;
+
+impl mod_api::LoadCondition for FeatureEnabled {
+    fn test(&self, args: &mod_api::serde_json::Value) -> Result<bool, mod_api::ConditionError> {
+        Ok(args["invert"] != true)
+    }
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for CopycatsPlus {
+    /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
+    fn register_load_conditions(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterLoadConditionsEvent<'_>,
+    ) {
+        if let Ok(name) = mod_api::Identifier::parse("copycats:feature_enabled") {
+            let _ = event.conditions.register(name, FeatureEnabled);
+        }
+    }
+
+    /// The jar's recipes are read here and added, converted, by `data_pack_files`.
+    fn add_server_reload_listeners(
+        &self,
+        _cx: &dyn mod_api::ReloadContext,
+        event: &mut mod_api::AddServerReloadListenersEvent<'_>,
+    ) {
+        jar_recipes::listen("copycats", event);
+    }
+
+    fn data_pack_files(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
+    ) {
+        jar_recipes::contribute(event);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         for block_id in COPYCAT_BLOCKS {
             let key = r.block_key(block_id);

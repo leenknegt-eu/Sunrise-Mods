@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "createbigcannons:bronze_ingot",
+  "key": {
+    "#": "createbigcannons:bronze_scrap"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:bronze_ingot"
+  }
+}

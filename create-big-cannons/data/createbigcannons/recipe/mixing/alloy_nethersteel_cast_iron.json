@@ -1,0 +1,22 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "minecraft:netherite_scrap",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron",
+    "#c:ingots/cast_iron"
+  ],
+  "processing_time": 100,
+  "results": [
+    {
+      "count": 8,
+      "id": "createbigcannons:nethersteel_ingot"
+    }
+  ]
+}

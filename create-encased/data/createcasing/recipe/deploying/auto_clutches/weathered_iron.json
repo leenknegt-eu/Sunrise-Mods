@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:auto_clutches",
+    "#c:plates/weathered_iron"
+  ],
+  "results": [
+    {
+      "id": "createcasing:weathered_iron_automatic_clutch"
+    }
+  ]
+}

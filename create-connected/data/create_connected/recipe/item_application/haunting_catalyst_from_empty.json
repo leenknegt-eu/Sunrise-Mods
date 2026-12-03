@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:item_application",
+  "ingredients": [
+    "create_connected:empty_fan_catalyst",
+    "minecraft:soul_sand"
+  ],
+  "results": [
+    {
+      "id": "create_connected:fan_haunting_catalyst"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:large_cogwheel",
+    "L": "minecraft:lever",
+    "c": "create:cogwheel"
+  },
+  "pattern": [
+    " L",
+    "cC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createbigcannons:quickfiring_mechanism"
+  }
+}

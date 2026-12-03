@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "#create:large_cogwheels",
+    "minecraft:acacia_planks"
+  ],
+  "results": [
+    {
+      "id": "createcasing:acacia_large_cogwheel"
+    }
+  ]
+}

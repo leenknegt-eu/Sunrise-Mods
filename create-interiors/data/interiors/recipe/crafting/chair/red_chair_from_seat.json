@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#minecraft:planks",
+    "create:red_seat"
+  ],
+  "result": {
+    "count": 1,
+    "id": "interiors:red_chair"
+  }
+}

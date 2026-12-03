@@ -1,0 +1,13 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    "#createframed:horizontal_stained_framed_glass"
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "create:horizontal_framed_glass"
+      }
+    }
+  ]
+}

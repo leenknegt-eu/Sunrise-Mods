@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "#c:ingots/refined_radiance"
+  ],
+  "results": [
+    {
+      "id": "createcasing:refined_radiance_sheet"
+    }
+  ]
+}

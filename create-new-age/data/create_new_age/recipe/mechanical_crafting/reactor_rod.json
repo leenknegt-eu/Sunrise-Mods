@@ -1,0 +1,21 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "category": "misc",
+  "key": {
+    "C": "create_new_age:reactor_casing",
+    "F": "create_new_age:nuclear_fuel",
+    "G": "create_new_age:reactor_glass",
+    "P": "#c:plates/gold"
+  },
+  "pattern": [
+    "CPPPC",
+    " GFG ",
+    " GFG ",
+    "CPPPC"
+  ],
+  "result": {
+    "count": 2,
+    "id": "create_new_age:reactor_rod"
+  }
+}

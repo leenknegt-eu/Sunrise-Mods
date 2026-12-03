@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#create:configurable_gearboxes",
+    "#c:plates/chorium"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:creative_configurable_gearbox"
+  }
+}
