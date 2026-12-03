@@ -6,22 +6,22 @@
 - **Upstream Source:** https://gitlab.com/antarcticgardens/create-new-age
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 36 blocks and 18 items, with recipes and loot.
-- Energiser recipes by hand use up the held item. The generator coil tells what it would make from its magnets and a neighbouring shaft.
+- Full FE energy system exposed via Sunrise's stock `ENERGY` capability on Carbon Brushes, Electrical Connectors, and all three Energiser tiers.
+- Generator Coils scan surrounding magnet rings and adjacent Create shaft RPM to generate real FE/t into Carbon Brushes; Electrical Connectors link with Copper / Overcharged Iron / Gold / Diamond wires (dropping spools on break).
+- Energisers consume real FE from their buffer/grid to run `create_new_age:energising` recipes (tag-resolved).
+- Solar Heating Plates (daytime), Heat Pipes, Heaters (updating Create `blaze` heat tier), and Nuclear Reactor Fuel Acceptors / Rods / Heat Vents burning `nuclear_fuel` into heat. All energy, heat, fuel, and wire links are saved with the world.
 
 ## What doesn't
 
-- There is no energy: energisers cost none and generators make none. Motors, heat, solar plates and the Stirling engine do nothing.
-- Nuclear fuel only lights the reactor's rods and heaters.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Motors and the Stirling engine cannot drive Create shafts yet, and generator coils put no stress on the shaft beside them. Wires are not drawn visually.
 
 ## Waits on
 
-- **This port:** energy. Sunrise has stock energy storage, so generators, energisers, wires, solar plates and heat can be ported now, with generators working from a shaft's speed.
 - **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Motors and the Stirling engine need it, and a generator can't load the shaft it turns.
 
 ## Licence

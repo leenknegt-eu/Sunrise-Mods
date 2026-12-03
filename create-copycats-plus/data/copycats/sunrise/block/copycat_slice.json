@@ -7,5 +7,17 @@
     "occludes": false,
     "dynamic_light": true
   },
-  "item": true
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.25,
+        0.25
+      ]
+    ]
+  }
 }

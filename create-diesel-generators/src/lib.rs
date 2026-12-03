@@ -10,8 +10,30 @@ mod placement;
 use engine::{CDG_RECIPE_TYPES, OilDeposit, rotate_horizontal, vanilla_dye_color};
 use mod_api::{
     self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    Registrar, RegistrationContext, RightClickBlockEvent, RightClickItemEvent, SoundSource, Text,
+    PlayerTickPostEvent, Registrar, RegistrationContext, RightClickBlockEvent, RightClickItemEvent,
+    SoundSource, Text,
 };
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+thread_local! {
+    /// Active liquid fuel burn ticks per Burner position `(dim, pos) -> ticks`.
+    static BURNERS: RefCell<HashMap<(String, [i32; 3]), u32>> = RefCell::new(HashMap::new());
+}
+
+fn burner_fuel_ticks(bucket_id: &str) -> Option<u32> {
+    match bucket_id {
+        "createdieselgenerators:diesel_bucket" => Some(4800),
+        "createdieselgenerators:biodiesel_bucket" => Some(4000),
+        "createdieselgenerators:gasoline_bucket" => Some(6000),
+        "createdieselgenerators:ethanol_bucket" => Some(3000),
+        "createdieselgenerators:plant_oil_bucket" | "createdieselgenerators:crude_oil_bucket" => {
+            Some(2400)
+        }
+        "minecraft:lava_bucket" => Some(4000),
+        _ => None,
+    }
+}
 
 #[derive(Default)]
 struct DieselGenerators;
@@ -23,6 +45,46 @@ impl Hooks for DieselGenerators {
         for id in CDG_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
+        }
+    }
+
+    fn player_tick_post(&self, host: HostSide, event: &mut PlayerTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let ent = event.player.entity();
+        if ent.on_ground(&*host) != Some(true) {
+            return;
+        }
+        let Some(pos) = ent.position(&*host) else {
+            return;
+        };
+        let Some(level) = ent.level(&*host) else {
+            return;
+        };
+        let under = [
+            pos[0].floor() as i32,
+            (pos[1] - 0.2).floor() as i32,
+            pos[2].floor() as i32,
+        ];
+        let on_asphalt = level
+            .block_state(&*host, under)
+            .and_then(|s| s.block().id(&*host))
+            .is_some_and(|id| {
+                matches!(
+                    id,
+                    "createdieselgenerators:asphalt_block"
+                        | "createdieselgenerators:asphalt_slab"
+                        | "createdieselgenerators:asphalt_stairs"
+                )
+            });
+        if on_asphalt
+            && let Some(vel) = ent.velocity(&*host)
+        {
+            let h = vel[0].hypot(vel[2]);
+            if h > 0.02 && h < 0.35 {
+                ent.set_velocity(host, [vel[0] * 1.15, vel[1], vel[2] * 1.15]);
+            }
         }
     }
 
@@ -113,7 +175,47 @@ impl Hooks for DieselGenerators {
             return Flow::Continue;
         }
 
-        // 2. Diesel Engine refueling & silencer / turbocharger upgrades.
+        // 2. Burner liquid fuel bucketing (`createdieselgenerators:burner`).
+        if block_id == "createdieselgenerators:burner" {
+            if let Some(ref item_id) = held_id
+                && let Some(ticks) = burner_fuel_ticks(item_id)
+            {
+                if !held::empty_one(host, player, click.hand, item_id) {
+                    return Flow::Continue;
+                }
+                let total = BURNERS.with_borrow_mut(|m| {
+                    let e = m.entry((dim.clone(), click.pos)).or_insert(0);
+                    *e = e.saturating_add(ticks);
+                    *e
+                });
+                let next_state = {
+                    let facts = host.block_states();
+                    state
+                        .with(&facts, "lit", "true")
+                        .or_else(|_| state.with(&facts, "blaze", "kindled"))
+                        .ok()
+                };
+                if let Some(u) = next_state {
+                    let _ = level.set_block(host, click.pos, u, flags);
+                }
+                level.play_sound(
+                    host,
+                    "minecraft:item.bucket.empty_lava",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.1,
+                    None,
+                );
+                let _ = player.action_bar(
+                    host,
+                    Text::literal(format!("Burner fueled ({}s burn time)", total / 20)),
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
+
         // 3. Oil Barrel dyeing.
         if block_id == "createdieselgenerators:oil_barrel" {
             if let Some(ref item_id) = held_id {

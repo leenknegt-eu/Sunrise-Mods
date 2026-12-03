@@ -1,12 +1,14 @@
 //! Create: Dreams & Desires native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod machines;
 mod placement;
 
 use engine::{DNDESIRES_RECIPE_TYPES, cycle_axis, rotate_horizontal};
 use mod_api::{
     self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    Registrar, RegistrationContext, RightClickBlockEvent, SoundSource,
+    Registrar, RegistrationContext, ReloadContext, RightClickBlockEvent, SoundSource,
+    TagsUpdateCause, TagsUpdatedEvent,
 };
 
 #[derive(Default)]
@@ -16,9 +18,16 @@ struct DreamsAndDesires;
 impl Hooks for DreamsAndDesires {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
+        machines::register(r);
         for id in DNDESIRES_RECIPE_TYPES {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
+        }
+    }
+
+    fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
+        if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
+            machines::load(cx);
         }
     }
 

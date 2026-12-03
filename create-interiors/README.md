@@ -6,15 +6,17 @@
 - **Upstream Source:** https://github.com/sudolev/CreateInteriorsMod
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 53 blocks, with recipes and loot. Dye recolours furniture (and is used up); the wrench sets armrests, backs and direction.
+- Real sitting on chairs, floor chairs, and kelp seats via `interiors:seat` and `interiors:big_seat` entities, with clean dismount and automatic cleanup.
+- Accurate non-cube VoxelShapes for chairs, floor chairs, kelp seats, and wall-mounted tables, plus bouncy fall-absorbing cushions.
 
 ## What doesn't
 
-- Nobody can sit. Every piece is a full cube to walk into.
+- Mobs do not auto-sit when walking onto chairs, and chair contraption movement waits on Create's contraption API.
 
 ## Licence
 

@@ -1,0 +1,425 @@
+//! Mechanical Grindstone (`MechanicalGrindstoneBlockEntity`):
+//! - 1 input slot + 9 output slots exposed via Sunrise's `ModContainer` (works with hand, hoppers,
+//!   and Create funnels, chutes, and mechanical arms).
+//! - Runs at the speed of an adjacent turning Create shaft.
+//! - Processes `create_enchantment_industry:grinding` (yielding liquid XP into `XP` store) AND
+//!   `create:sandpaper_polishing` item recipes, AND disenchants enchanted items (stripping
+//!   `minecraft:enchantments` and storing liquid XP).
+
+use crate::{MACHINE_XP_CAP_MB, XP};
+use mod_api::{
+    BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Compound,
+    Hand, HostSide, HostTransaction, Identifier, InteractionResult, ItemKey, ItemResource,
+    ItemStack, LevelRef, ModContainer, PlayerRef, Registrar, ReloadContext, ServerHost, Tag,
+    UseItemOnEvent, UseWithoutItemEvent,
+};
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+pub const BLOCK: &str = "create_enchantment_industry:mechanical_grindstone";
+const INPUT: u32 = 0;
+const OUTPUTS: std::ops::RangeInclusive<u32> = 1..=9;
+const DURATION: i32 = 100;
+const TIMER: &str = "Timer";
+
+struct GrindRecipe {
+    inputs: HashSet<ItemKey>,
+    item_result: Option<ItemStack>,
+    xp_mb: u32,
+}
+
+thread_local! {
+    static RECIPES: RefCell<Vec<GrindRecipe>> = const { RefCell::new(Vec::new()) };
+}
+
+pub fn register(r: &mut dyn Registrar) {
+    let key = r.block_key(BLOCK);
+    let every: Vec<usize> = (0..=9).collect();
+    r.block_container(
+        &key,
+        ModContainer {
+            slots: 10,
+            faces: std::array::from_fn(|_| every.clone()),
+            inputs: vec![0],
+            outputs: (1..=9).collect(),
+            insert_rules: Vec::new(),
+            menu: None,
+        },
+    );
+    r.block_part(key, Grindstone);
+    let be = r
+        .block_entity_type("mechanical_grindstone")
+        .blocks(&[BLOCK])
+        .build();
+    let _ = r.block_entity_part(&be, Grindstone);
+}
+
+pub fn load(cx: &dyn ReloadContext) {
+    let mut loaded = Vec::new();
+    for recipe_type in [
+        "create_enchantment_industry:grinding",
+        "create:sandpaper_polishing",
+    ] {
+        for r in cx.recipes_of_type(recipe_type).iter() {
+            let Some(ing) = r.json.get("ingredients").and_then(|a| a.get(0)) else {
+                continue;
+            };
+            let Ok(Some(resolved)) = cx.recipe_ingredient(&ing.to_string()) else {
+                continue;
+            };
+            let inputs: HashSet<ItemKey> = resolved
+                .items
+                .iter()
+                .filter_map(|id| cx.item_key(&Identifier::parse(id).ok()?))
+                .collect();
+            if inputs.is_empty() {
+                continue;
+            }
+            let mut item_result = None;
+            let mut xp_mb = 0u32;
+            if let Some(arr) = r.json.get("results").and_then(|v| v.as_array()) {
+                for res in arr {
+                    let id = res.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    if id == "create_enchantment_industry:experience" {
+                        xp_mb += res.get("amount").and_then(|v| v.as_u64()).unwrap_or(3) as u32;
+                    } else if item_result.is_none()
+                        && let Ok(Some(st)) = cx.recipe_result(&res.to_string())
+                    {
+                        item_result = Some(st);
+                    }
+                }
+            }
+            if item_result.is_some() || xp_mb > 0 {
+                loaded.push(GrindRecipe {
+                    inputs,
+                    item_result,
+                    xp_mb,
+                });
+            }
+        }
+    }
+    RECIPES.with_borrow_mut(|r| *r = loaded);
+}
+
+fn find_recipe(item: ItemKey) -> Option<(Option<ItemStack>, u32)> {
+    RECIPES.with_borrow(|list| {
+        list.iter()
+            .find(|r| r.inputs.contains(&item))
+            .map(|r| (r.item_result.clone(), r.xp_mb))
+    })
+}
+
+/// Extract total enchantment level sum from `minecraft:enchantments` or `minecraft:stored_enchantments`.
+fn enchantment_xp_value(stack: &ItemStack) -> u32 {
+    let Some(comps) = stack.components() else {
+        return 0;
+    };
+    let nbt = comps.as_nbt();
+    let mut levels = 0u32;
+    for key in ["minecraft:enchantments", "minecraft:stored_enchantments"] {
+        if let Some(Tag::Compound(c)) = nbt.get(&key.into()) {
+            let map = match c.get(&"levels".into()) {
+                Some(Tag::Compound(inner)) => inner,
+                _ => c,
+            };
+            for (_, v) in map.iter() {
+                if let Tag::Int(lvl) = v {
+                    levels += (*lvl).max(0) as u32;
+                }
+            }
+        }
+    }
+    // ~15 XP per enchantment level (matches vanilla/CEI grindstone payout range).
+    levels * 15
+}
+
+fn strip_enchantments(host: &dyn ServerHost, stack: &ItemStack) -> Option<ItemStack> {
+    let id = stack.item().id(host)?;
+    let out_id = if id == "minecraft:enchanted_book" {
+        "minecraft:book"
+    } else {
+        id
+    };
+    let key = host.item_key(&Identifier::parse(out_id).ok()?)?;
+    let mut clean = ItemStack::new(key, 1)?;
+    // Copy custom name / damage if same item, omit enchantments.
+    if out_id == id {
+        let patch = Compound::from([
+            ("!minecraft:enchantments".into(), Tag::Compound(Compound::new())),
+            (
+                "!minecraft:stored_enchantments".into(),
+                Tag::Compound(Compound::new()),
+            ),
+        ]);
+        let _ = clean.apply_components(&patch);
+    }
+    Some(clean)
+}
+
+fn step(rpm: f32) -> i32 {
+    let abs = rpm.abs();
+    if abs < 1.0 {
+        0
+    } else {
+        ((abs / 16.0) as i32).clamp(1, 512)
+    }
+}
+
+struct Grindstone;
+
+#[mod_api::sunrise_part]
+impl BlockPart for Grindstone {
+    fn use_item_on(
+        &self,
+        host: HostSide,
+        event: &mut UseItemOnEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return None;
+        };
+        let click = event.click;
+        let stack = click.stack?;
+        let accept = find_recipe(stack.item()).is_some() || enchantment_xp_value(stack) > 0;
+        if !accept {
+            return None;
+        }
+        let level = host.level(click.dimension.key().id())?;
+        let be = host.block_entity(level, click.pos)?;
+        let player = host.player(click.player)?;
+        put_in(host, be, player, click.hand, stack).then_some(InteractionResult::Success)
+    }
+
+    fn use_without_item(
+        &self,
+        host: HostSide,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        if let HostSide::Server(host) = host {
+            let level = host.level(event.click.dimension.key().id())?;
+            let be = host.block_entity(level, event.click.pos)?;
+            let player = host.player(event.click.player)?;
+            if !take_out(host, be, player, OUTPUTS) {
+                take_out(host, be, player, INPUT..=INPUT);
+            }
+        }
+        Some(InteractionResult::Success)
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for Grindstone {
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        Some(
+            event.slot == INPUT as usize
+                && (find_recipe(event.stack.item()).is_some()
+                    || enchantment_xp_value(event.stack) > 0),
+        )
+    }
+
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((be, pos, level, timer)) = event.subject.with_view(|v| {
+            let timer = match v.nbt().get(&TIMER.into()) {
+                Some(Tag::Int(t)) => *t,
+                _ => 0,
+            };
+            (v.handle(), v.position(), v.level(), timer)
+        }) else {
+            return;
+        };
+        let host = event.subject.host();
+        let input = be.item_slot(&*host, INPUT).ok().flatten();
+        if timer <= 0 && input.is_none() {
+            return;
+        }
+        let rpm = sample_adjacent_create_rpm(&*host, level, pos);
+        let inc = step(rpm);
+        if inc <= 0 {
+            return;
+        }
+        let left = if timer > 0 {
+            let next = timer - inc;
+            if next <= 0 {
+                grind_one(host, be, level, pos);
+            }
+            next.max(0)
+        } else if input
+            .as_ref()
+            .is_some_and(|s| find_recipe(s.item()).is_some() || enchantment_xp_value(s) > 0)
+        {
+            DURATION
+        } else {
+            0
+        };
+        event
+            .subject
+            .with_view(|mut v| v.set_nbt(TIMER.into(), Some(Tag::Int(left))));
+    }
+}
+
+fn grind_one(host: &mut dyn ServerHost, be: BlockEntityRef, level: LevelRef, pos: [i32; 3]) {
+    let Some(input) = be.item_slot(&*host, INPUT).ok().flatten() else {
+        return;
+    };
+    let (result_stack, xp_mb) = if let Some((out, xp)) = find_recipe(input.item()) {
+        (out, xp)
+    } else {
+        let xp = enchantment_xp_value(&input);
+        if xp == 0 {
+            return;
+        }
+        (strip_enchantments(&*host, &input), xp)
+    };
+
+    let done = host.transaction(|host, tx| -> Result<(), ()> {
+        if let Some(ref out) = result_stack {
+            let mut room = Vec::new();
+            for i in OUTPUTS {
+                room.push(match be.item_slot(&*host, i).map_err(drop)? {
+                    None => Some(0),
+                    Some(s) => ItemResource::of(&s).matches(out).then(|| s.count()),
+                });
+            }
+            let lim = host.max_stack_size(out.item()).unwrap_or(64);
+            let counts = fit(&room, out.count(), lim).ok_or(())?;
+            for (i, count) in OUTPUTS.zip(counts) {
+                if let Some(count) = count {
+                    let mut st = out.clone();
+                    st.set_count(count).map_err(drop)?;
+                    if be.set_item_slot(host, tx, i, Some(st)) != Ok(true) {
+                        return Err(());
+                    }
+                }
+            }
+        }
+        if be.set_item_slot(host, tx, INPUT, input.shrink(1)) != Ok(true) {
+            return Err(());
+        }
+        Ok(())
+    });
+
+    if done.is_ok() {
+        if xp_mb > 0
+            && let Some(dim) = level.dimension().id(&*host).map(str::to_owned)
+        {
+            XP.with_borrow_mut(|s| {
+                s.deposit(&dim, pos, xp_mb, MACHINE_XP_CAP_MB);
+            });
+        }
+        let _ = be.set_changed(host);
+    }
+}
+
+fn fit(slots: &[Option<u32>], mut add: u32, limit: u32) -> Option<Vec<Option<u32>>> {
+    let mut now = vec![None; slots.len()];
+    for empty in [false, true] {
+        for (slot, dst) in slots.iter().zip(&mut now) {
+            if let Some(has) = *slot
+                && (has == 0) == empty
+            {
+                let put = add.min(limit.saturating_sub(has));
+                if put > 0 {
+                    *dst = Some(has + put);
+                    add -= put;
+                }
+            }
+        }
+    }
+    (add == 0).then_some(now)
+}
+
+fn put_in(
+    host: &mut dyn ServerHost,
+    be: BlockEntityRef,
+    player: PlayerRef,
+    hand: Hand,
+    stack: &ItemStack,
+) -> bool {
+    let Some(living) = host.living(player.entity()) else {
+        return false;
+    };
+    let creative = player.is_creative(&*host) == Some(true);
+    let lim = host.max_stack_size(stack.item()).unwrap_or(64);
+    host.transaction(|host, tx| -> Result<(), ()> {
+        let held = be.item_slot(&*host, INPUT).map_err(drop)?;
+        if held
+            .as_ref()
+            .is_some_and(|h| !ItemResource::of(h).matches(stack))
+        {
+            return Err(());
+        }
+        let has = held.map_or(0, |h| h.count());
+        let add = stack.count().min(lim.saturating_sub(has));
+        if add == 0 {
+            return Err(());
+        }
+        let mut now = stack.clone();
+        now.set_count(has + add).map_err(drop)?;
+        if be.set_item_slot(host, tx, INPUT, Some(now)) != Ok(true) {
+            return Err(());
+        }
+        if !creative && living.set_hand_item(host, hand, stack.clone().shrink(add)) != Ok(true) {
+            return Err(());
+        }
+        Ok(())
+    })
+    .is_ok()
+}
+
+fn take_out(
+    host: &mut dyn ServerHost,
+    be: BlockEntityRef,
+    player: PlayerRef,
+    slots: std::ops::RangeInclusive<u32>,
+) -> bool {
+    let mut any = false;
+    for i in slots {
+        let taken = host.transaction(|host, tx| -> Result<(), ()> {
+            let stack = be.item_slot(&*host, i).map_err(drop)?.ok_or(())?;
+            if be.set_item_slot(host, tx, i, None) != Ok(true) {
+                return Err(());
+            }
+            match player.give_stack(host, stack) {
+                Ok(None) => Ok(()),
+                _ => Err(()),
+            }
+        });
+        any |= taken.is_ok();
+    }
+    any
+}
+
+fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
+    let mut best = 0.0_f32;
+    for [dx, dy, dz] in [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+    ] {
+        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
+            if let Some(Tag::Float(bits)) = tag.get(&"Theory".into()) {
+                best = best.max(f32::from_bits(*bits).abs());
+            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into())
+                && let Some(Tag::Float(bits)) = speeds.first()
+            {
+                best = best.max(f32::from_bits(*bits).abs());
+            }
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grindstone_step_and_slot_fitting() {
+        assert_eq!(step(0.0), 0);
+        assert_eq!(step(32.0), 2);
+        assert_eq!(fit(&[None, Some(63), Some(0)], 2, 64), Some(vec![None, Some(64), Some(1)]));
+    }
+}

@@ -11,13 +11,14 @@
 ## What works
 
 - 46 blocks, with the port's own loot tables. Recipes are read from the player's own jar and converted in memory when a world opens (`src/jar_recipes.rs`).
-- A block can be applied as material: it is used up, saved with the world, and comes back with the wrench or when the copycat breaks. Glowing materials give light.
+- A block can be applied as material (or auto-applied from the offhand on placement), cycled with the same material, saved with the world, and comes back with the wrench or when the copycat breaks.
+- Applied materials are rendered on the client via `BlockEntityPart::block_entity_submit` cut to each copycat's exact outline shape with biome/block tinting, dynamic light, material place sounds, and ice/slime friction.
+- Non-cube VoxelShapes across vanilla-templated shapes (slabs, stairs, doors, trapdoors, fences, walls, layers, panes, buttons, pressure plates) and custom shapes (beams, steps, panels, boards, slices, vertical stairs).
 
 ## What doesn't
 
-- The material is not drawn: a copycat keeps its own look. The connected textures switch changes nothing.
-- Most shapes are full cubes. Copycat shafts, cogwheels and pipes carry nothing.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- The connected textures switch changes nothing visually yet. Multi-part copycats (separate materials per half/byte/board face) use one material per block.
+- Copycat shafts, cogwheels and pipes carry nothing (waits on Create's rotation and fluid interfaces).
 
 ## Licence
 

@@ -9,9 +9,61 @@ mod placement;
 
 use engine::{next_coinstack_layer, wrench_deco};
 use mod_api::{
-    self, BlockUpdateFlags, DataPackFilesEvent, Flow, Hand, Hooks, HostBlockStates, HostSide,
-    InteractionResult, RightClickBlockEvent, ServerHost, SoundSource, Text,
+    self, BlockPart, BlockUpdateFlags, DataPackFilesEvent, Flow, Hand, Hooks, HostBlockStates,
+    HostSide, InteractionResult, ModContainer, RightClickBlockEvent, ServerHost, SoundSource, Text,
+    UseWithoutItemEvent,
 };
+
+const SHIPPING_CONTAINERS: [&str; 16] = [
+    "createdeco:white_shipping_container",
+    "createdeco:orange_shipping_container",
+    "createdeco:magenta_shipping_container",
+    "createdeco:light_blue_shipping_container",
+    "createdeco:yellow_shipping_container",
+    "createdeco:lime_shipping_container",
+    "createdeco:pink_shipping_container",
+    "createdeco:gray_shipping_container",
+    "createdeco:light_gray_shipping_container",
+    "createdeco:cyan_shipping_container",
+    "createdeco:purple_shipping_container",
+    "createdeco:blue_shipping_container",
+    "createdeco:brown_shipping_container",
+    "createdeco:green_shipping_container",
+    "createdeco:red_shipping_container",
+    "createdeco:black_shipping_container",
+];
+
+struct ContainerPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for ContainerPart {
+    fn use_without_item(
+        &self,
+        host: HostSide,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
+        let click = event.click;
+        let level = host.level(click.dimension.key().id())?;
+        let be = host.block_entity(level, click.pos)?;
+        let player = host.player(click.player)?;
+        let mut items = 0u32;
+        let mut used = 0u32;
+        for slot in 0..27u32 {
+            if let Ok(Some(s)) = be.item_slot(&*host, slot) {
+                items += s.count();
+                used += 1;
+            }
+        }
+        let _ = player.action_bar(
+            host,
+            Text::literal(format!("Shipping Container: {items} items ({used}/27 slots)")),
+        );
+        Some(InteractionResult::Success)
+    }
+}
 
 #[derive(Default)]
 struct CreateDeco;
@@ -30,6 +82,26 @@ fn overrides() -> Vec<(String, Vec<u8>)> {
 impl Hooks for CreateDeco {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
+        let every: Vec<usize> = (0..27).collect();
+        for block_id in SHIPPING_CONTAINERS {
+            let key = r.block_key(block_id);
+            r.block_container(
+                &key,
+                ModContainer {
+                    slots: 27,
+                    faces: std::array::from_fn(|_| every.clone()),
+                    inputs: every.clone(),
+                    outputs: every.clone(),
+                    insert_rules: Vec::new(),
+                    menu: None,
+                },
+            );
+            r.block_part(key, ContainerPart);
+        }
+        let _ = r
+            .block_entity_type("shipping_container")
+            .blocks(&SHIPPING_CONTAINERS)
+            .build();
     }
 
     /// The jar's advancements in other mods' namespaces, left out. A mod's `data/` may not hold

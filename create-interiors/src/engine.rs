@@ -21,6 +21,50 @@ pub const DYE_COLORS: [&str; 16] = [
     "black",
 ];
 
+/// Seat variant determining entity type & rider offset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeatKind {
+    /// Tall chair (`BigChairBlock`): `*_chair`, `kelp_chair`.
+    BigChair,
+    /// Low floor chair / seat (`FloorChairBlock` / `kelp_seat`).
+    FloorSeat,
+}
+
+impl SeatKind {
+    pub fn entity_type(self) -> &'static str {
+        match self {
+            Self::BigChair => "interiors:big_seat",
+            Self::FloorSeat => "interiors:seat",
+        }
+    }
+
+    pub fn spawn_y_offset(self) -> f64 {
+        match self {
+            Self::BigChair => 0.3125,
+            Self::FloorSeat => 0.0,
+        }
+    }
+}
+
+/// Classify a block ID as a sittable Interiors furniture block.
+pub fn seat_kind(block_id: &str) -> Option<SeatKind> {
+    let path = block_id.strip_prefix("interiors:")?;
+    if path.ends_with("_floor_chair") || path == "kelp_seat" {
+        Some(SeatKind::FloorSeat)
+    } else if path.ends_with("_chair") {
+        Some(SeatKind::BigChair)
+    } else {
+        None
+    }
+}
+
+/// Whether `block_id` is a bouncy cushion block.
+pub fn is_cushion(block_id: &str) -> bool {
+    block_id
+        .strip_prefix("interiors:")
+        .is_some_and(|p| p.ends_with("_cushion"))
+}
+
 pub fn next_armrest(cur: &str) -> &'static str {
     let i = ARMREST_MODES.iter().position(|&v| v == cur).unwrap_or(0);
     ARMREST_MODES[(i + 1) % ARMREST_MODES.len()]
@@ -77,5 +121,19 @@ mod tests {
         );
         assert_eq!(next_armrest("none"), "left");
         assert_eq!(next_armrest("both"), "none");
+    }
+
+    #[test]
+    fn classifies_seats_and_cushions() {
+        assert_eq!(seat_kind("interiors:red_chair"), Some(SeatKind::BigChair));
+        assert_eq!(seat_kind("interiors:kelp_chair"), Some(SeatKind::BigChair));
+        assert_eq!(
+            seat_kind("interiors:blue_floor_chair"),
+            Some(SeatKind::FloorSeat)
+        );
+        assert_eq!(seat_kind("interiors:kelp_seat"), Some(SeatKind::FloorSeat));
+        assert_eq!(seat_kind("interiors:red_cushion"), None);
+        assert!(is_cushion("interiors:red_cushion"));
+        assert!(!is_cushion("interiors:red_chair"));
     }
 }

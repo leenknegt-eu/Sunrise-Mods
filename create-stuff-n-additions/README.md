@@ -6,20 +6,21 @@
 - **Upstream Source:** https://modrinth.com/mod/create-stuff-additions
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 2 blocks and 81 items, with the port's own loot tables. Recipes are read from the player's own jar and converted in memory when a world opens (`src/jar_recipes.rs`).
-- Tools and armour work as iron ones. A jetpack lifts while rising, and the grapplin whisk gives a hop.
+- Fuelable jetpacks store fuel on the item stack (`minecraft:custom_data.fuel`), consume fuel while flying, and refuel with coal/charcoal/blaze powder or filling/fueling tanks.
+- Grapplin Whisk launches along the player's look vector; Flamethrower damages and ignites living entities in an 8-block flame cone using fuel; Portable Drill mines 3x3 areas; Copper Magnet pulls nearby dropped item entities toward the player.
 
 ## What doesn't
 
-- Jetpacks need no fuel. The flamethrower, block picker, portable drill, drone and the rest do nothing.
+- Block picker, brass drone, slime boots bounce, and per-tier tool/armor stat overrides are not ported yet.
 
 ## Waits on
 
-- **This port:** almost everything: jetpack and flamethrower fuel, the block picker, portable drill, drone, magnet and tanks. None of it needs Create's networks.
+- **This port:** block picker, brass drone, slime boots, and per-tier tool/armor stats. None of it needs Create's networks.
 
 ## Licence
 

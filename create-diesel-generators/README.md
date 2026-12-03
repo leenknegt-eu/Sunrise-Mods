@@ -6,12 +6,13 @@
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 43 blocks, 22 fluids and 15 items, with recipes and loot.
-- The oil scanner names a made-up deposit per area. Oil barrels take dye, basin lids open, and a distillation controller turns a fluid tank into a distillation tank.
+- Asphalt blocks, slabs, and stairs boost walking speed. Burners accept liquid fuel buckets (diesel, biodiesel, gasoline, ethanol, plant oil, crude oil, lava) and ignite.
+- The oil scanner names a deterministic deposit per area. Oil barrels take dye, basin lids open, and a distillation controller turns a fluid tank into a distillation tank.
 
 ## What doesn't
 

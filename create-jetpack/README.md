@@ -6,16 +6,18 @@
 - **Upstream Source:** https://github.com/PssbleTrngle/CreateJetpack
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
 - **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Simplified. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- Two jetpacks with recipes and loot. Rising lifts, hovering can be switched, and air and switches are saved per player.
+- Two jetpacks with armor attributes, recipes, and loot.
+- Pressurized air is stored directly on the jetpack item stack (`minecraft:custom_data.Air`, matching Create Backtanks, scaling with `create:capacity` enchantment).
+- Placed jetpack blocks refill beside a turning Create shaft, can be right-click equipped onto an empty chest slot, and preserve their air when broken.
+- Dedicated `G` (engine) and `H` (hover) keybindings, client-predicted flight & hover physics at upstream burn rates (450s thrust / 900s hover per 900 air), and a client HUD air/toggle gauge.
 
 ## What doesn't
 
-- Air belongs to the player, not the jetpack, starts full and refills only in creative mode.
-- There are no keys, no HUD, no particles and no worn model. The backtank's air is not used.
+- Thruster particles, worn 3D backtank model layer, and elytra boost are not ported yet.
 
 ## Licence
 

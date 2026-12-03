@@ -10,12 +10,13 @@
 
 ## What works
 
-- 389 blocks and 13 items, with recipes and loot. Coin stacks grow by a coin stack at a time.
+- 389 blocks and 13 items, with recipes and loot. Coin stacks grow by a coin stack at a time with layer-accurate VoxelShapes (1..8).
+- All 16 colored shipping containers expose 27-slot Sunrise item storage (compatible with hoppers and Create funnels/chutes/arms).
 - Lamps switch by hand, and the wrench turns and restyles blocks.
 
 ## What doesn't
 
-- Catwalks and most other shapes are full cubes, and connected textures are missing.
+- Connected textures and some decorative non-cube shapes are missing.
 - The jar's 1,700 recipe-book advancements are left out.
 
 ## Licence

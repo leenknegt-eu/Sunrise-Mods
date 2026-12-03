@@ -11,15 +11,17 @@
 ## What works
 
 - 23 blocks, 2 fluids and 27 items, with recipes and loot.
-- Wires between connectors with a spool (an empty spool comes back). Alternators read a neighbouring Create shaft and feed accumulators, Tesla coils and light connectors. Grids are saved with the world.
+- Wires between connectors with a spool (an empty spool comes back; breaking a connector drops its wire spools). Alternators read a neighbouring Create shaft and feed accumulators, Tesla coils and light connectors. Grids are saved with the world.
+- Stock Sunrise `ENERGY` capability on accumulators, alternators, Tesla coils, electric motors and creative energy, synced with the wire grid so external Sunrise energy mods interoperate. Bare-hand click on a Modular Accumulator reports combined multiblock capacity & charge.
 - The rolling mill: one input slot and nine output slots, filled and emptied by hand, by hoppers and by Create's funnels, chutes and arms. It works at the speed of a turning Create shaft beside it, rolls upstream's recipes (tags included), and drops its contents when broken.
-- Tesla coil recipes by hand: the held item is used up.
+- Tesla coil recipes by hand consume exact recipe FE cost (pulling from connected accumulators for >40k FE recipes) and consume the held item.
+- Barbed wire slows and damages entities walking through it.
 
 ## What doesn't
 
-- The rolling mill puts no stress on the shaft beside it, and shows no animation or particles. One placed by an earlier version may need placing again. A Tesla coil recipe costs at most the coil's 40,000 FE, whatever it asks for.
+- The rolling mill puts no stress on the shaft beside it, and shows no animation or particles. One placed by an earlier version may need placing again.
 - Electric motors, the electric pump, the portable energy interface, the digital adapter and the liquid blaze burner have no effect.
-- Wires are not drawn, and a broken connector does not give back its wire.
+- Wires are not drawn visually.
 - Only the rolling mill offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
 
 ## Licence

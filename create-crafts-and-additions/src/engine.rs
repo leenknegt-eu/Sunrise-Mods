@@ -175,9 +175,112 @@ impl EnergyGrid {
             .or_insert_with(|| EnergyNode::new(kind))
     }
 
-    pub fn remove_node(&mut self, pos: [i32; 3]) {
+    /// Remove a node and return the `WireKind` of every wire link detached from it (so spools drop).
+    pub fn remove_node(&mut self, pos: [i32; 3]) -> Vec<WireKind> {
         self.nodes.remove(&pos);
-        self.links.retain(|l| l.a != pos && l.b != pos);
+        let mut dropped = Vec::new();
+        self.links.retain(|l| {
+            if l.a == pos || l.b == pos {
+                dropped.push(l.spec.kind);
+                false
+            } else {
+                true
+            }
+        });
+        dropped
+    }
+
+    /// Connected component of adjacent `ModularAccumulator` blocks (multiblock energy pool).
+    pub fn accumulator_multiblock(&self, start: [i32; 3]) -> Vec<[i32; 3]> {
+        let mut visited = HashSet::new();
+        let mut queue = VecDeque::new();
+        if self
+            .nodes
+            .get(&start)
+            .is_some_and(|n| n.kind == NodeKind::ModularAccumulator)
+        {
+            visited.insert(start);
+            queue.push_back(start);
+        }
+        while let Some(cur) = queue.pop_front() {
+            for [dx, dy, dz] in [
+                [1, 0, 0],
+                [-1, 0, 0],
+                [0, 1, 0],
+                [0, -1, 0],
+                [0, 0, 1],
+                [0, 0, -1],
+            ] {
+                let nb = [cur[0] + dx, cur[1] + dy, cur[2] + dz];
+                if self
+                    .nodes
+                    .get(&nb)
+                    .is_some_and(|n| n.kind == NodeKind::ModularAccumulator)
+                    && visited.insert(nb)
+                {
+                    queue.push_back(nb);
+                }
+            }
+        }
+        visited.into_iter().collect()
+    }
+
+    /// Total `(stored_fe, capacity_fe, block_count)` across the accumulator multiblock containing `pos`.
+    pub fn accumulator_stats(&self, pos: [i32; 3]) -> (u64, u64, usize) {
+        let blocks = self.accumulator_multiblock(pos);
+        let stored: u64 = blocks
+            .iter()
+            .filter_map(|p| self.nodes.get(p))
+            .map(|n| n.stored_fe)
+            .sum();
+        let cap = (blocks.len() as u64) * NodeKind::ModularAccumulator.capacity_fe();
+        (stored, cap, blocks.len())
+    }
+
+    /// Drain `amount` FE from `pos` first, then from any connected accumulators/creative sources in
+    /// the same electrical component (so Tesla Coils can pay recipes larger than their 40k buffer).
+    pub fn drain_component(&mut self, pos: [i32; 3], amount: u64) -> bool {
+        let comp = self.component(pos);
+        let has_creative = comp.iter().any(|p| {
+            self.nodes
+                .get(p)
+                .is_some_and(|n| n.kind == NodeKind::CreativeEnergy)
+        });
+        if has_creative {
+            return true;
+        }
+        let mut total = self.nodes.get(&pos).map_or(0, |n| n.stored_fe);
+        for &p in &comp {
+            if p != pos
+                && let Some(n) = self.nodes.get(&p)
+                && matches!(n.kind, NodeKind::ModularAccumulator | NodeKind::Alternator)
+            {
+                total = total.saturating_add(n.stored_fe);
+            }
+        }
+        if total < amount {
+            return false;
+        }
+        let mut left = amount;
+        if let Some(n) = self.nodes.get_mut(&pos) {
+            let take = n.stored_fe.min(left);
+            n.stored_fe -= take;
+            left -= take;
+        }
+        for p in comp {
+            if left == 0 {
+                break;
+            }
+            if p != pos
+                && let Some(n) = self.nodes.get_mut(&p)
+                && matches!(n.kind, NodeKind::ModularAccumulator | NodeKind::Alternator)
+            {
+                let take = n.stored_fe.min(left);
+                n.stored_fe -= take;
+                left -= take;
+            }
+        }
+        true
     }
 
     /// Connect two connector positions with a wire spool, validating distance & duplicates.
@@ -354,6 +457,7 @@ impl EnergyGrid {
     }
 
     /// Consume `amount` FE from a Tesla Coil at `pos` if available.
+    #[allow(dead_code)]
     pub fn drain(&mut self, pos: [i32; 3], amount: u64) -> bool {
         if let Some(node) = self.nodes.get_mut(&pos) {
             if node.stored_fe >= amount {
@@ -451,6 +555,12 @@ mod tests {
         assert!(grid.nodes[&[10, 64, 0]].stored_fe > 0);
         assert!(grid.nodes[&[11, 64, 0]].stored_fe > 0);
         assert!(grid.drain([10, 64, 0], 100));
+        assert!(grid.drain_component([10, 64, 0], 100_000));
+        let (_, cap, count) = grid.accumulator_stats([11, 64, 0]);
+        assert_eq!(count, 1);
+        assert_eq!(cap, 4_000_000);
+        let dropped = grid.remove_node([0, 65, 0]);
+        assert_eq!(dropped, vec![WireKind::Electrum]);
     }
 
     #[test]
