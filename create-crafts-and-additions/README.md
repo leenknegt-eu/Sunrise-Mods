@@ -4,25 +4,20 @@
 - **Mod ID / Namespace:** `createaddition`
 - **Modrinth:** https://modrinth.com/mod/createaddition
 - **Upstream Source:** https://github.com/mrh0/createaddition
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 23 blocks, 2 fluids and 27 items, with recipes and loot.
-- Wires between connectors with a spool (an empty spool comes back; breaking a connector drops its wire spools). Alternators read a neighbouring Create shaft and feed accumulators, Tesla coils and light connectors. Grids are saved with the world.
-- Stock Sunrise `ENERGY` capability on accumulators, alternators, Tesla coils, electric motors and creative energy, synced with the wire grid so external Sunrise energy mods interoperate. Bare-hand click on a Modular Accumulator reports combined multiblock capacity & charge.
-- The rolling mill: one input slot and nine output slots, filled and emptied by hand, by hoppers and by Create's funnels, chutes and arms. It works at the speed of a turning Create shaft beside it, rolls upstream's recipes (tags included), and drops its contents when broken.
-- Tesla coil recipes by hand consume exact recipe FE cost (pulling from connected accumulators for >40k FE recipes) and consume the held item.
-- Barbed wire slows and damages entities walking through it.
+- Wires between connectors with a spool (empty spool returned; breaking a connector drops its spools) and bidirectional stock Sunrise `ENERGY` capability on accumulators, alternators, Tesla coils, electric motors, and creative energy.
+- **PR1+PR2 kinetics:** Electric Motor drives Create shafts (bare-hand adjusts RPM +/-16 up to 256, consumes FE/t and refreshes Create's network when starting/stopping); Alternator (8 SU/RPM) and Rolling Mill (8 SU/RPM) join Create's kinetic network directly and respect overstress.
+- Rolling Mill (1 input + 9 outputs via `ITEMS`), Tesla Coil exact FE recipe charging, Barbed Wire slow+damage, and Liquid Blaze Burner (`FLUIDS` 4,000 mB tank + bucket/pipe fuel burning).
 
 ## What doesn't
 
-- The rolling mill puts no stress on the shaft beside it, and shows no animation or particles. One placed by an earlier version may need placing again.
-- Electric motors, the electric pump, the portable energy interface, the digital adapter and the liquid blaze burner have no effect.
-- Wires are not drawn visually.
-- Only the rolling mill offers the item storage Create's funnels, chutes and arms use. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Electric pump, portable energy interface, and digital adapter are not ported yet; wires and spinning partials are not drawn visually (spinning partials wait on `create::api` PR3; blaze burner boiler heat hooks wait on PR7).
 
 ## Licence
 
@@ -32,6 +27,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

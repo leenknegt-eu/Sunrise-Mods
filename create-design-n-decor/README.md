@@ -4,18 +4,19 @@
 - **Mod ID / Namespace:** `dndecor`
 - **Modrinth:** https://modrinth.com/mod/create-design-n-decor
 - **Upstream Source:** https://github.com/DrMango14/Create-Design-n-Decor
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 847 blocks (including `text_plate` with its iron/zinc recipes and loot) and one item, with recipes and loot. Lamps switch by hand, and the wrench turns and restyles blocks.
+- 847 blocks (including `text_plate` with iron/zinc recipes & loot) and 1 item, with recipes and loot.
+- **PR2 kinetics, `ITEMS`, and `FLUIDS`:** 240 colored cogwheels, industrial cogwheels, flywheels, large fans, stone crushing wheels, and stone millstones join Create's kinetic network; 64 colored Storage Containers expose 27-slot Sunrise `ITEMS` storage; 8 Boilers expose 8,000 mB Sunrise `FLUIDS` storage.
+- Lamps/frontlights toggle by hand and the wrench turns/restyles blocks.
 
 ## What doesn't
 
-- Text plate text editing UI is not ported yet. Most shapes are full cubes, and connected textures are missing.
-- Boilers, containers and display boards only look the part.
+- Text plate editing UI, display board integration (PR8), connected textures, and spinning kinetic partials (PR3) are not ported yet.
 
 ## Licence
 
@@ -25,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

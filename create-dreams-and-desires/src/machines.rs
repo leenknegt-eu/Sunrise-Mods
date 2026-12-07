@@ -6,11 +6,13 @@
 //!   `dndesires:hydraulic_compacting` and `create:pressing` recipes at the speed of an adjacent
 //!   turning Create shaft.
 
+use crate::create_kinetics;
 use mod_api::{
-    BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Direction,
-    Hand, HostBlockStates, HostSide, HostTransaction, ITEMS, Identifier, InteractionResult,
-    ItemKey, ItemResource, ItemStack, LevelRef, ModContainer, PlayerRef, Registrar, ReloadContext,
-    ResourceHandler, ServerHost, Tag, UseItemOnEvent, UseWithoutItemEvent,
+    BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Compound,
+    Direction, Hand, HostBlockStates, HostSide, HostTransaction, ITEMS, Identifier,
+    InteractionResult, ItemKey, ItemResource, ItemStack, LevelRef, ModContainer, ModFluidTanks,
+    PlayerRef, Registrar, ReloadContext, ResourceHandler, ServerHost, Tag, UseItemOnEvent,
+    UseWithoutItemEvent,
 };
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -72,6 +74,281 @@ pub fn register(r: &mut dyn Registrar) {
         .blocks(&[HYDRAULIC_PRESS])
         .build();
     let _ = r.block_entity_part(&press_be, HydraulicPressPart);
+
+    // 3. Fluid Hatch (`FLUIDS` capability for Create pumps/pipes).
+    let fh_key = r.block_key("dndesires:fluid_hatch");
+    let mut fh_cfg = ModFluidTanks::default();
+    fh_cfg.tanks = vec![4_000];
+    fh_cfg.faces = std::array::from_fn(|_| vec![0]);
+    fh_cfg.inputs = vec![0];
+    fh_cfg.outputs = vec![0];
+    r.block_fluids(&fh_key, fh_cfg);
+    let _ = r
+        .block_entity_type("fluid_hatch")
+        .blocks(&["dndesires:fluid_hatch"])
+        .build();
+
+    // 4. PR2 Kinetic blocks (`cog_crank`, `large_cog_crank`, `creative_gear_motor`, `industrial_fan`,
+    //    `inverse_gearshift`, `omni_gearbox`, `omni_speed_controller`, `powered_flywheel`,
+    //    `stirling_engine`, `multimeter`, `gold_mixer`).
+    let kin_be = r
+        .block_entity_type("dndesires_kinetic")
+        .blocks(&KINETIC_BLOCKS)
+        .build();
+    let _ = r.block_entity_part(&kin_be, KineticMachinePart);
+
+    #[cfg(not(test))]
+    register_kinetic_parts(r, &press_be, &kin_be);
+}
+
+pub const KINETIC_BLOCKS: [&str; 11] = [
+    "dndesires:cog_crank",
+    "dndesires:large_cog_crank",
+    "dndesires:creative_gear_motor",
+    "dndesires:industrial_fan",
+    "dndesires:inverse_gearshift",
+    "dndesires:omni_gearbox",
+    "dndesires:omni_speed_controller",
+    "dndesires:powered_flywheel",
+    "dndesires:stirling_engine",
+    "dndesires:multimeter",
+    "dndesires:gold_mixer",
+];
+
+struct KineticMachinePart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for KineticMachinePart {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for KineticMachinePart {
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((pos, level, crank_ticks, stirling_on)) = event.subject.with_view(|v| {
+            let ct = match v.nbt().get(&"CrankTicks".into()) {
+                Some(Tag::Int(n)) => *n,
+                _ => 0,
+            };
+            let st = matches!(v.nbt().get(&"StirlingOn".into()), Some(Tag::Byte(b)) if *b != 0);
+            (v.position(), v.level(), ct, st)
+        }) else {
+            return;
+        };
+        let block_id = {
+            let host = event.subject.host();
+            let Some(block_id) = level
+                .block_state(&*host, pos)
+                .and_then(|s| s.block().id(&*host).map(str::to_owned))
+            else {
+                return;
+            };
+            block_id
+        };
+
+        if matches!(
+            block_id.as_str(),
+            "dndesires:cog_crank" | "dndesires:large_cog_crank"
+        ) && crank_ticks > 0
+        {
+            let next = crank_ticks - 1;
+            event
+                .subject
+                .with_view(|mut v| v.set_nbt("CrankTicks".into(), Some(Tag::Int(next))));
+            if next == 0 {
+                let host = event.subject.host();
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
+            return;
+        }
+
+        if block_id == "dndesires:stirling_engine" {
+            let heated = {
+                let host = event.subject.host();
+                has_adjacent_heat(&*host, level, pos)
+            };
+            if heated != stirling_on {
+                event.subject.with_view(|mut v| {
+                    v.set_nbt(
+                        "StirlingOn".into(),
+                        Some(Tag::Byte(if heated { 1 } else { 0 })),
+                    );
+                });
+                let host = event.subject.host();
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
+        }
+    }
+}
+
+fn has_adjacent_heat(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    for [dx, dy, dz] in [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+    ] {
+        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+        if level
+            .block_state(host, nb)
+            .and_then(|s| s.block().id(host))
+            .is_some_and(|id| {
+                matches!(
+                    id,
+                    "minecraft:fire"
+                        | "minecraft:soul_fire"
+                        | "minecraft:campfire"
+                        | "minecraft:soul_campfire"
+                        | "minecraft:lava"
+                        | "minecraft:magma_block"
+                        | "create:blaze_burner"
+                        | "createdieselgenerators:burner"
+                        | "createaddition:liquid_blaze_burner"
+                        | "create_new_age:heater"
+                )
+            })
+        {
+            return true;
+        }
+    }
+    false
+}
+
+pub fn crank_click(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+    let Some(be) = host.block_entity(level, pos) else {
+        return false;
+    };
+    let _ = be.merge_data(host, Compound::from([("CrankTicks".into(), Tag::Int(10))]));
+    create_kinetics::refresh(host, level, pos)
+}
+
+pub fn cycle_creative_motor(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    sneaking: bool,
+) -> Option<i32> {
+    let be = host.block_entity(level, pos)?;
+    let cur = be
+        .data(&*host)
+        .and_then(|d| match d.get(&"TargetRpm".into()) {
+            Some(Tag::Int(n)) => Some(*n),
+            _ => None,
+        })
+        .unwrap_or(16);
+    let next = (cur + if sneaking { -16 } else { 16 }).clamp(-256, 256);
+    let _ = be.merge_data(host, Compound::from([("TargetRpm".into(), Tag::Int(next))]));
+    let _ = create_kinetics::refresh(host, level, pos);
+    Some(next)
+}
+
+#[cfg(not(test))]
+fn register_kinetic_parts(
+    r: &mut dyn Registrar,
+    press_be: &mod_api::BlockEntityTypeKey,
+    kin_be: &mod_api::BlockEntityTypeKey,
+) {
+    use create::api::kinetics::{Axis, Cog, KineticPart, Rotation, register_part};
+
+    let _ = register_part(r, HYDRAULIC_PRESS, press_be, |q| {
+        let facing = q.property("facing").unwrap_or("north");
+        let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+        Some(KineticPart::shaft(axis).with_impact(8.0))
+    });
+
+    let _ = register_part(r, "dndesires:cog_crank", kin_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::Y);
+        let active = matches!(q.data.get(&"CrankTicks".into()), Some(Tag::Int(n)) if *n > 0);
+        let part = KineticPart::shaft(axis).with_cog(Cog::Small);
+        Some(if active { part.generating(32.0, 8.0) } else { part })
+    });
+
+    let _ = register_part(r, "dndesires:large_cog_crank", kin_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::Y);
+        let active = matches!(q.data.get(&"CrankTicks".into()), Some(Tag::Int(n)) if *n > 0);
+        let part = KineticPart::shaft(axis).with_cog(Cog::Large);
+        Some(if active { part.generating(32.0, 8.0) } else { part })
+    });
+
+    let _ = register_part(r, "dndesires:creative_gear_motor", kin_be, |q| {
+        let face = q
+            .property("facing")
+            .and_then(create_kinetics::parse_direction)
+            .unwrap_or(Direction::North);
+        let rpm = match q.data.get(&"TargetRpm".into()) {
+            Some(Tag::Int(n)) => *n as f32,
+            _ => 16.0,
+        };
+        Some(KineticPart::half(face).generating(rpm, 16_384.0))
+    });
+
+    let _ = register_part(r, "dndesires:industrial_fan", kin_be, |q| {
+        let face = q
+            .property("facing")
+            .and_then(create_kinetics::parse_direction)
+            .unwrap_or(Direction::North);
+        Some(KineticPart::half(create_kinetics::opposite(face)).with_impact(2.0))
+    });
+
+    let _ = register_part(r, "dndesires:inverse_gearshift", kin_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::X);
+        Some(KineticPart::shaft(axis).with_rotation(Rotation::Split(-1.0)))
+    });
+
+    let _ = register_part(r, "dndesires:omni_gearbox", kin_be, |q| {
+        let mut p = KineticPart::gearbox(Axis::Y);
+        p.shafts = [
+            q.property("bottom_shaft") == Some("true"),
+            q.property("top_shaft") == Some("true"),
+            q.property("north_shaft") == Some("true"),
+            q.property("south_shaft") == Some("true"),
+            q.property("west_shaft") == Some("true"),
+            q.property("east_shaft") == Some("true"),
+        ];
+        Some(p)
+    });
+
+    for id in [
+        "dndesires:omni_speed_controller",
+        "dndesires:powered_flywheel",
+    ] {
+        let _ = register_part(r, id, kin_be, |q| {
+            let axis = q
+                .property("axis")
+                .and_then(create_kinetics::parse_axis)
+                .unwrap_or(Axis::X);
+            Some(KineticPart::shaft(axis))
+        });
+    }
+
+    let _ = register_part(r, "dndesires:stirling_engine", kin_be, |q| {
+        let face = q
+            .property("facing")
+            .and_then(create_kinetics::parse_direction)
+            .unwrap_or(Direction::North);
+        let on = matches!(q.data.get(&"StirlingOn".into()), Some(Tag::Byte(b)) if *b != 0);
+        let part = KineticPart::half(face);
+        Some(if on { part.generating(16.0, 32.0) } else { part })
+    });
+
+    let _ = register_part(r, "dndesires:multimeter", kin_be, |q| {
+        let facing = q.property("facing").unwrap_or("north");
+        let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+        Some(KineticPart::shaft(axis))
+    });
+
+    let _ = register_part(r, "dndesires:gold_mixer", kin_be, |_| {
+        Some(KineticPart::shaft(Axis::Y).with_cog(Cog::Small).with_impact(4.0))
+    });
 }
 
 pub fn load(cx: &dyn ReloadContext) {
@@ -264,7 +541,7 @@ impl BlockEntityPart for HydraulicPressPart {
         if timer <= 0 && input.is_none() {
             return;
         }
-        let rpm = sample_adjacent_create_rpm(&*host, level, pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
         if rpm < 1.0 {
             return;
         }
@@ -399,28 +676,4 @@ fn take_out(
         any |= taken.is_ok();
     }
     any
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into())
-                && let Some(Tag::Float(bits)) = speeds.first()
-            {
-                best = best.max(f32::from_bits(*bits).abs());
-            }
-        }
-    }
-    best
 }

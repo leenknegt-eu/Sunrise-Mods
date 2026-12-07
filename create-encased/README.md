@@ -4,23 +4,19 @@
 - **Mod ID / Namespace:** `createcasing`
 - **Modrinth:** https://modrinth.com/mod/create-encased
 - **Upstream Source:** https://github.com/iglee42/CreateCasing
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 771 blocks and 19 items, with recipes and loot. The wrench turns blocks.
+- 771 blocks and 19 items, with recipes and loot, and wrench rotation.
+- **PR2 kinetics + `FLUIDS`:** All 574 encased/custom shafts, cogwheels, large cogwheels, gearboxes, configurable gearboxes, clutches, automatic clutches, gearshifts, and chain drives participate directly in Create's kinetic network (with live redstone tracking on clutches & gearshifts), and all 3 encased fluid tanks (`andesite`, `brass`, `zinc`) expose 8,000 mB Sunrise `FLUIDS`.
 
 ## What doesn't
 
-- Every encased shaft, cogwheel, gearbox, press, mixer, depot and pipe is a still block.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Encased presses, mixers, depots, fans, drills, saws, deployers, and fluid pipe segments wait on `create::api` behaviour aliases (PR4); spinning partials wait on PR3.
 
-## Waits on
-
-- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Every encased shaft, cogwheel and gearbox needs it, and an encased press or mixer has to be Create's own machine.
-- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The encased pipes need it.
 
 ## Licence
 
@@ -30,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

@@ -128,8 +128,13 @@ impl NodeKind {
 pub struct EnergyNode {
     pub kind: NodeKind,
     pub stored_fe: u64,
+    pub last_synced_fe: u64,
     pub generation_fe_per_tick: u64,
     pub enabled: bool,
+    /// Target RPM for `NodeKind::ElectricMotor` (-256..=256, default 32).
+    pub motor_target_rpm: i32,
+    /// Whether an `ElectricMotor` had enough FE on the last tick to drive Create shafts.
+    pub motor_running: bool,
 }
 
 impl EnergyNode {
@@ -141,9 +146,37 @@ impl EnergyNode {
         Self {
             kind,
             stored_fe,
+            last_synced_fe: stored_fe,
             generation_fe_per_tick,
             enabled: true,
+            motor_target_rpm: 32,
+            motor_running: false,
         }
+    }
+}
+
+/// FE/t consumed by an Electric Motor at `rpm` (upstream default: 12 FE/t at 32 RPM, 96 FE/t at 256 RPM).
+pub fn electric_motor_fe_per_tick(rpm: i32) -> u64 {
+    let abs = rpm.unsigned_abs() as f64;
+    if abs < 0.5 {
+        return 0;
+    }
+    ((abs * 0.375).ceil() as u64).max(1)
+}
+
+/// Liquid fuel specs for Liquid Blaze Burner: `(burn_ticks_per_100mb, superheated)`.
+pub fn liquid_burner_fuel(fluid_id: &str) -> Option<(u32, bool)> {
+    match fluid_id {
+        "createaddition:bioethanol"
+        | "createdieselgenerators:ethanol"
+        | "createdieselgenerators:gasoline"
+        | "createdieselgenerators:biodiesel" => Some((480, true)),
+        "createdieselgenerators:diesel" => Some((640, true)),
+        "createaddition:seed_oil"
+        | "createdieselgenerators:plant_oil"
+        | "createdieselgenerators:crude_oil"
+        | "minecraft:lava" => Some((320, false)),
+        _ => None,
     }
 }
 
@@ -361,11 +394,13 @@ impl EnergyGrid {
     }
 
     /// Advance one tick: generators produce FE, then energy is distributed to consumers and accumulators.
-    /// Returns positions of light connectors whose powered state changed `(pos, powered)`.
-    pub fn tick(&mut self) -> Vec<([i32; 3], bool)> {
+    /// Returns `(light_updates, motor_updates)` where `motor_updates` lists `(pos, running, target_rpm)`
+    /// for every Electric Motor whose running state changed.
+    pub fn tick(&mut self) -> (Vec<([i32; 3], bool)>, Vec<([i32; 3], bool, i32)>) {
         let all_positions: Vec<[i32; 3]> = self.nodes.keys().copied().collect();
         let mut seen = HashSet::new();
         let mut light_updates = Vec::new();
+        let mut motor_updates = Vec::new();
 
         for pos in all_positions {
             if !seen.insert(pos) {
@@ -400,11 +435,29 @@ impl EnergyGrid {
             for &p in &comp {
                 if let Some(node) = self.nodes.get_mut(&p) {
                     match node.kind {
-                        NodeKind::TeslaCoil | NodeKind::ElectricMotor => {
+                        NodeKind::TeslaCoil => {
                             let need = node.kind.capacity_fe().saturating_sub(node.stored_fe);
                             let take = need.min(pool).min(2048);
                             node.stored_fe += take;
                             pool -= take;
+                        }
+                        NodeKind::ElectricMotor => {
+                            let need = node.kind.capacity_fe().saturating_sub(node.stored_fe);
+                            let take = need.min(pool).min(2048);
+                            node.stored_fe += take;
+                            pool -= take;
+
+                            let cost = electric_motor_fe_per_tick(node.motor_target_rpm);
+                            let now_running = if cost > 0 && node.stored_fe >= cost {
+                                node.stored_fe -= cost;
+                                true
+                            } else {
+                                false
+                            };
+                            if now_running != node.motor_running {
+                                node.motor_running = now_running;
+                                motor_updates.push((p, now_running, node.motor_target_rpm));
+                            }
                         }
                         NodeKind::LightConnector => {
                             let was_powered = node.stored_fe > 0;
@@ -453,7 +506,7 @@ impl EnergyGrid {
             }
         }
 
-        light_updates
+        (light_updates, motor_updates)
     }
 
     /// Consume `amount` FE from a Tesla Coil at `pos` if available.
@@ -550,7 +603,7 @@ mod tests {
         grid.ensure_node([11, 64, 0], NodeKind::ModularAccumulator);
         grid.connect([0, 65, 0], [10, 65, 0], electrum).unwrap();
 
-        let light_updates = grid.tick();
+        let (light_updates, _) = grid.tick();
         assert_eq!(light_updates, vec![([10, 65, 0], true)]);
         assert!(grid.nodes[&[10, 64, 0]].stored_fe > 0);
         assert!(grid.nodes[&[11, 64, 0]].stored_fe > 0);
@@ -561,6 +614,22 @@ mod tests {
         assert_eq!(cap, 4_000_000);
         let dropped = grid.remove_node([0, 65, 0]);
         assert_eq!(dropped, vec![WireKind::Electrum]);
+    }
+
+    #[test]
+    fn electric_motor_consumes_fe_and_signals_kinetic_refresh() {
+        let mut grid = EnergyGrid::default();
+        let motor = grid.ensure_node([0, 64, 0], NodeKind::ElectricMotor);
+        motor.motor_target_rpm = 32;
+        motor.stored_fe = 24;
+        let (_, m1) = grid.tick();
+        assert_eq!(m1, vec![([0, 64, 0], true, 32)]);
+        assert_eq!(grid.nodes[&[0, 64, 0]].stored_fe, 12);
+        let (_, m2) = grid.tick();
+        assert!(m2.is_empty());
+        assert_eq!(grid.nodes[&[0, 64, 0]].stored_fe, 0);
+        let (_, m3) = grid.tick();
+        assert_eq!(m3, vec![([0, 64, 0], false, 32)]);
     }
 
     #[test]

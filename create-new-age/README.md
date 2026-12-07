@@ -4,25 +4,20 @@
 - **Mod ID / Namespace:** `create_new_age`
 - **Modrinth:** https://modrinth.com/mod/create-new-age
 - **Upstream Source:** https://gitlab.com/antarcticgardens/create-new-age
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 36 blocks and 18 items, with recipes and loot.
-- Full FE energy system exposed via Sunrise's stock `ENERGY` capability on Carbon Brushes, Electrical Connectors, and all three Energiser tiers.
-- Generator Coils scan surrounding magnet rings and adjacent Create shaft RPM to generate real FE/t into Carbon Brushes; Electrical Connectors link with Copper / Overcharged Iron / Gold / Diamond wires (dropping spools on break).
-- Energisers consume real FE from their buffer/grid to run `create_new_age:energising` recipes (tag-resolved).
-- Solar Heating Plates (daytime), Heat Pipes, Heaters (updating Create `blaze` heat tier), and Nuclear Reactor Fuel Acceptors / Rods / Heat Vents burning `nuclear_fuel` into heat. All energy, heat, fuel, and wire links are saved with the world.
+- **PR1+PR2 kinetics:** Basic (128 RPM / 512 SU), Advanced (256 RPM / 2,048 SU), and Reinforced (256 RPM / 8,192 SU) Electric Motors consume FE to drive Create shafts (bare-hand adjusts RPM +/-16, Motor Extensions boost capacity); Stirling Engine burns heat to drive shafts (16 RPM / 512 SU); Generator Coil joins Create's kinetic network with magnet-scaled stress impact and generates FE/t from its own live speed.
+- Full bidirectional stock Sunrise `ENERGY` buffers, wire linking (with spool drops on break), Energisers running tag-resolved `energising` recipes, daytime Solar Plates, Heat Pipes/Heaters (Create `blaze` tier), Nuclear Reactor fuel burning, and world persistence.
 
 ## What doesn't
 
-- Motors and the Stirling engine cannot drive Create shafts yet, and generator coils put no stress on the shaft beside them. Wires are not drawn visually.
+- Wires and spinning kinetic partials (PR3) are not drawn visually.
 
-## Waits on
-
-- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Motors and the Stirling engine need it, and a generator can't load the shaft it turns.
 
 ## Licence
 
@@ -32,6 +27,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

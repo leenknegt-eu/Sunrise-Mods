@@ -3,6 +3,8 @@
 //! Declares all 771 encased shaft, cogwheel, gearbox, pipe, press, mixer, depot, and chain-drive
 //! variants with `create:wrench` axis & facing rotation.
 
+mod create_kinetics;
+mod kinetics;
 mod placement;
 
 use mod_api::{
@@ -34,6 +36,7 @@ struct CreateEncased;
 impl Hooks for CreateEncased {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
+        kinetics::register(r);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

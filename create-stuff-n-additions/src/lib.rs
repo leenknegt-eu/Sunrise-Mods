@@ -15,9 +15,17 @@ mod jar_recipes;
 
 use engine::{is_sa_jetpack, jetpack_lift_velocity};
 use mod_api::{
-    self, BreakBlockEvent, Compound, EquipmentSlot, Flow, Hand, Hooks, HostSide,
-    InteractionResult, ItemStack, PlayerTickPostEvent, RightClickItemEvent, SoundSource, Tag, Text,
+    self, BreakBlockEvent, Compound, EquipmentSlot, Flow, Hand, Hooks, HostSide, Identifier,
+    InteractionResult, ItemStack, PlayerTickPostEvent, RightClickBlockEvent, RightClickItemEvent,
+    SoundSource, Tag, Text,
 };
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+thread_local! {
+    /// Track each player's downward vertical speed on the previous tick for Slime Boots bounce.
+    static LAST_FALL_VY: RefCell<HashMap<u128, f64>> = RefCell::new(HashMap::new());
+}
 
 const FUEL_KEY: &str = "fuel";
 const MAX_FUEL: i32 = 1600;
@@ -151,8 +159,8 @@ impl Hooks for StuffNAdditions {
         if held_id.as_deref() == Some("create_sa:grapplin_whisk") {
             let rot = ent.rotation(&*host).unwrap_or([0.0; 2]);
             let dir = look_vec(rot[0], rot[1]);
-            let v = ent.velocity(&*host).unwrap_or([0.0; 3]);
-            ent.set_velocity(
+            let v = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
+            let _ = ent.set_delta_movement(
                 host,
                 [
                     (v[0] + dir[0] * 1.1).clamp(-1.8, 1.8),
@@ -160,6 +168,7 @@ impl Hooks for StuffNAdditions {
                     (v[2] + dir[2] * 1.1).clamp(-1.8, 1.8),
                 ],
             );
+            let _ = ent.sync_velocity(host);
             player.play_sound(
                 host,
                 "minecraft:entity.fishing_bobber.throw",
@@ -267,6 +276,75 @@ impl Hooks for StuffNAdditions {
         Flow::Continue
     }
 
+    /// Block Picker: right-clicking a breakable block picks it directly into the player's inventory.
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else {
+            return Flow::Continue;
+        };
+        let click = event.click;
+        if click.hand != Hand::Main {
+            return Flow::Continue;
+        }
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
+        if held_id.as_deref() != Some("create_sa:block_picker") {
+            return Flow::Continue;
+        }
+        let dim = click.dimension.key().id().to_owned();
+        let Some(level) = host.level(&dim) else {
+            return Flow::Continue;
+        };
+        let Some(player) = host.player(click.player) else {
+            return Flow::Continue;
+        };
+        let Some(block_id) = level
+            .block_state(&*host, click.pos)
+            .and_then(|s| s.block().id(&*host).map(str::to_owned))
+        else {
+            return Flow::Continue;
+        };
+        if matches!(
+            block_id.as_str(),
+            "minecraft:air"
+                | "minecraft:cave_air"
+                | "minecraft:void_air"
+                | "minecraft:bedrock"
+                | "minecraft:barrier"
+                | "minecraft:end_portal_frame"
+                | "minecraft:end_portal"
+                | "minecraft:nether_portal"
+                | "minecraft:water"
+                | "minecraft:lava"
+        ) {
+            return Flow::Continue;
+        }
+        if let Ok(ident) = Identifier::parse(&block_id)
+            && let Some(item_key) = host.item_key(&ident)
+            && let Some(stack) = ItemStack::new(item_key, 1)
+        {
+            let _ = level.destroy_block(
+                host,
+                click.pos,
+                false,
+                None,
+                Some(player.entity()),
+                false,
+            );
+            let _ = player.give_stack(host, stack);
+            player.play_sound(
+                host,
+                "minecraft:entity.item.pickup",
+                SoundSource::Players,
+                0.7,
+                1.2,
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
     fn player_tick_post(&self, host: HostSide, event: &mut PlayerTickPostEvent) {
         let HostSide::Server(host) = host else {
             return;
@@ -306,7 +384,42 @@ impl Hooks for StuffNAdditions {
                 let dy = (ppos[1] + 0.5) - ep[1];
                 let dz = ppos[2] - ep[2];
                 let d = (dx * dx + dy * dy + dz * dz).sqrt().max(0.2);
-                item.set_velocity(host, [dx / d * 0.35, dy / d * 0.35, dz / d * 0.35]);
+                let _ = item.set_delta_movement(host, [dx / d * 0.35, dy / d * 0.35, dz / d * 0.35]);
+            }
+        }
+
+        // 1b. Slime Boots: negate fall damage and bounce upward on landing (unless sneaking).
+        let wearing_slime_boots = living
+            .with_equipment(&*host, EquipmentSlot::Feet, |s| {
+                s.item().id(&*host).map(str::to_owned)
+            })
+            .flatten()
+            .as_deref()
+            == Some("create_sa:slime_boots");
+        if wearing_slime_boots {
+            let on_ground = ent.on_ground(&*host) == Some(true);
+            let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
+            let sneaking = ent.is_shift_key_down(&*host) == Some(true);
+            let prev_vy = LAST_FALL_VY.with_borrow_mut(|m| {
+                let prev = m.get(&player.uuid()).copied().unwrap_or(0.0);
+                m.insert(player.uuid(), vel[1]);
+                prev
+            });
+            if !on_ground && vel[1] < -0.2 {
+                let _ = ent.reset_fall_distance(host);
+            } else if on_ground && prev_vy < -0.45 && !sneaking {
+                let _ = ent.reset_fall_distance(host);
+                let bounce_y = (-prev_vy * 0.85).clamp(0.45, 1.35);
+                let _ = ent.set_delta_movement(host, [vel[0] * 1.05, bounce_y, vel[2] * 1.05]);
+                let _ = ent.set_on_ground(host, false);
+                let _ = ent.sync_velocity(host);
+                player.play_sound(
+                    host,
+                    "minecraft:block.slime_block.fall",
+                    SoundSource::Players,
+                    0.8,
+                    1.0,
+                );
             }
         }
 
@@ -328,12 +441,13 @@ impl Hooks for StuffNAdditions {
         if !creative && fuel <= 0 {
             return;
         }
-        let vel = ent.velocity(&*host).unwrap_or([0.0; 3]);
+        let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
         let sneaking = ent.is_shift_key_down(&*host) == Some(true);
         if vel[1] > 0.05 && !sneaking {
             let high_tier = chest_id.contains("brass") || chest_id.contains("netherite");
             let vy = jetpack_lift_velocity(vel[1], high_tier);
-            ent.set_velocity(host, [vel[0], vy, vel[2]]);
+            let _ = ent.set_delta_movement(host, [vel[0], vy, vel[2]]);
+            let _ = ent.sync_velocity(host);
             if !creative {
                 set_stack_fuel(&mut chest, fuel - 1);
                 let _ = living.set_equipment(host, EquipmentSlot::Chest, Some(chest));

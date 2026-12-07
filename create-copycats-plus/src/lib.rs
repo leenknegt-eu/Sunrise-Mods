@@ -7,6 +7,7 @@
 //! - Real visual material rendering on the client via `BlockEntityPart::block_entity_submit`,
 //!   cutting the applied block's sprites to each copycat's exact outline boxes with biome tinting.
 
+mod create_kinetics;
 mod engine;
 mod held;
 mod jar_recipes;
@@ -95,17 +96,6 @@ impl Hooks for CopycatsPlus {
         }
     }
 
-    /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
-    fn register_load_conditions(
-        &self,
-        _cx: &RegistrationContext,
-        event: &mut mod_api::RegisterLoadConditionsEvent<'_>,
-    ) {
-        if let Ok(name) = Identifier::parse("copycats:feature_enabled") {
-            let _ = event.conditions.register(name, FeatureEnabled);
-        }
-    }
-
     /// The jar's recipes are read here and added, converted, by `data_pack_files`.
     fn add_server_reload_listeners(
         &self,
@@ -124,6 +114,7 @@ impl Hooks for CopycatsPlus {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        r.register_load_condition("copycats:feature_enabled", FeatureEnabled);
         saved::register(r, "copycats:machines");
         for block_id in COPYCAT_BLOCKS {
             let key = r.block_key(block_id);
@@ -136,6 +127,31 @@ impl Hooks for CopycatsPlus {
             .blocks(&COPYCAT_BLOCKS)
             .build();
         let _ = r.block_entity_part(&be_type, CopycatBlockPart);
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{Axis, Cog, KineticPart, register_part};
+            let _ = register_part(r, "copycats:copycat_shaft", &be_type, |q| {
+                let axis = q
+                    .property("axis")
+                    .and_then(create_kinetics::parse_axis)
+                    .unwrap_or(Axis::Y);
+                Some(KineticPart::shaft(axis))
+            });
+            let _ = register_part(r, "copycats:copycat_cogwheel", &be_type, |q| {
+                let axis = q
+                    .property("axis")
+                    .and_then(create_kinetics::parse_axis)
+                    .unwrap_or(Axis::Y);
+                Some(KineticPart::shaft(axis).with_cog(Cog::Small))
+            });
+            let _ = register_part(r, "copycats:copycat_large_cogwheel", &be_type, |q| {
+                let axis = q
+                    .property("axis")
+                    .and_then(create_kinetics::parse_axis)
+                    .unwrap_or(Axis::Y);
+                Some(KineticPart::shaft(axis).with_cog(Cog::Large))
+            });
+        }
     }
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {

@@ -5,8 +5,10 @@
 //! linked transmitter upgrades on vanilla levers/buttons, kinetic battery charging from adjacent
 //! `create:kinetic` shafts, and wrench cycling on gearboxes, clutches, silos, and fluid vessels.
 
+mod create_kinetics;
 mod engine;
 mod held;
+mod kinetics;
 mod placement;
 mod saved;
 mod silo_and_copycats;
@@ -17,7 +19,7 @@ use engine::{
 };
 use mod_api::{
     self, BlockChangedEvent, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide,
-    InteractionResult, LevelHost, LevelRef, LevelTickPostEvent, RightClickBlockEvent, ServerHost,
+    InteractionResult, LevelHost, LevelTickPostEvent, RightClickBlockEvent, ServerHost,
     ServerStoppedEvent, SoundSource, Tag, Text,
 };
 use std::cell::RefCell;
@@ -45,20 +47,11 @@ impl mod_api::LoadCondition for FeatureEnabled {
 #[mod_api::sunrise_mod]
 impl Hooks for CreateConnected {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        r.register_load_condition("create_connected:feature_enabled", FeatureEnabled);
         placement::register(r);
         silo_and_copycats::register(r);
+        kinetics::register(r);
         saved::register(r, "create_connected:machines");
-    }
-
-    /// The jar's recipes name this condition, and the game refuses a load with an unknown one.
-    fn register_load_conditions(
-        &self,
-        _cx: &mod_api::RegistrationContext,
-        event: &mut mod_api::RegisterLoadConditionsEvent<'_>,
-    ) {
-        if let Ok(name) = mod_api::Identifier::parse("create_connected:feature_enabled") {
-            let _ = event.conditions.register(name, FeatureEnabled);
-        }
     }
 
     fn level_load(
@@ -123,16 +116,32 @@ impl Hooks for CreateConnected {
         });
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
         for pos in positions {
-            let rpm = sample_adjacent_create_rpm(host, level, pos);
-            let delta = (rpm / 16.0).round() as u32;
-            if delta == 0 {
-                continue;
-            }
-            let next_charge = BATTERIES.with_borrow_mut(|m| {
-                let entry = m.entry((dim.clone(), pos)).or_insert(0);
-                *entry = entry.saturating_add(delta).min(MAX_BATTERY_CHARGE);
-                *entry
-            });
+            let redstone_on = level.has_neighbor_signal(&*host, pos);
+            let cur_charge = BATTERIES.with_borrow(|m| m.get(&(dim.clone(), pos)).copied().unwrap_or(0));
+            let next_charge = if redstone_on && cur_charge > 0 {
+                // Discharge mode: drives Create shafts at 32 RPM / 512 SU while draining charge.
+                kinetics::set_battery_discharging(host, level, pos, true);
+                let next = cur_charge.saturating_sub(2);
+                BATTERIES.with_borrow_mut(|m| {
+                    m.insert((dim.clone(), pos), next);
+                });
+                if next == 0 {
+                    kinetics::set_battery_discharging(host, level, pos, false);
+                }
+                next
+            } else {
+                kinetics::set_battery_discharging(host, level, pos, false);
+                let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
+                let delta = (rpm / 16.0).round() as u32;
+                if delta == 0 {
+                    continue;
+                }
+                BATTERIES.with_borrow_mut(|m| {
+                    let entry = m.entry((dim.clone(), pos)).or_insert(0);
+                    *entry = entry.saturating_add(delta).min(MAX_BATTERY_CHARGE);
+                    *entry
+                })
+            };
             let (lvl_str, pow_str) = battery_levels(next_charge, MAX_BATTERY_CHARGE);
             if let Some(state) = level.block_state(&*host, pos) {
                 let updated = {
@@ -183,6 +192,27 @@ impl Hooks for CreateConnected {
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+
+        // 1b. Hand-cranking Crank Wheel & Large Crank Wheel.
+        if held_id.is_none()
+            && matches!(
+                block_id.as_str(),
+                "create_connected:crank_wheel" | "create_connected:large_crank_wheel"
+            )
+            && kinetics::crank_wheel_click(host, level, click.pos)
+        {
+            level.play_sound(
+                host,
+                "minecraft:block.wood.click",
+                center(click.pos),
+                SoundSource::Blocks,
+                0.7,
+                1.1,
+                None,
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
 
         // 1. Linked Transmitter upgrades vanilla levers/buttons in-place.
         if held_id.as_deref() == Some("create_connected:linked_transmitter") {
@@ -453,28 +483,4 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*theory_bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into()) {
-                if let Some(Tag::Float(s_bits)) = speeds.first() {
-                    best = best.max(f32::from_bits(*s_bits).abs());
-                }
-            }
-        }
-    }
-    best
 }

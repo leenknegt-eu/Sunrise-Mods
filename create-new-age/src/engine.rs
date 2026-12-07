@@ -57,6 +57,10 @@ pub enum MachineKind {
     BasicEnergiser,
     AdvancedEnergiser,
     ReinforcedEnergiser,
+    BasicMotor,
+    AdvancedMotor,
+    ReinforcedMotor,
+    StirlingEngine,
     BasicSolarPlate,
     AdvancedSolarPlate,
     HeatPipe,
@@ -76,6 +80,10 @@ impl MachineKind {
             "create_new_age:basic_energiser" => Some(Self::BasicEnergiser),
             "create_new_age:advanced_energiser" => Some(Self::AdvancedEnergiser),
             "create_new_age:reinforced_energiser" => Some(Self::ReinforcedEnergiser),
+            "create_new_age:basic_motor" => Some(Self::BasicMotor),
+            "create_new_age:advanced_motor" => Some(Self::AdvancedMotor),
+            "create_new_age:reinforced_motor" => Some(Self::ReinforcedMotor),
+            "create_new_age:stirling_engine" => Some(Self::StirlingEngine),
             "create_new_age:basic_solar_heating_plate" => Some(Self::BasicSolarPlate),
             "create_new_age:advanced_solar_heating_plate" => Some(Self::AdvancedSolarPlate),
             "create_new_age:heat_pipe" => Some(Self::HeatPipe),
@@ -96,6 +104,10 @@ impl MachineKind {
             Self::BasicEnergiser => "create_new_age:basic_energiser",
             Self::AdvancedEnergiser => "create_new_age:advanced_energiser",
             Self::ReinforcedEnergiser => "create_new_age:reinforced_energiser",
+            Self::BasicMotor => "create_new_age:basic_motor",
+            Self::AdvancedMotor => "create_new_age:advanced_motor",
+            Self::ReinforcedMotor => "create_new_age:reinforced_motor",
+            Self::StirlingEngine => "create_new_age:stirling_engine",
             Self::BasicSolarPlate => "create_new_age:basic_solar_heating_plate",
             Self::AdvancedSolarPlate => "create_new_age:advanced_solar_heating_plate",
             Self::HeatPipe => "create_new_age:heat_pipe",
@@ -107,6 +119,23 @@ impl MachineKind {
         }
     }
 
+    pub fn is_motor(self) -> bool {
+        matches!(
+            self,
+            Self::BasicMotor | Self::AdvancedMotor | Self::ReinforcedMotor
+        )
+    }
+
+    /// `(max_rpm, stress_capacity_per_rpm, fe_per_rpm_tick)` for New Age electric motors.
+    pub fn motor_spec(self) -> Option<(i32, f32, f64)> {
+        match self {
+            Self::BasicMotor => Some((128, 4.0, 0.25)),
+            Self::AdvancedMotor => Some((256, 8.0, 0.5)),
+            Self::ReinforcedMotor => Some((256, 32.0, 1.0)),
+            _ => None,
+        }
+    }
+
     pub fn is_energy_node(self) -> bool {
         matches!(
             self,
@@ -115,6 +144,9 @@ impl MachineKind {
                 | Self::BasicEnergiser
                 | Self::AdvancedEnergiser
                 | Self::ReinforcedEnergiser
+                | Self::BasicMotor
+                | Self::AdvancedMotor
+                | Self::ReinforcedMotor
         )
     }
 
@@ -127,6 +159,7 @@ impl MachineKind {
                 | Self::HeatPump
                 | Self::Heater
                 | Self::ReactorHeatVent
+                | Self::StirlingEngine
         )
     }
 
@@ -137,6 +170,9 @@ impl MachineKind {
             Self::BasicEnergiser => 20_000,
             Self::AdvancedEnergiser => 80_000,
             Self::ReinforcedEnergiser => 320_000,
+            Self::BasicMotor => 16_000,
+            Self::AdvancedMotor => 64_000,
+            Self::ReinforcedMotor => 256_000,
             _ => 0,
         }
     }
@@ -146,19 +182,34 @@ impl MachineKind {
 pub struct MachineNode {
     pub kind: MachineKind,
     pub stored_fe: u64,
+    pub last_synced_fe: u64,
     pub gen_fe_per_tick: u64,
     pub heat: u32,
     pub fuel_ticks: u32,
+    pub target_rpm: i32,
+    pub running: bool,
+    pub mag_impact: f32,
 }
 
 impl MachineNode {
     pub fn new(kind: MachineKind) -> Self {
+        let target_rpm = if kind.is_motor() {
+            32
+        } else if kind == MachineKind::StirlingEngine {
+            16
+        } else {
+            0
+        };
         Self {
             kind,
             stored_fe: 0,
+            last_synced_fe: 0,
             gen_fe_per_tick: 0,
             heat: 0,
             fuel_ticks: 0,
+            target_rpm,
+            running: false,
+            mag_impact: 0.0,
         }
     }
 }
@@ -268,10 +319,20 @@ impl NewAgeWorld {
     }
 
     /// Advance one tick:
-    /// 1. Generator Coils push FE into adjacent Carbon Brushes; FE flows across wire links into Energisers.
-    /// 2. Solar Plates (when `is_day`) and fueled Nuclear Reactors produce heat; heat pipes conduct heat to Heaters.
-    /// Returns `(heater_updates: Vec<(pos, blaze_tier)>, rod_updates: Vec<(pos, lit)>)`.
-    pub fn tick(&mut self, is_day: bool) -> (Vec<([i32; 3], &'static str)>, Vec<([i32; 3], bool)>) {
+    /// 1. Generator Coils push FE into adjacent Carbon Brushes; FE flows across wire links into Energisers and Motors.
+    /// 2. Motors consume FE to spin; Stirling Engines consume heat to spin.
+    /// 3. Solar Plates (when `is_day`) and fueled Nuclear Reactors produce heat; heat pipes conduct heat to Heaters.
+    /// Returns `(heater_updates, rod_updates, kinetic_updates)` where `kinetic_updates` lists
+    /// `(pos, running, target_rpm)` for Motors/Stirling Engines whose running state changed.
+    pub fn tick(
+        &mut self,
+        is_day: bool,
+    ) -> (
+        Vec<([i32; 3], &'static str)>,
+        Vec<([i32; 3], bool)>,
+        Vec<([i32; 3], bool, i32)>,
+    ) {
+        let mut kinetic_updates = Vec::new();
         // 1. Generator Coils push their FE/t into adjacent Carbon Brushes.
         let coil_outputs: Vec<([i32; 3], u64)> = self
             .nodes
@@ -323,7 +384,7 @@ impl NewAgeWorld {
             if pool == 0 {
                 continue;
             }
-            // Feed energisers first.
+            // Feed energisers and motors first.
             for &p in &comp {
                 if let Some(n) = self.nodes.get_mut(&p)
                     && matches!(
@@ -331,6 +392,9 @@ impl NewAgeWorld {
                         MachineKind::BasicEnergiser
                             | MachineKind::AdvancedEnergiser
                             | MachineKind::ReinforcedEnergiser
+                            | MachineKind::BasicMotor
+                            | MachineKind::AdvancedMotor
+                            | MachineKind::ReinforcedMotor
                     )
                 {
                     let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
@@ -483,11 +547,52 @@ impl NewAgeWorld {
                     if new_tier != old_tier {
                         heater_updates.push((pos, new_tier));
                     }
+                } else if node.kind == MachineKind::StirlingEngine {
+                    let now_running = if node.heat >= 20 {
+                        node.heat = node.heat.saturating_sub(2);
+                        true
+                    } else {
+                        false
+                    };
+                    if now_running != node.running {
+                        node.running = now_running;
+                        kinetic_updates.push((pos, now_running, 16));
+                    }
                 }
             }
         }
 
-        (heater_updates, rod_updates)
+        // 6. Electric Motors consume FE/t proportional to target_rpm.
+        let motor_positions: Vec<[i32; 3]> = self
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.kind.is_motor())
+            .map(|(&p, _)| p)
+            .collect();
+        for pos in motor_positions {
+            if let Some(node) = self.nodes.get_mut(&pos)
+                && let Some((_, _, fe_per_rpm)) = node.kind.motor_spec()
+            {
+                let rpm = node.target_rpm;
+                let cost = if rpm == 0 {
+                    0
+                } else {
+                    ((f64::from(rpm.unsigned_abs()) * fe_per_rpm).ceil() as u64).max(1)
+                };
+                let now_running = if cost > 0 && node.stored_fe >= cost {
+                    node.stored_fe -= cost;
+                    true
+                } else {
+                    false
+                };
+                if now_running != node.running {
+                    node.running = now_running;
+                    kinetic_updates.push((pos, now_running, rpm));
+                }
+            }
+        }
+
+        (heater_updates, rod_updates, kinetic_updates)
     }
 
     /// Consume `cost_fe` from an Energiser (and any connected Carbon Brushes in its component).
@@ -639,9 +744,29 @@ mod tests {
         world.ensure([10, 64, 0], MachineKind::ReactorFuelAcceptor).fuel_ticks = 100;
         world.ensure([11, 64, 0], MachineKind::ReactorRod);
         world.ensure([12, 64, 0], MachineKind::ReactorHeatVent);
-        let (_, rods) = world.tick(false);
+        let (_, rods, _) = world.tick(false);
         assert_eq!(rods, vec![([11, 64, 0], true)]);
         assert!(world.nodes[&[12, 64, 0]].heat >= 10);
+    }
+
+    #[test]
+    fn motors_and_stirling_engine_report_kinetic_transitions() {
+        let mut world = NewAgeWorld::default();
+        let motor = world.ensure([0, 64, 0], MachineKind::BasicMotor);
+        motor.stored_fe = 16; // 32 RPM * 0.25 = 8 FE/t -> 2 ticks
+        let (_, _, k1) = world.tick(false);
+        assert_eq!(k1, vec![([0, 64, 0], true, 32)]);
+        let (_, _, k2) = world.tick(false);
+        assert!(k2.is_empty());
+        let (_, _, k3) = world.tick(false);
+        assert_eq!(k3, vec![([0, 64, 0], false, 32)]);
+
+        let stirling = world.ensure([2, 64, 0], MachineKind::StirlingEngine);
+        stirling.heat = 21;
+        let (_, _, s1) = world.tick(false);
+        assert_eq!(s1, vec![([2, 64, 0], true, 16)]);
+        let (_, _, s2) = world.tick(false);
+        assert_eq!(s2, vec![([2, 64, 0], false, 16)]);
     }
 
     #[test]

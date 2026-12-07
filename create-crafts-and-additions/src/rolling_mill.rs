@@ -5,7 +5,7 @@
 //! Upstream's mill is a Create machine on a shaft. Create runs only its own blocks, so this one
 //! works at the speed of a Create block beside it and puts no stress on it.
 
-use crate::sample_adjacent_create_rpm;
+use crate::create_kinetics;
 use mod_api::{
     BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Hand,
     HostSide, HostTransaction, InteractionResult, ItemKey, ItemStack, ModContainer, PlayerRef,
@@ -51,6 +51,14 @@ pub fn register(r: &mut dyn Registrar) {
     let kind = r.block_entity_type("rolling_mill").blocks(&[BLOCK]).build();
     if let Err(e) = r.block_entity_part(&kind, Mill) {
         log::error!("the rolling mill's block entity was refused: {e:?}");
+    }
+    #[cfg(not(test))]
+    if let Err(e) = create::api::kinetics::register_part(r, BLOCK, &kind, |q| {
+        let facing = q.property("facing").unwrap_or("north");
+        let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+        Some(create::api::kinetics::KineticPart::shaft(axis).with_impact(8.0))
+    }) {
+        log::error!("rolling_mill kinetic part registration refused: {e:?}");
     }
 }
 
@@ -150,7 +158,7 @@ impl BlockEntityPart for Mill {
         if timer <= 0 && slot(host, INPUT).is_none() {
             return;
         }
-        let rpm = sample_adjacent_create_rpm(host, level, pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
         if rpm == 0.0
             || OUTPUTS
                 .into_iter()

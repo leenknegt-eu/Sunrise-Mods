@@ -31,5 +31,17 @@
   "default_state": {
     "face": "wall",
     "facing": "north"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.75,
+        0.75,
+        0.75
+      ]
+    ]
   }
 }

@@ -4,6 +4,7 @@
 //! (powder charges, shells, ram rod, worm), live ballistic projectile simulation with gravity,
 //! drag, smoke trails, and impact explosions, breech/mount wrench controls, and block armor inspection.
 
+mod create_kinetics;
 mod engine;
 mod held;
 mod placement;
@@ -80,6 +81,40 @@ impl Hooks for CreateBigCannons {
         }
         let _ = EXPLOSION_PARTICLE.set(r.particle_key("minecraft:explosion"));
         let _ = SMOKE_PARTICLE.set(r.particle_key("minecraft:large_smoke"));
+
+        let cbc_kin_blocks = [
+            "createbigcannons:cannon_mount",
+            "createbigcannons:fixed_cannon_mount",
+            "createbigcannons:cannon_drill",
+            "createbigcannons:cannon_builder",
+            "createbigcannons:cannon_loader",
+            "createbigcannons:yaw_controller",
+        ];
+        let kin_be = r
+            .block_entity_type("cbc_kinetic")
+            .blocks(&cbc_kin_blocks)
+            .build();
+        let _ = &kin_be;
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{Axis, KineticPart, register_part};
+            for id in [
+                "createbigcannons:cannon_mount",
+                "createbigcannons:fixed_cannon_mount",
+                "createbigcannons:cannon_drill",
+                "createbigcannons:cannon_builder",
+                "createbigcannons:cannon_loader",
+            ] {
+                let _ = register_part(r, id, &kin_be, |q| {
+                    let facing = q.property("facing").unwrap_or("north");
+                    let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+                    Some(KineticPart::shaft(axis).with_impact(8.0))
+                });
+            }
+            let _ = register_part(r, "createbigcannons:yaw_controller", &kin_be, |_| {
+                Some(KineticPart::half(mod_api::Direction::Down).with_impact(8.0))
+            });
+        }
     }
 
     fn level_load(

@@ -4,21 +4,19 @@
 - **Mod ID / Namespace:** `copycats`
 - **Modrinth:** https://modrinth.com/mod/copycats
 - **Upstream Source:** https://github.com/copycats-plus/copycats
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 46 blocks, with the port's own loot tables. Recipes are read from the player's own jar and converted in memory when a world opens (`src/jar_recipes.rs`).
-- A block can be applied as material (or auto-applied from the offhand on placement), cycled with the same material, saved with the world, and comes back with the wrench or when the copycat breaks.
-- Applied materials are rendered on the client via `BlockEntityPart::block_entity_submit` cut to each copycat's exact outline shape with biome/block tinting, dynamic light, material place sounds, and ice/slime friction.
-- Non-cube VoxelShapes across vanilla-templated shapes (slabs, stairs, doors, trapdoors, fences, walls, layers, panes, buttons, pressure plates) and custom shapes (beams, steps, panels, boards, slices, vertical stairs).
+- 46 blocks, with the port's own loot tables and in-memory jar recipe loading (`src/jar_recipes.rs`).
+- Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction, break refund, world persistence, non-cube VoxelShapes, dynamic light, place sounds, ice/slime friction, and client-side material rendering cut to block outline with biome tinting.
+- **PR2 kinetics:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` declare `axis` and participate directly in Create's kinetic network.
 
 ## What doesn't
 
-- The connected textures switch changes nothing visually yet. Multi-part copycats (separate materials per half/byte/board face) use one material per block.
-- Copycat shafts, cogwheels and pipes carry nothing (waits on Create's rotation and fluid interfaces).
+- Connected textures and per-part multi-material copycats are not ported yet; copycat fluid pipe segments wait on `create::api` behaviour aliases (PR4); spinning partial rendering waits on PR3.
 
 ## Licence
 
@@ -28,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

@@ -9,6 +9,7 @@
 //!   drilled ore outputs accessible by hand, hoppers, and Create funnels/chutes/arms), ticking at
 //!   the speed of an adjacent turning Create shaft!
 
+mod create_kinetics;
 mod engine;
 mod placement;
 
@@ -18,23 +19,38 @@ use engine::{
 };
 use mod_api::{
     self, BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
-    CanPlaceItemEvent, Flow, Hand, Hooks, HostBlockStates, HostSide, HostTransaction, Identifier,
-    InteractionResult, ItemResource, ItemStack, LevelRef, ModContainer, PlayerRef, Registrar,
-    RegistrationContext, ReloadContext, RightClickBlockEvent, RightClickItemEvent, ServerHost,
-    SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text, UseItemOnEvent, UseWithoutItemEvent,
+    CanPlaceItemEvent, Compound, Flow, Hand, Hooks, HostBlockStates, HostSide, HostTransaction,
+    Identifier, InteractionResult, ItemResource, ItemStack, ModContainer, ModFluidTanks, PlayerRef,
+    Registrar, RegistrationContext, ReloadContext, RightClickBlockEvent, RightClickItemEvent,
+    ServerHost, SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text, UseItemOnEvent,
+    UseWithoutItemEvent,
 };
 use std::cell::RefCell;
 use std::collections::HashSet;
 
 const DRILLING_MACHINE: &str = "createoreexcavation:drilling_machine";
+const EXTRACTOR: &str = "createoreexcavation:extractor";
+const KINETIC_INPUT: &str = "createoreexcavation:kinetic_input";
 const DRILL_SLOT: u32 = 0;
 const OUTPUT_SLOTS: std::ops::RangeInclusive<u32> = 1..=9;
 const PROGRESS_KEY: &str = "Progress";
+const EXTRACTOR_TANK_CAP: i32 = 16_000;
+
+#[derive(Clone)]
+struct ExtractingSpec {
+    vein_id: String,
+    drills: HashSet<String>,
+    fluid_id: String,
+    amount_mb: i32,
+    ticks: i32,
+    priority: i32,
+}
 
 #[derive(Default)]
 struct LoadedCoe {
     veins: Vec<VeinSpec>,
     drilling: Vec<DrillingSpec>,
+    extracting: Vec<ExtractingSpec>,
     all_drills: HashSet<String>,
 }
 
@@ -78,6 +94,39 @@ fn matching_drilling(vein_id: &str, drill_id: &str) -> Option<(Vec<(String, u32)
             .max_by_key(|r| r.priority)
             .map(|r| (r.outputs.clone(), r.ticks))
     })
+}
+
+fn matching_extracting(vein_id: &str, drill_id: &str) -> Option<(String, i32, i32)> {
+    LOADED.with_borrow(|l| {
+        l.extracting
+            .iter()
+            .filter(|r| r.vein_id == vein_id && r.drills.contains(drill_id))
+            .max_by_key(|r| r.priority)
+            .map(|r| (r.fluid_id.clone(), r.amount_mb, r.ticks))
+    })
+}
+
+fn read_first_tank(nbt: &Compound) -> (Option<String>, i32) {
+    let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
+        return (None, 0);
+    };
+    let Some(Tag::Compound(first)) = list.first() else {
+        return (None, 0);
+    };
+    let amount = match first.get(&"Amount".into()) {
+        Some(Tag::Int(a)) if *a > 0 => *a,
+        _ => 0,
+    };
+    let fluid = (amount > 0)
+        .then(|| match first.get(&"Fluid".into()) {
+            Some(Tag::String(s)) => {
+                let id = s.to_string_lossy();
+                (id != "minecraft:empty").then_some(id)
+            }
+            _ => None,
+        })
+        .flatten();
+    (fluid, amount)
 }
 
 struct DrillPart;
@@ -150,7 +199,7 @@ impl BlockPart for DrillPart {
             .flatten()
             .and_then(|s| s.item().id(&*host).map(str::to_owned))
             .unwrap_or_else(|| "none".into());
-        let rpm = sample_adjacent_create_rpm(&*host, level, click.pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, click.pos);
         let _ = player.action_bar(
             host,
             Text::literal(format!("Drill [{vein_label}] | Bit: {drill} | {rpm:.0} RPM")),
@@ -166,42 +215,84 @@ impl BlockEntityPart for DrillPart {
     }
 
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((be, pos, level, progress)) = event.subject.with_view(|v| {
-            let p = match v.nbt().get(&PROGRESS_KEY.into()) {
+        let (be, pos, level, progress, tank) = match event.subject.with_view(|v| {
+            let nbt = v.nbt();
+            let p = match nbt.get(&PROGRESS_KEY.into()) {
                 Some(Tag::Int(n)) => *n,
                 _ => 0,
             };
-            (v.handle(), v.position(), v.level(), p)
-        }) else {
-            return;
+            (v.handle(), v.position(), v.level(), p, read_first_tank(nbt))
+        }) {
+            Some(x) => x,
+            None => return,
         };
-        let host = event.subject.host();
-        let rpm = sample_adjacent_create_rpm(&*host, level, pos);
-        let step = drill_step(rpm);
-        if step <= 0 {
-            return;
-        }
-        let Some(drill_id) = be
-            .item_slot(&*host, DRILL_SLOT)
-            .ok()
-            .flatten()
-            .and_then(|s| s.item().id(&*host).map(str::to_owned))
+        let (is_extractor, drill_id, dim) = {
+            let host = event.subject.host();
+            let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
+            let step = drill_step(rpm);
+            if step <= 0 {
+                return;
+            }
+            let Some(block_id) = level
+                .block_state(&*host, pos)
+                .and_then(|s| s.block().id(&*host).map(str::to_owned))
+            else {
+                return;
+            };
+            let Some(drill_id) = be
+                .item_slot(&*host, DRILL_SLOT)
+                .ok()
+                .flatten()
+                .and_then(|s| s.item().id(&*host).map(str::to_owned))
+            else {
+                return;
+            };
+            let Some(dim) = level.dimension().id(&*host).map(str::to_owned) else {
+                return;
+            };
+            (block_id == EXTRACTOR, drill_id, dim)
+        };
+        let step = drill_step(create_kinetics::own_or_adjacent_rpm(level, pos));
+        let cx = pos[0].div_euclid(16);
+        let cz = pos[2].div_euclid(16);
+        let Some(vein_id) =
+            LOADED.with_borrow(|l| vein_at(&l.veins, &dim, cx, cz).map(|v| v.id.clone()))
         else {
             return;
         };
-        let Some(dim) = level.dimension().id(&*host).map(str::to_owned) else {
+        if is_extractor {
+            let Some((fluid_id, add_mb, req_ticks)) = matching_extracting(&vein_id, &drill_id) else {
+                return;
+            };
+            let (cur_f, cur_mb) = tank;
+            if cur_f.as_deref().is_some_and(|f| f != fluid_id)
+                || cur_mb + add_mb > EXTRACTOR_TANK_CAP
+            {
+                return;
+            }
+            let next = progress + step;
+            if next >= req_ticks {
+                let next_mb = (cur_mb + add_mb).min(EXTRACTOR_TANK_CAP);
+                let mut t = Compound::new();
+                t.insert("Fluid".into(), Tag::String(fluid_id.as_str().into()));
+                t.insert("Amount".into(), Tag::Int(next_mb));
+                event.subject.with_view(|mut v| {
+                    v.set_nbt(PROGRESS_KEY.into(), Some(Tag::Int(0)));
+                    v.set_nbt("fluids".into(), Some(Tag::List(vec![Tag::Compound(t)])));
+                });
+            } else {
+                event
+                    .subject
+                    .with_view(|mut v| v.set_nbt(PROGRESS_KEY.into(), Some(Tag::Int(next))));
+            }
             return;
-        };
-        let cx = pos[0].div_euclid(16);
-        let cz = pos[2].div_euclid(16);
-        let Some(vein_id) = LOADED.with_borrow(|l| vein_at(&l.veins, &dim, cx, cz).map(|v| v.id.clone())) else {
-            return;
-        };
+        }
         let Some((outputs, req_ticks)) = matching_drilling(&vein_id, &drill_id) else {
             return;
         };
         let next = progress + step;
         if next >= req_ticks {
+            let host = event.subject.host();
             if produce_outputs(host, be, &outputs) {
                 event
                     .subject
@@ -343,11 +434,52 @@ impl Hooks for OreExcavation {
             },
         );
         r.block_part(key, DrillPart);
+        let ext_key = r.block_key(EXTRACTOR);
+        r.block_container(
+            &ext_key,
+            ModContainer {
+                slots: 1,
+                faces: std::array::from_fn(|_| vec![0]),
+                inputs: vec![0],
+                outputs: vec![],
+                insert_rules: Vec::new(),
+                menu: None,
+            },
+        );
+        let mut ext_ft = ModFluidTanks::default();
+        ext_ft.tanks = vec![EXTRACTOR_TANK_CAP];
+        ext_ft.faces = std::array::from_fn(|_| vec![0]);
+        ext_ft.inputs = vec![];
+        ext_ft.outputs = vec![0];
+        r.block_fluids(&ext_key, ext_ft);
+        r.block_part(ext_key, DrillPart);
+
         let be = r
             .block_entity_type("drilling_machine")
-            .blocks(&[DRILLING_MACHINE])
+            .blocks(&[DRILLING_MACHINE, EXTRACTOR, KINETIC_INPUT])
             .build();
         let _ = r.block_entity_part(&be, DrillPart);
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{Axis, KineticPart, register_part};
+            for id in [DRILLING_MACHINE, EXTRACTOR] {
+                let _ = register_part(r, id, &be, |q| {
+                    let face = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::North);
+                    Some(
+                        KineticPart::shaft(create_kinetics::axis_of_direction(face))
+                            .with_impact(16.0),
+                    )
+                });
+            }
+            let _ = register_part(r, KINETIC_INPUT, &be, |_| {
+                let mut p = KineticPart::shaft(Axis::Y);
+                p.shafts = [true; 6];
+                Some(p)
+            });
+        }
     }
 
     fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
@@ -433,6 +565,50 @@ impl Hooks for OreExcavation {
                     vein_id: vein_id.to_owned(),
                     drills,
                     outputs,
+                    ticks,
+                    priority,
+                });
+            }
+        }
+        for r in cx.recipes_of_type("createoreexcavation:extracting").iter() {
+            let Some(vein_id) = r.json.get("veinId").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            let ticks = r
+                .json
+                .get("ticks")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(20)
+                .max(10) as i32;
+            let priority = r
+                .json
+                .get("priority")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0) as i32;
+            let mut drills = HashSet::new();
+            if let Some(drill_val) = r.json.get("drill") {
+                if let Ok(Some(resolved)) = cx.recipe_ingredient(&drill_val.to_string()) {
+                    for item in &resolved.items {
+                        drills.insert(item.clone());
+                        loaded.all_drills.insert(item.clone());
+                    }
+                } else if let Some(s) = drill_val.as_str().filter(|s| !s.starts_with('#')) {
+                    drills.insert(s.to_owned());
+                    loaded.all_drills.insert(s.to_owned());
+                }
+            }
+            if let Some(out) = r.json.get("output")
+                && let Some(fid) = out
+                    .get("id")
+                    .or_else(|| out.get("fluid"))
+                    .and_then(|v| v.as_str())
+            {
+                let amt = out.get("amount").and_then(|v| v.as_i64()).unwrap_or(500) as i32;
+                loaded.extracting.push(ExtractingSpec {
+                    vein_id: vein_id.to_owned(),
+                    drills,
+                    fluid_id: fid.to_owned(),
+                    amount_mb: amt.max(1),
                     ticks,
                     priority,
                 });
@@ -551,30 +727,6 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into())
-                && let Some(Tag::Float(bits)) = speeds.first()
-            {
-                best = best.max(f32::from_bits(*bits).abs());
-            }
-        }
-    }
-    best
 }
 
 #[cfg(test)]

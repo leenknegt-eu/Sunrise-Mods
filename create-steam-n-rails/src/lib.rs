@@ -8,6 +8,7 @@
 mod engine;
 mod held;
 mod placement;
+mod saved;
 
 use engine::{
     SMOKESTACK_BLOCKS, SwitchDirection, repaint_locometal, resolve_variant_item, smokestack_smoke,
@@ -37,10 +38,66 @@ struct SteamNRails;
 impl Hooks for SteamNRails {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
+        saved::register(r, "railways:switches");
         let _ = SMOKE_PARTICLE.set(r.particle_key("minecraft:campfire_cosy_smoke"));
         for block_id in SMOKESTACK_BLOCKS {
             let key = r.block_key(block_id);
             r.block_part(key, SmokestackPart);
+        }
+    }
+
+    fn level_load(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::LevelLoadEvent<'_>,
+    ) {
+        saved::open(host, event.dimension, |data| {
+            SWITCH_STATES.with_borrow_mut(|map| {
+                for c in saved::entries(data, "Switches") {
+                    if let Some(place) = saved::place(c) {
+                        map.insert(place, SwitchDirection::from_i32(saved::int(c, "Dir")));
+                    }
+                }
+            });
+        });
+    }
+
+    fn world_saved(&self, host: &mut dyn ServerHost, _event: &mut mod_api::WorldSavedEvent) {
+        saved::save(host, || {
+            let list = SWITCH_STATES.with_borrow(|map| {
+                saved::list(map.iter().map(|((dim, pos), dir)| {
+                    let mut c = saved::at(dim, *pos);
+                    saved::put(&mut c, "Dir", mod_api::Tag::Int(dir.as_i32()));
+                    c
+                }))
+            });
+            mod_api::Compound::from([("Switches".into(), list)])
+        });
+    }
+
+    fn server_stopped(
+        &self,
+        _host: &mut dyn ServerHost,
+        _event: &mut mod_api::ServerStoppedEvent,
+    ) {
+        saved::forget();
+        SWITCH_STATES.with_borrow_mut(HashMap::clear);
+    }
+
+    fn block_changed(
+        &self,
+        level: &dyn mod_api::LevelHost,
+        event: &mut mod_api::BlockChangedEvent,
+    ) {
+        let old = level.state_block(event.old);
+        if old.is_some_and(|b| b.starts_with("railways:track_switch_"))
+            && old != level.state_block(event.new)
+        {
+            let dim = event.dimension.key().id().to_owned();
+            let pos = [event.pos.x, event.pos.y, event.pos.z];
+            SWITCH_STATES.with_borrow_mut(|map| {
+                map.remove(&(dim, pos));
+            });
         }
     }
 

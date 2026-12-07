@@ -6,12 +6,12 @@
 //!   `create:sandpaper_polishing` item recipes, AND disenchants enchanted items (stripping
 //!   `minecraft:enchantments` and storing liquid XP).
 
-use crate::{MACHINE_XP_CAP_MB, XP};
+use crate::{MACHINE_XP_CAP_MB, XP, create_kinetics};
 use mod_api::{
     BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Compound,
     Hand, HostSide, HostTransaction, Identifier, InteractionResult, ItemKey, ItemResource,
-    ItemStack, LevelRef, ModContainer, PlayerRef, Registrar, ReloadContext, ServerHost, Tag,
-    UseItemOnEvent, UseWithoutItemEvent,
+    ItemStack, LevelRef, ModContainer, ModFluidTanks, PlayerRef, Registrar, ReloadContext,
+    ServerHost, Tag, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -46,12 +46,29 @@ pub fn register(r: &mut dyn Registrar) {
             menu: None,
         },
     );
+    let mut ft = ModFluidTanks::default();
+    ft.tanks = vec![MACHINE_XP_CAP_MB as i32];
+    ft.faces = std::array::from_fn(|_| vec![0]);
+    ft.inputs = vec![0];
+    ft.outputs = vec![0];
+    r.block_fluids(&key, ft);
     r.block_part(key, Grindstone);
     let be = r
         .block_entity_type("mechanical_grindstone")
         .blocks(&[BLOCK])
         .build();
     let _ = r.block_entity_part(&be, Grindstone);
+    #[cfg(not(test))]
+    {
+        use create::api::kinetics::{Axis, KineticPart, register_part};
+        let _ = register_part(r, BLOCK, &be, |q| {
+            let axis = q
+                .property("axis")
+                .and_then(create_kinetics::parse_axis)
+                .unwrap_or(Axis::X);
+            Some(KineticPart::shaft(axis).with_impact(4.0))
+        });
+    }
 }
 
 pub fn load(cx: &dyn ReloadContext) {
@@ -231,7 +248,7 @@ impl BlockEntityPart for Grindstone {
         if timer <= 0 && input.is_none() {
             return;
         }
-        let rpm = sample_adjacent_create_rpm(&*host, level, pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
         let inc = step(rpm);
         if inc <= 0 {
             return;
@@ -386,30 +403,6 @@ fn take_out(
         any |= taken.is_ok();
     }
     any
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into())
-                && let Some(Tag::Float(bits)) = speeds.first()
-            {
-                best = best.max(f32::from_bits(*bits).abs());
-            }
-        }
-    }
-    best
 }
 
 #[cfg(test)]

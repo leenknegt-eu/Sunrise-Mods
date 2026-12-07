@@ -4,25 +4,19 @@
 - **Mod ID / Namespace:** `dndesires`
 - **Modrinth:** https://modrinth.com/mod/create-dreams-and-desires
 - **Upstream Source:** https://github.com/LopyLuna/Create-Flavored
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 80 blocks, 5 fluids and 13 items (including all 5 drinkable bottled milkshakes with upstream food stats, status effects, and glass bottle return), with recipes and loot. The wrench turns blocks.
-- Smart Hopper: 5-slot Sunrise item storage that pulls from containers above and pushes into containers along its facing direction.
-- Hydraulic Press: 10-slot Sunrise item storage (1 input + 9 outputs) running `hydraulic_compacting` and `pressing` recipes at the speed of a turning Create shaft beside it.
+- 80 blocks, 5 fluids and 13 items (including all 5 drinkable bottled milkshakes with upstream effects & glass bottle return), with recipes and loot.
+- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:** Hydraulic Press (8 SU/RPM, 10-slot `ITEMS` running `hydraulic_compacting` & `pressing`), Smart Hopper (5-slot active `ITEMS` pull/push), Fluid Hatch (`FLUIDS` 4,000 mB), hand-crankable Cog Cranks, Creative Gear Motor (bare-hand adjusts RPM), Industrial Fan, Inverse Gearshift, Omni Gearbox, Omni Speed Controller, Powered Flywheel, heat-driven Stirling Engine, Gold Mixer, and Multimeter (bare-hand shows live RPM & SU impact/capacity).
 
 ## What doesn't
 
-- Kinetic blocks (cog cranks, gearboxes, flywheel, Stirling engine), custom fan sail recipes, and fluid hatch/gauge wait on Create's port.
+- Custom fan sail processing types (freezing, sanding, seething, dragon breathing) wait on `create::api` PR6; spinning partials wait on PR3.
 
-## Waits on
-
-- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Cog cranks, gearboxes, the flywheel and the Stirling engine need it.
-- **Create's port, fans:** its fans run only Create's own four processing types, not an addon's. The sails' freezing, sanding, seething and dragon-breathing recipes need it.
-- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The fluid hatch and gauge need it.
 
 ## Licence
 
@@ -32,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

@@ -4,20 +4,19 @@
 - **Mod ID / Namespace:** `createbigcannons`
 - **Modrinth:** https://modrinth.com/mod/create-big-cannons
 - **Upstream Source:** https://github.com/Cannoneers-of-Create/CreateBigCannons
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 135 blocks, 4 molten fluids and 60 items, with recipes and loot.
-- Loading a mount or breech with charges, a shell, and a fuze (Impact, Timed, Proximity, or Delayed Impact), ramming, the worm, and firing via redstone signal or bare-hand click. What is loaded is used up, saved, and drops when the block breaks.
-- Multi-block cannon barrel scanning along the facing axis (muzzle position and velocity scale with barrel length) and overcharge barrel bursting when charges exceed the weakest barrel block's `CannonMaterial` limit.
+- Loading a mount or breech with charges, shell, and fuze (Impact, Timed, Proximity, Delayed Impact), ramming, worm unloading, multi-block barrel scanning with length-scaled muzzle velocity and overcharge barrel bursting, and redstone/hand firing.
+- **PR2 kinetics:** Cannon Mount, Fixed Cannon Mount, Cannon Drill, Cannon Builder, Cannon Loader, and Yaw Controller join Create's kinetic network as 8 SU/RPM loads.
 
 ## What doesn't
 
-- Casting, boring, autocannons, armour penetration and mounts that aim/pitch are not ported. A shell in flight is not saved.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Casting, boring, autocannons, armour penetration, and aimed/pitched contraption mounts are not ported yet (contraption aiming waits on `create::api` PR9). A shell in flight is not saved.
 
 ## Licence
 
@@ -27,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

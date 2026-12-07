@@ -4,24 +4,20 @@
 - **Mod ID / Namespace:** `createoreexcavation`
 - **Modrinth:** https://modrinth.com/mod/create-ore-excavation
 - **Upstream Source:** https://github.com/tom5454/Create-Ore-Excavation
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 6 blocks and 8 items, with recipes and loot.
-- Real `createoreexcavation:vein` and `drilling` recipes loaded from the datapack with deterministic `RandomSpreadStructurePlacement` chunk veins respecting dimension/biome whitelists and priorities.
-- Vein Finder scans the current chunk and a 5-chunk radius, reporting the nearest vein and compass direction.
-- Drilling Machine: real 10-slot Sunrise item storage (slot 0 = drill bit, slots 1..=9 = ore outputs reachable by hoppers and Create funnels/chutes/arms), ticking at the speed of a turning Create shaft beside it and producing real ore stacks.
+- Loads real `createoreexcavation:vein`, `drilling`, and `extracting` datapack recipes with deterministic chunk veins and a 5-chunk directional Vein Finder.
+- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:** Drilling Machine (16 SU/RPM, 10-slot `ITEMS`), Fluid Extractor (16 SU/RPM, drill slot + 16,000 mB `FLUIDS` tank pumping extracted vein fluids for Create pipes/pumps), and Kinetic Input (6-way shaft) all join Create's kinetic network directly.
 
 ## What doesn't
 
-- The fluid extractor waits on Create's fluid pipe journals, and the vein atlas UI is not ported yet.
+- Vein Atlas GUI and spinning kinetic partials (PR3) are not ported yet.
 
-## Waits on
-
-- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). The extractor pumps fluid out of veins.
 
 ## Licence
 
@@ -31,6 +27,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

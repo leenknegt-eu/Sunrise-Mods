@@ -1,5 +1,11 @@
 {
   "template": "minecraft:iron_block",
+  "state_properties": {
+    "axis": {
+      "type": "enum",
+      "values": ["x", "y", "z"]
+    }
+  },
   "properties": {
     "hardness": 1.5,
     "explosion_resistance": 4.0,

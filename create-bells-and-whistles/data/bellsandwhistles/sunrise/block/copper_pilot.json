@@ -21,5 +21,17 @@
   },
   "default_state": {
     "facing": "north"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.625,
+        1.0
+      ]
+    ]
   }
 }

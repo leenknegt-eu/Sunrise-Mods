@@ -21,7 +21,7 @@ def put(path, text):
 
 for port in sorted(glob.glob(f"{ROOT}/create-*")):
     lib = open(f"{port}/src/lib.rs").read()
-    for name in ("held", "placement", "saved"):
+    for name in ("create_kinetics", "held", "placement", "saved"):
         if re.search(rf"^mod {name};", lib, re.M):
             put(f"{port}/src/{name}.rs", open(f"{ROOT}/shared/{name}.rs").read())
     if re.search(r"^mod placement;", lib, re.M):

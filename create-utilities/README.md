@@ -4,23 +4,19 @@
 - **Mod ID / Namespace:** `createutilities`
 - **Modrinth:** https://modrinth.com/mod/create-utilities
 - **Upstream Source:** https://github.com/Duqueeee/create-utilities
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 13 blocks and 4 items, with recipes and loot.
-- Void Chest: 27 slots on each of 16 channels, shared by every chest on the channel across levels, offered as Sunrise `ITEMS` storage (hoppers, Create funnels/chutes/arms) with full item components kept.
-- Void Battery: 200,000 FE per channel shared across all levels, exposed via Sunrise's stock `ENERGY` capability (interoperates with Crafts & Additions, New Age, and other Sunrise energy mods).
-- Void Tank: 32,000 mB per channel shared across all levels, fillable and emptiable by hand with buckets.
-- Wrench cycles channels (0..15); sneak-wrench toggles private player ownership on any Void block. All contents, energy, fluids, channels, and owners are saved in `createutilities/void_chests.nbt`.
+- **PR1+PR2 kinetics + `FLUIDS` + `ENERGY` + `ITEMS`:** Void Motor transmits rotational speed wirelessly across dimensions on 16 channels; Gearcube (6-way gearbox) and L-Shaped Gearbox join Create's kinetic network; Void Tank exposes Sunrise `FLUIDS` (32,000 mB/channel, reachable by Create pumps/pipes and buckets across dimensions); Void Battery exposes Sunrise `ENERGY` (200,000 FE/channel); Void Chest exposes 27-slot `ITEMS`.
+- Wrench cycles channels (0..15); sneak-wrench toggles private player ownership. Everything persists in `createutilities/void_chests.nbt`.
 
 ## What doesn't
 
-- Void Chest has no chest GUI screen or lid animation yet, and channels use 0..15 + private owner lock rather than upstream's 3-item frequency slots.
-- The void motor (waits on Create rotation) and graviton tube do nothing.
-- Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Void Chest GUI screen, 3-item frequency slots, Graviton Tube, and spinning partials (PR3) are not ported yet.
 
 ## Licence
 
@@ -30,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

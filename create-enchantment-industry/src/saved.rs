@@ -28,8 +28,8 @@ thread_local! {
 
 pub fn register(r: &mut dyn Registrar, id: &'static str) {
     let descriptor = AttachmentDescriptor::new(id, Compound::new).serialize(AttachmentCodec {
-        encode: |data| Ok(data.clone()),
-        decode: |data| Ok(data.clone()),
+        encode: |data, _| Ok(Some(data.clone())),
+        decode: |data, _| Ok(data.clone()),
     });
     if let Ok(key) = r.register_attachment_type(descriptor)
         && let Ok(mut current) = KEY.write()

@@ -4,29 +4,21 @@
 - **Mod ID / Namespace:** `create_connected`
 - **Modrinth:** https://modrinth.com/mod/create-connected
 - **Upstream Source:** https://github.com/hlysine/create_connected
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 109 blocks and 12 items, with recipes and loot.
-- Item Silos expose 20-slot Sunrise item storage (compatible with hoppers and Create funnels, chutes, and arms).
-- Create: Connected copycat blocks accept block materials, render them visually on the client cut to each block's outline with biome tinting, extract with wrench, refund on break, and save with the world.
-- Linked transmitters on levers and buttons, filling and emptying fan catalysts (the filling is used up), and wrench settings.
-- A kinetic battery charges from a neighbouring Create shaft; its charge is saved.
+- **PR1+PR2 kinetics:** Parallel Gearbox (same-direction 4-way), Six-Way Gearbox, Brass Gearbox, Inverted Clutch, Inverted Gearshift, Brake (redstone stress spike), Freewheel/Centrifugal/Overstress Clutches, Shear Pin (snaps on overstress), Cross Connectors, Encased Chain Cogwheel, hand-crankable Crank Wheels, and bidirectional Kinetic Battery (charges from Create shafts at 4 SU/RPM, discharges 32 RPM / 512 SU when redstone-powered).
+- **FLUIDS & ITEMS:** Fluid Vessel & Creative Fluid Vessel expose Sunrise `FLUIDS` (8,000 mB, reachable by Create pumps/pipes); Item Silo exposes 20-slot `ITEMS`.
+- Connected copycats (material rendering + persistence), Sequenced Pulse Generator redstone pulse sequencing, Linked Transmitter upgrades, fan catalysts, and wrench controls.
 
 ## What doesn't
 
-- A battery gives nothing back. Gearboxes, clutches, brakes, shear pins, fluid vessels, bridges and the sequenced pulse generator do nothing.
-- Linked buttons and levers send no redstone link signal.
-- Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Linked buttons/levers do not transmit Create Redstone Link wireless signals yet; inventory/kinetic bridges and spinning partials wait on later `create::api` PRs (PR3).
 
-## Waits on
-
-- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Gearboxes, clutches, brakes, shear pins and the battery's output need it.
-- **Create's port, fluids:** fluid vessels need Create's fluid pipes.
-- **This port:** linked button and lever signals, sequenced pulse generator.
 
 ## Licence
 
@@ -36,6 +28,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

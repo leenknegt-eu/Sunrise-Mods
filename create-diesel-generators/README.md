@@ -4,27 +4,21 @@
 - **Mod ID / Namespace:** `createdieselgenerators`
 - **Modrinth:** https://modrinth.com/mod/create-diesel-generators
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
 - 43 blocks, 22 fluids and 15 items, with recipes and loot.
-- Asphalt blocks, slabs, and stairs boost walking speed. Burners accept liquid fuel buckets (diesel, biodiesel, gasoline, ethanol, plant oil, crude oil, lava) and ignite.
-- The oil scanner names a deterministic deposit per area. Oil barrels take dye, basin lids open, and a distillation controller turns a fluid tank into a distillation tank.
+- **PR2 kinetics + `FLUIDS`:** Diesel Engine, Modular Diesel Engine, and Huge Diesel Engine expose Sunrise `FLUIDS` (1,000 mB) and drive Create shafts at fuel-specific RPM & stress capacity when fueled by pipes or buckets (redstone stops them).
+- Pumpjack Crank (16 SU/RPM kinetic load) + Pumpjack Head (`FLUIDS` 4,000 mB pumping `crude_oil` over oil chunks); Distillation Tank (`FLUIDS` 2-tank `crude_oil -> diesel` refining when heated below); Oil Barrel (8,000 mB), Canister (4,000 mB), and Burner (1,000 mB) reachable by Create pumps/pipes and buckets.
+- Andesite Girder Encased Shaft & Powered Engine Shaft join Create's kinetic network; Asphalt speed boost, deterministic Oil Scanner, oil barrel dyeing, basin lid toggle, and distillation controller conversion.
 
 ## What doesn't
 
-- Engines, pumpjacks, distillation, fermenting, moulding, the burner and the sprayer do nothing. Engines take no fuel.
-- Its recipe types load, and no machine runs them.
-- Create's funnels, chutes and arms work with any block that offers Sunrise's item storage. No block here offers it yet. Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals, and another mod's block can read a Create shaft's speed but can't pass rotation on, drive it, load it, or join Create's trains.
+- Basin/bulk fermenting, moulding, hammering, wire cutting, chemical sprayer, and spinning engine partials (PR3) are not ported yet.
 
-## Waits on
-
-- **Create's port, rotation:** a block of another mod can read a neighbouring shaft's speed, but can't pass rotation on, drive it, or put stress on it. Engines need it to drive anything.
-- **Create's port, fluids:** its pipes reach only its own blocks until it adopts Sunrise's newer transaction journals (Sunrise has them; create-sunrise PR #735 moves to that Sunrise, and this repository's pin has to follow). Fuel, pumpjacks, distillation and fermenting need it.
-- **This port:** the burner, moulding, hammering and wire cutting where they don't need rotation or fluids.
 
 ## Licence
 
@@ -34,6 +28,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

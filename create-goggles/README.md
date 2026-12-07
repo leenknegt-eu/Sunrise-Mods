@@ -4,19 +4,19 @@
 - **Mod ID / Namespace:** `creategoggles`
 - **Modrinth:** https://modrinth.com/mod/create-goggles
 - **Upstream Source:** https://github.com/Robocraft999/CreateGoggles
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 5 backtank blocks and 17 items, with recipes, loot, and the 26.3 goggle armor trim (`trim_pattern`, `trim_material`, and `smithing_trim` recipe).
-- Each goggle helmet and backtank uses its matching armor tier protection and durability (leather, chainmail, iron, gold, diamond, netherite, turtle, copper/netherite diving, cardboard).
-- Wearing any Create Goggles helmet or any helmet trimmed with `creategoggles:goggle` renders a Create-style kinetic HUD overlay right of the crosshair when looking at `create:*` kinetic blocks, plus empty-handed right-click readout.
+- 5 backtank blocks and 17 items with exact armor-tier stats, recipes, loot, and the 26.3 `creategoggles:goggle` armor trim.
+- **PR1+PR2 kinetics:** Wearing any addon goggle helmet or `creategoggles:goggle`-trimmed helmet renders a Create-style HUD overlay via `create::api::kinetics::client::*`, and bare-hand right-click reports live RPM + network stress impact/capacity via `create::api::kinetics::stress`.
+- All 5 placed armor backtanks (`leather`, `chainmail`, `iron`, `golden`, `diamond`) join Create's kinetic network (4 SU/RPM), refill air from turning shafts, right-click equip onto an empty chest slot, and preserve air when broken.
 
 ## What doesn't
 
-- Goggle-helmet overlay reads `Theory`/`Over` from `create:kinetic` rather than Create's full per-subsystem tooltip lines. Backtank armor chestplates do not yet refill air when placed.
+- Per-subsystem custom goggle lines for addon blocks wait on `create::api` PR3.
 
 ## Licence
 
@@ -26,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

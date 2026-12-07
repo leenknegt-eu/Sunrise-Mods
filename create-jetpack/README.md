@@ -4,16 +4,15 @@
 - **Mod ID / Namespace:** `create_jetpack`
 - **Modrinth:** https://modrinth.com/mod/create-jetpack
 - **Upstream Source:** https://github.com/PssbleTrngle/CreateJetpack
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- Two jetpacks with armor attributes, recipes, and loot.
-- Pressurized air is stored directly on the jetpack item stack (`minecraft:custom_data.Air`, matching Create Backtanks, scaling with `create:capacity` enchantment).
-- Placed jetpack blocks refill beside a turning Create shaft, can be right-click equipped onto an empty chest slot, and preserve their air when broken.
-- Dedicated `G` (engine) and `H` (hover) keybindings, client-predicted flight & hover physics at upstream burn rates (450s thrust / 900s hover per 900 air), and a client HUD air/toggle gauge.
+- Two jetpacks with armor attributes, recipes, and loot, storing pressurized air directly on the item stack (`minecraft:custom_data.Air`, scaling with `create:capacity`).
+- **PR1+PR2 kinetics:** Placed jetpacks join Create's kinetic network (`KineticPart::half(Up).with_impact(4.0)`), refill from their live kinetic speed, right-click equip onto an empty chest slot, and preserve air when broken.
+- Dedicated `G` (engine) and `H` (hover) keybinds, client-predicted flight/hover physics at upstream burn rates, and client HUD gauge.
 
 ## What doesn't
 
@@ -27,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

@@ -4,8 +4,8 @@
 - **Mod ID / Namespace:** `createframed`
 - **Modrinth:** https://modrinth.com/mod/create-framed
 - **Upstream Source:** https://github.com/DakotaPride/create-framed
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works

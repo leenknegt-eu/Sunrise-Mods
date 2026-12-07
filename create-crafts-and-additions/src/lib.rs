@@ -5,6 +5,7 @@
 //! electric motors/Tesla coils/light connectors, and implements rolling mill processing,
 //! Tesla coil charging, and wrench adjustments.
 
+mod create_kinetics;
 mod engine;
 mod held;
 mod placement;
@@ -13,14 +14,15 @@ mod saved;
 
 use engine::{
     ChargingRecipe, EnergyGrid, NodeKind, WireKind, WireSpec, alternator_fe_from_rpm,
-    next_connector_mode, rotate_horizontal,
+    liquid_burner_fuel, next_connector_mode, rotate_horizontal,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockPart, BlockUpdateFlags, ENERGY, EnergyHandler,
-    EntityInsideEvent, Flow, Hand, Hooks, HostBlockStates, HostSide, HostTransaction, Identifier,
-    InteractionResult, ItemStack, LevelHost, LevelRandomHost, LevelRef, LevelTickPostEvent,
-    ModEnergyBuffer, Registrar, RegistrationContext, ReloadContext, RightClickBlockEvent,
-    ServerHost, ServerStoppedEvent, SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text,
+    self, BlockChangedEvent, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
+    Compound, ENERGY, EnergyHandler, EntityInsideEvent, Flow, Hand, Hooks, HostBlockStates,
+    HostSide, HostTransaction, Identifier, InteractionResult, ItemStack, LevelHost,
+    LevelRandomHost, LevelTickPostEvent, ModEnergyBuffer, ModFluidTanks, Registrar,
+    RegistrationContext, ReloadContext, RightClickBlockEvent, ServerHost, ServerStoppedEvent,
+    SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -64,6 +66,87 @@ impl BlockPart for BarbedWirePart {
     }
 }
 
+struct LiquidBurnerPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for LiquidBurnerPart {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for LiquidBurnerPart {
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((pos, level, mut burn_left, mut fluid_id, mut amount)) =
+            event.subject.with_view(|v| {
+                let nbt = v.nbt();
+                let burn_left = match nbt.get(&"BurnTime".into()) {
+                    Some(Tag::Int(t)) => *t,
+                    _ => 0,
+                };
+                let (fluid_id, amount) = read_first_tank(nbt);
+                (v.position(), v.level(), burn_left, fluid_id, amount)
+            })
+        else {
+            return;
+        };
+        let _ = (pos, level);
+        let mut changed = false;
+        if burn_left > 0 {
+            burn_left -= 1;
+            changed = true;
+        } else if amount >= 100
+            && let Some(ref fid) = fluid_id
+            && let Some((ticks, superheated)) = liquid_burner_fuel(fid)
+        {
+            amount -= 100;
+            if amount == 0 {
+                fluid_id = None;
+            }
+            burn_left = ticks as i32;
+            changed = true;
+            event.subject.with_view(|mut v| {
+                v.set_nbt(
+                    "Superheated".into(),
+                    Some(Tag::Byte(if superheated { 1 } else { 0 })),
+                );
+            });
+        }
+        if changed {
+            event.subject.with_view(|mut v| {
+                v.set_nbt("BurnTime".into(), Some(Tag::Int(burn_left)));
+                let mut t = Compound::new();
+                t.insert(
+                    "Fluid".into(),
+                    Tag::String(fluid_id.as_deref().unwrap_or("minecraft:empty").into()),
+                );
+                t.insert("Amount".into(), Tag::Int(amount));
+                v.set_nbt("fluids".into(), Some(Tag::List(vec![Tag::Compound(t)])));
+            });
+        }
+    }
+}
+
+fn read_first_tank(nbt: &Compound) -> (Option<String>, i32) {
+    let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
+        return (None, 0);
+    };
+    let Some(Tag::Compound(first)) = list.first() else {
+        return (None, 0);
+    };
+    let amount = match first.get(&"Amount".into()) {
+        Some(Tag::Int(a)) if *a > 0 => *a,
+        _ => 0,
+    };
+    let fluid = (amount > 0)
+        .then(|| match first.get(&"Fluid".into()) {
+            Some(Tag::String(s)) => {
+                let id = s.to_string_lossy();
+                (id != "minecraft:empty").then_some(id)
+            }
+            _ => None,
+        })
+        .flatten();
+    (fluid, amount)
+}
+
 #[derive(Default)]
 struct CraftsAndAdditions;
 
@@ -91,7 +174,72 @@ impl Hooks for CraftsAndAdditions {
                 },
             );
         }
-        let _ = r.block_entity_type("energy_machine").blocks(&energy_block_ids).build();
+        let energy_be = r
+            .block_entity_type("energy_machine")
+            .blocks(&energy_block_ids)
+            .build();
+        let _ = &energy_be;
+        #[cfg(not(test))]
+        {
+            if let Err(e) = create::api::kinetics::register_part(
+                r,
+                "createaddition:alternator",
+                &energy_be,
+                |q| {
+                    let face = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::North);
+                    Some(create::api::kinetics::KineticPart::half(face).with_impact(8.0))
+                },
+            ) {
+                log::error!("alternator kinetic part refused: {e:?}");
+            }
+            if let Err(e) = create::api::kinetics::register_part(
+                r,
+                "createaddition:electric_motor",
+                &energy_be,
+                |q| {
+                    let face = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::North);
+                    let powered = matches!(q.data.get(&"Powered".into()), Some(Tag::Byte(b)) if *b != 0);
+                    let rpm = match q.data.get(&"TargetRpm".into()) {
+                        Some(Tag::Int(v)) => *v as f32,
+                        _ => 32.0,
+                    };
+                    let part = create::api::kinetics::KineticPart::half(face);
+                    if powered && rpm.abs() >= 1.0 {
+                        let signed = if matches!(
+                            face,
+                            mod_api::Direction::Up | mod_api::Direction::South | mod_api::Direction::East
+                        ) {
+                            rpm
+                        } else {
+                            -rpm
+                        };
+                        Some(part.generating(signed, 8.0))
+                    } else {
+                        Some(part)
+                    }
+                },
+            ) {
+                log::error!("electric_motor kinetic part refused: {e:?}");
+            }
+        }
+        let lbb_key = r.block_key("createaddition:liquid_blaze_burner");
+        let mut lbb_tanks = ModFluidTanks::default();
+        lbb_tanks.tanks = vec![4_000];
+        lbb_tanks.faces = std::array::from_fn(|_| vec![0]);
+        lbb_tanks.inputs = vec![0];
+        lbb_tanks.outputs = vec![0];
+        r.block_fluids(&lbb_key, lbb_tanks);
+        let lbb_be = r
+            .block_entity_type("liquid_blaze_burner")
+            .blocks(&["createaddition:liquid_blaze_burner"])
+            .build();
+        let _ = r.block_entity_part(&lbb_be, LiquidBurnerPart);
         let barbed = r.block_key("createaddition:barbed_wire");
         r.block_part(barbed, BarbedWirePart);
     }
@@ -202,15 +350,15 @@ impl Hooks for CraftsAndAdditions {
             if let Some(ent) = host.entity(eid)
                 && host.living(ent).is_some()
             {
-                if let Some(vel) = ent.velocity(&*host) {
-                    ent.set_velocity(host, [vel[0] * 0.25, vel[1] * 0.05, vel[2] * 0.25]);
+                if let Some(vel) = ent.delta_movement(&*host) {
+                    let _ = ent.set_delta_movement(host, [vel[0] * 0.25, vel[1] * 0.05, vel[2] * 0.25]);
                 }
                 let _ = ent.hurt(host, "minecraft:sweet_berry_bush", 2.0, None, None);
             }
         }
 
-        // Synchronize stock Sunrise ENERGY buffers with our grid nodes so external mods interoperate.
-        let tracked_nodes: Vec<([i32; 3], NodeKind, u64)> = GRIDS.with_borrow(|grids| {
+        // Pull any external FE inserted/extracted via stock Sunrise ENERGY buffers into our grid.
+        let tracked_nodes: Vec<([i32; 3], u64)> = GRIDS.with_borrow(|grids| {
             grids
                 .get(&dim)
                 .map(|g| {
@@ -226,26 +374,22 @@ impl Hooks for CraftsAndAdditions {
                                     | NodeKind::CreativeEnergy
                             )
                         })
-                        .map(|(&p, n)| (p, n.kind, n.stored_fe))
+                        .map(|(&p, n)| (p, n.last_synced_fe))
                         .collect()
                 })
                 .unwrap_or_default()
         });
-        for (pos, _kind, target_fe) in tracked_nodes {
-            if let Some(cap) = level.capability(host, &ENERGY, pos, None) {
+        let mut external_deltas: Vec<([i32; 3], i64)> = Vec::new();
+        for (pos, prev_synced) in &tracked_nodes {
+            if let Some(cap) = level.capability(host, &ENERGY, *pos, None) {
                 let current = cap.amount(host) as u64;
-                let want = target_fe.min(cap.capacity(host) as u64);
-                if want > current {
-                    let diff = (want - current).min(u32::MAX as u64) as u32;
-                    let _ = host.transaction(|host, tx| cap.insert(host, tx, diff));
-                } else if current > want {
-                    let diff = (current - want).min(u32::MAX as u64) as u32;
-                    let _ = host.transaction(|host, tx| cap.extract(host, tx, diff));
+                if current != *prev_synced {
+                    external_deltas.push((*pos, current as i64 - *prev_synced as i64));
                 }
             }
         }
 
-        // Sample adjacent Create kinetic shaft speeds for every tracked Alternator.
+        // Read Create kinetic speed for every tracked Alternator (its own PR2 part speed, 0 if overstressed).
         let alternator_positions: Vec<[i32; 3]> = GRIDS.with_borrow(|grids| {
             grids
                 .get(&dim)
@@ -260,14 +404,24 @@ impl Hooks for CraftsAndAdditions {
         });
         let mut alt_gen = Vec::with_capacity(alternator_positions.len());
         for pos in alternator_positions {
-            let rpm = sample_adjacent_create_rpm(host, level, pos);
+            let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
             alt_gen.push((pos, alternator_fe_from_rpm(rpm)));
         }
 
-        let light_updates = GRIDS.with_borrow_mut(|grids| {
+        let (light_updates, motor_updates) = GRIDS.with_borrow_mut(|grids| {
             let Some(grid) = grids.get_mut(&dim) else {
-                return Vec::new();
+                return (Vec::new(), Vec::new());
             };
+            for (pos, delta) in external_deltas {
+                if let Some(node) = grid.nodes.get_mut(&pos) {
+                    let cap = node.kind.capacity_fe();
+                    if delta >= 0 {
+                        node.stored_fe = node.stored_fe.saturating_add(delta as u64).min(cap);
+                    } else {
+                        node.stored_fe = node.stored_fe.saturating_sub((-delta) as u64);
+                    }
+                }
+            }
             for (pos, fe) in alt_gen {
                 if let Some(node) = grid.nodes.get_mut(&pos) {
                     node.generation_fe_per_tick = fe;
@@ -275,6 +429,57 @@ impl Hooks for CraftsAndAdditions {
             }
             grid.tick()
         });
+
+        // Push updated grid FE back to stock Sunrise ENERGY buffers.
+        let post_sync: Vec<([i32; 3], u64)> = GRIDS.with_borrow_mut(|grids| {
+            grids
+                .get_mut(&dim)
+                .map(|g| {
+                    g.nodes
+                        .iter_mut()
+                        .filter(|(_, n)| {
+                            matches!(
+                                n.kind,
+                                NodeKind::ModularAccumulator
+                                    | NodeKind::Alternator
+                                    | NodeKind::TeslaCoil
+                                    | NodeKind::ElectricMotor
+                                    | NodeKind::CreativeEnergy
+                            )
+                        })
+                        .map(|(&p, n)| {
+                            n.last_synced_fe = n.stored_fe;
+                            (p, n.stored_fe)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        });
+        for (pos, target_fe) in post_sync {
+            if let Some(cap) = level.capability(host, &ENERGY, pos, None) {
+                let current = cap.amount(host) as u64;
+                let want = target_fe.min(cap.capacity(host) as u64);
+                if want > current {
+                    let diff = (want - current).min(u32::MAX as u64) as u32;
+                    let _ = host.transaction(|host, tx| cap.insert(host, tx, diff));
+                } else if current > want {
+                    let diff = (current - want).min(u32::MAX as u64) as u32;
+                    let _ = host.transaction(|host, tx| cap.extract(host, tx, diff));
+                }
+            }
+        }
+
+        // Refresh Electric Motors in Create's kinetic network whenever power state changes.
+        for (pos, running, rpm) in motor_updates {
+            if let Some(be) = host.block_entity(level, pos) {
+                let data = Compound::from([
+                    ("Powered".into(), Tag::Byte(if running { 1 } else { 0 })),
+                    ("TargetRpm".into(), Tag::Int(rpm)),
+                ]);
+                let _ = be.merge_data(host, data);
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
+        }
 
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
         for (pos, powered) in light_updates {
@@ -474,6 +679,84 @@ impl Hooks for CraftsAndAdditions {
             return Flow::Cancel;
         }
 
+        // 5c. Electric Motor: bare-hand click adjusts target RPM (+16, sneak -16) and refreshes Create kinetics.
+        if held_id.is_none() && block_id == "createaddition:electric_motor" {
+            let (rpm, running, stored) = GRIDS.with_borrow_mut(|grids| {
+                let grid = grids.entry(dim.clone()).or_default();
+                let node = grid.ensure_node(click.pos, NodeKind::ElectricMotor);
+                let delta = if sneaking { -16 } else { 16 };
+                node.motor_target_rpm = (node.motor_target_rpm + delta).clamp(-256, 256);
+                (node.motor_target_rpm, node.motor_running, node.stored_fe)
+            });
+            if let Some(be) = host.block_entity(level, click.pos) {
+                let data = Compound::from([
+                    ("Powered".into(), Tag::Byte(if running { 1 } else { 0 })),
+                    ("TargetRpm".into(), Tag::Int(rpm)),
+                ]);
+                let _ = be.merge_data(host, data);
+                let _ = create_kinetics::refresh(host, level, click.pos);
+            }
+            let state_str = if running { "running" } else { "needs FE" };
+            let _ = player.action_bar(
+                host,
+                Text::literal(format!("Electric Motor: {rpm} RPM ({state_str}, {stored} FE)")),
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
+        // 5d. Liquid Blaze Burner: bucket fill / bare-hand status.
+        if block_id == "createaddition:liquid_blaze_burner" {
+            if let Some(be) = host.block_entity(level, click.pos) {
+                let data = be.data(&*host).unwrap_or_default();
+                let (cur_fluid, cur_mb) = read_first_tank(&data);
+                if let Some(ref item_id) = held_id
+                    && item_id.ends_with("_bucket")
+                    && item_id != "minecraft:bucket"
+                {
+                    let fid = item_id.trim_end_matches("_bucket");
+                    if liquid_burner_fuel(fid).is_some()
+                        && (cur_fluid.is_none() || cur_fluid.as_deref() == Some(fid))
+                        && cur_mb <= 3_000
+                        && held::empty_one(host, player, click.hand, item_id)
+                    {
+                        let mut t = Compound::new();
+                        t.insert("Fluid".into(), Tag::String(fid.into()));
+                        t.insert("Amount".into(), Tag::Int(cur_mb + 1_000));
+                        let _ = be.merge_data(
+                            host,
+                            Compound::from([("fluids".into(), Tag::List(vec![Tag::Compound(t)]))]),
+                        );
+                        level.play_sound(
+                            host,
+                            "minecraft:item.bucket.empty",
+                            center(click.pos),
+                            SoundSource::Blocks,
+                            0.7,
+                            1.0,
+                            None,
+                        );
+                        *event.cancellation_result = InteractionResult::Success;
+                        return Flow::Cancel;
+                    }
+                } else if held_id.is_none() {
+                    let burn = match data.get(&"BurnTime".into()) {
+                        Some(Tag::Int(t)) => *t,
+                        _ => 0,
+                    };
+                    let label = cur_fluid.as_deref().unwrap_or("Empty");
+                    let _ = player.action_bar(
+                        host,
+                        Text::literal(format!(
+                            "Liquid Blaze Burner: {label} ({cur_mb}/4000 mB, burn {burn}t)"
+                        )),
+                    );
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
+                }
+            }
+        }
+
         // 6. Wrench adjustments on Create Crafts & Additions blocks.
         if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("createaddition:") {
             let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
@@ -549,6 +832,9 @@ fn write_state() -> mod_api::Compound {
                 let mut c = saved::at(dim, pos);
                 saved::put(&mut c, "Block", Tag::String(n.kind.block_id().into()));
                 saved::put(&mut c, "Energy", Tag::Long(n.stored_fe as i64));
+                if n.kind == NodeKind::ElectricMotor {
+                    saved::put(&mut c, "MotorRpm", Tag::Int(n.motor_target_rpm));
+                }
                 c
             })
         });
@@ -580,6 +866,13 @@ fn read_state(data: &mod_api::Compound) {
             ) {
                 let node = grids.entry(dim).or_default().ensure_node(pos, kind);
                 node.stored_fe = saved::long(c, "Energy").max(0) as u64;
+                node.last_synced_fe = node.stored_fe;
+                if kind == NodeKind::ElectricMotor {
+                    let rpm = saved::int(c, "MotorRpm");
+                    if rpm != 0 {
+                        node.motor_target_rpm = rpm.clamp(-256, 256);
+                    }
+                }
             }
         }
         for c in saved::entries(data, "Wires") {
@@ -615,29 +908,4 @@ fn lookup_charging(item_id: &str) -> Option<(String, u64)> {
             .find(|rec| rec.input_item == item_id)
             .map(|rec| (rec.output_item.clone(), rec.energy_fe))
     })
-}
-
-/// Read Create's synced `Speeds` or `Theory` float from an adjacent `create:kinetic` block entity.
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*theory_bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into()) {
-                if let Some(Tag::Float(s_bits)) = speeds.first() {
-                    best = best.max(f32::from_bits(*s_bits).abs());
-                }
-            }
-        }
-    }
-    best
 }

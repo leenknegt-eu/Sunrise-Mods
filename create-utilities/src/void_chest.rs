@@ -149,9 +149,10 @@ fn empty() -> Vec<Stacks> {
 }
 
 fn encode(channels: &[Stacks]) -> Option<Compound> {
+    let cx = mod_api::CodecContext::default();
     let saved = channels
         .iter()
-        .map(|c| (ITEM_STACKS.encode)(c).ok())
+        .map(|c| (ITEM_STACKS.encode)(c, &cx).ok().map(|o| o.unwrap_or_default()))
         .collect::<Option<Vec<_>>>()?;
     Some(Compound::from([(
         "Channels".into(),
@@ -160,10 +161,11 @@ fn encode(channels: &[Stacks]) -> Option<Compound> {
 }
 
 fn decode(data: &Compound) -> Option<Vec<Stacks>> {
+    let cx = mod_api::CodecContext::default();
     let mut channels = empty();
     let saved = saved::entries(data, "Channels");
     for (channel, saved) in channels.iter_mut().zip(saved) {
-        *channel = (ITEM_STACKS.decode)(saved).ok()?;
+        *channel = (ITEM_STACKS.decode)(saved, &cx).ok()?;
     }
     Some(channels)
 }

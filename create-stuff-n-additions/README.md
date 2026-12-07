@@ -4,23 +4,19 @@
 - **Mod ID / Namespace:** `create_sa`
 - **Modrinth:** https://modrinth.com/mod/create-stuff-additions
 - **Upstream Source:** https://modrinth.com/mod/create-stuff-additions
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 2 blocks and 81 items, with the port's own loot tables. Recipes are read from the player's own jar and converted in memory when a world opens (`src/jar_recipes.rs`).
-- Fuelable jetpacks store fuel on the item stack (`minecraft:custom_data.fuel`), consume fuel while flying, and refuel with coal/charcoal/blaze powder or filling/fueling tanks.
-- Grapplin Whisk launches along the player's look vector; Flamethrower damages and ignites living entities in an 8-block flame cone using fuel; Portable Drill mines 3x3 areas; Copper Magnet pulls nearby dropped item entities toward the player.
+- 2 blocks and 81 items with per-tier tool/armor stats, own loot tables, and in-memory jar recipe loading (`src/jar_recipes.rs`).
+- Fuelable jetpacks (`minecraft:custom_data.fuel` + refueling), Grapplin Whisk, 8-block cone Flamethrower, 3x3 Portable Drill, Copper Magnet, Slime Boots (fall-damage negation + bounce), and Block Picker (mines directly into inventory).
 
 ## What doesn't
 
-- Block picker, brass drone, slime boots bounce, and per-tier tool/armor stat overrides are not ported yet.
+- Brass Drone / Drone Controller and custom kinetic/fluid gadgets wait on later passes.
 
-## Waits on
-
-- **This port:** block picker, brass drone, slime boots, and per-tier tool/armor stats. None of it needs Create's networks.
 
 ## Licence
 

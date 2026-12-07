@@ -7,6 +7,7 @@
 //!   onto an empty chest slot, and preserve their air when broken.
 //! - Dedicated keybindings (`G` engine, `H` hover) + movement input sync + client HUD gauge.
 
+mod create_kinetics;
 mod engine;
 mod placement;
 mod saved;
@@ -18,7 +19,7 @@ use mod_api::{
     self, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, BreakBlockEvent,
     ClientHost, ClientTickPostEvent, Compound, DrawContext, EquipmentSlot, Flow, GuiLayerPlacement,
     Hooks, HostSide, InteractionResult, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
-    LevelRef, MovementInputUpdateEvent, OnBlockPlacedByEvent, PayloadId, PlayerTickPostEvent,
+    MovementInputUpdateEvent, OnBlockPlacedByEvent, PayloadId, PlayerTickPostEvent,
     RegisterGuiLayersEvent, Registrar, RegistrationContext, RightClickItemEvent, ServerHost,
     ServerStoppedEvent, SoundSource, Tag, Text, ToClient, ToServer, UseWithoutItemEvent, Wire,
 };
@@ -103,29 +104,6 @@ fn set_stack_air(stack: &mut ItemStack, air: i32) {
     custom.insert(AIR_KEY.into(), Tag::Int(air.max(0)));
     let patch = Compound::from([("minecraft:custom_data".into(), Tag::Compound(custom))]);
     let _ = stack.apply_components(&patch);
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0f32;
-    for d in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let p = [pos[0] + d[0], pos[1] + d[1], pos[2] + d[2]];
-        if let Some(tag) = host.block_entity(level, p).and_then(|be| be.data(host))
-            && let Some(Tag::Float(bits)) = tag.get(&"Theory".into())
-        {
-            let rpm = f32::from_bits(*bits);
-            if rpm.abs() > best.abs() {
-                best = rpm;
-            }
-        }
-    }
-    best
 }
 
 fn write_state() -> Compound {
@@ -279,7 +257,7 @@ impl BlockEntityPart for JetpackPart {
         if air >= cap_max {
             return;
         }
-        let rpm = sample_adjacent_create_rpm(event.subject.host(), level, pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
         let step = refill_step(rpm);
         if step <= 0 {
             return;
@@ -357,6 +335,15 @@ impl Hooks for CreateJetpack {
         }
         let be_type = r.block_entity_type("jetpack").blocks(&JETPACKS_BLOCKS).build();
         let _ = r.block_entity_part(&be_type, JetpackPart);
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{KineticPart, register_part};
+            for block_id in JETPACKS_BLOCKS {
+                let _ = register_part(r, block_id, &be_type, |_| {
+                    Some(KineticPart::half(mod_api::Direction::Up).with_impact(4.0))
+                });
+            }
+        }
 
         r.register_key_mapping(
             KeyRegistration::new(KEY_ENGINE, "key.keyboard.g")
@@ -638,16 +625,16 @@ impl Hooks for CreateJetpack {
         }
         let ent = player.entity();
         let on_ground = ent.on_ground(&*host) == Some(true);
-        let vel = ent.velocity(&*host).unwrap_or([0.0; 3]);
+        let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
         let yaw = ent.rotation(&*host).map_or(0.0, |r| r[0]);
         let air = stack_air(&chest);
         let step = CLIENT_STATE.with_borrow_mut(|c| {
             c.step_flight(vel, yaw, on_ground, air, creative)
         });
         if step.active {
-            host.set_local_player_velocity(step.velocity);
+            let _ = ent.set_delta_movement(host, step.velocity);
             if step.velocity[1] > 0.0 {
-                host.set_local_player_on_ground(false);
+                let _ = ent.set_on_ground(host, false);
             }
         }
     }
@@ -676,7 +663,7 @@ impl Hooks for CreateJetpack {
         let creative = player.is_creative(&*host) == Some(true);
         let on_ground = ent.on_ground(&*host) == Some(true);
         let air = stack_air(&chest);
-        let vel = ent.velocity(&*host).unwrap_or([0.0; 3]);
+        let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
         let yaw = ent.rotation(&*host).map_or(0.0, |r| r[0]);
         let step = JETPACKS.with_borrow_mut(|r| {
             r.players
@@ -685,7 +672,8 @@ impl Hooks for CreateJetpack {
                 .step_flight(vel, yaw, on_ground, air, creative)
         });
         if step.active {
-            ent.set_velocity(host, step.velocity);
+            let _ = ent.set_delta_movement(host, step.velocity);
+            let _ = ent.sync_velocity(host);
             if step.air_cost > 0 {
                 set_stack_air(&mut chest, (air - step.air_cost).max(0));
                 let _ = living.set_equipment(host, EquipmentSlot::Chest, Some(chest));

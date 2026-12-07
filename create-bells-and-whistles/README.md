@@ -4,17 +4,17 @@
 - **Mod ID / Namespace:** `bellsandwhistles`
 - **Modrinth:** https://modrinth.com/mod/bellsandwhistles
 - **Upstream Source:** https://github.com/sudoLev/BellsAndWhistlesMod
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Decorative. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 38 blocks, with recipes and loot. The wrench turns and restyles them.
+- 38 blocks, with recipes and loot, non-cube VoxelShapes on 28 steps, panels, pilots, headlights, and station platforms, and wrench rotation/restyling.
 
 ## What doesn't
 
-- Steps, pilots and panels are full cubes. Doors and steps don't move with a train beyond what Create does for any block.
+- Doors and steps do not animate with moving trains beyond what Create does for ordinary blocks (waits on `create::api` contraption API PR9).
 
 ## Licence
 

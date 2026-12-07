@@ -1,5 +1,6 @@
 //! Create: Power Loader native mod for Sunrise, compatible with `create-sunrise`.
 
+mod create_kinetics;
 mod engine;
 mod placement;
 mod saved;
@@ -29,6 +30,48 @@ impl Hooks for PowerLoader {
         placement::register(r);
         let _ = TICKETS.set(r.register_ticket_controller("loaders", None));
         saved::register(r, "create_power_loader:machines");
+        let loader_be = r
+            .block_entity_type("chunk_loader")
+            .blocks(&[
+                "create_power_loader:andesite_chunk_loader",
+                "create_power_loader:brass_chunk_loader",
+            ])
+            .build();
+        let _ = &loader_be;
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{KineticPart, register_part};
+            let _ = register_part(
+                r,
+                "create_power_loader:andesite_chunk_loader",
+                &loader_be,
+                |q| {
+                    let face = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::Up);
+                    Some(
+                        KineticPart::shaft(create_kinetics::axis_of_direction(face))
+                            .with_impact(8.0),
+                    )
+                },
+            );
+            let _ = register_part(
+                r,
+                "create_power_loader:brass_chunk_loader",
+                &loader_be,
+                |q| {
+                    let face = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::Up);
+                    Some(
+                        KineticPart::shaft(create_kinetics::axis_of_direction(face))
+                            .with_impact(16.0),
+                    )
+                },
+            );
+        }
     }
 
     fn level_load(
@@ -104,7 +147,7 @@ impl Hooks for PowerLoader {
             if level.block_state(&*host, pos).is_none() {
                 continue;
             }
-            let rpm = sample_adjacent_create_rpm(host, level, pos);
+            let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
             let want = chunk_load_radius(&bid, rpm)
                 .map(|r| loaded_chunks(pos, r))
                 .unwrap_or_default();
@@ -152,7 +195,7 @@ impl Hooks for PowerLoader {
         if !block_id.starts_with("create_power_loader:") {
             return Flow::Continue;
         }
-        let rpm = sample_adjacent_create_rpm(host, level, click.pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(level, click.pos);
         let msg = match chunk_load_radius(&block_id, rpm) {
             Some(r) => {
                 let side = r * 2 + 1;
@@ -203,28 +246,4 @@ fn read_state(data: &mod_api::Compound) {
             }
         }
     });
-}
-
-fn sample_adjacent_create_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut best = 0.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(tag) = host.block_entity(level, nb).and_then(|be| be.data(host)) {
-            if let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into()) {
-                best = best.max(f32::from_bits(*theory_bits).abs());
-            } else if let Some(Tag::List(speeds)) = tag.get(&"Speeds".into()) {
-                if let Some(Tag::Float(s_bits)) = speeds.first() {
-                    best = best.max(f32::from_bits(*s_bits).abs());
-                }
-            }
-        }
-    }
-    best
 }

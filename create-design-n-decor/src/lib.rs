@@ -1,6 +1,8 @@
 //! Create: Design n' Decor native mod for Sunrise, compatible with `create-sunrise`.
 
+mod create_kinetics;
 mod engine;
+mod machines;
 mod placement;
 
 use engine::wrench_dndecor;
@@ -16,6 +18,7 @@ struct DesignNDecor;
 impl Hooks for DesignNDecor {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
+        machines::register(r);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

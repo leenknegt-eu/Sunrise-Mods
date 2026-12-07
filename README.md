@@ -1,6 +1,6 @@
 # Sunrise Mods — Create Addon Ports
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.1.0`, pinned to Sunrise SDK `ba1f24e4ad41246b558230aa665539dc768b1287`).
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` + `create::api::kinetics` PR1/PR2, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`).
 
 ## Asset Policy
 
@@ -24,29 +24,30 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 | 8 | [`create-enchantment-industry/`](create-enchantment-industry/) | Create: Enchantment Industry | `create_enchantment_industry` | 6.49M | Partial |
 | 9 | [`create-new-age/`](create-new-age/) | Create: New Age | `create_new_age` | 5.90M | Partial |
 | 10 | [`create-bells-and-whistles/`](create-bells-and-whistles/) | Create: Bells & Whistles | `bellsandwhistles` | 5.27M | Decorative |
-| 11 | [`create-design-n-decor/`](create-design-n-decor/) | Create: Design n' Decor | `dndecor` | 5.08M | Decorative |
+| 11 | [`create-design-n-decor/`](create-design-n-decor/) | Create: Design n' Decor | `dndecor` | 5.08M | Partial |
 | 12 | [`create-interiors/`](create-interiors/) | Create: Interiors | `interiors` | 5.05M | Partial |
 | 13 | [`create-jetpack/`](create-jetpack/) | Create Jetpack | `create_jetpack` | 4.38M | Partial |
 | 14 | [`create-structures/`](create-structures/) | Create: Structures | `create_structures` | 3.80M | Not working |
-| 15 | [`create-dragons-plus/`](create-dragons-plus/) | Create: Dragons Plus | `create_dragons_plus` | 3.78M | Content only |
+| 15 | [`create-dragons-plus/`](create-dragons-plus/) | Create: Dragons Plus | `create_dragons_plus` | 3.78M | Partial |
 | 16 | [`create-dreams-and-desires/`](create-dreams-and-desires/) | Create: Dreams & Desires | `dndesires` | 3.77M | Partial |
 | 17 | [`create-ore-excavation/`](create-ore-excavation/) | Create Ore Excavation | `createoreexcavation` | 3.73M | Partial |
 | 18 | [`create-goggles/`](create-goggles/) | Create Goggles | `creategoggles` | 3.43M | Partial |
 | 19 | [`create-framed/`](create-framed/) | Create: Framed | `createframed` | 2.96M | Decorative |
 | 20 | [`create-stuff-n-additions/`](create-stuff-n-additions/) | Create Stuff 'N Additions | `create_sa` | 2.87M | Partial |
 | 21 | [`create-power-loader/`](create-power-loader/) | Create: Power Loader | `create_power_loader` | 2.81M | Partial |
-| 22 | [`create-encased/`](create-encased/) | Create Encased | `createcasing` | 2.65M | Content only |
+| 22 | [`create-encased/`](create-encased/) | Create Encased | `createcasing` | 2.65M | Partial |
 | 23 | [`create-oxidized/`](create-oxidized/) | Create: Oxidized | `create_oxidized` | 2.48M | Recipes only |
 | 24 | [`create-utilities/`](create-utilities/) | Create Utilities | `createutilities` | 2.34M | Partial |
 | 25 | [`create-railways-navigator/`](create-railways-navigator/) | Create Railways Navigator | `createrailwaysnavigator` | 2.33M | Partial |
 
 **Status.** No port has been run in game yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
 feature. *Decorative*: building blocks that work as blocks. *Content only*: the blocks and items exist, and the machines don't
-work; its README's *Waits on* says which wait on Create's port and which on this one. *Recipes only*: data for Create's own machines. *Not working*: don't install it. Create's funnels,
-chutes and arms work with any block that offers Sunrise's item storage: the rolling mill (#2), shipping containers (#5), item silos (#6), mechanical grindstone (#8), smart hopper & hydraulic press (#16), drilling machine (#17), and void chest (#24) now expose it. Stock Sunrise `ENERGY` storage is exposed by Crafts & Additions (#2), New Age (#9), and Create Utilities' void battery (#24).
-Create's fluid pipes only reach its own blocks until it adopts Sunrise's newer transaction journals. Another mod's block can read a Create
-shaft's speed but can't pass rotation on, drive it or load it, can't join Create's trains, and can't add fan processing types. Each port's
-README lists what works and what doesn't.
+work; its README's *Waits on* says which wait on Create's port and which on this one. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
+- **Items (`ITEMS`):** Create's funnels, chutes and arms interoperate with the rolling mill (#2), shipping containers (#5), item silos (#6), mechanical grindstone (#8), storage containers (#11), smart hopper & hydraulic press (#16), drilling machine & fluid extractor (#17), and void chest (#24).
+- **Fluids (`FLUIDS`):** With `create-sunrise` `6.0.11-0.2.0`, Create's pumps and pipes reach addon `ModFluidTanks` on liquid blaze burner (#2), fluid vessels (#6), diesel engines / burners / oil barrels / canisters / distillation tanks / pumpjack heads (#7), all Enchantment Industry XP machines (#8), boilers (#11), Dragons Plus fluid hatch & fragile tanks (#15), fluid hatch (#16), fluid extractor (#17), encased fluid tanks (#22), and cross-dimension void tanks (#24).
+- **Energy (`ENERGY`):** Stock Sunrise energy buffers are exposed by Crafts & Additions (#2), New Age (#9), and Create Utilities' void battery (#24).
+- **Kinetics (`create::api::kinetics` PR1 + PR2):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
+- **Still waiting on later `create::api` PRs:** client-side spinning partial rendering & goggle lines for addon kinetic parts (PR3), behaviour aliases (PR4), addon fan processing types (PR6), blaze burner fuel / boiler heater hooks (PR7), display link sources/targets (PR8), moving contraptions (PR9), and train/track/bogey/schedule APIs (PR10). Each port's README lists what works and what doesn't.
 
 ## Next 25 (planned)
 
@@ -89,7 +90,7 @@ Each ported addon can be verified with `cargo sunrise-mod`:
 ```sh
 cd <addon-dir>
 cargo sunrise-mod check --with /path/to/create-sunrise/create
-cargo test
+cargo test --lib
 ```
 
 ## Shared code and data
