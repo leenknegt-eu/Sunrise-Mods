@@ -19,10 +19,11 @@
   - `kinetic_input`: 6-way shaft part (the multiblock's power input).
 - **3x3x3 drilling multiblock:** surround a Drilling Machine or Fluid Extractor with 26 Andesite Casings and sneak-use a wrench on the machine to form it (again to take it apart; breaking any part does too, and each part drops a casing). The `io_block` (middle of the top face) hands items and fluids on to the machine, so pipes and hoppers reach it and a click on it is a click on the machine. The `kinetic_input` (middle of the face behind the machine, on its shaft axis) is a six-way shaft that drives it. The other 24 cells are `multiblock` walls. The cube is held together by its blocks alone, so nothing needs saving; a formed machine cannot be turned with the wrench.
 - **Vein Finder & Vein Atlas:** Vein Finder locates nearest non-depleted veins with direction, distance, and remaining capacity; Vein Atlas opens a filterable, paginated screen of discovered veins.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The drill's kinetic input draws a turning half shaft. Not yet seen in game.
 
 ## What doesn't
 
-- The multiblock's layout is reconstructed, not ported: there was no upstream source to read it from. Spinning drill-head partial models wait on `create::api` PR3 (kinetic partial rendering).
+- The multiblock's layout is reconstructed, not ported: there was no upstream source to read it from. The drill head is not drawn: upstream draws it as an entity model, not a kinetic partial.
 
 ## Licence
 

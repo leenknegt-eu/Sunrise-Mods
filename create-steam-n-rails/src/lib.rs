@@ -72,6 +72,7 @@ impl Hooks for SteamNRails {
             .block_entity_type("locometal_flywheel")
             .blocks(&FLYWHEEL_BLOCKS)
             .build();
+        let _ = r.block_entity_part(&flywheel_be, FlywheelDraw);
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, KineticPart, register_part};
@@ -87,8 +88,6 @@ impl Hooks for SteamNRails {
                 }
             }
         }
-        #[cfg(test)]
-        let _ = &flywheel_be;
 
         // Fuel Tank (`FLUIDS` capability + bucket interaction).
         let mut fuel_tanks = ModFluidTanks::default();
@@ -837,6 +836,31 @@ impl BlockEntityPart for CopycatHeadstockPart {
     ) -> Option<Compound> {
         let material = event.entity.nbt().get(&MATERIAL_TAG.into())?.clone();
         Some(Compound::from([(MATERIAL_TAG.into(), material)]))
+    }
+}
+
+/// Draws a locometal flywheel as Create's `FlywheelRenderer` does: the whole block (drawn by no
+/// chunk, `ENTITYBLOCK_ANIMATED`) turning about its axis.
+struct FlywheelDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for FlywheelDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for FlywheelDraw {
+    fn block_entity_submit(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        let pos = event.pos;
+        let axis = create_kinetics::state_axis(host, event.state)
+            .unwrap_or(create_kinetics::TurnAxis::Y);
+        let rpm = create_kinetics::client_rpm(host, pos);
+        if create_kinetics::draw_own_turning(host, &mut *event.draw, pos, event.state, axis, false, rpm)
+        {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, pos);
+        }
     }
 }
 

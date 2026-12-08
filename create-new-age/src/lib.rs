@@ -69,6 +69,70 @@ thread_local! {
     static ENERGISER_PROGRESS: RefCell<HashMap<(String, [i32; 3]), u64>> = RefCell::new(HashMap::new());
 }
 
+/// The partial models [`draw_kinetic`] draws that no blockstate names.
+const PARTIAL_MODELS: [&str; 1] = ["create_new_age:block/carbon_brushes/coil"];
+
+/// The kinetic machines' turning parts, as upstream's renderers draw them: the motors' half shaft
+/// (`HalfShaftRenderer`), the energisers' and the Stirling engine's shaft (`EnergiserRenderer`,
+/// `StirlingEngineRenderer`: `ShaftRenderer`s), the carbon brushes' shaft and coil
+/// (`CarbonBrushesRenderer`) and the generator coil's own model (`KineticBlockEntityRenderer`).
+fn draw_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) -> bool {
+    use create_kinetics::TurnAxis;
+    let pos = event.pos;
+    let draw = &mut *event.draw;
+    match event.block {
+        "create_new_age:basic_motor" | "create_new_age:advanced_motor"
+        | "create_new_age:reinforced_motor" => {
+            create_kinetics::draw_half_shafts(host, draw, pos, &create_kinetics::ALL_DIRECTIONS)
+        }
+        "create_new_age:generator_coil" => {
+            let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
+            let rpm = create_kinetics::client_rpm(host, pos);
+            create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, false, rpm)
+        }
+        "create_new_age:carbon_brushes" => {
+            let shaft = create_kinetics::draw_shaft_through(host, draw, pos);
+            let facing = create_kinetics::state_facing(host, event.state)
+                .unwrap_or(mod_api::Direction::Up);
+            let axis = TurnAxis::of(facing);
+            let rpm = create_kinetics::client_rpm(host, pos);
+            create_kinetics::spin(draw, pos, axis, false, rpm);
+            draw.push();
+            match axis {
+                TurnAxis::X => draw.rotate_about([0.0, 0.0, 1.0], 90.0, [0.5; 3]),
+                TurnAxis::Z => draw.rotate_about([1.0, 0.0, 0.0], 90.0, [0.5; 3]),
+                TurnAxis::Y => {}
+            }
+            let coil = create_kinetics::draw_model(draw, PARTIAL_MODELS[0], pos);
+            draw.pop();
+            draw.still();
+            shaft | coil
+        }
+        "create_new_age:stirling_engine"
+        | "create_new_age:basic_energiser"
+        | "create_new_age:advanced_energiser"
+        | "create_new_age:reinforced_energiser" => {
+            create_kinetics::draw_shaft_through(host, draw, pos)
+        }
+        _ => false,
+    }
+}
+
+/// Draws the pure kinetic machines (the generator coil, the Stirling engine).
+struct KineticMachineDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for KineticMachineDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for KineticMachineDraw {
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+}
+
 struct EnergyMachinePart;
 
 #[mod_api::sunrise_part]
@@ -80,8 +144,15 @@ impl BlockEntityPart for EnergyMachinePart {
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
     ) -> Option<Compound> {
-        let links = event.entity.nbt().get(&"WireLinks".into())?.clone();
-        Some(Compound::from([("WireLinks".into(), links)]))
+        // A kinetic machine's speed keys (Create's) ride in this tag, which the game sends in place
+        // of Create's.
+        let nbt = event.entity.nbt();
+        let own = match nbt.get(&"WireLinks".into()) {
+            Some(links) => Compound::from([("WireLinks".into(), links.clone())]),
+            None => Compound::new(),
+        };
+        let tag = create_kinetics::with_synced_keys(nbt, own);
+        (!tag.is_empty()).then_some(tag)
     }
 
     fn block_entity_render_bounding_box(
@@ -103,6 +174,9 @@ impl BlockEntityPart for EnergyMachinePart {
         event: &mut BlockEntitySubmitEvent<'_>,
     ) {
         if event.block != "create_new_age:electrical_connector" {
+            if draw_kinetic(host, event) {
+                create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+            }
             return;
         }
         let Some(Tag::List(list)) = event.entity.nbt().get(&"WireLinks".into()) else {
@@ -177,6 +251,22 @@ struct CreateNewAge;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateNewAge {
+    fn standalone_models(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, &PARTIAL_MODELS);
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, &PARTIAL_MODELS);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         saved::register(r, "create_new_age:machines");
@@ -237,7 +327,9 @@ impl Hooks for CreateNewAge {
             .block_entity_type("heat_reactor_machine")
             .blocks(&HEAT_AND_REACTOR_BLOCKS)
             .build();
-        let _ = &kinetic_be;
+        if let Err(e) = r.block_entity_part(&kinetic_be, KineticMachineDraw) {
+            log::error!("the kinetic machines' draw was refused: {e:?}");
+        }
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, KineticPart, PartQuery, register_part};

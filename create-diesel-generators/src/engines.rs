@@ -169,6 +169,14 @@ impl BlockPart for EngineTickPart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for EngineTickPart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        submit_kinetic(host, event);
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, snap)) = event
             .subject
@@ -603,6 +611,14 @@ impl BlockPart for ShaftTickPart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for ShaftTickPart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        submit_kinetic(host, event);
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, engines)) = event
             .subject
@@ -762,6 +778,121 @@ impl BlockPart for HugeEngineBlockPart {
     }
 }
 
+/// The diesel engines' pistons, one model for each tenth of their shaft's turn (`ENGINE_PISTONS_*`,
+/// `MODULAR_ENGINE_PISTONS_*`, `ENGINE_PISTONS_VERTICAL_*`).
+const PISTON_MODELS: [&str; 15] = [
+    "createdieselgenerators:block/diesel_engine/pistons/pistons_0",
+    "createdieselgenerators:block/diesel_engine/pistons/pistons_1",
+    "createdieselgenerators:block/diesel_engine/pistons/pistons_2",
+    "createdieselgenerators:block/diesel_engine/pistons/pistons_3",
+    "createdieselgenerators:block/diesel_engine/pistons/pistons_4",
+    "createdieselgenerators:block/diesel_engine/pistons/vertical_0",
+    "createdieselgenerators:block/diesel_engine/pistons/vertical_1",
+    "createdieselgenerators:block/diesel_engine/pistons/vertical_2",
+    "createdieselgenerators:block/diesel_engine/pistons/vertical_3",
+    "createdieselgenerators:block/diesel_engine/pistons/vertical_4",
+    "createdieselgenerators:block/modular_diesel_engine/pistons/pistons_0",
+    "createdieselgenerators:block/modular_diesel_engine/pistons/pistons_1",
+    "createdieselgenerators:block/modular_diesel_engine/pistons/pistons_2",
+    "createdieselgenerators:block/modular_diesel_engine/pistons/pistons_3",
+    "createdieselgenerators:block/modular_diesel_engine/pistons/pistons_4",
+];
+
+/// The standalone models the engines draw.
+pub fn partial_models() -> &'static [&'static str] {
+    &PISTON_MODELS
+}
+
+/// The piston frame (0 to 4) for a shaft turned `angle` degrees (`DieselEngineRenderer`: the
+/// turn, tripled, in tenths; out to frame 4 and back).
+pub fn piston_frame(angle: f32) -> usize {
+    let tenth = ((angle.abs() * 3.0) % 360.0 / 36.0) as usize;
+    match tenth {
+        9 | 2 => 1,
+        8 | 3 => 2,
+        7 | 4 => 3,
+        6 | 5 => 4,
+        _ => 0,
+    }
+}
+
+/// `facing.toYRot()`.
+fn y_rot(facing: Direction) -> f32 {
+    match facing {
+        Direction::West => 90.0,
+        Direction::North => 180.0,
+        Direction::East => 270.0,
+        _ => 0.0,
+    }
+}
+
+/// Draws the turning parts of the engines, the powered shaft, the pumpjack's crank and bearing,
+/// the girder shaft and the burner, as upstream's renderers do (`DieselEngineRenderer`,
+/// `ModularDieselEngineRenderer`, `ShaftRenderer`, `KineticBlockEntityRenderer`,
+/// `NoShaftBearingRenderer`). Returns whether anything was drawn and whether the draw may be kept
+/// (the pistons are picked frame by frame).
+pub fn draw_kinetic(
+    host: &dyn mod_api::ClientHost,
+    event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+) -> (bool, bool) {
+    use create_kinetics::TurnAxis;
+    let pos = event.pos;
+    let draw = &mut *event.draw;
+    match event.block {
+        DIESEL_ENGINE | LARGE_DIESEL_ENGINE => {
+            let facing = create_kinetics::state_facing(host, event.state).unwrap_or(Direction::North);
+            let axis = TurnAxis::of(facing);
+            let rpm = create_kinetics::client_rpm(host, pos);
+            let shaft = create_kinetics::draw_shaft(host, draw, pos, axis, rpm);
+            let frame = piston_frame(create_kinetics::turned_angle(draw, pos, axis, false, rpm));
+            draw.push();
+            let model = if event.block == LARGE_DIESEL_ENGINE {
+                draw.rotate_about([0.0, 1.0, 0.0], y_rot(facing), [0.5; 3]);
+                PISTON_MODELS[10 + frame]
+            } else if axis == TurnAxis::Y {
+                let down = facing == Direction::Down;
+                draw.rotate_about([0.0, 1.0, 0.0], if down { 180.0 } else { 270.0 }, [0.5; 3]);
+                if down {
+                    draw.rotate_about([0.0, 0.0, 1.0], 180.0, [0.5; 3]);
+                }
+                PISTON_MODELS[5 + frame]
+            } else {
+                draw.rotate_about([0.0, 1.0, 0.0], y_rot(facing), [0.5; 3]);
+                PISTON_MODELS[frame]
+            };
+            let pistons = create_kinetics::draw_model(draw, model, pos);
+            draw.pop();
+            (shaft | pistons, rpm == 0.0)
+        }
+        POWERED_SHAFT => {
+            let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::X);
+            let rpm = create_kinetics::client_rpm(host, pos);
+            let drew =
+                create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, false, rpm);
+            (drew, true)
+        }
+        crate::machines::PUMPJACK_BEARING | crate::machines::PUMPJACK_BEARING_B => {
+            // At rest: the bearing's angle is its contraption's, which isn't ported.
+            let facing = create_kinetics::state_facing(host, event.state).unwrap_or(Direction::Up);
+            let state = format!(
+                "create:part_bearing_top[facing={}]",
+                create_kinetics::direction_name(facing)
+            );
+            (create_kinetics::draw_state(host, draw, &state, pos), true)
+        }
+        HUGE_DIESEL_ENGINE | crate::machines::CHEMICAL_TURRET => (false, true),
+        _ => (create_kinetics::draw_shaft_through(host, draw, pos), true),
+    }
+}
+
+/// Submits [`draw_kinetic`]'s draw, kept unless it is picked frame by frame or flashing.
+pub fn submit_kinetic(host: &dyn mod_api::ClientHost, event: &mut mod_api::BlockEntitySubmitEvent<'_>) {
+    let (drew, keep) = draw_kinetic(host, event);
+    if drew && keep {
+        create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+    }
+}
+
 /// Registers the engines' and the shaft's block and block entity parts.
 pub fn register_parts(
     r: &mut dyn mod_api::Registrar,
@@ -827,6 +958,13 @@ mod tests {
 
     fn tank(f: &str, n: i32) -> (Option<String>, i32) {
         (Some(f.to_owned()), n)
+    }
+
+    #[test]
+    fn pistons_go_out_to_frame_four_and_back_each_tenth_of_a_turn() {
+        let frames: Vec<usize> = (0..12).map(|i| piston_frame(i as f32 * 12.0)).collect();
+        assert_eq!(frames, [0, 0, 1, 2, 3, 4, 4, 3, 2, 1, 0, 0]);
+        assert_eq!(piston_frame(-24.0), piston_frame(24.0));
     }
 
     #[test]

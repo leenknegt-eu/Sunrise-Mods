@@ -242,7 +242,9 @@ impl Hooks for EnchantmentIndustry {
                 },
             );
         }
-        let _ = &xp_be;
+        if let Err(e) = r.block_entity_part(&xp_be, GrindstoneDrainDraw) {
+            log::error!("the grindstone drain's draw was refused: {e:?}");
+        }
     }
 
     fn level_load(
@@ -988,5 +990,36 @@ fn read_xp_tank(nbt: &Compound) -> u32 {
     match first.get(&"Amount".into()) {
         Some(Tag::Int(a)) if *a > 0 => (*a as u32).min(MACHINE_XP_CAP_MB),
         _ => 0,
+    }
+}
+
+/// `GrindstoneDrainRenderer`: the mechanical grindstone's model on the drain's axis, turning.
+struct GrindstoneDrainDraw;
+
+#[mod_api::sunrise_part]
+impl mod_api::BlockPart for GrindstoneDrainDraw {}
+
+#[mod_api::sunrise_part]
+impl mod_api::BlockEntityPart for GrindstoneDrainDraw {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if event.block != "create_enchantment_industry:grindstone_drain" {
+            return;
+        }
+        let facing =
+            create_kinetics::state_facing(host, event.state).unwrap_or(mod_api::Direction::North);
+        let axis = create_kinetics::TurnAxis::of(facing);
+        let state = format!(
+            "create_enchantment_industry:mechanical_grindstone[axis={}]",
+            axis.name()
+        );
+        let rpm = create_kinetics::client_rpm(host, event.pos);
+        let draw = &mut *event.draw;
+        if create_kinetics::draw_state_turning(host, draw, event.pos, &state, axis, false, rpm) {
+            create_kinetics::keep_unless_flashing(draw, event.pos);
+        }
     }
 }

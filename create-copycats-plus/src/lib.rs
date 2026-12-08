@@ -774,7 +774,14 @@ impl BlockEntityPart for CopycatBlockPart {
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
     ) -> Option<Compound> {
-        engine::extract_update_tag(event.entity.nbt())
+        // A kinetic copycat's speed keys (Create's) ride in this tag, which the game sends in
+        // place of Create's; other copycats have none.
+        let nbt = event.entity.nbt();
+        let tag = create_kinetics::with_synced_keys(
+            nbt,
+            engine::extract_update_tag(nbt).unwrap_or_default(),
+        );
+        (!tag.is_empty()).then_some(tag)
     }
 
     /// Cuts each populated sub-part's material sprites to its exact bounds (or the block's outline
@@ -858,6 +865,16 @@ impl BlockEntityPart for CopycatBlockPart {
         let sprite_sets = host.block_sprites(&unique_states);
         let draw = &mut *event.draw;
         let mut drew_any = false;
+        // A copycat shaft or cogwheel turns with Create's (`CopycatShaftRenderer`,
+        // `CopycatCogWheelRenderer`): its material, cut to its shape, spins about its axis.
+        let turning = KINETIC_COPYCATS.contains(&event.block).then(|| {
+            let axis = create_kinetics::state_axis(host, event.state)
+                .unwrap_or(create_kinetics::TurnAxis::Y);
+            let large = event.block == "copycats:copycat_large_cogwheel";
+            let rpm = create_kinetics::client_rpm(host, event.pos);
+            create_kinetics::spin(draw, event.pos, axis, large, rpm);
+            create_kinetics::flash_color(event.pos)
+        });
 
         for rp in &render_parts {
             let Some(pos_idx) = unique_states.iter().position(|&s| s == rp.state) else {
@@ -891,16 +908,41 @@ impl BlockEntityPart for CopycatBlockPart {
                         } else {
                             0xFF_FFFF
                         };
+                        let tint = match turning {
+                            Some(Some(flash)) => multiply_rgb(tint, flash),
+                            _ => tint,
+                        };
                         draw.quad(&face.texture, corners, uv, tint & 0xFF_FFFF);
                         drew_any = true;
                     }
                 }
             }
         }
-        if drew_any {
-            draw.keep();
+        if turning.is_some() {
+            draw.still();
+        }
+        match turning {
+            _ if !drew_any => {}
+            Some(Some(_)) => {} // flashing: drawn again next frame as the tint fades
+            _ => draw.keep(),
         }
     }
+}
+
+/// The copycats that are Create's kinetic parts.
+const KINETIC_COPYCATS: [&str; 3] = [
+    "copycats:copycat_shaft",
+    "copycats:copycat_cogwheel",
+    "copycats:copycat_large_cogwheel",
+];
+
+/// `a` times `b`, channel by channel, as `0xRRGGBB` (`b`'s alpha ignored).
+fn multiply_rgb(a: u32, b: u32) -> u32 {
+    let ch = |v: u32, shift: u32| (v >> shift) & 0xFF;
+    [16, 8, 0]
+        .into_iter()
+        .map(|sh| (ch(a, sh) * ch(b, sh) / 255) << sh)
+        .fold(0, |acc, c| acc | c)
 }
 
 fn write_state() -> Compound {

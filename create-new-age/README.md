@@ -20,10 +20,11 @@
   - Bidirectional stock Sunrise `ENERGY` buffers, Electrical Connectors (`inert`/`pull` modes interfacing with external FE blocks, catenary wire rendering via `block_entity_submit`), per-link `WireTier::max_transfer_fe()` bottlenecks without voiding unused pool energy, and spool drops on break.
   - Item Energisers with 2-slot `ModContainer` inventories running tag-resolved `energising` recipes.
   - Sky-exposure-checked daytime Solar Heating Plates, Heat Pipes, directional Heat Pumps, Heaters (Create `blaze` tier), Lamp Posts & FE-powered Street Lights, Nuclear Reactor Rods (containment and meltdown checks) with Reactor Fuel Acceptor (`ModContainer`), and world persistence.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. Motors draw a turning half shaft on each shaft end, generator coils turn as whole blocks, carbon brushes draw their shaft and coil, and the Stirling engine and energisers a turning shaft. Not yet seen in game.
 
 ## What doesn't
 
-- Spinning kinetic partials (PR3) are not drawn visually.
+- Nothing known yet: the port has not been run in game.
 
 ## Licence
 

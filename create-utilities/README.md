@@ -16,11 +16,11 @@
 - **Void Battery & Void Tank:** 200,000 FE/channel via Sunrise `ENERGY`; 32,000 mB/channel via Sunrise `FLUIDS` with bucket fill/drain.
 - **PR1+PR2 kinetics:** Void Motor transmits rotational speed wirelessly with matching stress impact applied on the sender and available capacity propagated to receivers, resetting `OutRpm` cleanly on channel switch, sender break, and reload; Gearcube (6-way gearbox) and L-Shaped Gearbox (relative `facing` + `facing_2` with wrench rotation) join Create's kinetic network.
 - **Graviton Tube & Void Steel Scaffolding:** Graviton Tube pulls nearby dropped items (or repels entities while sneaking); Void Steel Scaffolding supports climbing via `is_scaffolding`.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Void Motor, Gearcube and L-Shaped Gearbox draw a turning half shaft on each shaft end. Not yet seen in game.
 
 ## What doesn't
 
 - **Blocked on `create::api` (create-sunrise):**
-  - The Void Motor, Gearcube and L-Shaped Gearbox spin in the network but have no spinning model and no goggles/stressometer overlay: both need PR3 (kinetic parts on the client; unmerged).
   - Void blocks on moving contraptions need PR9 (other mods' blocks on contraptions).
 - **Not blocked, but unproven:** nothing here has been run in game. The wireless pools (FE, mB, RPM) are keyed `(owner, channel)` and saved in `createutilities/void_chests.nbt`; a freshly placed Void Battery or Void Tank joins the channel's pool without draining it (fixed in this pass, with a test).
 - Messages are translatable keys (`createutilities.sunrise.*`) in `assets/createutilities/lang/en_us.json`.

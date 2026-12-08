@@ -181,6 +181,22 @@ impl Hooks for CreateEncased {
         r.item_part(recaser, RecaserItem);
     }
 
+    fn standalone_models(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, kinetics::partial_models());
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, kinetics::partial_models());
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         PENDING_CHAIN_SHAPES.with_borrow_mut(Vec::clear);
     }

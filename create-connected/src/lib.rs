@@ -64,6 +64,22 @@ impl Hooks for CreateConnected {
         saved::register(r, "create_connected:machines");
     }
 
+    fn standalone_models(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, &kinetics::PARTIAL_MODELS);
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, &kinetics::PARTIAL_MODELS);
+    }
+
     fn level_load(
         &self,
         host: &mut dyn mod_api::ServerHost,

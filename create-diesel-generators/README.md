@@ -15,10 +15,12 @@
 - **Pumpjacks & Oil Deposits:** Pumpjack Crank (shaft along `facing` axis, 16 SU/RPM), Pumpjack Bearing (`pumpjack_bearing` kinetic with no shaft ends; `pumpjack_bearing_b` non-kinetic), and Pumpjack Head (`FLUIDS` 4,000 mB pumping `crude_oil` while persistently depleting chunk oil deposits); Oil Scanner reports remaining mB.
 - **Refining & Fermenting:** Distillation Tank (3-tank `FLUIDS` reading `createdieselgenerators:distillation` recipes to produce both `diesel` and `gasoline`, respecting heated/superheated burners and rejecting unlit burners/campfires), Bulk Fermenter (`ITEMS` + `FLUIDS` running `bulk_fermenting` recipes), Basin Lid (runs `basin_fermenting` on an underlying `create:basin` when closed).
 - **Tools, Shafts & Storage:** Canister fluid retention on break/place, Andesite Girder Encased Shaft & Powered Engine Shaft in-world conversion on `create:shaft`, Hammer & Wire Cutters offhand recipe processing, Lighter & Chemical Sprayer fueling/ignition, Oil Barrel dyeing, and Asphalt speed boost.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Diesel and Modular Diesel Engines draw their turning shaft and pistons (the piston frame follows the shaft's angle), the Powered Engine Shaft turns as a whole block, the pumpjack bearings draw their bearing top, the burner and other shafts a turning shaft. Not yet seen in game.
 
 ## What doesn't
 
-- Compression molding & casting via `create:mechanical_press` on a basin (`mold` pressing hook) and spinning engine partials (PR3) wait on later `create::api` PRs.
+- Compression molding & casting via `create:mechanical_press` on a basin (`mold` pressing hook) waits on a later `create::api` PR.
+- The Huge Diesel Engine's pistons are not drawn.
 
 ## Licence
 

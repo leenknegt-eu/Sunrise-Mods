@@ -13,10 +13,11 @@
 - 4 blocks (`empty_andesite_chunk_loader`, `andesite_chunk_loader`, `empty_brass_chunk_loader`, `brass_chunk_loader`), with recipes, loot, and directional non-cube collision/outline shapes.
 - **Ghast capture:** Right-clicking a `minecraft:ghast` with an empty chunk loader in Survival or Creative captures the Ghast and yields the active chunk loader item.
 - **PR1+PR2 kinetics:** Andesite (8 SU/RPM) and Brass (16 SU/RPM) Chunk Loaders join Create's kinetic network via a single back-side shaft (`KineticPart::half(opposite(facing))`), read their own live RPM (stopping automatically when overstressed), support wrench rotation, allow placing shafts/blocks against them, and keep 1x1 / 3x3 / 5x5 chunks loaded with world-saved tickets that re-acquire after server restart.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. A loader draws its turning back shaft (or its station attachment when attached) and its spinning core, in its active model while it keeps chunks loaded. Not yet seen in game.
 
 ## What doesn't
 
-- **Blocked on `create::api` (create-sunrise):** a loader mounted on a moving contraption or train (it should keep its chunks loaded as it travels) needs PR9, other mods' blocks on contraptions. The loader's own animation (spinning shaft/model) and goggles overlay need PR3, kinetic parts on the client.
+- **Blocked on `create::api` (create-sunrise):** a loader mounted on a moving contraption or train (it should keep its chunks loaded as it travels) needs PR9, other mods' blocks on contraptions.
 - Not ported: nothing else local. The chunk radius thresholds (Andesite 16 RPM for 1x1; Brass 16/64/128 RPM for 1x1/3x3/5x5) are this port's reading of upstream, not checked against a running upstream.
 - Messages (`create_power_loader.sunrise.*`) are translatable keys in `assets/create_power_loader/lang/en_us.json`.
 

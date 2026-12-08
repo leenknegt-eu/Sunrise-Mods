@@ -115,11 +115,109 @@ impl ItemPart for GhastCaptureItem {
     }
 }
 
+/// The chunk loaders' partial models: each core, attached or not, active or not, and the station
+/// attachment (`CPLPartialModels`).
+const PARTIAL_MODELS: [&str; 9] = [
+    "create_power_loader:block/andesite_chunk_loader/core_active",
+    "create_power_loader:block/andesite_chunk_loader/core_inactive",
+    "create_power_loader:block/andesite_chunk_loader/core_attached_active",
+    "create_power_loader:block/andesite_chunk_loader/core_attached_inactive",
+    "create_power_loader:block/brass_chunk_loader/core_active",
+    "create_power_loader:block/brass_chunk_loader/core_inactive",
+    "create_power_loader:block/brass_chunk_loader/core_attached_active",
+    "create_power_loader:block/brass_chunk_loader/core_attached_inactive",
+    "create_power_loader:block/station_attachment",
+];
+
+/// The core a loader shows (`getCorePartial`).
+fn core_model(brass: bool, attached: bool, active: bool) -> &'static str {
+    let i = usize::from(brass) * 4 + usize::from(attached) * 2 + usize::from(!active);
+    PARTIAL_MODELS[i]
+}
+
+/// The core's turning speed for a loader turning at `rpm` (`AbstractChunkLoaderRenderer`: a
+/// sixteenth of it, at most half an RPM while idle, between 0.1 and 8 either way).
+fn core_rpm(rpm: f32, active: bool) -> f32 {
+    let mut speed = rpm / 16.0;
+    if !active {
+        speed = speed.clamp(-0.5, 0.5);
+    }
+    if speed > 0.0 {
+        speed.clamp(0.1, 8.0)
+    } else if speed < 0.0 {
+        speed.clamp(-8.0, 0.1)
+    } else {
+        speed
+    }
+}
+
+/// `AbstractChunkLoaderRenderer`: the half shaft behind the loader (or, attached to a station,
+/// the attachment) at its speed, and the core turning slowly about its facing, active while
+/// the loader's speed loads chunks. (A station attachment's loading needs trains: it shows
+/// inactive.)
+struct LoaderDraw;
+
+#[mod_api::sunrise_part]
+impl mod_api::BlockPart for LoaderDraw {}
+
+#[mod_api::sunrise_part]
+impl mod_api::BlockEntityPart for LoaderDraw {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        let pos = event.pos;
+        let facing = create_kinetics::state_facing(host, event.state).unwrap_or(mod_api::Direction::Up);
+        let attached =
+            create_kinetics::state_property(host, event.state, "attached").as_deref() == Some("true");
+        let brass = event.block == "create_power_loader:brass_chunk_loader";
+        let rpm = create_kinetics::client_rpm(host, pos);
+        let active = !attached && engine::chunk_load_radius(event.block, rpm).is_some();
+        let axis = create_kinetics::TurnAxis::of(facing);
+        let back = create_kinetics::opposite(facing);
+        let draw = &mut *event.draw;
+        let shaft = if attached {
+            create_kinetics::draw_model_turning(draw, pos, PARTIAL_MODELS[8], Some(back), axis, false, rpm)
+        } else {
+            create_kinetics::draw_half_shaft(host, draw, pos, back, rpm)
+        };
+        let core = create_kinetics::draw_model_turning(
+            draw,
+            pos,
+            core_model(brass, attached, active),
+            Some(facing),
+            axis,
+            false,
+            core_rpm(rpm, active),
+        );
+        if shaft || core {
+            create_kinetics::keep_unless_flashing(draw, pos);
+        }
+    }
+}
+
 #[derive(Default)]
 struct PowerLoader;
 
 #[mod_api::sunrise_mod]
 impl Hooks for PowerLoader {
+    fn standalone_models(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, &PARTIAL_MODELS);
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, &PARTIAL_MODELS);
+    }
+
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         let _ = TICKETS.set(r.register_ticket_controller("loaders", None));
@@ -138,7 +236,9 @@ impl Hooks for PowerLoader {
                 "create_power_loader:brass_chunk_loader",
             ])
             .build();
-        let _ = &loader_be;
+        if let Err(e) = r.block_entity_part(&loader_be, LoaderDraw) {
+            log::error!("the chunk loaders' draw was refused: {e:?}");
+        }
         #[cfg(not(test))]
         {
             use create::api::kinetics::{KineticPart, register_part};
@@ -431,4 +531,27 @@ fn read_state(data: &mod_api::Compound) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+
+    #[test]
+    fn the_core_turns_a_sixteenth_as_fast_within_its_bounds() {
+        assert_eq!(core_rpm(0.0, false), 0.0);
+        assert_eq!(core_rpm(32.0, true), 2.0);
+        assert_eq!(core_rpm(256.0, true), 8.0);
+        assert_eq!(core_rpm(256.0, false), 0.5);
+        assert_eq!(core_rpm(0.5, true), 0.1);
+        assert_eq!(core_rpm(-32.0, true), -2.0);
+    }
+
+    #[test]
+    fn each_loader_state_has_its_core() {
+        assert_eq!(core_model(false, false, true), PARTIAL_MODELS[0]);
+        assert_eq!(core_model(false, true, false), PARTIAL_MODELS[3]);
+        assert_eq!(core_model(true, false, false), PARTIAL_MODELS[5]);
+        assert_eq!(core_model(true, true, true), PARTIAL_MODELS[6]);
+    }
 }

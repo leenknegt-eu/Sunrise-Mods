@@ -88,6 +88,147 @@ pub const KINETIC_BLOCKS: [&str; 11] = [
     GOLD_MIXER,
 ];
 
+/// The partial models [`draw_kinetic`] draws that no blockstate names.
+pub const PARTIAL_MODELS: [&str; 13] = [
+    "dndesires:block/cog_crank/handle",
+    "dndesires:block/industrial_fan/cog",
+    "dndesires:block/industrial_fan/propeller",
+    "dndesires:block/powered_flywheel/flywheel",
+    "dndesires:block/gold_mixer/pole",
+    "dndesires:block/gold_mixer/head",
+    "dndesires:block/hydraulic_press/head",
+    "dndesires:block/omni_gearbox/panels/bottom",
+    "dndesires:block/omni_gearbox/panels/top",
+    "dndesires:block/omni_gearbox/panels/north",
+    "dndesires:block/omni_gearbox/panels/south",
+    "dndesires:block/omni_gearbox/panels/west",
+    "dndesires:block/omni_gearbox/panels/east",
+];
+
+/// The omni gearbox's `<face>_shaft` property and its closed panel, by face.
+fn omni_face(d: Direction) -> (&'static str, &'static str) {
+    match d {
+        Direction::Down => ("bottom_shaft", PARTIAL_MODELS[7]),
+        Direction::Up => ("top_shaft", PARTIAL_MODELS[8]),
+        Direction::North => ("north_shaft", PARTIAL_MODELS[9]),
+        Direction::South => ("south_shaft", PARTIAL_MODELS[10]),
+        Direction::West => ("west_shaft", PARTIAL_MODELS[11]),
+        Direction::East => ("east_shaft", PARTIAL_MODELS[12]),
+    }
+}
+
+/// The industrial fan's propeller speed: five times the fan's, at least 80 RPM either way
+/// (`IndustrialFanRenderer`).
+pub fn propeller_rpm(rpm: f32) -> f32 {
+    let fast = rpm * 5.0;
+    if fast > 0.0 {
+        fast.clamp(80.0, 64.0 * 20.0)
+    } else if fast < 0.0 {
+        fast.clamp(-64.0 * 20.0, -80.0)
+    } else {
+        0.0
+    }
+}
+
+/// The kinetic blocks' turning parts, as upstream's renderers draw them (`DesiresBETypes`). The
+/// Stirling engine's piston and linkage follow its flywheel's angle and aren't drawn.
+fn draw_kinetic(
+    host: &dyn mod_api::ClientHost,
+    event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+) -> bool {
+    use create_kinetics::{ALL_DIRECTIONS, TurnAxis, client_rpm, draw_model, draw_model_turning};
+    let pos = event.pos;
+    let rpm = client_rpm(host, pos);
+    let state = event.state;
+    let draw = &mut *event.draw;
+    let facing = || create_kinetics::state_facing(host, state).unwrap_or(Direction::North);
+    let axis = || create_kinetics::state_axis(host, state).unwrap_or(TurnAxis::Y);
+    match event.block {
+        // `CogCrankRenderer`: its own cog (the chunk doesn't draw it) and its handle.
+        "dndesires:cog_crank" | "dndesires:large_cog_crank" => {
+            let large = event.block == "dndesires:large_cog_crank";
+            let axis = axis();
+            let cog = create_kinetics::draw_own_turning(host, draw, pos, state, axis, large, rpm);
+            let handle = draw_model_turning(
+                draw,
+                pos,
+                PARTIAL_MODELS[0],
+                Some(axis.positive()),
+                axis,
+                large,
+                rpm,
+            );
+            cog | handle
+        }
+        // `GearMotorRenderer`: Create's pump cog, facing the motor's way.
+        "dndesires:creative_gear_motor" => {
+            let f = facing();
+            create_kinetics::draw_create_partial(
+                host,
+                draw,
+                pos,
+                "part_pump_cog",
+                f,
+                TurnAxis::of(f),
+                false,
+                rpm,
+            )
+        }
+        // `IndustrialFanRenderer`: the cog at the fan's speed, the propeller five times faster.
+        INDUSTRIAL_FAN => {
+            let f = facing();
+            let back = create_kinetics::opposite(f);
+            let axis = TurnAxis::of(f);
+            let cog = draw_model_turning(draw, pos, PARTIAL_MODELS[1], Some(back), axis, false, rpm);
+            let prop_rpm = propeller_rpm(rpm);
+            let prop =
+                draw_model_turning(draw, pos, PARTIAL_MODELS[2], Some(back), axis, false, prop_rpm);
+            cog | prop
+        }
+        // `OmniGearboxRenderer`: a half shaft on each open face, a panel on each closed one.
+        "dndesires:omni_gearbox" => {
+            let mut drew = create_kinetics::draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS);
+            for d in ALL_DIRECTIONS {
+                let (prop, panel) = omni_face(d);
+                if create_kinetics::state_property(host, state, prop).as_deref() != Some("true") {
+                    drew |= draw_model(draw, panel, pos);
+                }
+            }
+            drew
+        }
+        // `PoweredFlywheelRenderer`: the flywheel, the chunk drawing nothing (a shaft block).
+        "dndesires:powered_flywheel" => {
+            let back = create_kinetics::opposite(facing());
+            draw_model_turning(draw, pos, PARTIAL_MODELS[3], Some(back), axis(), false, rpm)
+        }
+        // `GoldenMixerRenderer`: Create's large shaftless cog under it, the pole and head at rest
+        // height, the head turning (twice the cog's rate: `* 6 / 10`).
+        GOLD_MIXER => {
+            let cog = create_kinetics::draw_shaftless_cog(host, draw, pos, TurnAxis::Y, true, rpm);
+            let pole = draw_model(draw, PARTIAL_MODELS[4], pos);
+            let head =
+                draw_model_turning(draw, pos, PARTIAL_MODELS[5], None, TurnAxis::Y, false, rpm * 2.0);
+            cog | pole | head
+        }
+        // `HydraulicPressRenderer`: the shaft and the head at rest.
+        HYDRAULIC_PRESS => {
+            let shaft = create_kinetics::draw_shaft_through(host, draw, pos);
+            draw.push();
+            create_kinetics::rotate_to_face(draw, facing());
+            let head = draw_model(draw, PARTIAL_MODELS[6], pos);
+            draw.pop();
+            shaft | head
+        }
+        // `MultiMeterRenderer` (a `ShaftRenderer`): the shaft; its heads and dial aren't drawn.
+        "dndesires:multimeter" => create_kinetics::draw_shaft_through(host, draw, pos),
+        // `SplitShaftRenderer`: a half shaft each side, at each side's speed.
+        "dndesires:inverse_gearshift" | "dndesires:omni_speed_controller" => {
+            create_kinetics::draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS)
+        }
+        _ => false,
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
     // 1. Smart Hopper: 5 slots.
     let hop_key = r.block_key(SMART_HOPPER);
@@ -682,6 +823,16 @@ impl BlockPart for KineticMachinePart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for KineticMachinePart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, crank_ticks, stirling_on, timer)) = event.subject.with_view(|v| {
             let ct = match v.nbt().get(&"CrankTicks".into()) {
@@ -1138,6 +1289,16 @@ impl BlockPart for HydraulicPressPart {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for HydraulicPressPart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         let valid = VALID_PRESS_ITEMS
             .read()
@@ -1819,4 +1980,29 @@ fn take_out(
         any |= taken.is_ok();
     }
     any
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+
+    #[test]
+    fn the_propeller_turns_five_times_as_fast_and_never_crawls() {
+        assert_eq!(propeller_rpm(0.0), 0.0);
+        assert_eq!(propeller_rpm(4.0), 80.0);
+        assert_eq!(propeller_rpm(-4.0), -80.0);
+        assert_eq!(propeller_rpm(32.0), 160.0);
+        assert_eq!(propeller_rpm(256.0), 1280.0);
+    }
+
+    #[test]
+    fn each_face_of_the_omni_gearbox_has_its_own_panel() {
+        let mut panels: Vec<_> = create_kinetics::ALL_DIRECTIONS
+            .iter()
+            .map(|&d| omni_face(d).1)
+            .collect();
+        panels.sort();
+        panels.dedup();
+        assert_eq!(panels.len(), 6);
+    }
 }

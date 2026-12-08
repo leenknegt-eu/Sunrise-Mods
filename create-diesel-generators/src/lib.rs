@@ -49,6 +49,22 @@ struct DieselGenerators;
 
 #[mod_api::sunrise_mod]
 impl Hooks for DieselGenerators {
+    fn standalone_models(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, engines::partial_models());
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, engines::partial_models());
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         let _ = CANISTER_ITEM.set(r.item_key(machines::CANISTER));
         placement::register(r);

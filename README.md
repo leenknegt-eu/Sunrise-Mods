@@ -14,7 +14,7 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 
 | Rank | Directory | Addon | Mod ID | Modrinth Downloads | Status |
 |---:|---|---|---|---:|---|
-| 1 | [`create-steam-n-rails/`](create-steam-n-rails/) | Create: Steam 'n' Rails | `railways` | 13.75M (+2.79M 1.21.1) | Content only |
+| 1 | [`create-steam-n-rails/`](create-steam-n-rails/) | Create: Steam 'n' Rails | `railways` | 13.75M (+2.79M 1.21.1) | Partial |
 | 2 | [`create-crafts-and-additions/`](create-crafts-and-additions/) | Create Crafts & Additions | `createaddition` | 11.70M | Partial |
 | 3 | [`create-copycats-plus/`](create-copycats-plus/) | Create: Copycats+ | `copycats` | 11.46M | Partial |
 | 4 | [`create-big-cannons/`](create-big-cannons/) | Create Big Cannons | `createbigcannons` | 8.42M | Partial |
@@ -41,13 +41,12 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 | 25 | [`create-railways-navigator/`](create-railways-navigator/) | Create Railways Navigator | `createrailwaysnavigator` | 2.33M | Partial |
 
 **Status.** No port has been run in game yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
-feature. *Decorative*: building blocks that work as blocks. *Content only*: the blocks and items exist, and the machines don't
-work; its README's *Waits on* says which wait on Create's port and which on this one. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
-- **Items (`ITEMS`):** Create's funnels, chutes and arms interoperate with the rolling mill (#2), shipping containers (#5), item silos (#6), mechanical grindstone (#8), storage containers (#11), smart hopper & hydraulic press (#16), drilling machine & fluid extractor (#17), and void chest (#24).
-- **Fluids (`FLUIDS`):** With `create-sunrise` `6.0.11-0.2.0`, Create's pumps and pipes reach addon `ModFluidTanks` on liquid blaze burner (#2), fluid vessels (#6), diesel engines / burners / oil barrels / canisters / distillation tanks / pumpjack heads (#7), all Enchantment Industry XP machines (#8), boilers (#11), Dragons Plus fluid hatch & fragile tanks (#15), fluid hatch (#16), fluid extractor (#17), encased fluid tanks (#22), and cross-dimension void tanks (#24).
+feature. *Decorative*: building blocks that work as blocks. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
+- **Items (`ITEMS`):** Create's funnels, chutes and arms interoperate with the rolling mill (#2), autocannon ammo container (#4), shipping containers (#5), item silos (#6), bulk fermenter (#7), mechanical grindstone (#8), item energisers & reactor fuel acceptor (#9), storage containers (#11), smart hopper & hydraulic press (#16), drilling machine & fluid extractor (#17), and void chest (#24).
+- **Fluids (`FLUIDS`):** With `create-sunrise` `6.0.11-0.2.0`, Create's pumps and pipes reach addon `ModFluidTanks` on fuel tanks (#1), liquid blaze burner (#2), fluid vessels (#6), diesel engines / burners / oil barrels / canisters / distillation tanks / pumpjack heads (#7), all Enchantment Industry XP machines (#8), Dragons Plus fluid hatch & fragile tanks (#15), fluid hatch (#16), fluid extractor (#17), encased fluid tanks (#22), and cross-dimension void tanks (#24).
 - **Energy (`ENERGY`):** Stock Sunrise energy buffers are exposed by Crafts & Additions (#2), New Age (#9), and Create Utilities' void battery (#24).
-- **Kinetics (`create::api::kinetics` PR1 + PR2):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
-- **Still waiting on later `create::api` PRs:** client-side spinning partial rendering & goggle lines for addon kinetic parts (PR3), behaviour aliases (PR4), addon fan processing types (PR6), blaze burner fuel / boiler heater hooks (PR7), display link sources/targets (PR8), moving contraptions (PR9), and train/track/bogey/schedule APIs (PR10). Each port's README lists what works and what doesn't.
+- **Kinetics (`create::api::kinetics` PR1 + PR2):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #1, #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
+- **`create::api` progress:** kinetic reads (#815), addon kinetic parts (#816) and their client drawing, goggles and effects (#817) are merged. Every port with kinetic blocks uses them, except that Big Cannons and Jetpack don't draw turning parts yet. Blocks acting as Create's transmission blocks (PR4) are in review. Still to come, in order: railway reads (PR10a), `acts_as` for Create's machines (PR4b), per-face kinetic ratios and propagation links (PR2b), fan processing types (PR6), addon blocks on contraptions (PR9a/PR9b), display link targets (PR8), boiler heaters (PR7) and the later train APIs (PR10). See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md). Each port's README lists what works and what doesn't.
 
 ## Next 25 (planned)
 

@@ -18,7 +18,7 @@
 ## What doesn't
 
 - The jetpack takes the chest slot, so it cannot be worn with an elytra and the boost above has nothing to boost. Upstream wears it in Curios/Trinkets slots through FlightLib; Sunrise has no accessory or back slot (engine feature). The jetpacks are not made gliders in compensation.
-- The jetpack's air is not shared with Create's diving helmet, extendo grip or `#create:pressurized_air_sources` users: Create's gear list is closed (`create_engine::equipment::Gear::of`) and `create::api` has no way to register an addon backtank. Air is kept under the `Air` key of `minecraft:custom_data`, not Create's `create:backtank_air`.
+- The jetpack's air is not shared with Create's diving helmet, extendo grip or `#create:pressurized_air_sources` users: Create's port names its own backtanks (`create_engine::equipment::Gear::of`) where upstream's `BacktankUtil` takes any item in `#create:pressurized_air_sources`. That is a fix in create-sunrise, not an API; this port would then keep its air under `create:backtank_air`. Air is kept under the `Air` key of `minecraft:custom_data`, not Create's `create:backtank_air`.
 - The mechanical crafting recipes are plain `create:mechanical_crafting`: upstream's `copy_components_mechanical_crafting` (carrying the backtank's air and Capacity into the jetpack) needs a component-copying recipe type from Create. The smithing upgrade to Netherite does keep everything.
 - Not configurable: upstream's `ServerConfig` (speeds, seconds per tank, enchantment list, height limit) is fixed at its defaults.
 

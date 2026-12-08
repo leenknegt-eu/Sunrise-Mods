@@ -22,10 +22,12 @@
   - `smart_hopper`: redstone-disableable (`powered`), places facing down cleanly, and supports partial stack transfers when destinations have partial room.
   - `fluid_hatch` & `fluid_gauge`: bucket interaction, active fluid transfer into neighbor tanks, and live fluid tank readout.
   - `roll_table` (1-slot depot), `spud_sentry` (potato turret attacking nearby hostile mobs), `asphalt` (`1.4x` movement speed boost across all 17 colors), and `handheld_drill` / `handheld_saw` / `gatling_breaker` with durability and unbreakable-block checks.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. Cog cranks (with their handles), the creative gear motor's cog, the industrial fan's cog and propeller, the omni gearbox's shafts and panels, the powered flywheel, the gold mixer's cog and head, the hydraulic press's and multimeter's shafts and the split shafts are drawn turning. Not yet seen in game.
 
 ## What doesn't
 
-- Custom fan sail processing types (`freezing`, `sanding`, `seething`, `dragon_breathing`) wait on `create::api` PR6; spinning kinetic partials wait on PR3.
+- Custom fan sail processing types (`freezing`, `sanding`, `seething`, `dragon_breathing`) wait on `create::api` PR6.
+- Not drawn: the Stirling engine's piston and linkage, and the multimeter's heads and dial. The gold mixer's pole and head and the hydraulic press's head are drawn at rest height, without their working strokes.
 
 ## Licence
 

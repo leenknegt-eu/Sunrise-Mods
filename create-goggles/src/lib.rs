@@ -381,6 +381,42 @@ impl BlockPart for BacktankPart {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for BacktankPart {
+    /// Create's `BacktankRenderer`, which upstream reuses: the copper backtank's shaft turning at
+    /// the backtank's speed, and its cogs on the back, turned to its facing (as modelled, north),
+    /// spinning about their own axis (x, through 6.5 and 11 sixteenths) at a quarter of its speed
+    /// in degrees a tick.
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut mod_api::BlockEntitySubmitEvent<'_>) {
+        let pos = event.pos;
+        let rpm = create_kinetics::client_rpm(host, pos);
+        let facing = create_kinetics::state_facing(host, event.state).unwrap_or(mod_api::Direction::North);
+        let draw = &mut *event.draw;
+        let shaft = create_kinetics::draw_create_partial(
+            host,
+            draw,
+            pos,
+            "part_copper_backtank_shaft",
+            mod_api::Direction::Up,
+            create_kinetics::TurnAxis::Y,
+            false,
+            rpm,
+        );
+        let (axis, pivot) = backtank_cog_axis(facing);
+        draw.spin(axis, pivot, rpm / 4.0, 0.0);
+        let cogs = create_kinetics::draw_state(
+            host,
+            draw,
+            &format!(
+                "create:part_copper_backtank_cogs[facing={}]",
+                create_kinetics::direction_name(facing)
+            ),
+            pos,
+        );
+        draw.still();
+        if shaft || cogs {
+            create_kinetics::keep_unless_flashing(draw, pos);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((state, pos, level, air, cap)) = event.subject.with_view(|v| {
             let nbt = v.nbt();
@@ -492,6 +528,22 @@ impl ItemPart for LegacyPlaceablePart {
 struct CreateGoggles;
 
 /// Whether `stack` has the `creategoggles:goggle` armor trim applied.
+/// The backtank cogs' axis and a point on it, for a backtank facing `facing`: modelled facing north
+/// about x through (6.5, 11) sixteenths, turned a quarter clockwise (seen from above) per step
+/// from north, as Create's `BacktankRenderer` turns them.
+fn backtank_cog_axis(facing: mod_api::Direction) -> ([f32; 3], [f32; 3]) {
+    let turns = match facing {
+        mod_api::Direction::East => 1,
+        mod_api::Direction::South => 2,
+        mod_api::Direction::West => 3,
+        _ => 0,
+    };
+    let turn = |v: [f32; 2]| (0..turns).fold(v, |[x, z], _| [-z, x]);
+    let [ax, az] = turn([1.0, 0.0]);
+    let [px, pz] = turn([0.0, 11.0 / 16.0 - 0.5]);
+    ([ax, 0.0, az], [px + 0.5, 6.5 / 16.0, pz + 0.5])
+}
+
 fn has_goggle_trim(stack: &ItemStack) -> bool {
     let Some(comps) = stack.components() else {
         return false;
@@ -564,7 +616,8 @@ fn draw_goggle_overlay(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
         HOVER.set(None);
         return;
     };
-    // PR1 client reads first (for Create's blocks), falling back to synced NBT for addon kinetic parts.
+    // Create's client reads: for Create's blocks and, since `create::api` PR3, other mods' kinetic
+    // parts too; the synced keys stay as a fallback for a block entity that sent them itself.
     let (rpm, over, stress) =
         if let Some(t) = create_kinetics::client_theoretical_speed(host, level, block_pos) {
             let ov = create_kinetics::client_overstressed(host, level, block_pos).unwrap_or(false);
@@ -994,6 +1047,16 @@ impl Hooks for CreateGoggles {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn backtank_cogs_turn_about_x_facing_north_and_z_facing_east() {
+        let (axis, pivot) = backtank_cog_axis(mod_api::Direction::North);
+        assert_eq!(axis, [1.0, 0.0, 0.0]);
+        assert_eq!(pivot, [0.5, 6.5 / 16.0, 11.0 / 16.0]);
+        let (axis, pivot) = backtank_cog_axis(mod_api::Direction::East);
+        assert_eq!(axis, [0.0, 0.0, 1.0]);
+        assert_eq!(pivot, [0.5 - (11.0 / 16.0 - 0.5), 6.5 / 16.0, 0.5]);
+    }
 
     #[test]
     fn backtank_block_definitions_are_wearable_shaped_chestplates() {

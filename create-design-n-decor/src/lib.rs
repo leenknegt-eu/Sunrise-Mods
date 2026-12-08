@@ -22,6 +22,22 @@ struct DesignNDecor;
 
 #[mod_api::sunrise_mod]
 impl Hooks for DesignNDecor {
+    fn standalone_models(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        crate::create_kinetics::register_models(event, machines::partial_models());
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        crate::create_kinetics::resolve_models(&*host, machines::partial_models());
+    }
+
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         machines::register(r);

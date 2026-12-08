@@ -247,6 +247,21 @@ impl BlockPart for Grindstone {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for Grindstone {
+    /// `KineticBlockEntityRenderer`: the grindstone's own model turning about its axis (the chunk
+    /// doesn't draw it: `ENTITYBLOCK_ANIMATED`).
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        let axis = create_kinetics::state_axis(host, event.state).unwrap_or(create_kinetics::TurnAxis::Y);
+        let rpm = create_kinetics::client_rpm(host, event.pos);
+        let draw = &mut *event.draw;
+        if create_kinetics::draw_own_turning(host, draw, event.pos, event.state, axis, false, rpm) {
+            create_kinetics::keep_unless_flashing(draw, event.pos);
+        }
+    }
+
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         Some(
             event.slot == INPUT as usize

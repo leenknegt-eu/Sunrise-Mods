@@ -156,6 +156,30 @@ impl BlockPart for Mill {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for Mill {
+    /// `RollingMillRenderer`: Create's shaft through the block, and the rollers' shaft a quarter
+    /// block above it, both turning at the mill's speed.
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        let facing = create_kinetics::state_property(host, event.state, "facing");
+        let facing = facing.as_deref().unwrap_or("north");
+        let Some(axis) = create_kinetics::TurnAxis::parse(shaft_axis_name(facing)) else {
+            return;
+        };
+        let rpm = create_kinetics::client_rpm(host, event.pos);
+        let draw = &mut *event.draw;
+        let mut drew = create_kinetics::draw_shaft(host, draw, event.pos, axis, rpm);
+        draw.push();
+        draw.translate([0.0, 4.0 / 16.0, 0.0]);
+        drew |= create_kinetics::draw_shaft(host, draw, event.pos, axis, rpm);
+        draw.pop();
+        if drew {
+            create_kinetics::keep_unless_flashing(draw, event.pos);
+        }
+    }
+
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         Some(event.slot == INPUT as usize && result_of(event.stack.item()).is_some())
     }

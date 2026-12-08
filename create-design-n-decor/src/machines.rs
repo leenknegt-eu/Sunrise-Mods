@@ -6,7 +6,6 @@
 //!   funnels, chutes, and arms).
 //! - 22 Stone Millstones (10-slot `ModContainer`, ticking Create milling recipes at kinetic RPM).
 
-#[cfg(not(test))]
 use crate::create_kinetics;
 use crate::engine::{
     MillingOutputSpec, MillingRecipeSpec, roll_milling_outputs, step_millstone_timer,
@@ -115,6 +114,84 @@ pub fn can_mill_item(host: &dyn ServerHost, item_id: &str) -> bool {
         .is_some()
 }
 
+/// The kind `functional_blocks.txt` gives block `id`.
+fn kind_of(id: &str) -> Option<&'static str> {
+    MANIFEST
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .find(|(_, i)| *i == id)
+        .map(|(k, _)| k)
+}
+
+/// The millstones' turning insides (`MillstoneTypeRenderer`: `dndecor:block/<id>_millstone/inner`),
+/// which no blockstate names.
+pub fn partial_models() -> &'static [&'static str] {
+    static MODELS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    MODELS.get_or_init(|| {
+        MANIFEST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter(|(k, _)| *k == "millstone")
+            .filter_map(|(_, id)| id.split_once(':'))
+            .map(|(ns, path)| &*Box::leak(format!("{ns}:block/{path}/inner").into_boxed_str()))
+            .collect()
+    })
+}
+
+/// The turning parts of the flywheels, large fans, cogwheels and crushing wheels (their own
+/// models, which the chunk doesn't draw: `FlywheelRenderer`, `DnDCogwheelRenderer`,
+/// `KineticBlockEntityRenderer`), the display boards' cog (`SHAFTLESS_COGWHEEL`) and the
+/// millstones' insides.
+fn draw_kinetic(
+    host: &dyn mod_api::ClientHost,
+    event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+) -> bool {
+    use create_kinetics::TurnAxis;
+    let pos = event.pos;
+    let rpm = create_kinetics::client_rpm(host, pos);
+    let draw = &mut *event.draw;
+    match kind_of(event.block) {
+        Some(kind @ ("shaft" | "cog" | "large_cog" | "crushing_wheel")) => {
+            let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
+            let large = kind == "large_cog";
+            create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, large, rpm)
+        }
+        Some("display_board") => {
+            let facing = create_kinetics::state_facing(host, event.state)
+                .unwrap_or(mod_api::Direction::North);
+            let axis = TurnAxis::of(facing);
+            create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm)
+        }
+        Some("millstone") => {
+            let Some((ns, path)) = event.block.split_once(':') else {
+                return false;
+            };
+            let inner = format!("{ns}:block/{path}/inner");
+            create_kinetics::draw_model_turning(draw, pos, &inner, None, TurnAxis::Y, false, rpm)
+        }
+        _ => false,
+    }
+}
+
+/// Draws the kinetic blocks' turning parts ([`draw_kinetic`]).
+struct KineticDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for KineticDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for KineticDraw {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
     let entries: Vec<(&str, &str)> = MANIFEST
         .lines()
@@ -219,7 +296,7 @@ pub fn register(r: &mut dyn Registrar) {
             .block_entity_type("dndecor_kinetic")
             .blocks(&kinetic_ids)
             .build();
-        let _ = &kin_be;
+        let _ = r.block_entity_part(&kin_be, KineticDraw);
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, Cog, KineticPart, register_part};
@@ -424,6 +501,16 @@ impl BlockPart for MillstoneBePart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for MillstoneBePart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level)) = event.subject.with_view(|v| (v.position(), v.level())) else {
             return;
@@ -545,6 +632,20 @@ impl BlockEntityPart for MillstoneBePart {
             }
             Ok::<(), ()>(())
         });
+    }
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+
+    #[test]
+    fn every_millstone_has_its_inside_model() {
+        let models = partial_models();
+        assert_eq!(models.len(), 22);
+        assert!(models.contains(&"dndecor:block/amethyst_millstone/inner"));
+        assert_eq!(kind_of("dndecor:amber_large_cogwheel"), Some("large_cog"));
+        assert_eq!(kind_of("dndecor:amber_flywheel"), Some("shaft"));
     }
 }
 

@@ -6,7 +6,7 @@
 - **Upstream Source:** https://github.com/Cannoneers-of-Create/CreateBigCannons
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Native Rust gameplay logic + content data. Unit tests and `cargo sunrise-mod check` pass.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 

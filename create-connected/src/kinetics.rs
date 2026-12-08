@@ -82,6 +82,21 @@ impl BlockPart for ConnectedKineticPart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for ConnectedKineticPart {
+    /// The turning parts upstream's renderers draw (`CCBlockEntityTypes`): Create's half shafts on
+    /// the gearboxes, clutches, brake and battery (`SplitShaftRenderer`, `*GearboxRenderer`,
+    /// `KineticBatteryRenderer`), the encased chain cogwheel's cog (`EncasedCogRenderer.small`),
+    /// the shear pin's own model (`BracketedKineticBlockEntityRenderer`), the crank wheels' wheel
+    /// and handle (`CrankWheelVisual`) and the kinetic bridge's coupler (`KineticBridgeRenderer`).
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_kinetic(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, in_use, scroll_value, delay)) = event.subject.with_view(|v| {
             let int_of = |k: &str| match v.nbt().get(&k.into()) {
@@ -768,6 +783,59 @@ impl BlockEntityPart for InventoryAccessPortPart {
             let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
             let _ = level.set_block(host, pos, u, flags);
         }
+    }
+}
+
+/// The partial models [`draw_kinetic`] draws that no blockstate names.
+pub const PARTIAL_MODELS: [&str; 4] = [
+    "create_connected:block/crank_wheel/handle",
+    "create_connected:block/large_crank_wheel/handle",
+    "create_connected:block/kinetic_bridge/source_coupler",
+    "create_connected:block/kinetic_bridge/destination_coupler",
+];
+
+fn draw_kinetic(host: &dyn mod_api::ClientHost, event: &mut mod_api::BlockEntitySubmitEvent<'_>) -> bool {
+    use create_kinetics::{TurnAxis, client_rpm, draw_half_shafts, ALL_DIRECTIONS};
+    let pos = event.pos;
+    let draw = &mut *event.draw;
+    let facing = create_kinetics::state_facing(host, event.state).unwrap_or(Direction::North);
+    match event.block {
+        "create_connected:shear_pin" => {
+            let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
+            let rpm = client_rpm(host, pos);
+            create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, false, rpm)
+        }
+        "create_connected:crank_wheel" | "create_connected:large_crank_wheel" => {
+            let large = event.block == "create_connected:large_crank_wheel";
+            let axis = TurnAxis::of(facing);
+            let rpm = client_rpm(host, pos);
+            let handle = if large { PARTIAL_MODELS[1] } else { PARTIAL_MODELS[0] };
+            let wheel =
+                create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, large, rpm);
+            let opposite = create_kinetics::opposite(facing);
+            create_kinetics::draw_model_turning(draw, pos, handle, Some(opposite), axis, large, rpm)
+                | wheel
+        }
+        "create_connected:kinetic_bridge" | "create_connected:kinetic_bridge_destination" => {
+            let destination = event.block == "create_connected:kinetic_bridge_destination";
+            let face = if destination {
+                facing
+            } else {
+                create_kinetics::opposite(facing)
+            };
+            let coupler = if destination { PARTIAL_MODELS[3] } else { PARTIAL_MODELS[2] };
+            let rpm = client_rpm(host, pos);
+            let shaft = create_kinetics::draw_half_shaft(host, draw, pos, face, rpm);
+            create_kinetics::draw_model_turning(draw, pos, coupler, Some(face), TurnAxis::of(face), false, rpm)
+                | shaft
+        }
+        "create_connected:encased_chain_cogwheel" => {
+            let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
+            let rpm = client_rpm(host, pos);
+            let cog = create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm);
+            draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS) | cog
+        }
+        _ => draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS),
     }
 }
 

@@ -611,6 +611,24 @@ fn drill_use_without_item(
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for DrillPart {
+    /// `KineticInputBlockEntityRenderer`: the kinetic input's half shaft, turning.
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if event.block == KINETIC_INPUT
+            && create_kinetics::draw_half_shafts(
+                host,
+                &mut *event.draw,
+                event.pos,
+                &create_kinetics::ALL_DIRECTIONS,
+            )
+        {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         Some(event.slot == DRILL_SLOT as usize && is_drill_item_key(event.stack.item()))
     }

@@ -103,6 +103,17 @@ impl BlockPart for FluidMachinePart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for FluidMachinePart {
+    /// The burner's shaft (`BurnerRenderer` is a `ShaftRenderer`).
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if event.block == BURNER {
+            crate::engines::submit_kinetic(host, event);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, mut timer, t0, t1, t2)) = event.subject.with_view(|v| {
             let nbt = v.nbt();

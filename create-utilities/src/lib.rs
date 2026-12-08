@@ -15,7 +15,7 @@ use engine::{
     rotate_horizontal,
 };
 use mod_api::{
-    self, BlockPart, BlockUpdateFlags, Compound, Direction, ENERGY, EnergyHandler, EntityRef, Flow,
+    self, BlockEntityPart, BlockPart, BlockUpdateFlags, Compound, Direction, ENERGY, EnergyHandler, EntityRef, Flow,
     Hand, Hooks, HostBlockStates, HostSide, HostTransaction, InteractionResult, IsScaffoldingEvent,
     ItemPart, LevelRef, ModEnergyBuffer, ModFluidTanks, RightClickBlockEvent, ServerHost,
     ServerStoppedEvent, SoundSource, Tag, Text, UseItemEvent,
@@ -32,6 +32,32 @@ const GRAVITON_TUBE: &str = "createutilities:graviton_tube";
 
 thread_local! {
     pub(crate) static VOID_NET: RefCell<VoidNetwork> = RefCell::new(VoidNetwork::default());
+}
+
+/// The Void Motor's, Gearcube's and L-Shaped Gearbox's half shafts, each turning at its face's
+/// speed (`VoidMotorRenderer`, `SimpleKineticRenderer`: `AllPartialModels.SHAFT_HALF` on every face
+/// with a shaft end, the ends away from the source turning back).
+struct KineticDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for KineticDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for KineticDraw {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if create_kinetics::draw_half_shafts(
+            host,
+            &mut *event.draw,
+            event.pos,
+            &create_kinetics::ALL_DIRECTIONS,
+        ) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
 }
 
 struct ScaffoldingPart;
@@ -289,7 +315,9 @@ impl Hooks for CreateUtilities {
             .block_entity_type("kinetic_utility")
             .blocks(&[VOID_MOTOR, GEARCUBE, LSHAPED_GEARBOX])
             .build();
-        let _ = &kin_be;
+        if let Err(e) = r.block_entity_part(&kin_be, KineticDraw) {
+            log::error!("the kinetic blocks' draw was refused: {e:?}");
+        }
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, KineticPart, Rotation, register_part};

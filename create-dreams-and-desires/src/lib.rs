@@ -28,6 +28,22 @@ fn clicked_face(face: [i32; 3]) -> Direction {
 
 #[mod_api::sunrise_mod]
 impl Hooks for DreamsAndDesires {
+    fn standalone_models(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut mod_api::StandaloneModelsEvent<'_>,
+    ) {
+        create_kinetics::register_models(event, &machines::PARTIAL_MODELS);
+    }
+
+    fn model_baking_completed(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ModelBakingCompletedEvent,
+    ) {
+        create_kinetics::resolve_models(&*host, &machines::PARTIAL_MODELS);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         machines::register(r);

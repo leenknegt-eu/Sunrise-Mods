@@ -6,8 +6,8 @@ use crate::create_kinetics;
 #[cfg(not(test))]
 use crate::engine::{chain_drive_faces, chain_gearshift_modifier, valve_rpm};
 use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, Compound,
-    HostBlockStates, ModFluidTanks, Registrar, Tag,
+    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
+    ClientHost, Compound, Direction, HostBlockStates, ModFluidTanks, Registrar, Tag,
 };
 
 const KINETIC_LIST: &str = include_str!("kinetic_blocks.txt");
@@ -18,6 +18,134 @@ pub(crate) const FLUID_TANKS: [&str; 3] = [
     "createcasing:zinc_fluid_tank",
 ];
 
+/// Woods (and metals) with their own shaftless cogwheel models (`EncasedPartialModels
+/// .SHAFTLESS_COGS_MODELS` / `SHAFTLESS_LARGE_COGS_MODELS`), drawn inside wooden encased cogs.
+const COG_WOODS: [&str; 14] = [
+    "acacia", "andesite", "bamboo", "birch", "brass", "cherry", "copper", "crimson", "dark_oak",
+    "jungle", "mangrove", "oak", "warped", "zinc",
+];
+
+/// Standalone models the encased cogs draw: each wood's shaftless cogwheel, then its large one.
+pub fn partial_models() -> &'static [&'static str] {
+    static MODELS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    MODELS.get_or_init(|| {
+        let small = COG_WOODS
+            .iter()
+            .map(|w| format!("createcasing:block/cogwheel_shaftless/{w}"));
+        let large = COG_WOODS
+            .iter()
+            .map(|w| format!("createcasing:block/large_cogwheel_shaftless/{w}"));
+        small
+            .chain(large)
+            .map(|m| &*Box::leak(m.into_boxed_str()))
+            .collect()
+    })
+}
+
+fn kind_of(id: &str) -> Option<&'static str> {
+    KINETIC_LIST
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .find(|(_, b)| *b == id)
+        .map(|(kind, _)| kind)
+}
+
+/// The wood of a wooden encased block (`andesite_encased_acacia_cogwheel` -> `acacia`), or `None`
+/// for one of Create's own (`copper_encased_cogwheel`).
+fn encased_wood<'a>(id: &'a str, suffix: &str) -> Option<&'a str> {
+    let name = id.strip_prefix("createcasing:")?.strip_suffix(suffix)?;
+    name.split_once("_encased_").map(|(_, wood)| wood)
+}
+
+/// Draws what upstream's block entity renderers draw for `event.block`; true when anything drew.
+///
+/// - Bare shafts and cogwheels (`ShaftRenderer`, `WoodenCogwheelBlockEntityRenderer`): the
+///   block's own state turning (`ENTITYBLOCK_ANIMATED`, as Create's).
+/// - The glass shaft (`GlassShaftRenderer`): its own state turning over its static model.
+/// - Encased shafts (`CustomEncasedShaftRenderer`): the wood's bare shaft, or Create's.
+/// - Encased cogwheels (`EncasedCustomCogRenderer`): the wood's shaftless cogwheel (or Create's)
+///   and a half shaft toward each open end.
+/// - The creative cogwheel (`CreativeCogwheelRenderer`): Create's shaftless cogwheel.
+/// - Valve handles (`HandCrankRenderer`): their own state turning about `facing`.
+/// - Gearboxes, clutches, gearshifts, chain drives: a half shaft per shaft end.
+fn draw_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) -> bool {
+    use create_kinetics::{ALL_DIRECTIONS, TurnAxis, client_rpm, draw_half_shafts};
+    let pos = event.pos;
+    let id = event.block;
+    let state = event.state;
+    let draw = &mut *event.draw;
+    let rpm = client_rpm(host, pos);
+    let axis = create_kinetics::state_axis(host, state).unwrap_or(TurnAxis::Y);
+    match kind_of(id).unwrap_or("") {
+        "shaft" => {
+            if let Some(wood) = encased_wood(id, "_shaft") {
+                let shaft = format!("createcasing:{wood}_shaft[axis={}]", axis.name());
+                create_kinetics::draw_state_turning(host, draw, pos, &shaft, axis, false, rpm)
+            } else if id.ends_with("_encased_shaft") {
+                create_kinetics::draw_shaft(host, draw, pos, axis, rpm)
+            } else {
+                create_kinetics::draw_own_turning(host, draw, pos, state, axis, false, rpm)
+            }
+        }
+        "cog" if id == "createcasing:creative_cogwheel" => {
+            create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm)
+        }
+        "cog" => create_kinetics::draw_own_turning(host, draw, pos, state, axis, false, rpm),
+        "large_cog" => create_kinetics::draw_own_turning(host, draw, pos, state, axis, true, rpm),
+        kind @ ("encased_cog" | "encased_large_cog") => {
+            let large = kind == "encased_large_cog";
+            let suffix = if large { "_large_cogwheel" } else { "_cogwheel" };
+            let cog = match encased_wood(id, suffix) {
+                Some(wood) => {
+                    let model = format!(
+                        "createcasing:block/{}cogwheel_shaftless/{wood}",
+                        if large { "large_" } else { "" }
+                    );
+                    // The shaftless cogs rest about Y (`partialFacingVertical` toward +axis).
+                    create_kinetics::spin(draw, pos, axis, large, rpm);
+                    draw.push();
+                    match axis {
+                        TurnAxis::X => draw.rotate_about([0.0, 0.0, 1.0], 90.0, [0.5; 3]),
+                        TurnAxis::Z => draw.rotate_about([1.0, 0.0, 0.0], 90.0, [0.5; 3]),
+                        TurnAxis::Y => {}
+                    }
+                    let drew = create_kinetics::draw_model(draw, &model, pos);
+                    draw.pop();
+                    draw.still();
+                    drew
+                }
+                None => create_kinetics::draw_shaftless_cog(host, draw, pos, axis, large, rpm),
+            };
+            draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS) | cog
+        }
+        "valve_handle" => {
+            let facing = create_kinetics::state_facing(host, state).unwrap_or(Direction::Up);
+            let axis = TurnAxis::of(facing);
+            create_kinetics::draw_own_turning(host, draw, pos, state, axis, false, rpm)
+        }
+        _ => draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS),
+    }
+}
+
+fn submit_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+    if draw_kinetic(host, event) {
+        create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+    }
+}
+
+/// Draws the passive encased blocks (shafts, cogwheels, gearboxes, chain drives).
+struct KineticDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for KineticDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for KineticDraw {
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        submit_kinetic(host, event);
+    }
+}
+
 struct RedstoneKineticPart;
 
 #[mod_api::sunrise_part]
@@ -25,6 +153,10 @@ impl BlockPart for RedstoneKineticPart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for RedstoneKineticPart {
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        submit_kinetic(host, event);
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level)) = event.subject.with_view(|v| (v.position(), v.level())) else {
             return;
@@ -161,7 +293,7 @@ pub fn register(r: &mut dyn Registrar) {
         .blocks(&redstone_blocks)
         .build();
     let _ = r.block_entity_part(&redstone_be, RedstoneKineticPart);
-    let _ = &passive_be;
+    let _ = r.block_entity_part(&passive_be, KineticDraw);
 
     for id in FLUID_TANKS {
         let key = r.block_key(id);
@@ -358,6 +490,25 @@ fn register_parts(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_wooden_encased_cog_has_a_shaftless_model() {
+        assert_eq!(encased_wood("createcasing:andesite_encased_acacia_cogwheel", "_cogwheel"), Some("acacia"));
+        assert_eq!(encased_wood("createcasing:copper_encased_cogwheel", "_cogwheel"), None);
+        assert_eq!(encased_wood("createcasing:copper_encased_shaft", "_shaft"), None);
+        assert_eq!(encased_wood("createcasing:brass_encased_mldeg_shaft", "_shaft"), Some("mldeg"));
+        for (kind, id) in KINETIC_LIST.lines().filter_map(|l| l.split_once(' ')) {
+            let (suffix, dir) = match kind {
+                "encased_cog" => ("_cogwheel", "cogwheel_shaftless"),
+                "encased_large_cog" => ("_large_cogwheel", "large_cogwheel_shaftless"),
+                _ => continue,
+            };
+            if let Some(wood) = encased_wood(id, suffix) {
+                let model = format!("createcasing:block/{dir}/{wood}");
+                assert!(partial_models().contains(&model.as_str()), "{id}: {model}");
+            }
+        }
+    }
 
     #[test]
     fn kinetic_manifest_has_all_expected_blocks_including_valves_and_chains() {

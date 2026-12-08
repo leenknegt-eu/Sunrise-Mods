@@ -6,7 +6,7 @@
 - **Upstream Source:** https://github.com/Layers-of-Railways/Railway
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Native Rust gameplay logic + content data. Unit tests and `cargo sunrise-mod check` pass.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
@@ -17,11 +17,11 @@
 - `fuel_tank` fluid storage (`FLUIDS`, 8,000 mB) with bucket/container interaction and inspection.
 - `copycat_headstock` and `copycat_headstock_bars` material application, wrench extraction, break drops, and light emission.
 - Styled smokestacks, headstocks, and couplers, redstone-gated `smokestack_diesel`, smokestack particle emission, persistent track switch direction saving (`railways/switches.nbt`), conductor whistle dyeing (consuming dye) and sounding, and wrench cycling.
+- **PR3 client drawing:** the 32 locometal flywheels turn as whole blocks, as Create's flywheel does; goggles and stressometers read them. Not yet seen in game.
 
 ## What doesn't
 
 - Tracks, bogeys, couplers, buffers, semaphores, conductors, and `portable_fuel_interface` do nothing for trains (waits on Create's railway/train API PR10).
-- Spinning flywheel wheel visuals wait on `create::api` PR3.
 - `benchcart` and `jukeboxcart` custom minecart entities (rail-mounted workbench/jukebox physics) are blocked on Sunrise custom minecart entity support (`SpawnBody` does not support minecart entities).
 
 ## Licence

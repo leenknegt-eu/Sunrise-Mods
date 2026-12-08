@@ -269,6 +269,44 @@ const ENERGY_BLOCKS: [(&str, i32, i32, i32); 8] = [
     ("createaddition:creative_energy", 100_000_000, 0, 1_000_000),
 ];
 
+/// The electric machines' turning parts: the Electric Motor's half shaft (`ElectricMotorRenderer`),
+/// the Alternator's two (`AlternatorRenderer`) and the Servo Motor's bearing top
+/// (`ServoMotorRenderer`, at rest: its bearing isn't ported).
+struct EnergyMachineDraw;
+
+#[mod_api::sunrise_part]
+impl BlockPart for EnergyMachineDraw {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for EnergyMachineDraw {
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        let draw = &mut *event.draw;
+        let drew = match event.block {
+            "createaddition:electric_motor" | "createaddition:alternator" => {
+                create_kinetics::draw_half_shafts(
+                    host,
+                    draw,
+                    event.pos,
+                    &create_kinetics::ALL_DIRECTIONS,
+                )
+            }
+            "createaddition:servo_motor" => {
+                let facing = create_kinetics::state_facing(host, event.state)
+                    .unwrap_or(mod_api::Direction::North);
+                let state = format!(
+                    "create:part_bearing_top[facing={}]",
+                    create_kinetics::direction_name(facing)
+                );
+                create_kinetics::draw_state(host, draw, &state, event.pos)
+            }
+            _ => false,
+        };
+        if drew {
+            create_kinetics::keep_unless_flashing(draw, event.pos);
+        }
+    }
+}
+
 struct BarbedWirePart;
 
 #[mod_api::sunrise_part]
@@ -550,7 +588,9 @@ impl Hooks for CraftsAndAdditions {
             .block_entity_type("energy_machine")
             .blocks(&energy_block_ids)
             .build();
-        let _ = &energy_be;
+        if let Err(e) = r.block_entity_part(&energy_be, EnergyMachineDraw) {
+            log::error!("the electric machines' draw was refused: {e:?}");
+        }
         #[cfg(not(test))]
         {
             use create::api::kinetics::{KineticPart, PartQuery, register_part};
