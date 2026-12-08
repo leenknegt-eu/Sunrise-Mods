@@ -1,17 +1,4 @@
 //! Create: New Age native mod for Sunrise, compatible with `create-sunrise`.
-//!
-//! 1:1 features:
-//! - Full FE energy system exposed via Sunrise's stock `ENERGY` capability on Carbon Brushes,
-//!   Electrical Connectors, and all three Energiser tiers.
-//! - Magnetic Generator Coils read surrounding magnet strength + adjacent Create shaft RPM and
-//!   generate FE/t into adjacent Carbon Brushes.
-//! - Electrical Connectors wire-link via Copper / Overcharged Iron / Gold / Diamond wire spools
-//!   (dropping spools back when broken).
-//! - Energisers consume real FE from their buffer / connected grid to run `create_new_age:energising`
-//!   recipes (tag-resolved + built-in fallback).
-//! - Solar Heating Plates, Heat Pipes/Pumps, and Heaters (updating Create `blaze` heat tier).
-//! - Nuclear Reactor Fuel Acceptors, Reactor Rods, and Heat Vents burning `nuclear_fuel` into heat.
-//! - All networks, energy, heat, fuel, and wire links are saved with the world.
 
 mod create_kinetics;
 mod engine;
@@ -21,19 +8,22 @@ mod saved;
 
 use engine::{
     CNA_RECIPE_TYPE, MachineKind, NUCLEAR_FUEL_TICKS, NewAgeWorld, WireTier, builtin_energising,
-    cycle_axis, energiser_tier_name, generator_fe_per_tick, magnet_strength, rotate_horizontal,
+    catenary_segments, coil_magnet_ring_offsets, cycle_axis, dir_offset, energiser_tier_name,
+    generator_fe_per_tick, is_reactor_containment, magnet_strength, rotate_horizontal,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockUpdateFlags, Compound, ENERGY, EnergyHandler, Flow, Hand, Hooks,
-    HostBlockStates, HostSide, HostTransaction, Identifier, InteractionResult, ItemStack,
-    LevelHost, LevelRef, LevelTickPostEvent, ModEnergyBuffer, Registrar, RegistrationContext,
-    ReloadContext, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag,
-    TagsUpdateCause, TagsUpdatedEvent, Text,
+    self, BlockChangedEvent, BlockEntityPart, BlockEntityRenderBoundingBoxEvent,
+    BlockEntitySubmitEvent, BlockEntityUpdateTagEvent, BlockPart, BlockUpdateFlags, ClientHost,
+    Compound, Direction, ENERGY, EnergyHandler, Flow, Hand, Hooks, HostBlockStates, HostSide,
+    HostTransaction, ITEMS, Identifier, InteractionResult, ItemResource, ItemStack, LevelHost,
+    LevelRef, LevelTickPostEvent, LightLayer, ModContainer, ModEnergyBuffer, Registrar,
+    RegistrationContext, ReloadContext, ResourceHandler, RightClickBlockEvent, ServerHost,
+    ServerStoppedEvent, SoundSource, Tag, TagsUpdateCause, TagsUpdatedEvent, Text,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-const ENERGY_BLOCKS: [(&str, i32, i32, i32); 8] = [
+const ENERGY_BLOCKS: [(&str, i32, i32, i32); 9] = [
     ("create_new_age:carbon_brushes", 16_000, 0, 8_192),
     ("create_new_age:electrical_connector", 4_096, 8_192, 8_192),
     ("create_new_age:basic_energiser", 20_000, 2_048, 0),
@@ -42,6 +32,13 @@ const ENERGY_BLOCKS: [(&str, i32, i32, i32); 8] = [
     ("create_new_age:basic_motor", 16_000, 4_096, 0),
     ("create_new_age:advanced_motor", 64_000, 16_384, 0),
     ("create_new_age:reinforced_motor", 256_000, 32_768, 0),
+    ("create_new_age:street_light", 256, 256, 0),
+];
+
+const ENERGISERS: [&str; 3] = [
+    "create_new_age:basic_energiser",
+    "create_new_age:advanced_energiser",
+    "create_new_age:reinforced_energiser",
 ];
 
 const PURE_KINETIC_BLOCKS: [&str; 2] = [
@@ -49,11 +46,129 @@ const PURE_KINETIC_BLOCKS: [&str; 2] = [
     "create_new_age:stirling_engine",
 ];
 
+const HEAT_AND_REACTOR_BLOCKS: [&str; 8] = [
+    "create_new_age:reactor_fuel_acceptor",
+    "create_new_age:reactor_heat_vent",
+    "create_new_age:reactor_rod",
+    "create_new_age:heat_pipe",
+    "create_new_age:heat_pump",
+    "create_new_age:heater",
+    "create_new_age:basic_solar_heating_plate",
+    "create_new_age:advanced_solar_heating_plate",
+];
+
 thread_local! {
     static WORLDS: RefCell<HashMap<String, NewAgeWorld>> = RefCell::new(HashMap::new());
     static PENDING_WIRE: RefCell<HashMap<u128, (String, [i32; 3], WireTier)>> = RefCell::new(HashMap::new());
     static DROPPED_WIRES: RefCell<Vec<(String, [i32; 3], WireTier)>> = const { RefCell::new(Vec::new()) };
     static ENERGISING: RefCell<Vec<(String, String, u64)>> = const { RefCell::new(Vec::new()) };
+    static EXT_CHANGES: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
+    static WIRE_SYNC_DIRTY: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
+    static NEIGHBOR_SHAPE_DIRTY: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
+    static ENERGISER_PROGRESS: RefCell<HashMap<(String, [i32; 3]), u64>> = RefCell::new(HashMap::new());
+}
+
+struct EnergyMachinePart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for EnergyMachinePart {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for EnergyMachinePart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let links = event.entity.nbt().get(&"WireLinks".into())?.clone();
+        Some(Compound::from([("WireLinks".into(), links)]))
+    }
+
+    fn block_entity_render_bounding_box(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut BlockEntityRenderBoundingBoxEvent<'_>,
+    ) {
+        if matches!(
+            event.entity.nbt().get(&"WireLinks".into()),
+            Some(Tag::List(l)) if !l.is_empty()
+        ) {
+            *event.bounds = [-17.0, -17.0, -17.0, 17.0, 17.0, 17.0];
+        }
+    }
+
+    fn block_entity_submit(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut BlockEntitySubmitEvent<'_>,
+    ) {
+        if event.block != "create_new_age:electrical_connector" {
+            return;
+        }
+        let Some(Tag::List(list)) = event.entity.nbt().get(&"WireLinks".into()) else {
+            return;
+        };
+        if list.is_empty() {
+            return;
+        }
+        let draw = &mut *event.draw;
+        let mut drew = false;
+        for entry in list {
+            let Tag::Compound(c) = entry else {
+                continue;
+            };
+            let int_of = |k: &str| match c.get(&k.into()) {
+                Some(Tag::Int(v)) => *v as f32,
+                _ => 0.0,
+            };
+            let dx = int_of("dx");
+            let dy = int_of("dy");
+            let dz = int_of("dz");
+            let block_id = match c.get(&"block".into()) {
+                Some(Tag::String(s)) => s.to_string_lossy(),
+                _ => "create_new_age:copper_wire_block".to_owned(),
+            };
+            let sprite_name = host
+                .block_state_id(&block_id)
+                .and_then(|sid| host.block_sprites(&[sid]).pop().flatten())
+                .and_then(|sp| {
+                    sp.sides
+                        .iter()
+                        .flat_map(|faces| faces.iter())
+                        .next()
+                        .map(|f| f.texture.clone())
+                });
+            let Some(tex) = sprite_name else {
+                continue;
+            };
+            let half = 0.045_f32;
+            for (p0, p1) in catenary_segments([dx, dy, dz], 8) {
+                let vx = p1[0] - p0[0];
+                let vz = p1[2] - p0[2];
+                let hlen = vx.hypot(vz).max(1e-4);
+                let px = -vz / hlen * half;
+                let pz = vx / hlen * half;
+                let c_horiz = [
+                    [p0[0] - px, p0[1], p0[2] - pz],
+                    [p0[0] + px, p0[1], p0[2] + pz],
+                    [p1[0] + px, p1[1], p1[2] + pz],
+                    [p1[0] - px, p1[1], p1[2] - pz],
+                ];
+                let c_vert = [
+                    [p0[0], p0[1] - half, p0[2]],
+                    [p0[0], p0[1] + half, p0[2]],
+                    [p1[0], p1[1] + half, p1[2]],
+                    [p1[0], p1[1] - half, p1[2]],
+                ];
+                let uv = [0.0, 0.0, 16.0, 16.0];
+                draw.quad(&tex, c_horiz, uv, 0xFF_FFFF);
+                draw.quad(&tex, c_vert, uv, 0xFF_FFFF);
+                drew = true;
+            }
+        }
+        if drew {
+            draw.keep();
+        }
+    }
 }
 
 #[derive(Default)]
@@ -81,15 +196,47 @@ impl Hooks for CreateNewAge {
                 },
             );
         }
+        for id in ENERGISERS {
+            let key = r.block_key(id);
+            r.block_container(
+                &key,
+                ModContainer {
+                    slots: 2,
+                    faces: std::array::from_fn(|_| vec![0, 1]),
+                    inputs: vec![0],
+                    outputs: vec![1],
+                    insert_rules: Vec::new(),
+                    menu: None,
+                },
+            );
+        }
+        let acceptor_key = r.block_key("create_new_age:reactor_fuel_acceptor");
+        r.block_container(
+            &acceptor_key,
+            ModContainer {
+                slots: 1,
+                faces: std::array::from_fn(|_| vec![0]),
+                inputs: vec![0],
+                outputs: Vec::new(),
+                insert_rules: Vec::new(),
+                menu: None,
+            },
+        );
+
         let energy_be = r
             .block_entity_type("energy_machine")
             .blocks(&energy_ids)
             .build();
+        let _ = r.block_entity_part(&energy_be, EnergyMachinePart);
         let kinetic_be = r
             .block_entity_type("kinetic_machine")
             .blocks(&PURE_KINETIC_BLOCKS)
             .build();
-        let _ = (&energy_be, &kinetic_be);
+        let _ = r
+            .block_entity_type("heat_reactor_machine")
+            .blocks(&HEAT_AND_REACTOR_BLOCKS)
+            .build();
+        let _ = &kinetic_be;
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, KineticPart, PartQuery, register_part};
@@ -151,7 +298,7 @@ impl Hooks for CreateNewAge {
                     .unwrap_or(Axis::X);
                 let impact = match q.data.get(&"MagImpact".into()) {
                     Some(Tag::Float(bits)) => f32::from_bits(*bits).max(0.0),
-                    _ => 1.0,
+                    _ => 0.0,
                 };
                 Some(KineticPart::shaft(axis).with_impact(impact))
             });
@@ -171,6 +318,10 @@ impl Hooks for CreateNewAge {
         WORLDS.with_borrow_mut(HashMap::clear);
         PENDING_WIRE.with_borrow_mut(HashMap::clear);
         DROPPED_WIRES.with_borrow_mut(Vec::clear);
+        EXT_CHANGES.with_borrow_mut(Vec::clear);
+        WIRE_SYNC_DIRTY.with_borrow_mut(Vec::clear);
+        NEIGHBOR_SHAPE_DIRTY.with_borrow_mut(Vec::clear);
+        ENERGISER_PROGRESS.with_borrow_mut(HashMap::clear);
     }
 
     fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
@@ -215,12 +366,39 @@ impl Hooks for CreateNewAge {
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
         let dim = event.dimension.key().id().to_owned();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        let old_kind = level
-            .state_block(event.old)
-            .and_then(MachineKind::from_block_id);
-        let new_kind = level
-            .state_block(event.new)
-            .and_then(MachineKind::from_block_id);
+        let old_id = level.state_block(event.old);
+        let new_id = level.state_block(event.new);
+
+        let is_ext = |id: Option<&str>| {
+            matches!(
+                id,
+                Some(
+                    "create_new_age:basic_motor_extension"
+                        | "create_new_age:advanced_motor_extension"
+                )
+            )
+        };
+        if old_id != new_id && (is_ext(old_id) || is_ext(new_id)) {
+            EXT_CHANGES.with_borrow_mut(|v| v.push((dim.clone(), pos)));
+        }
+
+        let old_kind = old_id.and_then(MachineKind::from_block_id);
+        let new_kind = new_id.and_then(MachineKind::from_block_id);
+        if old_kind.is_some() || new_kind.is_some() {
+            NEIGHBOR_SHAPE_DIRTY.with_borrow_mut(|v| {
+                v.push((dim.clone(), pos));
+                for [dx, dy, dz] in [
+                    [1, 0, 0],
+                    [-1, 0, 0],
+                    [0, 1, 0],
+                    [0, -1, 0],
+                    [0, 0, 1],
+                    [0, 0, -1],
+                ] {
+                    v.push((dim.clone(), [pos[0] + dx, pos[1] + dy, pos[2] + dz]));
+                }
+            });
+        }
         if old_kind == new_kind {
             return;
         }
@@ -230,11 +408,17 @@ impl Hooks for CreateNewAge {
                 for tier in w.remove(pos) {
                     DROPPED_WIRES.with_borrow_mut(|d| d.push((dim.clone(), pos, tier)));
                 }
+                WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.clone(), pos)));
             }
             if let Some(kind) = new_kind {
                 w.ensure(pos, kind);
             }
         });
+        if old_kind.is_some() && new_kind.is_none() {
+            ENERGISER_PROGRESS.with_borrow_mut(|m| {
+                m.remove(&(dim, pos));
+            });
+        }
     }
 
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
@@ -246,37 +430,126 @@ impl Hooks for CreateNewAge {
             return;
         };
 
-        // Drop wire spools from broken connectors.
+        // 0. Drop wire spools from broken connectors.
         let drops = DROPPED_WIRES
             .with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
         for (_, pos, tier) in drops {
             held::drop_at(host, level, pos, tier.item_id(), 1);
         }
 
-        // Pull any external FE inserted/extracted via stock Sunrise ENERGY buffers into our grid.
-        let tracked_energy: Vec<([i32; 3], u64)> = WORLDS.with_borrow(|worlds| {
+        // 0b. Update adjacent motor capacity & kinetics when motor extensions are placed/broken.
+        let ext_events = EXT_CHANGES
+            .with_borrow_mut(|d| d.extract_if(.., |(at, _)| *at == dim).collect::<Vec<_>>());
+        for (_, ext_pos) in ext_events {
+            for [dx, dy, dz] in [
+                [1, 0, 0],
+                [-1, 0, 0],
+                [0, 1, 0],
+                [0, -1, 0],
+                [0, 0, 1],
+                [0, 0, -1],
+            ] {
+                let nb = [ext_pos[0] + dx, ext_pos[1] + dy, ext_pos[2] + dz];
+                let motor_kind = level
+                    .block_state(&*host, nb)
+                    .and_then(|s| s.block().id(&*host))
+                    .and_then(MachineKind::from_block_id)
+                    .filter(|k| k.is_motor());
+                if let Some(kind) = motor_kind
+                    && let Some((_, base_cap, _)) = kind.motor_spec()
+                    && let Some(be) = host.block_entity(level, nb)
+                {
+                    let mult = motor_extension_multiplier(&*host, level, nb);
+                    let _ = be.merge_data(
+                        host,
+                        Compound::from([("Cap".into(), Tag::Float((base_cap * mult).to_bits()))]),
+                    );
+                    let _ = create_kinetics::refresh(host, level, nb);
+                }
+            }
+        }
+
+        // 0c. Sync heat_pipe / heat_pump / lamp_post neighbor connection properties.
+        let shape_dirty = NEIGHBOR_SHAPE_DIRTY
+            .with_borrow_mut(|d| d.extract_if(.., |(at, _)| *at == dim).collect::<Vec<_>>());
+        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+        for (_, p) in shape_dirty {
+            sync_neighbor_connections(host, level, p, flags);
+        }
+
+        // 0d. Sync catenary wire targets onto Electrical Connector BEs when links change.
+        let wire_dirty = WIRE_SYNC_DIRTY
+            .with_borrow_mut(|d| d.extract_if(.., |(at, _)| *at == dim).collect::<Vec<_>>());
+        if !wire_dirty.is_empty() {
+            sync_all_connector_wire_tags(host, level, &dim);
+        }
+
+        // 1. Pull/push external FE via stock Sunrise ENERGY buffers and connector pull/inert modes.
+        let tracked_energy: Vec<([i32; 3], MachineKind, u64)> = WORLDS.with_borrow(|worlds| {
             worlds
                 .get(&dim)
                 .map(|w| {
                     w.nodes
                         .iter()
-                        .filter(|(_, n)| n.kind.is_energy_node())
-                        .map(|(&p, n)| (p, n.last_synced_fe))
+                        .filter(|(_, n)| n.kind.has_energy_buffer())
+                        .map(|(&p, n)| (p, n.kind, n.last_synced_fe))
                         .collect()
                 })
                 .unwrap_or_default()
         });
-        let mut ext_deltas = Vec::new();
-        for (pos, prev_synced) in tracked_energy {
+        let mut ext_deltas: Vec<([i32; 3], i64)> = Vec::new();
+        for &(pos, kind, prev_synced) in &tracked_energy {
             if let Some(cap) = level.capability(host, &ENERGY, pos, None) {
                 let current = cap.amount(host) as u64;
                 if current != prev_synced {
                     ext_deltas.push((pos, current as i64 - prev_synced as i64));
                 }
             }
+            if kind == MachineKind::ElectricalConnector
+                && let Some(state) = level.block_state(&*host, pos)
+            {
+                let (mode, facing) = {
+                    let facts = host.block_states();
+                    (
+                        state
+                            .property(&facts, "mode")
+                            .ok()
+                            .flatten()
+                            .unwrap_or("inert")
+                            .to_owned(),
+                        state
+                            .property(&facts, "facing")
+                            .ok()
+                            .flatten()
+                            .unwrap_or("north")
+                            .to_owned(),
+                    )
+                };
+                if mode == "pull"
+                    && let Some(dir) = create_kinetics::parse_direction(&facing)
+                {
+                    let off = dir_offset(engine_opposite(dir));
+                    let adj = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+                    let is_cna = level
+                        .block_state(&*host, adj)
+                        .and_then(|s| s.block().id(&*host))
+                        .and_then(MachineKind::from_block_id)
+                        .is_some();
+                    if !is_cna
+                        && let Some(adj_cap) = level.capability(host, &ENERGY, adj, Some(dir))
+                    {
+                        let pulled = host
+                            .transaction(|host, tx| adj_cap.extract(host, tx, 4_096))
+                            .unwrap_or(0);
+                        if pulled > 0 {
+                            ext_deltas.push((pos, i64::from(pulled)));
+                        }
+                    }
+                }
+            }
         }
 
-        // Update Generator Coil FE/t and stress impact from surrounding magnets and Create kinetic speed.
+        // 2. Scan Generator Coils (5x5 ring perpendicular to axis), solar sky exposure, heat pump facing, motor redstone, and reactor containment.
         let coils: Vec<([i32; 3], f32)> = WORLDS.with_borrow(|worlds| {
             worlds
                 .get(&dim)
@@ -291,8 +564,15 @@ impl Hooks for CreateNewAge {
         });
         let mut coil_gen = Vec::with_capacity(coils.len());
         for (pos, prev_impact) in coils {
-            let mag = scan_magnet_strength(&*host, level, pos);
-            let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
+            let axis = level
+                .block_state(&*host, pos)
+                .and_then(|s| {
+                    let facts = host.block_states();
+                    s.property(&facts, "axis").ok().flatten().map(str::to_owned)
+                })
+                .unwrap_or_else(|| "y".to_owned());
+            let mag = scan_magnet_strength(&*host, level, pos, &axis);
+            let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
             let impact = if mag > 0 { (mag as f32 * 0.5).max(1.0) } else { 0.0 };
             if (impact - prev_impact).abs() > 0.01
                 && let Some(be) = host.block_entity(level, pos)
@@ -306,32 +586,198 @@ impl Hooks for CreateNewAge {
             coil_gen.push((pos, generator_fe_per_tick(mag, rpm), impact));
         }
 
+        // Gather live world flags for solar, heat pumps, motors, reactor rods, and reactor fuel acceptors.
+        let node_list: Vec<([i32; 3], MachineKind)> = WORLDS.with_borrow(|worlds| {
+            worlds
+                .get(&dim)
+                .map(|w| w.nodes.iter().map(|(&p, n)| (p, n.kind)).collect())
+                .unwrap_or_default()
+        });
+        let mut solar_sky = Vec::new();
+        let mut pump_dirs = Vec::new();
+        let mut motor_redstone = Vec::new();
+        let mut rod_containment = Vec::new();
+        let mut fuel_inserted = Vec::new();
+        for &(pos, kind) in &node_list {
+            match kind {
+                MachineKind::BasicSolarPlate | MachineKind::AdvancedSolarPlate => {
+                    let above = [pos[0], pos[1] + 1, pos[2]];
+                    let can_sky = level.can_see_sky(&*host, above) == Some(true)
+                        && level.brightness(&*host, LightLayer::Sky, above).unwrap_or(0) > 0;
+                    solar_sky.push((pos, can_sky));
+                }
+                MachineKind::HeatPump => {
+                    let dir = level.block_state(&*host, pos).and_then(|s| {
+                        let facts = host.block_states();
+                        s.property(&facts, "facing")
+                            .ok()
+                            .flatten()
+                            .and_then(create_kinetics::parse_direction)
+                    });
+                    pump_dirs.push((pos, dir));
+                }
+                MachineKind::BasicMotor
+                | MachineKind::AdvancedMotor
+                | MachineKind::ReinforcedMotor => {
+                    motor_redstone.push((pos, level.has_neighbor_signal(&*host, pos)));
+                }
+                MachineKind::ReactorRod => {
+                    let contained = [
+                        [1, 0, 0],
+                        [-1, 0, 0],
+                        [0, 1, 0],
+                        [0, -1, 0],
+                        [0, 0, 1],
+                        [0, 0, -1],
+                    ]
+                    .into_iter()
+                    .all(|[dx, dy, dz]| {
+                        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+                        level
+                            .block_state(&*host, nb)
+                            .and_then(|s| s.block().id(&*host))
+                            .is_some_and(is_reactor_containment)
+                    });
+                    rod_containment.push((pos, contained));
+                }
+                MachineKind::ReactorFuelAcceptor => {
+                    if let Some(cap) = level.capability(host, &ITEMS, pos, None)
+                        && let Some(res) = cap.resource(host, 0)
+                        && cap.amount(host, 0) > 0
+                        && res.item().id(&*host) == Some("create_new_age:nuclear_fuel")
+                        && host
+                            .transaction(|host, tx| cap.extract_at(host, tx, 0, &res, 1))
+                            .is_ok_and(|taken| taken == 1)
+                    {
+                        fuel_inserted.push(pos);
+                    }
+                }
+                _ => {}
+            }
+        }
+
         // Daytime check for solar plates (0..12000 mod 24000).
         let day_time = level.day_time(&*host).unwrap_or(6000).rem_euclid(24_000);
         let is_day = (0..12_000).contains(&day_time);
 
-        let (heater_updates, rod_updates, kinetic_updates) = WORLDS.with_borrow_mut(|worlds| {
-            let Some(w) = worlds.get_mut(&dim) else {
-                return (Vec::new(), Vec::new(), Vec::new());
+        let (heater_updates, rod_updates, kinetic_updates, light_updates, meltdowns) =
+            WORLDS.with_borrow_mut(|worlds| {
+                let Some(w) = worlds.get_mut(&dim) else {
+                    return (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                };
+                for (pos, delta) in ext_deltas {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        let cap = n.kind.energy_capacity();
+                        if delta >= 0 {
+                            n.stored_fe = n.stored_fe.saturating_add(delta as u64).min(cap);
+                        } else {
+                            n.stored_fe = n.stored_fe.saturating_sub((-delta) as u64);
+                        }
+                    }
+                }
+                for (pos, fe, impact) in coil_gen {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.gen_fe_per_tick = fe;
+                        n.mag_impact = impact;
+                    }
+                }
+                for (pos, sky) in solar_sky {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.sky_exposed = sky;
+                    }
+                }
+                for (pos, dir) in pump_dirs {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.pump_dir = dir;
+                    }
+                }
+                for (pos, disabled) in motor_redstone {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.redstone_disabled = disabled;
+                    }
+                }
+                for (pos, contained) in rod_containment {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.contained = contained;
+                    }
+                }
+                for pos in fuel_inserted {
+                    if let Some(n) = w.nodes.get_mut(&pos) {
+                        n.fuel_ticks = n.fuel_ticks.saturating_add(NUCLEAR_FUEL_TICKS);
+                    }
+                }
+                w.tick(is_day)
+            });
+
+        // Push excess FE out of inert Electrical Connectors into adjacent non-CNA ENERGY consumers.
+        for &(pos, kind, _) in &tracked_energy {
+            if kind != MachineKind::ElectricalConnector {
+                continue;
+            }
+            let Some(state) = level.block_state(&*host, pos) else {
+                continue;
             };
-            for (pos, delta) in ext_deltas {
-                if let Some(n) = w.nodes.get_mut(&pos) {
-                    let cap = n.kind.energy_capacity();
-                    if delta >= 0 {
-                        n.stored_fe = n.stored_fe.saturating_add(delta as u64).min(cap);
-                    } else {
-                        n.stored_fe = n.stored_fe.saturating_sub((-delta) as u64);
+            let (mode, facing) = {
+                let facts = host.block_states();
+                (
+                    state
+                        .property(&facts, "mode")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("inert")
+                        .to_owned(),
+                    state
+                        .property(&facts, "facing")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("north")
+                        .to_owned(),
+                )
+            };
+            if mode != "inert" {
+                continue;
+            }
+            let avail = WORLDS.with_borrow(|w| {
+                w.get(&dim)
+                    .and_then(|world| world.nodes.get(&pos))
+                    .map_or(0, |n| n.stored_fe)
+            });
+            if avail == 0 {
+                continue;
+            }
+            if let Some(dir) = create_kinetics::parse_direction(&facing) {
+                let off = dir_offset(engine_opposite(dir));
+                let adj = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+                let is_cna = level
+                    .block_state(&*host, adj)
+                    .and_then(|s| s.block().id(&*host))
+                    .and_then(MachineKind::from_block_id)
+                    .is_some();
+                if !is_cna
+                    && let Some(adj_cap) = level.capability(host, &ENERGY, adj, Some(dir))
+                {
+                    let want = avail.min(8_192) as u32;
+                    let pushed = host
+                        .transaction(|host, tx| adj_cap.insert(host, tx, want))
+                        .unwrap_or(0);
+                    if pushed > 0 {
+                        WORLDS.with_borrow_mut(|w| {
+                            if let Some(n) = w.get_mut(&dim).and_then(|world| world.nodes.get_mut(&pos)) {
+                                n.stored_fe = n.stored_fe.saturating_sub(u64::from(pushed));
+                            }
+                        });
                     }
                 }
             }
-            for (pos, fe, impact) in coil_gen {
-                if let Some(n) = w.nodes.get_mut(&pos) {
-                    n.gen_fe_per_tick = fe;
-                    n.mag_impact = impact;
-                }
-            }
-            w.tick(is_day)
-        });
+        }
+
+        // Energiser ITEMS automation: craft slot 0 -> slot 1 over FE progress ticks.
+        for &(pos, kind) in &node_list {
+            let Some(rate) = kind.energiser_rate() else {
+                continue;
+            };
+            tick_energiser_container(host, level, &dim, pos, rate);
+        }
 
         // Push updated FE back to stock Sunrise ENERGY buffers.
         let energy_sync: Vec<([i32; 3], u64)> = WORLDS.with_borrow_mut(|worlds| {
@@ -340,7 +786,7 @@ impl Hooks for CreateNewAge {
                 .map(|w| {
                     w.nodes
                         .iter_mut()
-                        .filter(|(_, n)| n.kind.is_energy_node())
+                        .filter(|(_, n)| n.kind.has_energy_buffer())
                         .map(|(&p, n)| {
                             n.last_synced_fe = n.stored_fe;
                             (p, n.stored_fe)
@@ -384,7 +830,6 @@ impl Hooks for CreateNewAge {
             }
         }
 
-        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
         for (pos, tier) in heater_updates {
             if let Some(st) = level.block_state(&*host, pos) {
                 let next = {
@@ -405,6 +850,38 @@ impl Hooks for CreateNewAge {
                 };
                 if let Some(u) = next {
                     let _ = level.set_block(host, pos, u, flags);
+                }
+            }
+        }
+        for (pos, lvl) in light_updates {
+            if let Some(st) = level.block_state(&*host, pos) {
+                let lvl_s = lvl.to_string();
+                let next = {
+                    let facts = host.block_states();
+                    st.with(&facts, "light_level", &lvl_s).ok()
+                };
+                if let Some(u) = next {
+                    let _ = level.set_block(host, pos, u, flags);
+                }
+            }
+        }
+        for pos in meltdowns {
+            if let Some(corium_key) = host.block_key("create_new_age:corium") {
+                let corium_state = {
+                    let facts = host.block_states();
+                    facts.states_of(corium_key).and_then(|r| r.iter().next())
+                };
+                if let Some(cs) = corium_state {
+                    let _ = level.set_block(host, pos, cs, flags);
+                    level.play_sound(
+                        host,
+                        "minecraft:block.lava.extinguish",
+                        center(pos),
+                        SoundSource::Blocks,
+                        1.0,
+                        0.7,
+                        None,
+                    );
                 }
             }
         }
@@ -466,6 +943,7 @@ impl Hooks for CreateNewAge {
                             if !held::use_one(host, player, click.hand) {
                                 return Flow::Continue;
                             }
+                            WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.clone(), ppos)));
                             level.play_sound(
                                 host,
                                 "minecraft:block.copper.place",
@@ -477,14 +955,14 @@ impl Hooks for CreateNewAge {
                             );
                             let _ = player.action_bar(
                                 host,
-                                Text::literal(format!(
-                                    "Linked electrical wire ({} FE/t)",
-                                    ptier.max_transfer_fe()
-                                )),
+                                Text::translate(
+                                    "create_new_age.sunrise.wire.linked",
+                                    vec![Text::literal(ptier.max_transfer_fe().to_string())],
+                                ),
                             );
                         }
-                        Err(e) => {
-                            let _ = player.action_bar(host, Text::literal(e));
+                        Err(key) => {
+                            let _ = player.action_bar(host, Text::translate(key, vec![]));
                         }
                     }
                 }
@@ -493,7 +971,7 @@ impl Hooks for CreateNewAge {
                         .with_borrow_mut(|m| m.insert(click.player, (dim.clone(), click.pos, tier)));
                     let _ = player.action_bar(
                         host,
-                        Text::literal("Wire start selected — click another Electrical Connector"),
+                        Text::translate("create_new_age.sunrise.wire.start", vec![]),
                     );
                 }
             }
@@ -529,7 +1007,14 @@ impl Hooks for CreateNewAge {
                         );
                         let _ = player.action_bar(
                             host,
-                            Text::literal(format!("{tier} Energiser: -{cost} FE -> {out_id}")),
+                            Text::translate(
+                                "create_new_age.sunrise.energiser.crafted",
+                                vec![
+                                    Text::literal(tier.to_owned()),
+                                    Text::literal(cost.to_string()),
+                                    Text::literal(out_id),
+                                ],
+                            ),
                         );
                         *event.cancellation_result = InteractionResult::Success;
                         return Flow::Cancel;
@@ -543,9 +1028,14 @@ impl Hooks for CreateNewAge {
                     });
                     let _ = player.action_bar(
                         host,
-                        Text::literal(format!(
-                            "{tier} Energiser needs {cost} FE (has {stored} FE)"
-                        )),
+                        Text::translate(
+                            "create_new_age.sunrise.energiser.need_fe",
+                            vec![
+                                Text::literal(tier.to_owned()),
+                                Text::literal(cost.to_string()),
+                                Text::literal(stored.to_string()),
+                            ],
+                        ),
                     );
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
@@ -559,7 +1049,14 @@ impl Hooks for CreateNewAge {
                 });
                 let _ = player.action_bar(
                     host,
-                    Text::literal(format!("{tier} Energiser: {stored} / {cap} FE")),
+                    Text::translate(
+                        "create_new_age.sunrise.energiser.status",
+                        vec![
+                            Text::literal(tier.to_owned()),
+                            Text::literal(stored.to_string()),
+                            Text::literal(cap.to_string()),
+                        ],
+                    ),
                 );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
@@ -579,7 +1076,6 @@ impl Hooks for CreateNewAge {
                 acc.fuel_ticks = acc.fuel_ticks.saturating_add(NUCLEAR_FUEL_TICKS);
                 acc.fuel_ticks
             });
-            // Also register nearby reactor rods & vents automatically so they begin heating right away.
             for dx in -2..=2 {
                 for dy in -2..=2 {
                     for dz in -2..=2 {
@@ -607,10 +1103,10 @@ impl Hooks for CreateNewAge {
             );
             let _ = player.action_bar(
                 host,
-                Text::literal(format!(
-                    "Loaded Nuclear Fuel ({}s burn time remaining)",
-                    total_ticks / 20
-                )),
+                Text::translate(
+                    "create_new_age.sunrise.reactor.loaded",
+                    vec![Text::literal((total_ticks / 20).to_string())],
+                ),
             );
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
@@ -638,10 +1134,17 @@ impl Hooks for CreateNewAge {
                     let _ = be.merge_data(host, data);
                     let _ = create_kinetics::refresh(host, level, click.pos);
                 }
-                let state_str = if running { "running" } else { "needs FE" };
+                let state_key = if running {
+                    "create_new_age.sunrise.motor.running"
+                } else {
+                    "create_new_age.sunrise.motor.needs_fe"
+                };
                 let _ = player.action_bar(
                     host,
-                    Text::literal(format!("Motor: {rpm} RPM ({state_str}, {stored} FE)")),
+                    Text::translate(
+                        state_key,
+                        vec![Text::literal(rpm.to_string()), Text::literal(stored.to_string())],
+                    ),
                 );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
@@ -650,8 +1153,17 @@ impl Hooks for CreateNewAge {
                 block_id.as_str(),
                 "create_new_age:generator_coil" | "create_new_age:carbon_brushes"
             ) {
-                let mag = scan_magnet_strength(&*host, level, click.pos);
-                let rpm = create_kinetics::own_or_adjacent_rpm(level, click.pos);
+                let axis = {
+                    let facts = host.block_states();
+                    state
+                        .property(&facts, "axis")
+                        .ok()
+                        .flatten()
+                        .unwrap_or("y")
+                        .to_owned()
+                };
+                let mag = scan_magnet_strength(&*host, level, click.pos, &axis);
+                let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, click.pos);
                 let fe = generator_fe_per_tick(mag, rpm);
                 let stored = WORLDS.with_borrow(|worlds| {
                     worlds
@@ -661,9 +1173,15 @@ impl Hooks for CreateNewAge {
                 });
                 let _ = player.action_bar(
                     host,
-                    Text::literal(format!(
-                        "Generator: {fe} FE/t ({rpm:.0} RPM, mag {mag}, stored {stored} FE)"
-                    )),
+                    Text::translate(
+                        "create_new_age.sunrise.generator.status",
+                        vec![
+                            Text::literal(fe.to_string()),
+                            Text::literal(format!("{rpm:.0}")),
+                            Text::literal(mag.to_string()),
+                            Text::literal(stored.to_string()),
+                        ],
+                    ),
                 );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
@@ -679,55 +1197,75 @@ impl Hooks for CreateNewAge {
                 });
                 let _ = player.action_bar(
                     host,
-                    Text::literal(format!("Heat: {heat} / {} ({})", engine::MAX_HEAT, engine::heater_blaze_state(heat))),
+                    Text::translate(
+                        "create_new_age.sunrise.heat.status",
+                        vec![
+                            Text::literal(heat.to_string()),
+                            Text::literal(engine::MAX_HEAT.to_string()),
+                            Text::literal(engine::heater_blaze_state(heat).to_owned()),
+                        ],
+                    ),
                 );
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
         }
 
-        // 5. Street Light brightness cycling on bare-hand click.
+        // 5. Street Light target brightness cycling on bare-hand click (lit only when FE-powered).
         if block_id == "create_new_age:street_light" && held_id.is_none() {
+            let (desired, has_fe) = WORLDS.with_borrow_mut(|worlds| {
+                let n = worlds
+                    .entry(dim.clone())
+                    .or_default()
+                    .ensure(click.pos, MachineKind::StreetLight);
+                n.desired_light = match n.desired_light {
+                    0 => 5,
+                    5 => 10,
+                    10 => 15,
+                    _ => 0,
+                };
+                (n.desired_light, n.stored_fe >= 1)
+            });
+            let active_level = if has_fe { desired } else { 0 };
             let next_state = {
                 let facts = host.block_states();
-                if let Ok(Some(cur)) = state.property(&facts, "light_level") {
-                    let next = match cur {
-                        "0" => "5",
-                        "5" => "10",
-                        "10" => "15",
-                        _ => "0",
-                    };
-                    state.with(&facts, "light_level", next).ok()
-                } else {
-                    None
-                }
+                state.with(&facts, "light_level", &active_level.to_string()).ok()
             };
-            if let Some(next_state) = next_state {
-                let _ = level.set_block(host, click.pos, next_state, flags);
-                level.play_sound(
-                    host,
-                    "minecraft:block.lever.click",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.6,
-                    1.2,
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
+            if let Some(ns) = next_state {
+                let _ = level.set_block(host, click.pos, ns, flags);
             }
+            level.play_sound(
+                host,
+                "minecraft:block.lever.click",
+                center(click.pos),
+                SoundSource::Blocks,
+                0.6,
+                1.2,
+                None,
+            );
+            let _ = player.action_bar(
+                host,
+                Text::translate(
+                    if has_fe {
+                        "create_new_age.sunrise.street_light.level"
+                    } else {
+                        "create_new_age.sunrise.street_light.unpowered"
+                    },
+                    vec![Text::literal(desired.to_string())],
+                ),
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
         }
 
-        // 6. Wrench rotates facing/axis or toggles electrical connector mode.
+        // 6. Wrench rotates facing/axis or toggles electrical connector mode (`inert` <-> `pull`).
         if held_id.as_deref() == Some("create:wrench") {
             let next_state = {
                 let facts = host.block_states();
-                if let Ok(Some(mode)) = state.property(&facts, "mode") {
-                    let next = match mode {
-                        "in" => "out",
-                        "out" => "none",
-                        _ => "in",
-                    };
+                if block_id == "create_new_age:electrical_connector"
+                    && let Ok(Some(mode)) = state.property(&facts, "mode")
+                {
+                    let next = if mode == "pull" { "inert" } else { "pull" };
                     state.with(&facts, "mode", next).ok()
                 } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
                     if matches!(facing, "north" | "south" | "east" | "west") {
@@ -743,6 +1281,7 @@ impl Hooks for CreateNewAge {
             };
             if let Some(next_state) = next_state {
                 let _ = level.set_block(host, click.pos, next_state, flags);
+                let _ = create_kinetics::refresh(host, level, click.pos);
                 level.play_sound(
                     host,
                     "minecraft:block.copper.place",
@@ -761,25 +1300,219 @@ impl Hooks for CreateNewAge {
     }
 }
 
-fn scan_magnet_strength(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> u32 {
-    let mut total = 0u32;
-    for dx in -1..=1 {
-        for dy in -1..=1 {
-            for dz in -1..=1 {
-                if dx == 0 && dy == 0 && dz == 0 {
-                    continue;
-                }
-                let p = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                if let Some(bid) = level
-                    .block_state(host, p)
-                    .and_then(|s| s.block().id(host))
-                {
-                    total += magnet_strength(bid);
-                }
+fn tick_energiser_container(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    dim: &str,
+    pos: [i32; 3],
+    rate: u64,
+) {
+    let Some(cap) = level.capability(host, &ITEMS, pos, None) else {
+        return;
+    };
+    let Some(in_res) = cap.resource(host, 0) else {
+        ENERGISER_PROGRESS.with_borrow_mut(|m| {
+            m.remove(&(dim.to_owned(), pos));
+        });
+        return;
+    };
+    if cap.amount(host, 0) == 0 {
+        return;
+    }
+    let Some(in_id) = in_res.item().id(&*host).map(str::to_owned) else {
+        return;
+    };
+    let Some((out_id, cost_fe)) = lookup_energising(&in_id) else {
+        return;
+    };
+    let Some(out_stack) = make_stack(host, &out_id, 1) else {
+        return;
+    };
+    let out_res = ItemResource::of(&out_stack);
+    let out_amt = cap.amount(host, 1);
+    let out_ok = out_amt == 0
+        || (cap.resource(host, 1).as_ref() == Some(&out_res) && out_amt < cap.capacity(host, 1, Some(&out_res)));
+    if !out_ok {
+        return;
+    }
+
+    let cur_prog = ENERGISER_PROGRESS.with_borrow(|m| m.get(&(dim.to_owned(), pos)).copied().unwrap_or(0));
+    let need = cost_fe.saturating_sub(cur_prog).min(rate);
+    let paid = WORLDS.with_borrow_mut(|worlds| {
+        let Some(w) = worlds.get_mut(dim) else {
+            return 0;
+        };
+        if let Some(n) = w.nodes.get_mut(&pos) {
+            let take = n.stored_fe.min(need);
+            n.stored_fe -= take;
+            take
+        } else {
+            0
+        }
+    });
+    if paid == 0 {
+        return;
+    }
+    let next_prog = cur_prog + paid;
+    if next_prog >= cost_fe {
+        let done = host.transaction(|host, tx| -> Result<(), ()> {
+            let taken = cap.extract_at(host, tx, 0, &in_res, 1).map_err(|_| ())?;
+            let ins = cap.insert_at(host, tx, 1, &out_res, 1).map_err(|_| ())?;
+            if taken == 1 && ins == 1 {
+                Ok(())
+            } else {
+                Err(())
             }
+        });
+        if done.is_ok() {
+            ENERGISER_PROGRESS.with_borrow_mut(|m| {
+                m.remove(&(dim.to_owned(), pos));
+            });
+            level.play_sound(
+                host,
+                "minecraft:entity.lightning_bolt.impact",
+                center(pos),
+                SoundSource::Blocks,
+                0.35,
+                1.5,
+                None,
+            );
+        } else {
+            ENERGISER_PROGRESS.with_borrow_mut(|m| {
+                m.insert((dim.to_owned(), pos), cost_fe);
+            });
+        }
+    } else {
+        ENERGISER_PROGRESS.with_borrow_mut(|m| {
+            m.insert((dim.to_owned(), pos), next_prog);
+        });
+    }
+}
+
+fn sync_neighbor_connections(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    flags: BlockUpdateFlags,
+) {
+    let Some(state) = level.block_state(&*host, pos) else {
+        return;
+    };
+    let Some(bid) = state.block().id(&*host).map(str::to_owned) else {
+        return;
+    };
+    let is_pipe = matches!(
+        bid.as_str(),
+        "create_new_age:heat_pipe" | "create_new_age:heat_pump"
+    );
+    let is_post = bid == "create_new_age:lamp_post";
+    if !is_pipe && !is_post {
+        return;
+    }
+    let dirs = [
+        ("down", [0, -1, 0]),
+        ("up", [0, 1, 0]),
+        ("north", [0, 0, -1]),
+        ("south", [0, 0, 1]),
+        ("west", [-1, 0, 0]),
+        ("east", [1, 0, 0]),
+    ];
+    let mut targets = Vec::new();
+    for (prop, [dx, dy, dz]) in dirs {
+        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+        let nb_id = level.block_state(&*host, nb).and_then(|s| s.block().id(&*host));
+        let conn = if is_pipe {
+            nb_id.and_then(MachineKind::from_block_id).is_some_and(|k| k.is_heat_node())
+        } else {
+            matches!(
+                nb_id,
+                Some(
+                    "create_new_age:lamp_post"
+                        | "create_new_age:street_light"
+                        | "create_new_age:electrical_connector"
+                )
+            )
+        };
+        let prop_name = if is_post && prop == "down" {
+            "bottom"
+        } else if is_post && prop == "up" {
+            "top"
+        } else {
+            prop
+        };
+        targets.push((prop_name, if conn { "true" } else { "false" }));
+    }
+    let next_state = {
+        let facts = host.block_states();
+        let mut s = state;
+        let mut changed = false;
+        for (p, want) in targets {
+            if s.property(&facts, p).ok().flatten() != Some(want)
+                && let Ok(u) = s.with(&facts, p, want)
+            {
+                s = u;
+                changed = true;
+            }
+        }
+        changed.then_some(s)
+    };
+    if let Some(ns) = next_state {
+        let _ = level.set_block(host, pos, ns, flags);
+    }
+}
+
+fn sync_all_connector_wire_tags(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    let by_conn: Vec<([i32; 3], Vec<Tag>)> = WORLDS.with_borrow(|worlds| {
+        let Some(w) = worlds.get(dim) else {
+            return Vec::new();
+        };
+        let mut map: HashMap<[i32; 3], Vec<Tag>> = HashMap::new();
+        for (&p, n) in &w.nodes {
+            if n.kind == MachineKind::ElectricalConnector {
+                map.entry(p).or_default();
+            }
+        }
+        for l in &w.links {
+            let mut c = Compound::new();
+            c.insert("dx".into(), Tag::Int(l.b[0] - l.a[0]));
+            c.insert("dy".into(), Tag::Int(l.b[1] - l.a[1]));
+            c.insert("dz".into(), Tag::Int(l.b[2] - l.a[2]));
+            c.insert("block".into(), Tag::String(l.tier.wire_block_id().into()));
+            map.entry(l.a).or_default().push(Tag::Compound(c));
+        }
+        map.into_iter().collect()
+    });
+    for (pos, tags) in by_conn {
+        if let Some(be) = host.block_entity(level, pos) {
+            let _ = be.merge_data(host, Compound::from([("WireLinks".into(), Tag::List(tags))]));
+            let _ = level.send_block_updated(host, pos);
+        }
+    }
+}
+
+fn scan_magnet_strength(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], axis: &str) -> u32 {
+    let mut total = 0u32;
+    for [dx, dy, dz] in coil_magnet_ring_offsets(axis) {
+        let p = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
+        if let Some(bid) = level
+            .block_state(host, p)
+            .and_then(|s| s.block().id(host))
+        {
+            total += magnet_strength(bid);
         }
     }
     total
+}
+
+fn engine_opposite(d: Direction) -> Direction {
+    match d {
+        Direction::Down => Direction::Up,
+        Direction::Up => Direction::Down,
+        Direction::North => Direction::South,
+        Direction::South => Direction::North,
+        Direction::West => Direction::East,
+        Direction::East => Direction::West,
+    }
 }
 
 fn write_state() -> Compound {
@@ -793,6 +1526,9 @@ fn write_state() -> Compound {
                 saved::put(&mut c, "Fuel", Tag::Int(n.fuel_ticks as i32));
                 if n.kind.is_motor() {
                     saved::put(&mut c, "TargetRpm", Tag::Int(n.target_rpm));
+                }
+                if n.kind == MachineKind::StreetLight {
+                    saved::put(&mut c, "DesiredLight", Tag::Int(i32::from(n.desired_light)));
                 }
                 c
             })
@@ -819,16 +1555,16 @@ fn read_state(data: &Compound) {
                 saved::place(c),
                 saved::text(c, "Block").and_then(|b| MachineKind::from_block_id(&b)),
             ) {
-                let node = worlds.entry(dim).or_default().ensure(pos, kind);
+                let node = worlds.entry(dim.clone()).or_default().ensure(pos, kind);
                 node.stored_fe = saved::long(c, "Fe").max(0) as u64;
                 node.last_synced_fe = node.stored_fe;
                 node.heat = saved::int(c, "Heat").max(0) as u32;
                 node.fuel_ticks = saved::int(c, "Fuel").max(0) as u32;
-                if kind.is_motor() {
-                    let rpm = saved::int(c, "TargetRpm");
-                    if rpm != 0 {
-                        node.target_rpm = rpm;
-                    }
+                if kind.is_motor() && c.contains_key(&"TargetRpm".into()) {
+                    node.target_rpm = saved::int(c, "TargetRpm");
+                }
+                if kind == MachineKind::StreetLight && c.contains_key(&"DesiredLight".into()) {
+                    node.desired_light = saved::int(c, "DesiredLight").clamp(0, 15) as u8;
                 }
             }
         }
@@ -838,7 +1574,9 @@ fn read_state(data: &Compound) {
                 saved::position(c, "To"),
                 saved::text(c, "Wire").and_then(|s| WireTier::from_item(&s)),
             ) {
-                let _ = worlds.entry(dim).or_default().connect(a, b, tier);
+                if worlds.entry(dim.clone()).or_default().connect(a, b, tier).is_ok() {
+                    WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim, a)));
+                }
             }
         }
     });

@@ -14,6 +14,12 @@
       "slot": "chest",
       "equip_sound": "minecraft:item.armor.equip_netherite"
     },
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
     "minecraft:attribute_modifiers": [
       {
         "type": "minecraft:armor",
@@ -37,6 +43,29 @@
         "slot": "chest"
       }
     ]
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [0.1875, 0.0, 0.1875, 0.8125, 0.75, 0.8125],
+        [0.3125, 0.0, 0.3125, 0.6875, 1.0, 0.6875]
+      ],
+      "south": [
+        [0.1875, 0.0, 0.1875, 0.8125, 0.75, 0.8125],
+        [0.3125, 0.0, 0.3125, 0.6875, 1.0, 0.6875]
+      ],
+      "west": [
+        [0.1875, 0.0, 0.1875, 0.8125, 0.75, 0.8125],
+        [0.3125, 0.0, 0.3125, 0.6875, 1.0, 0.6875]
+      ],
+      "east": [
+        [0.1875, 0.0, 0.1875, 0.8125, 0.75, 0.8125],
+        [0.3125, 0.0, 0.3125, 0.6875, 1.0, 0.6875]
+      ]
+    }
   },
   "state_properties": {
     "facing": {

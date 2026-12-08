@@ -11,10 +11,12 @@ mod create_kinetics;
 mod engine;
 mod held;
 mod jar_recipes;
+mod placement;
 mod saved;
 
 use engine::{
-    COPYCAT_BLOCKS, CopycatStore, is_copycat_block, material_friction, next_cycle_value,
+    COPYCAT_BLOCKS, CopycatStore, is_copycat_block, material_friction, material_id_from_state,
+    material_light_level, next_cycle_value,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockEntityPart, BlockEntitySubmitEvent, BlockEntityUpdateTagEvent,
@@ -114,6 +116,7 @@ impl Hooks for CopycatsPlus {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
         r.register_load_condition("copycats:feature_enabled", FeatureEnabled);
         saved::register(r, "copycats:machines");
         for block_id in COPYCAT_BLOCKS {
@@ -208,7 +211,31 @@ impl Hooks for CopycatsPlus {
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
 
-        // 1. copycat_box / copycat_catwalk multi-board placement.
+        // 1. copycat_box / copycat_catwalk multi-board placement, and adding faces to copycat_board.
+        if block_id == "copycats:copycat_board"
+            && held_id.as_deref() == Some("copycats:copycat_board")
+            && let Some(face_prop) = face_name(click.hit.face)
+        {
+            let facts = host.block_states();
+            if state.property(&facts, face_prop).ok().flatten() == Some("false")
+                && let Ok(next) = state.with(&facts, face_prop, "true")
+                && held::use_one(host, player, click.hand)
+            {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, click.pos, next, flags);
+                level.play_sound(
+                    host,
+                    "minecraft:block.iron.place",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.8,
+                    1.0,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
         if matches!(
             held_id.as_deref(),
             Some("copycats:copycat_box" | "copycats:copycat_catwalk")
@@ -230,9 +257,37 @@ impl Hooks for CopycatsPlus {
             if is_air
                 && let Some(key) = host.block_key("copycats:copycat_board")
             {
+                let is_box = held_id.as_deref() == Some("copycats:copycat_box");
                 let next = {
                     let facts = host.block_states();
-                    facts.states_of(key).and_then(|r| r.iter().next())
+                    facts.states_of(key).and_then(|r| {
+                        let mut s = r.iter().next()?;
+                        let faces: &[(&str, &str)] = if is_box {
+                            &[
+                                ("up", "true"),
+                                ("down", "true"),
+                                ("north", "true"),
+                                ("south", "true"),
+                                ("east", "true"),
+                                ("west", "true"),
+                            ]
+                        } else {
+                            &[
+                                ("up", "false"),
+                                ("down", "true"),
+                                ("north", "true"),
+                                ("south", "true"),
+                                ("east", "true"),
+                                ("west", "true"),
+                            ]
+                        };
+                        for &(p, v) in faces {
+                            if let Ok(updated) = s.with(&facts, p, v) {
+                                s = updated;
+                            }
+                        }
+                        Some(s)
+                    })
                 };
                 if let Some(next) = next {
                     let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
@@ -259,16 +314,16 @@ impl Hooks for CopycatsPlus {
             return Flow::Continue;
         }
 
-        // 2. Wrench extracts material (or toggles CT when sneaking).
+        // 2. Wrench extracts material, toggles CT when sneaking, or rotates axis/facing when empty.
         if held_id.as_deref() == Some("create:wrench") {
             if sneaking {
                 if let Some(ct) = STORE.with_borrow_mut(|s| s.toggle_ct(&dim, click.pos)) {
-                    let msg = if ct {
-                        "Copycat Connected Textures: Enabled"
+                    let key = if ct {
+                        "copycats.sunrise.ct.enabled"
                     } else {
-                        "Copycat Connected Textures: Disabled"
+                        "copycats.sunrise.ct.disabled"
                     };
-                    let _ = player.action_bar(host, Text::literal(msg));
+                    let _ = player.action_bar(host, Text::translate(key, vec![]));
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
                 }
@@ -287,6 +342,21 @@ impl Hooks for CopycatsPlus {
                     SoundSource::Blocks,
                     0.7,
                     1.1,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+            if let Some(rotated) = cycle_block_state(&*host, state) {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, click.pos, rotated, flags);
+                level.play_sound(
+                    host,
+                    "minecraft:block.lever.click",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.2,
                     None,
                 );
                 *event.cancellation_result = InteractionResult::Success;
@@ -388,22 +458,57 @@ struct CopycatBlockPart;
 
 #[mod_api::sunrise_part]
 impl BlockPart for CopycatBlockPart {
-    fn light_emission(&self, _host: &dyn Host, event: &mut LightEmissionEvent) -> Option<u8> {
+    fn light_emission(&self, host: &dyn Host, event: &mut LightEmissionEvent) -> Option<u8> {
         let dim = event.dimension.key().id();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if let Some(level) = host.level(dim)
+            && let Some(be) = host.block_entity(level, pos)
+            && let Some(data) = be.data(host)
+            && let Some(Tag::String(s)) = data.get(&MATERIAL_TAG.into())
+        {
+            let mat_str = s.to_string_lossy();
+            if mat_str.is_empty() {
+                return None;
+            }
+            if let Some(mat_state) = host.block_state_id(&mat_str)
+                && let Some(light) = host.block_states().light_emission(mat_state)
+            {
+                return (light > 0).then_some(light);
+            }
+            let light = material_light_level(material_id_from_state(&mat_str));
+            return (light > 0).then_some(light);
+        }
         let light = STORE.with_borrow(|s| s.light_at(dim, pos));
         (light > 0).then_some(light)
     }
 
-    fn friction(&self, _level: LevelSide<'_>, event: &mut FrictionEvent) {
+    fn friction(&self, level: LevelSide<'_>, event: &mut FrictionEvent) {
+        let (LevelSide::Server(lv) | LevelSide::Client(lv)) = level;
         let pos = [event.pos.x, event.pos.y, event.pos.z];
-        if let Some(f) = STORE.with_borrow(|s| {
-            s.iter()
-                .find(|((_, p), _)| *p == pos)
-                .and_then(|(_, e)| material_friction(&e.material_id))
-        }) {
-            event.friction = f;
+        let Some(be) = lv.block_entity(pos) else {
+            return;
+        };
+        let Some(data) = lv.block_entity_data(be) else {
+            return;
+        };
+        if let Some(Tag::String(s)) = data.get(&MATERIAL_TAG.into()) {
+            let mat_str = s.to_string_lossy();
+            if let Some(f) = material_friction(material_id_from_state(&mat_str)) {
+                event.friction = f;
+            }
         }
+    }
+}
+
+fn face_name(normal: [i32; 3]) -> Option<&'static str> {
+    match normal {
+        [0, 1, 0] => Some("up"),
+        [0, -1, 0] => Some("down"),
+        [0, 0, -1] => Some("north"),
+        [0, 0, 1] => Some("south"),
+        [-1, 0, 0] => Some("west"),
+        [1, 0, 0] => Some("east"),
+        _ => None,
     }
 }
 

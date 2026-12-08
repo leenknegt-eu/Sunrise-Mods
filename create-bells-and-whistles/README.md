@@ -10,7 +10,9 @@
 
 ## What works
 
-- 38 blocks, with recipes and loot, non-cube VoxelShapes on 28 steps, panels, pilots, headlights, and station platforms, and wrench rotation/restyling.
+- 38 blocks with recipes and loot tables, non-cube VoxelShapes on steps, pilots, station platforms (`occludes: false`), 6-way metro panels (`north`/`south`/`east`/`west`/`up`/`down`), and face-attached headlights (`floor`/`ceiling`/`wall`).
+- Hand-openable metro doors, trapdoors, and windows with metal hardness and sounds.
+- Wrench rotation and sneak-wrenching for headlight attachment faces and metro door visibility.
 
 ## What doesn't
 

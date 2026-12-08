@@ -10,15 +10,15 @@
 
 ## What works
 
-- 43 blocks, 22 fluids and 15 items, with recipes and loot.
-- **PR2 kinetics + `FLUIDS`:** Diesel Engine, Modular Diesel Engine, and Huge Diesel Engine expose Sunrise `FLUIDS` (1,000 mB) and drive Create shafts at fuel-specific RPM & stress capacity when fueled by pipes or buckets (redstone stops them).
-- Pumpjack Crank (16 SU/RPM kinetic load) + Pumpjack Head (`FLUIDS` 4,000 mB pumping `crude_oil` over oil chunks); Distillation Tank (`FLUIDS` 2-tank `crude_oil -> diesel` refining when heated below); Oil Barrel (8,000 mB), Canister (4,000 mB), and Burner (1,000 mB) reachable by Create pumps/pipes and buckets.
-- Andesite Girder Encased Shaft & Powered Engine Shaft join Create's kinetic network; Asphalt speed boost, deterministic Oil Scanner, oil barrel dyeing, basin lid toggle, and distillation controller conversion.
+- 43 blocks, 22 fluids, and 15 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages.
+- **PR2 kinetics + `FLUIDS`:** Diesel Engine, Modular Diesel Engine (two-ended chaining shaft + wrench rotation + sneak-wrench pipe toggle), and Huge Diesel Engine expose Sunrise `FLUIDS` (1,000 mB), update `powered` state, refresh on RPM or capacity changes, and drive Create shafts (redstone stops them).
+- **Pumpjacks & Oil Deposits:** Pumpjack Crank (16 SU/RPM), Pumpjack Bearings (`pumpjack_bearing`, `pumpjack_bearing_b`), and Pumpjack Head (`FLUIDS` 4,000 mB pumping `crude_oil` while persistently depleting chunk oil deposits); Oil Scanner reports remaining mB.
+- **Refining & Fermenting:** Distillation Tank (3-tank `FLUIDS` reading `createdieselgenerators:distillation` recipes to produce both `diesel` and `gasoline`, respecting heated/superheated burners and rejecting unlit burners/campfires), Bulk Fermenter (`ITEMS` + `FLUIDS` running `bulk_fermenting` recipes), Basin Lid (runs `basin_fermenting` on an underlying `create:basin` when closed).
+- **Tools, Shafts & Storage:** Canister fluid retention on break/place, Andesite Girder Encased Shaft & Powered Engine Shaft in-world conversion on `create:shaft`, Hammer & Wire Cutters offhand recipe processing, Lighter & Chemical Sprayer fueling/ignition, Oil Barrel dyeing, and Asphalt speed boost.
 
 ## What doesn't
 
-- Basin/bulk fermenting, moulding, hammering, wire cutting, chemical sprayer, and spinning engine partials (PR3) are not ported yet.
-
+- Compression molding & casting via `create:mechanical_press` on a basin (`mold` pressing hook) and spinning engine partials (PR3) wait on later `create::api` PRs.
 
 ## Licence
 

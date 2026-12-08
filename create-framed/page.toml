@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Colored framed glass, doors, trapdoors, tinted glass, radon lamps, and cardboard blocks"
+description = "Create: Framed for Sunrise adds 489 decorative framed glass blocks, panes, hand-openable framed doors and trapdoors, light-blocking tinted framed glass, glowing radon lamps, and colored cardboard blocks with Create wrench rotation support. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

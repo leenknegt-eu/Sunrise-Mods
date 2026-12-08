@@ -1,0 +1,12 @@
+{
+  "create_jetpack.sunrise.engine.on": "Jetpack Engine: Enabled",
+  "create_jetpack.sunrise.engine.off": "Jetpack Engine: Disabled",
+  "create_jetpack.sunrise.hover.on": "Jetpack Hover: Enabled",
+  "create_jetpack.sunrise.hover.off": "Jetpack Hover: Disabled",
+  "create_jetpack.sunrise.hud.air": "Air %s",
+  "create_jetpack.sunrise.hud.engine": "ENG",
+  "create_jetpack.sunrise.hud.hover": "HVR",
+  "key.create_jetpack.toggle_engine": "Toggle Jetpack Engine",
+  "key.create_jetpack.toggle_hover": "Toggle Jetpack Hover",
+  "key.categories.create_jetpack": "Create Jetpack"
+}

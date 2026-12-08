@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:glass",
+  "template": "minecraft:tinted_glass",
   "properties": {
     "hardness": 0.5,
     "explosion_resistance": 0.5,

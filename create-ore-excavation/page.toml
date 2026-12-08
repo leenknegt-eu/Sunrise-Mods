@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Kinetic ore drilling machines, fluid extractors, vein finders, and ore vein atlas"
+description = "Create Ore Excavation for Sunrise brings world-seeded ore and fluid veins, kinetic Drilling Machines, Fluid Extractors, Sample Drills, Vein Finders, and an interactive Ore Vein Atlas to Create."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

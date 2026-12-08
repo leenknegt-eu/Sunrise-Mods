@@ -6,16 +6,19 @@
 - **Upstream Source:** https://github.com/hlysine/create_power_loader
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game** (including the kinetics, which have only been checked against the PR2 API at build time).
 
 ## What works
 
-- 4 blocks, with recipes and loot.
-- **PR1+PR2 kinetics:** Andesite (8 SU/RPM) and Brass (16 SU/RPM) Chunk Loaders join Create's kinetic network directly, read their own live RPM (stopping automatically when overstressed), and keep 1x1 / 3x3 / 5x5 chunks loaded with world-saved tickets.
+- 4 blocks (`empty_andesite_chunk_loader`, `andesite_chunk_loader`, `empty_brass_chunk_loader`, `brass_chunk_loader`), with recipes, loot, and directional non-cube collision/outline shapes.
+- **Ghast capture:** Right-clicking a `minecraft:ghast` with an empty chunk loader in Survival or Creative captures the Ghast and yields the active chunk loader item.
+- **PR1+PR2 kinetics:** Andesite (8 SU/RPM) and Brass (16 SU/RPM) Chunk Loaders join Create's kinetic network via a single back-side shaft (`KineticPart::half(opposite(facing))`), read their own live RPM (stopping automatically when overstressed), support wrench rotation, allow placing shafts/blocks against them, and keep 1x1 / 3x3 / 5x5 chunks loaded with world-saved tickets that re-acquire after server restart.
 
 ## What doesn't
 
-- Loaders mounted on moving trains/contraptions wait on `create::api` PR9/PR10; spinning partials wait on PR3.
+- **Blocked on `create::api` (create-sunrise):** a loader mounted on a moving contraption or train (it should keep its chunks loaded as it travels) needs PR9, other mods' blocks on contraptions. The loader's own animation (spinning shaft/model) and goggles overlay need PR3, kinetic parts on the client.
+- Not ported: nothing else local. The chunk radius thresholds (Andesite 16 RPM for 1x1; Brass 16/64/128 RPM for 1x1/3x3/5x5) are this port's reading of upstream, not checked against a running upstream.
+- Messages (`create_power_loader.sunrise.*`) are translatable keys in `assets/create_power_loader/lang/en_us.json`.
 
 ## Licence
 

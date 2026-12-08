@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Find train connections and show departures on station displays"
-description = "Create Railways Navigator for Sunrise: search connections between the stations of your Create railway, and put departure boards and station clocks on your platforms. Needs Create for Sunrise."
+summary = "Find train connections, track journeys and show departures on station displays"
+description = "Create Railways Navigator for Sunrise: search connections between the stations of your Create railway with transfers and live delays, save routes, track a journey with an on-screen HUD and alerts, and put departure boards (four layouts, background colour, double-sided) and station clocks on your platforms. Needs Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

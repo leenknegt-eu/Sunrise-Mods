@@ -1,0 +1,17 @@
+{
+  "dndesires.sunrise.creative_gear_motor": "Creative Gear Motor: %s RPM",
+  "dndesires.sunrise.multimeter": "Multimeter: %s RPM",
+  "dndesires.sunrise.multimeter_stress": "Multimeter: %s RPM | %s/%s SU",
+  "dndesires.sunrise.multimeter_stress_over": "Multimeter: %s RPM | %s/%s SU (OVERSTRESSED)",
+  "dndesires.sunrise.omni_gearbox_toggle": "Omni Gearbox %s shaft: %s",
+  "dndesires.sunrise.omni_speed_controller": "Omni Speed Controller ratio: %sx",
+  "dndesires.sunrise.enabled": "Enabled",
+  "dndesires.sunrise.disabled": "Disabled",
+  "dndesires.sunrise.fluid_gauge": "Fluid Gauge: %s (%s/%s mB, %s%%)",
+  "dndesires.sunrise.fluid_gauge_empty": "Fluid Gauge: Empty (0/%s mB)",
+  "dndesires.sunrise.fluid_gauge_none": "Fluid Gauge: No adjacent fluid tank",
+  "dndesires.sunrise.fluid_hatch": "Fluid Hatch: %s (%s/%s mB)",
+  "dndesires.sunrise.fluid_hatch_empty": "Fluid Hatch: Empty (0/%s mB)",
+  "dndesires.sunrise.spud_sentry_ammo": "Spud Sentry Ammo: %s",
+  "dndesires.sunrise.hydraulic_press_status": "Hydraulic Press: %s"
+}

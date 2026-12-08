@@ -31,9 +31,21 @@
   "default_state": {
     "bottom_shaft": "false",
     "east_shaft": "false",
-    "north_shaft": "false",
-    "south_shaft": "false",
+    "north_shaft": "true",
+    "south_shaft": "true",
     "top_shaft": "false",
     "west_shaft": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0625,
+        0.0625,
+        0.9375,
+        0.9375,
+        0.9375
+      ]
+    ]
   }
 }

@@ -1,0 +1,11 @@
+{
+  "createutilities.sunrise.private_locked": "This Void block is private to its owner",
+  "createutilities.sunrise.owner_private": "Void Block: Private (locked to you)",
+  "createutilities.sunrise.owner_public": "Void Block: Public",
+  "createutilities.sunrise.channel_set": "Void Channel set to %s",
+  "createutilities.sunrise.battery_status": "Void Battery %s: %s / %s FE",
+  "createutilities.sunrise.tank_status": "Void Tank %s: %s (%s / %s mB)",
+  "createutilities.sunrise.motor_status": "Void Motor %s: %s RPM",
+  "createutilities.sunrise.void_chest_title": "Void Chest (%s)",
+  "createutilities.sunrise.void_frequency_title": "Void Frequency"
+}

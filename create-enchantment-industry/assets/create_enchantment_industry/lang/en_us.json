@@ -1,0 +1,11 @@
+{
+  "create_enchantment_industry.sunrise.ender_woven_bag.title": "Ender Woven Bag",
+  "create_enchantment_industry.sunrise.xp.stored": "Stored +%s mB Liquid XP (total: %s mB)",
+  "create_enchantment_industry.sunrise.printer.need_xp": "Printer needs %s mB XP (has %s mB)",
+  "create_enchantment_industry.sunrise.printer.missing_blank": "Printer needs a blank %s in inventory",
+  "create_enchantment_industry.sunrise.printer.copied": "Printer duplicated item (-100 mB XP)",
+  "create_enchantment_industry.sunrise.hatch.deposited": "Deposited %s XP into Experience Hatch",
+  "create_enchantment_industry.sunrise.hatch.cannot_deposit": "Cannot deposit XP (none held or hatch full)",
+  "create_enchantment_industry.sunrise.hatch.withdrew": "Withdrew %s mB Liquid Experience",
+  "create_enchantment_industry.sunrise.hatch.empty": "Experience Hatch is empty"
+}

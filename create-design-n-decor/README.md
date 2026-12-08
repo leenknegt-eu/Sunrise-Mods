@@ -6,17 +6,26 @@
 - **Upstream Source:** https://github.com/DrMango14/Create-Design-n-Decor
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial (see below). Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 847 blocks (including `text_plate` with iron/zinc recipes & loot) and 1 item, with recipes and loot.
-- **PR2 kinetics, `ITEMS`, and `FLUIDS`:** 240 colored cogwheels, industrial cogwheels, flywheels, large fans, stone crushing wheels, and stone millstones join Create's kinetic network; 64 colored Storage Containers expose 27-slot Sunrise `ITEMS` storage; 8 Boilers expose 8,000 mB Sunrise `FLUIDS` storage.
-- Lamps/frontlights toggle by hand and the wrench turns/restyles blocks.
+- 847 blocks (with 26.3 loot conditions and non-cube VoxelShapes on 324 of them), `belt_connector`, recipes and loot tables.
+- **PR1/PR2 kinetics:** 252 kinetic blocks join Create's network through `create::api::kinetics::register_part`: shafts and flywheels, small and large cogwheels (including `large_dark_metal_cogwheel` and `large_industrial_cogwheel`), all 33 `large_fan` variants, the `dndecor:belt` pulleys, the 32 `*_display_board` small cogs (no stress, as Create's display board), the 22 `*_crushing_wheel` shafts (8 SU/RPM), and the 22 `*_millstone` machines (half shaft below, small cog, 4 SU/RPM).
+- **Stone Millstones:** a 10-slot `ITEMS` container that mills at the block's live speed (`create::api::kinetics::speed`), takes dropped millable items, and gives back its outputs (or the input) on an empty-hand click.
+- **Storage Containers** (65): 20-slot `ITEMS` storage per block (Create's per-block vault capacity); a vanilla dye colours one, sandpaper, a water bucket or a wet sponge strips the colour, and none is used up. A comparator beside one reads how full it is, as `ItemHelper.calcRedstoneFromBlockEntity` does (each slot against its stack's limit, through the game's own comparator path).
+- **Boilers** (8 metals): the wrench grows a boiler a size at a time (small, normal, medium, large) and shrinks it while sneaking; a small one wrenched while sneaking is picked up, its drops going to your inventory unless you are in creative. Every size above small is held by invisible `boiler_structure` blocks on the four sides around its axis, with upstream's rules: they are set when the boiler is placed or wrenched and again when a neighbour changes, rewritten if the size differs, cleared on shrinking; a boiler will not stand beside another boiler or another boiler's structure; the large size needs every side free (and builds over water and lava); a structure block with no boiler removes itself. Breaking a structure block breaks the whole boiler (it drops, unless you are in creative), and so does an explosion; the structure block's wrench and pick-block go to its boiler. Boiler and structure shapes are upstream's (a shell that reaches out of its block, and slabs 8 or 12 pixels deep, or a full block, on the structure side).
+- **Redstone:** `stepped_lever` (15-step analog signal), `breaker_switch` (0/15), and `*_lamp` / `*_frontlight` toggling on a rising redstone edge.
+- `text_plate` with a GUI text editor (translated) and in-world text, `belt_connector` linking two `create:shaft`s with `dndecor:belt`, and `create:wrench` rotation and mode cycling across the other block families.
 
 ## What doesn't
 
-- Text plate editing UI, display board integration (PR8), connected textures, and spinning kinetic partials (PR3) are not ported yet.
+- **Crushing wheels** are kinetic loads only: they do not crush. Upstream's are Create `CrushingWheelBlock`s; `create::api` cannot register an addon crushing wheel or its controller.
+- **Display boards** turn with the network but show no flaps or text: upstream's are Create `FlapDisplayBlock`s, which `create::api` cannot extend (display-link text waits on PR8).
+- **`dndecor:belt`** is a rotating pulley block that carries nothing: upstream's is a Create `BeltBlock` with item transport, which needs a belt API.
+- **Storage Containers** are single blocks: upstream's are Create item vaults whose blocks join into one big inventory (`LARGE`) with one comparator for the whole, so a comparator here reads each block's own 20 slots.
+- **Boilers** hold no fluid, as upstream. They differ from it in three small ways, each for lack of a Sunrise engine feature: a piston, a command or another mod that clears one structure block leaves the boiler standing and the next neighbour update fills the cell again (upstream's `onRemove` breaks the boiler; Sunrise has no write hook for a block's removal, only for a player's break and an explosion); a normal or medium structure block cannot be built over (upstream's `canBeReplaced(BlockPlaceContext)` lets it, but `replaceable` is one flag for every state and there is no per-state hook); and upstream's empty collision for an entity-less query (`CollisionContext.empty()`) is not expressible, since Sunrise keeps the ordinary shape there. `BlockState.liquid()`, which decides whether the large size builds over a cell, is read as "holds a fluid and is not a waterlogged or fluid-holding block".
+- Connected textures (upstream's `CTBehaviour`s) and spinning kinetic partial models wait on PR3.
 
 ## Licence
 

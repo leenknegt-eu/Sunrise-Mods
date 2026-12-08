@@ -10,13 +10,22 @@
 
 ## What works
 
-- 80 blocks, 5 fluids and 13 items (including all 5 drinkable bottled milkshakes with upstream effects & glass bottle return), with recipes and loot.
-- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:** Hydraulic Press (8 SU/RPM, 10-slot `ITEMS` running `hydraulic_compacting` & `pressing`), Smart Hopper (5-slot active `ITEMS` pull/push), Fluid Hatch (`FLUIDS` 4,000 mB), hand-crankable Cog Cranks, Creative Gear Motor (bare-hand adjusts RPM), Industrial Fan, Inverse Gearshift, Omni Gearbox, Omni Speed Controller, Powered Flywheel, heat-driven Stirling Engine, Gold Mixer, and Multimeter (bare-hand shows live RPM & SU impact/capacity).
+- 80 blocks (with non-cube shapes on kinetic/machine blocks), 5 fluids, and 13 items (including all 5 drinkable bottled milkshakes with effects & glass bottle return), with recipes and loot tables.
+- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:**
+  - `hydraulic_press`: 4 input + 9 output slots + 2 × 4,000 mB `FLUIDS` input tanks running multi-ingredient, fluid, heated/superheated, and chance-output `dndesires:hydraulic_compacting` & `create:pressing` recipes.
+  - `gold_mixer`: cog-only (`Cog::Small`, no top/bottom shafts) kinetic mixer executing `create:mixing` recipes on a `create:basin` below.
+  - `omni_gearbox`: defaults north/south shafts enabled; wrench-click toggles any clicked face's `<dir>_shaft` boolean (sneak toggles opposite) and calls `create::api::kinetics::refresh`.
+  - `omni_speed_controller`: configurable speed ratio (`0.5x`, `1.0x`, `1.5x`, `2.0x`, `-1.0x`, `-2.0x`) via bare-hand click + `refresh()`.
+  - `stirling_engine`: checks heat source on its attached `face` (`floor`/`ceiling`/`wall` + `facing`) and rejects unlit `create:blaze_burner` (`blaze=none`).
+  - `multimeter`: respects `facing` and `axis_along_first`, and reports live RPM & SU impact/capacity on click.
+  - `industrial_fan`: pushes entities along `facing` scaled by RPM while checking solid block occlusion.
+  - `smart_hopper`: redstone-disableable (`powered`), places facing down cleanly, and supports partial stack transfers when destinations have partial room.
+  - `fluid_hatch` & `fluid_gauge`: bucket interaction, active fluid transfer into neighbor tanks, and live fluid tank readout.
+  - `roll_table` (1-slot depot), `spud_sentry` (potato turret attacking nearby hostile mobs), `asphalt` (`1.4x` movement speed boost across all 17 colors), and `handheld_drill` / `handheld_saw` / `gatling_breaker` with durability and unbreakable-block checks.
 
 ## What doesn't
 
-- Custom fan sail processing types (freezing, sanding, seething, dragon breathing) wait on `create::api` PR6; spinning partials wait on PR3.
-
+- Custom fan sail processing types (`freezing`, `sanding`, `seething`, `dragon_breathing`) wait on `create::api` PR6; spinning kinetic partials wait on PR3.
 
 ## Licence
 

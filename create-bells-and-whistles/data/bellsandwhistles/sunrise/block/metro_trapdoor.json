@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:iron_trapdoor",
+  "template": "minecraft:oak_trapdoor",
   "properties": {
     "hardness": 2.5,
     "explosion_resistance": 6.0,

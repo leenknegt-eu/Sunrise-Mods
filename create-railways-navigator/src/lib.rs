@@ -1,17 +1,22 @@
 //! Create Railways Navigator for Sunrise, beside `create-sunrise`.
 //!
-//! `engine` holds the timetable and the connection search with no game types. `railway` reads the
-//! trains and stations Create saves with the world, `displays` is the boards and the station
-//! clock, and `navigator` the item, its lectern and the screens.
+//! `engine` holds the timetable, delay prediction, layouts, and route tracking with no game types.
+//! `railway` reads the trains and stations Create saves with the world plus persisted routes/tags,
+//! `displays` is the boards and the station clock, and `navigator` is the item, lectern, screens,
+//! route HUD, and notifications.
 
 mod displays;
 mod engine;
+mod held;
 mod navigator;
 mod railway;
+mod saved;
 
 use mod_api::{
-    ClientHost, Hooks, HostSide, LevelTickPostEvent, Registrar, RegistrationContext,
-    ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost, ServerStoppedEvent,
+    BlockChangedEvent, ClientHost, Flow, Hooks, HostSide, LevelHost, LevelLoadEvent,
+    LevelTickPostEvent, Registrar, RegistrationContext, RenderGuiPostEvent, ScreenInitPostEvent,
+    ScreenMouseButtonPressedPreEvent, ScreenMouseScrolledPreEvent, ScreenRenderPostEvent,
+    ServerHost, ServerStoppedEvent, WorldSavedEvent,
 };
 
 #[derive(Default)]
@@ -25,8 +30,21 @@ impl Hooks for RailwaysNavigator {
         navigator::register(r);
     }
 
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut LevelLoadEvent<'_>) {
+        railway::open_saved(host, event.dimension);
+    }
+
+    fn world_saved(&self, host: &mut dyn ServerHost, _event: &mut WorldSavedEvent) {
+        railway::save_persisted(host);
+    }
+
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         railway::forget();
+        navigator::forget();
+    }
+
+    fn block_changed(&self, host: &dyn LevelHost, event: &mut BlockChangedEvent) {
+        displays::block_changed(host, event);
     }
 
     /// Create keeps the whole railway with the overworld.
@@ -34,12 +52,17 @@ impl Hooks for RailwaysNavigator {
         let HostSide::Server(host) = host else {
             return;
         };
-        if event.level.dimension().id(&*host) != Some("minecraft:overworld") {
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        displays::sync_borders(host, event.level, &dim);
+        if dim != "minecraft:overworld" {
             return;
         }
         let now = event.level.game_time(&*host).unwrap_or(0);
         if now % railway::REFRESH_TICKS == 0 {
             railway::refresh(host, now);
+            navigator::tick_tracking(host, event.level, now);
         }
     }
 
@@ -49,5 +72,25 @@ impl Hooks for RailwaysNavigator {
 
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
         navigator::screen_render(host, event);
+    }
+
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        host: &mut dyn ClientHost,
+        event: &mut ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> Flow {
+        navigator::screen_mouse_pressed(host, event)
+    }
+
+    fn screen_mouse_scrolled_pre(
+        &self,
+        _host: &mut dyn ClientHost,
+        event: &mut ScreenMouseScrolledPreEvent<'_>,
+    ) -> Flow {
+        navigator::screen_scrolled(event)
+    }
+
+    fn render_gui_post(&self, host: &dyn ClientHost, event: &mut RenderGuiPostEvent<'_>) {
+        navigator::render_hud(host, event);
     }
 }

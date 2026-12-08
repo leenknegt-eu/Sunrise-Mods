@@ -6,11 +6,13 @@
 - **Upstream Source:** https://github.com/FusionSwarly/Create-Structures
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Not working. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Blocked externally on Sunrise core (`[[jar]]` worldgen filtering / format conversion). `cargo test --lib` and `cargo sunrise-mod check` pass; **do not use in normal worlds**.
 
-## What doesn't
+## Current Blocker
 
-- The jar holds six village buildings in a folder 26.3 does not read, and replaces vanilla's village pools in an old format. This may keep a world from opening. Try it alone, in a throwaway world.
+- **Externally blocked on Sunrise core:** Upstream `create_structures` is a data-only mod whose jar ships six village structures under a pre-26.3 layout and overrides vanilla village `template_pool` entries in the 1.21 format. Minecraft 26.3 cannot load those structure files directly, and Sunrise does not yet support filtering or remapping `[[jar]]` worldgen data.
+- Upstream structures are All Rights Reserved, so converted copies cannot be redistributed in this repository.
+- Loading this mod as-is may prevent a world from opening; test only in a throwaway world once core `[[jar]]` worldgen support lands.
 
 ## Licence
 

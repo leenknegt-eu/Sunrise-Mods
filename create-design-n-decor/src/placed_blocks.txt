@@ -64,6 +64,7 @@ dndecor:blue_large_fan
 dndecor:blue_large_industrial_cogwheel
 dndecor:blue_large_metal_girder
 dndecor:blue_sheet_metal
+dndecor:boiler_structure
 dndecor:brass_boiler
 dndecor:brass_cross_bolt
 dndecor:brass_dash_bolt

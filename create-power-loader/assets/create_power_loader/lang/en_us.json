@@ -1,0 +1,6 @@
+{
+  "create_power_loader.sunrise.active": "Power Loader active: %sx%s chunks at %s RPM",
+  "create_power_loader.sunrise.idle": "Power Loader idle (needs >= 16 RPM, currently %s RPM)",
+  "create_power_loader.sunrise.empty": "Empty Chunk Loader: right-click a Ghast with this item to capture it",
+  "create_power_loader.sunrise.ghast_captured": "Captured Ghast in Chunk Loader"
+}

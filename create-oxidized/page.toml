@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Adds 63 Create spout-filling recipes that oxidize vanilla and Create copper blocks with water."
+description = "Create: Oxidized brings automated copper oxidation to Sunrise by adding 63 create:filling spout recipes: each stage of every vanilla copper block, cut copper, stairs, slab, door, trapdoor, bulb, grate, chiseled copper, bars, chain, lantern, lightning rod, chest and golem statue, plus Create's copper shingles and tiles, using 250 mB of water per step."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

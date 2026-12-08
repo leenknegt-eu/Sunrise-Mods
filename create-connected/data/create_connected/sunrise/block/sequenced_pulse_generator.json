@@ -33,5 +33,17 @@
     "powered": "false",
     "powered_side": "false",
     "powering": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.125,
+        1.0
+      ]
+    ]
   }
 }

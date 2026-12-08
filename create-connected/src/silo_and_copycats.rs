@@ -196,9 +196,14 @@ impl BlockPart for SiloPart {
         }
         let _ = player.action_bar(
             host,
-            Text::literal(format!(
-                "Item Silo: {total_items} items ({used_slots}/{SILO_SLOTS} slots)"
-            )),
+            Text::translate(
+                "create_connected.sunrise.item_silo.status",
+                vec![
+                    Text::literal(total_items.to_string()),
+                    Text::literal(used_slots.to_string()),
+                    Text::literal(SILO_SLOTS.to_string()),
+                ],
+            ),
         );
         Some(InteractionResult::Success)
     }

@@ -10,14 +10,19 @@
 
 ## What works
 
-- 6 blocks and 8 items, with recipes and loot.
-- Loads real `createoreexcavation:vein`, `drilling`, and `extracting` datapack recipes with deterministic chunk veins and a 5-chunk directional Vein Finder.
-- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:** Drilling Machine (16 SU/RPM, 10-slot `ITEMS`), Fluid Extractor (16 SU/RPM, drill slot + 16,000 mB `FLUIDS` tank pumping extracted vein fluids for Create pipes/pumps), and Kinetic Input (6-way shaft) all join Create's kinetic network directly.
+- 6 blocks and 8 items with non-cube machine shapes (`drilling_machine`, `extractor`, `sample_drill`), recipes, loot tables, and tiered drill items (`drill`, `diamond_drill`, `netherite_drill` with `1.0x`/`1.5x`/`2.0x` speed multipliers).
+- Loads `createoreexcavation:vein`, `drilling`, and `extracting` datapack recipes with world-seeded deterministic vein placement, live biome filtering, finite vein depletion persisted in world `SavedData`, drilling fluid consumption (e.g. Lava for Hardened Diamond & Netherite), and weighted chance outputs.
+- **PR1+PR2 kinetics + `FLUIDS` + `ITEMS`:**
+  - `drilling_machine`: 10-slot `ITEMS` (slot 0 strictly filtered to drill bits), 16,000 mB `FLUIDS` input tank with bucket interaction, dynamic per-vein recipe stress impact via `create::api::kinetics::refresh`.
+  - `extractor`: drill bit slot + 16,000 mB `FLUIDS` output tank updated cleanly through `FLUIDS` capability (pipes/pumps + bucket interaction), dynamic recipe stress impact.
+  - `sample_drill`: kinetic consumer (`register_part`, 4 SU/RPM, cog + vertical shaft, hand-crankable) that samples chunks over time and records discovered veins.
+  - `kinetic_input`: 6-way shaft part (the multiblock's power input).
+- **3x3x3 drilling multiblock:** surround a Drilling Machine or Fluid Extractor with 26 Andesite Casings and sneak-use a wrench on the machine to form it (again to take it apart; breaking any part does too, and each part drops a casing). The `io_block` (middle of the top face) hands items and fluids on to the machine, so pipes and hoppers reach it and a click on it is a click on the machine. The `kinetic_input` (middle of the face behind the machine, on its shaft axis) is a six-way shaft that drives it. The other 24 cells are `multiblock` walls. The cube is held together by its blocks alone, so nothing needs saving; a formed machine cannot be turned with the wrench.
+- **Vein Finder & Vein Atlas:** Vein Finder locates nearest non-depleted veins with direction, distance, and remaining capacity; Vein Atlas opens a filterable, paginated screen of discovered veins.
 
 ## What doesn't
 
-- Vein Atlas GUI and spinning kinetic partials (PR3) are not ported yet.
-
+- The multiblock's layout is reconstructed, not ported: there was no upstream source to read it from. Spinning drill-head partial models wait on `create::api` PR3 (kinetic partial rendering).
 
 ## Licence
 

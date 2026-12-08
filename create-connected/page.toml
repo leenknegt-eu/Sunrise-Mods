@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Parallel and six-way gearboxes, clutches, kinetic batteries, silos, copycats, and fan catalysts"
+description = "Create: Connected for Sunrise adds 109 blocks and 12 items including Parallel, Six-Way, and Brass Gearboxes, Inverted/Freewheel/Centrifugal/Overstress Clutches, Shear Pins, Kinetic Batteries, Kinetic Bridges, Item Silos, Fluid Vessels, Brass Chutes, Inventory Bridges, Fan Catalysts, Sequenced Pulse Generators, Linked Inputs, and Copycat blocks. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

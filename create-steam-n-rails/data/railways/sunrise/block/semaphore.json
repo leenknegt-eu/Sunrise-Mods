@@ -33,5 +33,17 @@
     "flipped": "false",
     "full": "false",
     "upside_down": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.3125,
+        0.0,
+        0.3125,
+        0.6875,
+        1.0,
+        0.6875
+      ]
+    ]
   }
 }

@@ -7,8 +7,6 @@
     "creategoggles:golden_backtank",
     "creategoggles:iron_backtank",
     "creategoggles:leather_backtank",
-    "creategoggles:chainmail_backtank_placeable",
-    "creategoggles:diamond_backtank_placeable",
     "creategoggles:goggle_armor_trim_smithing_template",
     "creategoggles:goggle_cardboard_helmet",
     "creategoggles:goggle_chainmail_helmet",
@@ -20,9 +18,6 @@
     "creategoggles:goggle_netherite_diving_helmet",
     "creategoggles:goggle_netherite_helmet",
     "creategoggles:goggle_turtle_helmet",
-    "creategoggles:golden_backtank_placeable",
-    "creategoggles:iron_backtank_placeable",
-    "creategoggles:leather_backtank_placeable",
     "creategoggles:modifier_remover"
   ]
 }

@@ -1,14 +1,20 @@
 //! Create: Design n' Decor native mod for Sunrise, compatible with `create-sunrise`.
 
+mod belt_connector;
+mod boiler;
 mod create_kinetics;
 mod engine;
+mod held;
 mod machines;
 mod placement;
+mod redstone;
+mod text_plate;
 
-use engine::wrench_dndecor;
+use engine::{recolor_container, wrench_dndecor};
 use mod_api::{
-    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    RightClickBlockEvent, SoundSource,
+    self, BlockUpdateFlags, ClientHost, Flow, Hand, Hooks, HostBlockStates, HostSide,
+    InteractionResult, RightClickBlockEvent, ScreenInitPostEvent, ScreenRenderPostEvent,
+    ServerHost, ServerStoppedEvent, SoundSource, TagsUpdatedEvent,
 };
 
 #[derive(Default)]
@@ -19,6 +25,29 @@ impl Hooks for DesignNDecor {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         machines::register(r);
+        boiler::register(r);
+        redstone::register(r);
+        text_plate::register(r);
+        belt_connector::register(r);
+    }
+
+    fn tags_updated(&self, _host: &dyn mod_api::ReloadContext, event: &mut TagsUpdatedEvent) {
+        if event.cause.should_update_static_data() {
+            machines::reset_recipe_cache();
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        machines::forget_world_state();
+        machines::reset_recipe_cache();
+    }
+
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        text_plate::screen_init(host, event);
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        text_plate::screen_render(host, event);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -53,27 +82,18 @@ impl Hooks for DesignNDecor {
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
 
-        // Bare-hand toggle on lamps and frontlights.
-        if held_id.is_none() && (block_id.ends_with("_lamp") || block_id.ends_with("_frontlight")) {
-            let next_state = {
-                let facts = host.block_states();
-                let lit = state
-                    .property(&facts, "lit")
-                    .ok()
-                    .flatten()
-                    .unwrap_or("true");
-                state
-                    .with(&facts, "lit", if lit == "true" { "false" } else { "true" })
-                    .ok()
-            };
-            if let Some(next_state) = next_state {
-                let _ = level.set_block(host, click.pos, next_state, flags);
-                *event.cancellation_result = InteractionResult::Success;
+        if held_id.as_deref() == Some("create:wrench") {
+            // Boilers grow and shrink with their structure blocks, and a smallest one that is
+            // wrenched while sneaking is picked up.
+            if boiler::handles(&block_id) {
+                let Some(result) =
+                    boiler::wrench(host, level, player, click.pos, state, sneaking, click.stack)
+                else {
+                    return Flow::Continue;
+                };
+                *event.cancellation_result = result;
                 return Flow::Cancel;
             }
-        }
-
-        if held_id.as_deref() == Some("create:wrench") {
             let next_state = {
                 let facts = host.block_states();
                 wrench_dndecor(&block_id, sneaking, |p| {
@@ -100,6 +120,56 @@ impl Hooks for DesignNDecor {
                 return Flow::Cancel;
             }
         }
+
+        // Storage containers: dye, sandpaper, water and sponges change the colour, used up by none.
+        if !sneaking
+            && let Some(ref item) = held_id
+            && let Some(new_id) = recolor_container(&block_id, item)
+            && let Some(key) = host.block_key(&new_id)
+        {
+            let next_state = {
+                let facts = host.block_states();
+                facts
+                    .states_of(key)
+                    .and_then(|r| r.iter().next())
+                    .map(|mut s| {
+                        for prop in ["axis", "large"] {
+                            if let Ok(Some(v)) = state.property(&facts, prop)
+                                && let Ok(u) = s.with(&facts, prop, v)
+                            {
+                                s = u;
+                            }
+                        }
+                        s
+                    })
+            };
+            if let Some(next_state) = next_state {
+                let _ = level.set_block(host, click.pos, next_state, flags);
+                let sound = if item.ends_with("_dye") {
+                    "minecraft:item.dye.use"
+                } else if item == "create:sand_paper" {
+                    "create:sanding_short"
+                } else {
+                    "minecraft:entity.axolotl.splash"
+                };
+                level.play_sound(
+                    host,
+                    sound,
+                    [
+                        f64::from(click.pos[0]) + 0.5,
+                        f64::from(click.pos[1]) + 0.5,
+                        f64::from(click.pos[2]) + 0.5,
+                    ],
+                    SoundSource::Blocks,
+                    0.8,
+                    1.0,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
+
         Flow::Continue
     }
 }

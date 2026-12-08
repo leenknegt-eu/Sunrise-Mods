@@ -3,9 +3,11 @@
 //! 1:1 port of Create Jetpack:
 //! - Air is stored on the jetpack item stack itself (`minecraft:custom_data.Air`), matching
 //!   Create's Backtank `Air` and `Capacity` enchantment (`900 + 300 * level`).
-//! - Placed jetpack blocks refill beside a turning Create shaft, can be right-click equipped
-//!   onto an empty chest slot, and preserve their air when broken.
-//! - Dedicated keybindings (`G` engine, `H` hover) + movement input sync + client HUD gauge.
+//! - Placed jetpack blocks refill beside a turning Create shaft (when not waterlogged), emit
+//!   comparator signals, preserve full item components (enchantments, trims, custom names, damage)
+//!   across place/break/pickup, and right-click equip onto an empty chest slot.
+//! - Dedicated keybindings (`G` engine, `H` hover), movement input sync, thruster particles,
+//!   elytra boost, fall-damage reset, item air bar, worn 3D back layer, and client HUD gauge.
 
 mod create_kinetics;
 mod engine;
@@ -13,24 +15,34 @@ mod placement;
 mod saved;
 
 use engine::{
-    JetpackRegistry, PlayerJetpackControls, format_air_time, is_jetpack_item, max_air, refill_step,
+    JetpackRegistry, PlayerJetpackControls, comparator_signal, fill_tick, format_air_time,
+    is_jetpack_item, item_bar_width, max_air, reset_inputs_on_unequip, warnings,
 };
 use mod_api::{
-    self, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, BreakBlockEvent,
-    ClientHost, ClientTickPostEvent, Compound, DrawContext, EquipmentSlot, Flow, GuiLayerPlacement,
-    Hooks, HostSide, InteractionResult, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
-    MovementInputUpdateEvent, OnBlockPlacedByEvent, PayloadId, PlayerTickPostEvent,
-    RegisterGuiLayersEvent, Registrar, RegistrationContext, RightClickItemEvent, ServerHost,
-    ServerStoppedEvent, SoundSource, Tag, Text, ToClient, ToServer, UseWithoutItemEvent, Wire,
+    self, AnalogOutputEvent, BlockDropsEvent, BlockEntityDrawContext, BlockEntityPart,
+    BlockEntityTickEvent, BlockPart, BlockUpdateFlags, BreakBlockEvent, ClientHost,
+    ClientTickPostEvent, CloneItemStackEvent, Compound, DrawContext, EntityRenderLayer,
+    EntityRenderState, EquipmentSlot, Flow, FrameModel, GuiLayerPlacement, HasAnalogOutputEvent,
+    Hooks, Host, HostBlockStates, HostSide, Identifier, InteractionResult, ItemBarEvent,
+    ItemDisplayContext, ItemKey, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
+    LayerTarget, LevelHost, LevelRandomHost, MovementInputUpdateEvent, NeighbourUpdate,
+    OnBlockPlacedByEvent, ParticleKey, ParticleOptions, PayloadId, PlayerLoggedInEvent,
+    PlayerModel, PlayerTickPostEvent, RegisterEntityLayersEvent, RegisterGuiLayersEvent, Registrar,
+    RegistrationContext, RightClickItemEvent, ServerHost, ServerStoppedEvent, SoundSource,
+    StockLayerDraw, Tag, Text, ToClient, ToServer, UseWithoutItemEvent, Wire,
 };
 use std::cell::{Cell, RefCell};
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
 const MOD_ID: &str = "create_jetpack";
 const KEY_ENGINE: &str = "toggle_engine";
 const KEY_HOVER: &str = "toggle_hover";
 const AIR_KEY: &str = "Air";
 const CAP_KEY: &str = "CapacityEnchantment";
+const TIMER_KEY: &str = "Timer";
+const COMP_KEY: &str = "ItemComponents";
+const DMG_KEY: &str = "ItemDamage";
 const JETPACKS_BLOCKS: [&str; 2] = ["create_jetpack:jetpack", "create_jetpack:netherite_jetpack"];
 
 #[derive(Clone, Debug, Wire)]
@@ -51,14 +63,26 @@ enum ServerToClient {
     State { engine_on: bool, hover_on: bool },
 }
 
+#[derive(Clone)]
+struct SavedJetpackBlock {
+    air: i32,
+    components: Option<Compound>,
+    damage: Option<u32>,
+}
+
 static TO_SERVER: OnceLock<ToServer<ClientToServer>> = OnceLock::new();
 static TO_CLIENT: OnceLock<ToClient<ServerToClient>> = OnceLock::new();
+static PARTICLE_FLAME: OnceLock<ParticleKey> = OnceLock::new();
+static PARTICLE_SMOKE: OnceLock<ParticleKey> = OnceLock::new();
+static WORN_ITEMS: OnceLock<[ItemKey; 2]> = OnceLock::new();
 
 thread_local! {
     static JETPACKS: RefCell<JetpackRegistry> = RefCell::new(JetpackRegistry::default());
     /// Client mirror of local player's toggles + last sampled movement input.
     static CLIENT_STATE: RefCell<PlayerJetpackControls> = RefCell::new(PlayerJetpackControls::default());
     static LAST_SENT_INPUT: Cell<(bool, bool, bool, i8, i8)> = const { Cell::new((false, false, false, 0, 0)) };
+    /// Saved jetpack BE data captured during `break_block` for `block_drops`.
+    static BREAKING: RefCell<HashMap<(String, [i32; 3]), SavedJetpackBlock>> = RefCell::new(HashMap::new());
 }
 
 fn stack_air(stack: &ItemStack) -> i32 {
@@ -106,6 +130,36 @@ fn set_stack_air(stack: &mut ItemStack, air: i32) {
     let _ = stack.apply_components(&patch);
 }
 
+fn saved_block_from_nbt(nbt: &Compound) -> SavedJetpackBlock {
+    let air = match nbt.get(&AIR_KEY.into()) {
+        Some(Tag::Int(v)) => (*v).max(0),
+        _ => 0,
+    };
+    let components = match nbt.get(&COMP_KEY.into()) {
+        Some(Tag::Compound(c)) => Some(c.clone()),
+        _ => None,
+    };
+    let damage = match nbt.get(&DMG_KEY.into()) {
+        Some(Tag::Int(d)) if *d >= 0 => Some(*d as u32),
+        _ => None,
+    };
+    SavedJetpackBlock {
+        air,
+        components,
+        damage,
+    }
+}
+
+fn apply_saved_block_to_stack(stack: &mut ItemStack, saved: &SavedJetpackBlock) {
+    if let Some(ref comps) = saved.components {
+        let _ = stack.apply_components(comps);
+    }
+    if let Some(dmg) = saved.damage {
+        stack.set_damage(dmg);
+    }
+    set_stack_air(stack, saved.air);
+}
+
 fn write_state() -> Compound {
     let players = JETPACKS.with_borrow(|r| {
         saved::list(r.players.iter().map(|(uuid, p)| {
@@ -138,7 +192,11 @@ fn read_state(data: &Compound) {
     });
 }
 
-fn sync_to_client(host: &mut dyn ServerHost, player: mod_api::PlayerRef, st: PlayerJetpackControls) {
+fn sync_to_client(
+    host: &mut dyn ServerHost,
+    player: mod_api::PlayerRef,
+    st: PlayerJetpackControls,
+) {
     if let Some(ch) = TO_CLIENT.get() {
         let _ = ch.send(
             host,
@@ -148,6 +206,41 @@ fn sync_to_client(host: &mut dyn ServerHost, player: mod_api::PlayerRef, st: Pla
                 hover_on: st.hover_on,
             },
         );
+    }
+}
+
+/// `BacktankUtil.sendWarning`: a sound and a subtitle when the tank is down to a tenth or empty.
+fn warn_air(host: &mut dyn ServerHost, player: mod_api::PlayerRef, warns: &[engine::Warning]) {
+    if warns.is_empty() {
+        return;
+    }
+    let Some(name) = player.name(&*host).map(str::to_owned) else {
+        return;
+    };
+    for w in warns {
+        if let (Some(level), Some(at)) = (player.level(&*host), player.entity().position(&*host)) {
+            level.play_sound(
+                host,
+                "minecraft:block.note_block.bass",
+                at,
+                SoundSource::Players,
+                1.0,
+                0.625,
+                None,
+            );
+        }
+        let color = if *w == engine::Warning::Depleted {
+            "red"
+        } else {
+            "gold"
+        };
+        let commands = host.commands();
+        commands.run_command(&format!("title {name} times 10 40 10"));
+        commands.run_command(&format!(
+            "title {name} subtitle {{\"text\":\"\u{26A0} \",\"color\":\"{color}\",\"extra\":[{{\"translate\":\"{}\",\"color\":\"gray\"}}]}}",
+            w.key()
+        ));
+        commands.run_command(&format!("title {name} title \"\""));
     }
 }
 
@@ -165,19 +258,33 @@ impl ItemPart for JetpackPart {
         let air = stack_air(event.stack);
         let cap = stack_capacity_level(event.stack);
         if let Some(be) = host.block_entity(event.level, event.pos) {
-            let data = Compound::from([
+            let mut data = Compound::from([
                 (AIR_KEY.into(), Tag::Int(air)),
                 (CAP_KEY.into(), Tag::Int(cap)),
             ]);
+            if let Some(comps) = event.stack.components()
+                && !comps.as_nbt().is_empty()
+            {
+                data.insert(COMP_KEY.into(), Tag::Compound(comps.as_nbt().clone()));
+            }
+            if let Some(dmg) = event.stack.damage_component() {
+                data.insert(DMG_KEY.into(), Tag::Int(dmg as i32));
+            }
             let _ = be.merge_data(host, data);
         }
+    }
+
+    fn item_bar(&self, _host: &dyn ClientHost, event: &mut ItemBarEvent<'_>) {
+        let air = stack_air(event.stack);
+        let max = max_air(stack_capacity_level(event.stack));
+        *event.bar = Some((item_bar_width(air, max), 0xEFEFEF));
     }
 }
 
 #[mod_api::sunrise_part]
 impl BlockPart for JetpackPart {
     /// Right-clicking a placed jetpack with empty hands and empty chest slot equips it directly
-    /// with its stored air (1:1 with Create's `BacktankBlock.useItemOn`).
+    /// with its stored air and components (1:1 with Create's `BacktankBlock.useItemOn`).
     fn use_without_item(
         &self,
         host: HostSide,
@@ -200,17 +307,18 @@ impl BlockPart for JetpackPart {
         }
         let level = host.level(click.dimension.key().id())?;
         let block_id = event.state.block().id(&*host)?.to_owned();
-        let air = host
+        let saved_block = host
             .block_entity(level, click.pos)
             .and_then(|be| be.data(&*host))
-            .and_then(|nbt| match nbt.get(&AIR_KEY.into()) {
-                Some(Tag::Int(v)) => Some(*v),
-                _ => None,
-            })
-            .unwrap_or(0);
-        let item_key = host.item_key(&mod_api::Identifier::parse(&block_id).ok()?)?;
+            .map(|nbt| saved_block_from_nbt(&nbt))
+            .unwrap_or(SavedJetpackBlock {
+                air: 0,
+                components: None,
+                damage: None,
+            });
+        let item_key = host.item_key(&Identifier::parse(&block_id).ok()?)?;
         let mut stack = ItemStack::new(item_key, 1)?;
-        set_stack_air(&mut stack, air);
+        apply_saved_block_to_stack(&mut stack, &saved_block);
         if living.set_equipment(host, EquipmentSlot::Chest, Some(stack)) != Ok(true) {
             return None;
         }
@@ -234,38 +342,139 @@ impl BlockPart for JetpackPart {
         );
         Some(InteractionResult::Success)
     }
+
+    fn clone_item_stack(
+        &self,
+        host: &dyn Host,
+        event: &mut CloneItemStackEvent<'_>,
+    ) -> Option<ItemStack> {
+        if !event.include_data {
+            return None;
+        }
+        let block_id = event.state.block().id(host)?;
+        let item_key = host.item_key(&Identifier::parse(block_id).ok()?)?;
+        let level = host.level(event.dimension.key().id())?;
+        let be = host.block_entity(level, [event.pos.x, event.pos.y, event.pos.z])?;
+        let nbt = be.data(host)?;
+        let saved_block = saved_block_from_nbt(&nbt);
+        let mut stack = ItemStack::new(item_key, 1)?;
+        apply_saved_block_to_stack(&mut stack, &saved_block);
+        Some(stack)
+    }
+
+    fn has_analog_output(&self, _level: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
+        event.output = true;
+    }
+
+    fn analog_output(&self, level: &mut dyn LevelRandomHost, event: &mut AnalogOutputEvent) {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        let Some(be) = level.block_entity(pos) else {
+            return;
+        };
+        let Some(nbt) = level.block_entity_data(be) else {
+            return;
+        };
+        let air = match nbt.get(&AIR_KEY.into()) {
+            Some(Tag::Int(a)) => *a,
+            _ => 0,
+        };
+        let cap = match nbt.get(&CAP_KEY.into()) {
+            Some(Tag::Int(c)) => *c,
+            _ => 0,
+        };
+        event.output = comparator_signal(air, max_air(cap));
+    }
 }
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for JetpackPart {
+    /// `BacktankBlockEntity.tick`: a turning, dry jetpack takes in air, a little at a time.
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level, air, cap)) = event.subject.with_view(|v| {
+        let Some((pos, level, state, air, cap, timer)) = event.subject.with_view(|v| {
             let nbt = v.nbt();
-            let air = match nbt.get(&AIR_KEY.into()) {
+            let int = |key: &str| match nbt.get(&key.into()) {
                 Some(Tag::Int(a)) => *a,
                 _ => 0,
             };
-            let cap = match nbt.get(&CAP_KEY.into()) {
-                Some(Tag::Int(c)) => *c,
-                _ => 0,
-            };
-            (v.position(), v.level(), air, cap)
+            (
+                v.position(),
+                v.level(),
+                v.state(),
+                int(AIR_KEY),
+                int(CAP_KEY),
+                int(TIMER_KEY),
+            )
         }) else {
             return;
         };
-        let cap_max = max_air(cap);
-        if air >= cap_max {
+        let waterlogged = {
+            let host = event.subject.host();
+            let facts = host.block_states();
+            state.property(&facts, "waterlogged").ok().flatten() == Some("true")
+        };
+        if waterlogged || (timer <= 0 && air >= max_air(cap)) {
             return;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
-        let step = refill_step(rpm);
-        if step <= 0 {
+        let rpm = {
+            let host = event.subject.host();
+            create_kinetics::own_or_adjacent_rpm(&*host, level, pos)
+        };
+        let Some((next_air, next_timer)) = fill_tick(air, timer, cap, rpm, false) else {
             return;
+        };
+        event.subject.with_view(|mut v| {
+            if next_air != air {
+                v.set_nbt(AIR_KEY.into(), Some(Tag::Int(next_air)));
+            }
+            v.set_nbt(TIMER_KEY.into(), Some(Tag::Int(next_timer)));
+        });
+        if comparator_signal(next_air, max_air(cap)) != comparator_signal(air, max_air(cap)) {
+            let host = event.subject.host();
+            let _ = level.update_neighbors(host, pos, state, NeighbourUpdate::OutputSignal);
         }
-        let next = (air + step).min(cap_max);
-        event
-            .subject
-            .with_view(|mut v| v.set_nbt(AIR_KEY.into(), Some(Tag::Int(next))));
+    }
+}
+
+struct JetpackPlayerLayer;
+
+impl EntityRenderLayer for JetpackPlayerLayer {
+    fn submit(
+        &self,
+        entity: &EntityRenderState,
+        model: Option<&dyn FrameModel>,
+        draw: &mut dyn BlockEntityDrawContext,
+        _stock: &mut dyn StockLayerDraw,
+    ) -> Result<(), String> {
+        let Some(chest) = entity.chest_equipment() else {
+            return Ok(());
+        };
+        let Some(items) = WORN_ITEMS.get() else {
+            return Ok(());
+        };
+        if chest.item() != items[0] && chest.item() != items[1] {
+            return Ok(());
+        }
+        let body = model.and_then(|m| m.part("body"));
+        if let Some(b) = body
+            && !b.visible
+        {
+            return Ok(());
+        }
+        draw.push();
+        draw.translate([0.0, 1.05, -0.22]);
+        if let Some(b) = body
+            && b.local_pose[3] != 0.0
+        {
+            draw.rotate_about(
+                [1.0, 0.0, 0.0],
+                -b.local_pose[3].to_degrees(),
+                [0.0, 0.45, 0.22],
+            );
+        }
+        draw.scale([0.75, 0.75, 0.75]);
+        let _ = draw.item(chest, ItemDisplayContext::None, None, 0);
+        draw.pop();
+        Ok(())
     }
 }
 
@@ -307,12 +516,28 @@ fn draw_jetpack_hud(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
     };
     draw.fill([x + 4.0, y + 15.0, (box_w - 8.0) * ratio, 5.0], bar_color);
 
-    let time_str = format_air_time(air);
-    draw.text(&format!("Air {time_str}"), [x + 4.0, y + 4.0], 0xFFFF_FFFF, true);
+    let font = Identifier::parse_namespaced("minecraft:default").expect("vanilla font");
+    let air_text = Text::translate(
+        "create_jetpack.sunrise.hud.air",
+        vec![Text::literal(format_air_time(air))],
+    );
+    let _ = draw.text_with_font(&font, &air_text, [x + 4.0, y + 4.0], 0xFFFF_FFFF, true);
     let eng_col = if eng { 0xFF55_FF55 } else { 0xFFFF_5555 };
     let hvr_col = if hvr { 0xFF55_FFFF } else { 0xFF88_8888 };
-    draw.text("ENG", [x + 64.0, y + 4.0], eng_col, true);
-    draw.text("HVR", [x + 88.0, y + 4.0], hvr_col, true);
+    let _ = draw.text_with_font(
+        &font,
+        &Text::translate("create_jetpack.sunrise.hud.engine", Vec::new()),
+        [x + 64.0, y + 4.0],
+        eng_col,
+        true,
+    );
+    let _ = draw.text_with_font(
+        &font,
+        &Text::translate("create_jetpack.sunrise.hud.hover", Vec::new()),
+        [x + 88.0, y + 4.0],
+        hvr_col,
+        true,
+    );
 }
 
 #[derive(Default)]
@@ -323,9 +548,12 @@ impl Hooks for CreateJetpack {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         saved::register(r, "create_jetpack:machines");
-        let id = "create_jetpack:copy_components_mechanical_crafting";
-        r.register_recipe_type(id);
-        r.register_raw_recipe_serializer(id, id);
+        let _ = PARTICLE_FLAME.set(r.particle_key("minecraft:flame"));
+        let _ = PARTICLE_SMOKE.set(r.particle_key("minecraft:smoke"));
+        let _ = WORN_ITEMS.set([
+            r.item_key("create_jetpack:jetpack"),
+            r.item_key("create_jetpack:netherite_jetpack"),
+        ]);
 
         for block_id in JETPACKS_BLOCKS {
             let bk = r.block_key(block_id);
@@ -333,7 +561,10 @@ impl Hooks for CreateJetpack {
             let ik = r.item_key(block_id);
             r.item_part(ik, JetpackPart);
         }
-        let be_type = r.block_entity_type("jetpack").blocks(&JETPACKS_BLOCKS).build();
+        let be_type = r
+            .block_entity_type("jetpack")
+            .blocks(&JETPACKS_BLOCKS)
+            .build();
         let _ = r.block_entity_part(&be_type, JetpackPart);
         #[cfg(not(test))]
         {
@@ -373,22 +604,28 @@ impl Hooks for CreateJetpack {
                             s.engine_on = !s.engine_on;
                             let _ = player.action_bar(
                                 host,
-                                Text::literal(if s.engine_on {
-                                    "Jetpack Engine: Enabled"
-                                } else {
-                                    "Jetpack Engine: Disabled"
-                                }),
+                                Text::translate(
+                                    if s.engine_on {
+                                        "create_jetpack.sunrise.engine.on"
+                                    } else {
+                                        "create_jetpack.sunrise.engine.off"
+                                    },
+                                    Vec::new(),
+                                ),
                             );
                         }
                         ClientToServer::ToggleHover => {
                             s.hover_on = !s.hover_on;
                             let _ = player.action_bar(
                                 host,
-                                Text::literal(if s.hover_on {
-                                    "Jetpack Hover: Enabled"
-                                } else {
-                                    "Jetpack Hover: Disabled"
-                                }),
+                                Text::translate(
+                                    if s.hover_on {
+                                        "create_jetpack.sunrise.hover.on"
+                                    } else {
+                                        "create_jetpack.sunrise.hover.off"
+                                    },
+                                    Vec::new(),
+                                ),
                             );
                         }
                         ClientToServer::Input {
@@ -407,7 +644,10 @@ impl Hooks for CreateJetpack {
                     }
                     *s
                 });
-                if matches!(msg, ClientToServer::ToggleEngine | ClientToServer::ToggleHover) {
+                if matches!(
+                    msg,
+                    ClientToServer::ToggleEngine | ClientToServer::ToggleHover
+                ) {
                     sync_to_client(host, player, st);
                 }
                 Ok(())
@@ -431,6 +671,20 @@ impl Hooks for CreateJetpack {
         let _ = TO_CLIENT.set(to_client);
     }
 
+    fn register_entity_layers(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut RegisterEntityLayersEvent<'_>,
+    ) {
+        let layer = Arc::new(JetpackPlayerLayer);
+        let _ = event
+            .layers
+            .add(LayerTarget::Player(PlayerModel::Wide), layer.clone());
+        let _ = event
+            .layers
+            .add(LayerTarget::Player(PlayerModel::Slim), layer);
+    }
+
     fn register_gui_layers(
         &self,
         _cx: &RegistrationContext,
@@ -443,28 +697,31 @@ impl Hooks for CreateJetpack {
         );
     }
 
-    fn level_load(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut mod_api::LevelLoadEvent<'_>,
-    ) {
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
+        let st = JETPACKS.with_borrow_mut(|r| *r.players.entry(event.player).or_default());
+        if let Some(player) = host.player(event.player) {
+            sync_to_client(host, player, st);
+        }
+    }
+
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
         saved::open(host, event.dimension, read_state);
     }
 
-    fn world_saved(
-        &self,
-        host: &mut dyn ServerHost,
-        _event: &mut mod_api::WorldSavedEvent,
-    ) {
+    fn world_saved(&self, host: &mut dyn ServerHost, _event: &mut mod_api::WorldSavedEvent) {
         saved::save(host, write_state);
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         JETPACKS.with_borrow_mut(JetpackRegistry::clear);
+        BREAKING.with_borrow_mut(HashMap::clear);
     }
 
     fn break_block(&self, host: &mut dyn ServerHost, event: &mut BreakBlockEvent<'_>) -> Flow {
+        if event.cancelled {
+            return Flow::Continue;
+        }
         let Some(block_id) = event.state.block().id(&*host).map(str::to_owned) else {
             return Flow::Continue;
         };
@@ -480,27 +737,53 @@ impl Hooks for CreateJetpack {
         let Some(level) = player.entity().level(&*host) else {
             return Flow::Continue;
         };
-        let air = host
+        let Some(dim) = level.dimension().id(&*host).map(str::to_owned) else {
+            return Flow::Continue;
+        };
+        if let Some(nbt) = host
             .block_entity(level, event.pos)
             .and_then(|be| be.data(&*host))
-            .and_then(|nbt| match nbt.get(&AIR_KEY.into()) {
-                Some(Tag::Int(v)) => Some(*v),
-                _ => None,
-            })
-            .unwrap_or(0);
-        if air > 0
-            && let Some(item_key) = mod_api::Identifier::parse(&block_id)
-                .ok()
-                .and_then(|id| host.item_key(&id))
-            && let Some(mut stack) = ItemStack::new(item_key, 1)
         {
-            set_stack_air(&mut stack, air);
-            let _ = level.pop_resource(host, event.pos, stack);
-            if let Some(air_state) = host.block_state_id("minecraft:air") {
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let _ = level.set_block(host, event.pos, air_state, flags);
+            let saved_block = saved_block_from_nbt(&nbt);
+            if saved_block.air > 0
+                || saved_block.components.is_some()
+                || saved_block.damage.is_some()
+            {
+                BREAKING.with_borrow_mut(|b| b.insert((dim, event.pos), saved_block));
             }
-            return Flow::Cancel;
+        }
+        Flow::Continue
+    }
+
+    fn block_drops(&self, host: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
+        let Some(block_id) = host.state_block(event.state) else {
+            return Flow::Continue;
+        };
+        if !is_jetpack_item(block_id) {
+            return Flow::Continue;
+        }
+        let dim = event.dimension.key().id().to_owned();
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        let Some(saved_block) = BREAKING.with_borrow_mut(|b| b.remove(&(dim, pos))) else {
+            return Flow::Continue;
+        };
+        let Some(items) = WORN_ITEMS.get() else {
+            return Flow::Continue;
+        };
+        let item_key = if block_id == "create_jetpack:netherite_jetpack" {
+            items[1]
+        } else {
+            items[0]
+        };
+        let found = event
+            .drops
+            .iter()
+            .position(|d| d.stack().map(|s| s.item()) == Some(item_key));
+        if let Some(mut drop) = found.and_then(|i| event.drops.get_mut(i))
+            && let Some(mut stack) = drop.stack().and_then(|s| s.project())
+        {
+            apply_saved_block_to_stack(&mut stack, &saved_block);
+            let _ = drop.set_stack(stack);
         }
         Flow::Continue
     }
@@ -514,33 +797,28 @@ impl Hooks for CreateJetpack {
         if !held_id.as_deref().is_some_and(is_jetpack_item) {
             return Flow::Continue;
         }
-        if let Some(player) = host.player(click.player) {
-            let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
-            let (msg, st) = JETPACKS.with_borrow_mut(|reg| {
-                let st = reg.players.entry(click.player).or_default();
-                let msg = if sneaking {
-                    st.hover_on = !st.hover_on;
-                    if st.hover_on {
-                        "Jetpack Hover: Enabled"
-                    } else {
-                        "Jetpack Hover: Disabled"
-                    }
-                } else {
-                    st.engine_on = !st.engine_on;
-                    if st.engine_on {
-                        "Jetpack Engine: Enabled"
-                    } else {
-                        "Jetpack Engine: Disabled"
-                    }
-                };
-                (msg, *st)
-            });
-            sync_to_client(host, player, st);
-            let _ = player.action_bar(host, Text::literal(msg));
-            *event.cancellation_result = InteractionResult::Success;
-            return Flow::Cancel;
+        let Some(player) = host.player(click.player) else {
+            return Flow::Continue;
+        };
+        let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+        // Normal right-click equips/swaps the jetpack into the chest armor slot via `equippable`.
+        if !sneaking {
+            return Flow::Continue;
         }
-        Flow::Continue
+        let (key, st) = JETPACKS.with_borrow_mut(|reg| {
+            let st = reg.players.entry(click.player).or_default();
+            st.engine_on = !st.engine_on;
+            let key = if st.engine_on {
+                "create_jetpack.sunrise.engine.on"
+            } else {
+                "create_jetpack.sunrise.engine.off"
+            };
+            (key, *st)
+        });
+        sync_to_client(host, player, st);
+        let _ = player.action_bar(host, Text::translate(key, Vec::new()));
+        *event.cancellation_result = InteractionResult::Success;
+        Flow::Cancel
     }
 
     fn movement_input_update(
@@ -591,19 +869,43 @@ impl Hooks for CreateJetpack {
         let Some(player) = host.local_player() else {
             return;
         };
-        let chest = host
-            .living(player.entity())
+        let living = host.living(player.entity());
+        let chest = living
             .and_then(|l| l.with_equipment(&*host, EquipmentSlot::Chest, |s| s.project()))
             .flatten();
+        let wearing = chest
+            .as_ref()
+            .and_then(|c| c.item().id(&*host))
+            .is_some_and(is_jetpack_item);
+        if !wearing {
+            CLIENT_STATE.with_borrow_mut(reset_inputs_on_unequip);
+            if LAST_SENT_INPUT.get() != (false, false, false, 0, 0) {
+                LAST_SENT_INPUT.set((false, false, false, 0, 0));
+                send_to_server(
+                    host,
+                    &ClientToServer::Input {
+                        jump: false,
+                        sneak: false,
+                        sprint: false,
+                        forward: 0,
+                        strafe: 0,
+                    },
+                );
+            }
+            return;
+        }
         let Some(chest) = chest else {
             return;
         };
-        if !chest.item().id(&*host).is_some_and(is_jetpack_item) {
-            return;
-        }
 
         let input = CLIENT_STATE.with_borrow(|c| {
-            (c.jump_held, c.sneak_held, c.sprint_held, c.forward, c.strafe)
+            (
+                c.jump_held,
+                c.sneak_held,
+                c.sprint_held,
+                c.forward,
+                c.strafe,
+            )
         });
         if LAST_SENT_INPUT.get() != input {
             LAST_SENT_INPUT.set(input);
@@ -625,15 +927,21 @@ impl Hooks for CreateJetpack {
         }
         let ent = player.entity();
         let on_ground = ent.on_ground(&*host) == Some(true);
+        let gliding = living.and_then(|l| l.is_gliding(&*host)) == Some(true);
         let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
-        let yaw = ent.rotation(&*host).map_or(0.0, |r| r[0]);
+        let [yaw, pitch] = ent.rotation(&*host).unwrap_or([0.0, 0.0]);
         let air = stack_air(&chest);
+        let max = max_air(stack_capacity_level(&chest));
         let step = CLIENT_STATE.with_borrow_mut(|c| {
-            c.step_flight(vel, yaw, on_ground, air, creative)
+            if gliding {
+                c.step_elytra_boost(vel, yaw, pitch, air, max, creative)
+            } else {
+                c.step_flight(vel, yaw, on_ground, air, max, creative)
+            }
         });
         if step.active {
             let _ = ent.set_delta_movement(host, step.velocity);
-            if step.velocity[1] > 0.0 {
+            if !gliding && step.velocity[1] > 0.0 {
                 let _ = ent.set_on_ground(host, false);
             }
         }
@@ -644,39 +952,77 @@ impl Hooks for CreateJetpack {
             return;
         };
         let player = event.player;
-        if player.abilities(&*host).is_some_and(|a| a.flying) {
-            return;
-        }
+        let uuid = player.uuid();
         let ent = player.entity();
         let Some(living) = host.living(ent) else {
             return;
         };
-        let Some(mut chest) = living
+        let chest = living
             .with_equipment(&*host, EquipmentSlot::Chest, |s| s.project())
-            .flatten()
+            .flatten();
+        let Some(mut chest) = chest.filter(|c| c.item().id(&*host).is_some_and(is_jetpack_item))
         else {
+            JETPACKS.with_borrow_mut(|r| {
+                if let Some(st) = r.players.get_mut(&uuid) {
+                    reset_inputs_on_unequip(st);
+                }
+            });
             return;
         };
-        if !chest.item().id(&*host).is_some_and(is_jetpack_item) {
+        if player.abilities(&*host).is_some_and(|a| a.flying) {
             return;
         }
         let creative = player.is_creative(&*host) == Some(true);
         let on_ground = ent.on_ground(&*host) == Some(true);
+        let gliding = living.is_gliding(&*host) == Some(true);
         let air = stack_air(&chest);
+        let max = max_air(stack_capacity_level(&chest));
         let vel = ent.delta_movement(&*host).unwrap_or([0.0; 3]);
-        let yaw = ent.rotation(&*host).map_or(0.0, |r| r[0]);
+        let [yaw, pitch] = ent.rotation(&*host).unwrap_or([0.0, 0.0]);
         let step = JETPACKS.with_borrow_mut(|r| {
-            r.players
-                .entry(player.uuid())
-                .or_default()
-                .step_flight(vel, yaw, on_ground, air, creative)
+            let st = r.players.entry(uuid).or_default();
+            if gliding {
+                st.step_elytra_boost(vel, yaw, pitch, air, max, creative)
+            } else {
+                st.step_flight(vel, yaw, on_ground, air, max, creative)
+            }
         });
         if step.active {
             let _ = ent.set_delta_movement(host, step.velocity);
             let _ = ent.sync_velocity(host);
+            let _ = ent.reset_fall_distance(host);
             if step.air_cost > 0 {
-                set_stack_air(&mut chest, (air - step.air_cost).max(0));
+                let left = (air - step.air_cost).max(0);
+                set_stack_air(&mut chest, left);
                 let _ = living.set_equipment(host, EquipmentSlot::Chest, Some(chest));
+                warn_air(host, player, &warnings(air, left, max));
+            }
+            if let Some(level) = ent.level(&*host)
+                && let Some(pos) = ent.position(&*host)
+            {
+                let emit = [pos[0], pos[1] + 0.4, pos[2]];
+                if let Some(&flame) = PARTICLE_FLAME.get() {
+                    level.send_particles(
+                        host,
+                        &ParticleOptions::simple(flame),
+                        None,
+                        emit,
+                        [0.15, 0.05, 0.15],
+                        0.03,
+                        2,
+                    );
+                }
+                if let Some(&smoke) = PARTICLE_SMOKE.get() {
+                    level.send_particles(
+                        host,
+                        &ParticleOptions::simple(smoke),
+                        None,
+                        emit,
+                        [0.12, 0.04, 0.12],
+                        0.02,
+                        1,
+                    );
+                }
             }
         }
     }

@@ -2,24 +2,29 @@
 //!
 //! 1:1 features:
 //! - Accurate non-cube VoxelShapes for chairs, floor chairs, kelp seats, and wall-mounted tables.
-//! - Real sitting via general seat entities (`interiors:seat` and `interiors:big_seat`), with
-//!   clean dismount, seat cleanup on break/dismount, and world reload reclaim.
-//! - Cushion fall damage reduction and bounce (`CushionBlock`).
-//! - Dye recoloring and wrench armrest/backrest/rotation cycling.
+//! - Real sitting via general seat entities (`interiors:seat` and `interiors:big_seat`), including
+//!   players, leashed mobs, and mobs landing/walking onto chairs; a mob's seat is taken over by a
+//!   player's click, a player's is not; clean dismount, seat cleanup on break/dismount, and world
+//!   reload reclaim.
+//! - Chair and cushion fall damage reduction (`fall_on` halving) and bounce (`CushionBlock`,
+//!   `SeatBlock.updateEntityAfterFallOn`).
+//! - Dye recolouring of chairs and floor chairs (the dye is not used up, as for Create's seats) and
+//!   wrench armrest (clicked side), backrest (sneaking) and facing changes.
 
 mod engine;
-mod held;
 mod placement;
 
 use engine::{
-    SeatKind, is_cushion, next_armrest, recolor_furniture, rotate_horizontal, seat_kind,
+    SeatKind, can_mob_sit, dismount_at, is_cushion, recolor_furniture, seat_anchor, seat_kind,
+    should_mob_sit_on_block, wrench_chair,
 };
 use mod_api::{
-    self, BlockPart, BlockUpdateFlags, BounceRestitutionEvent, EntityJoinLevelEvent,
-    EntityMountEvent, EntitySpawn, FallOnEvent, Flow, GeneralEntityCategory, GeneralSavePolicy,
-    Hand, Hooks, HostBlockStates, HostSide, InteractionResult, LevelRandomHost, LevelSide,
-    LevelTickPostEvent, Registrar, RegistrationContext, RemovalReason, RightClickBlockEvent,
-    ServerHost, ServerStoppedEvent, SoundSource, SpawnBody,
+    self, BlockPart, BlockUpdateFlags, BounceRestitutionEvent, EntityInsideEvent,
+    EntityJoinLevelEvent, EntityMountEvent, EntityRef, EntitySpawn, FallOnEvent, Flow,
+    GeneralEntityCategory, GeneralSavePolicy, Hand, Hooks, HostBlockStates, HostSide,
+    InteractionResult, LeashHolder, LevelRandomHost, LevelRef, LevelSide, LevelTickPostEvent,
+    Registrar, RegistrationContext, RemovalReason, RightClickBlockEvent, ServerHost,
+    ServerStoppedEvent, SoundSource, SpawnBody,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -30,10 +35,14 @@ const BIG_SEAT_ENTITY: &str = "interiors:big_seat";
 thread_local! {
     /// Active seat entities keyed by `(dimension, block_pos)` -> entity id.
     static SEATS: RefCell<HashMap<(String, [i32; 3]), u32>> = RefCell::new(HashMap::new());
-    /// Queued sit requests `(dimension, block_pos, player_uuid, kind)`.
+    /// Queued sit clicks `(dimension, block_pos, player_uuid, kind)`.
     static PENDING_SITS: RefCell<Vec<(String, [i32; 3], u128, SeatKind)>> = const { RefCell::new(Vec::new()) };
     /// Seats loaded from disk to reclaim or discard on next tick `(dimension, entity_id)`.
     static LOADED: RefCell<Vec<(String, u32)>> = const { RefCell::new(Vec::new()) };
+    /// Entities that landed on a seat block this tick `(dimension, block_pos, entity_id)`.
+    static LANDED: RefCell<Vec<(String, [i32; 3], u32)>> = const { RefCell::new(Vec::new()) };
+    /// Entities inside a seat block this tick `(dimension, block_pos, entity_id)`.
+    static INSIDE: RefCell<Vec<(String, [i32; 3], u32)>> = const { RefCell::new(Vec::new()) };
 }
 
 struct CushionPart;
@@ -41,11 +50,155 @@ struct CushionPart;
 #[mod_api::sunrise_part]
 impl BlockPart for CushionPart {
     fn bounce_restitution(&self, _level: LevelSide<'_>, event: &mut BounceRestitutionEvent<'_>) {
-        event.factor = event.factor.max(0.8);
+        // `CushionBlock.bounceUp`: `-vy * 0.66` (the game takes 0.8 of that for what is not living).
+        event.factor = event.factor.max(0.66);
     }
 
     fn fall_on(&self, _level: &mut dyn LevelRandomHost, event: &mut FallOnEvent<'_>) {
         event.distance *= 0.5;
+    }
+}
+
+struct ChairPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for ChairPart {
+    /// `SeatBlock.updateEntityAfterFallOn`: what won't sit on the chair (a shulker, a player) or
+    /// lands on a taken one bounces off at 0.66 of its speed; a mob that will sit doesn't bounce.
+    fn bounce_restitution(&self, _level: LevelSide<'_>, event: &mut BounceRestitutionEvent<'_>) {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        let taken = SEATS.with_borrow(|s| s.keys().any(|(_, p)| *p == pos));
+        if !can_mob_sit(event.kind) || taken {
+            event.factor = event.factor.max(0.66);
+        }
+    }
+
+    fn fall_on(&self, _level: &mut dyn LevelRandomHost, event: &mut FallOnEvent<'_>) {
+        event.distance *= 0.5;
+        if can_mob_sit(event.kind) {
+            let pos = [event.pos.x, event.pos.y, event.pos.z];
+            let dim = event.dimension.to_owned();
+            LANDED.with_borrow_mut(|l| l.push((dim, pos, event.entity as u32)));
+        }
+    }
+
+    fn entity_inside(&self, _level: &mut dyn LevelRandomHost, event: &mut EntityInsideEvent<'_>) {
+        if can_mob_sit(event.kind) {
+            let pos = [event.pos.x, event.pos.y, event.pos.z];
+            let dim = event.dimension.to_owned();
+            INSIDE.with_borrow_mut(|i| i.push((dim, pos, event.entity as u32)));
+        }
+    }
+}
+
+fn seat_has_passenger(host: &dyn ServerHost, seat: EntityRef) -> bool {
+    let mut has_passenger = false;
+    let _ = seat.visit_passengers(host, &mut |_| {
+        has_passenger = true;
+        std::ops::ControlFlow::Break(())
+    });
+    has_passenger
+}
+
+/// `SeatBlock.useItemOn`: a seat a player sits on isn't taken over by another click.
+fn is_seat_taken_by_player(host: &dyn ServerHost, dim: &str, pos: [i32; 3]) -> bool {
+    let Some(id) = SEATS.with_borrow(|s| s.get(&(dim.to_owned(), pos)).copied()) else {
+        return false;
+    };
+    let Some(seat) = host.entity(id) else {
+        return false;
+    };
+    let mut player = false;
+    let _ = seat.visit_passengers(host, &mut |rider| {
+        player = rider
+            .kind(host)
+            .and_then(|k| k.id(host))
+            .is_some_and(|id| id.as_str() == "minecraft:player");
+        std::ops::ControlFlow::Break(())
+    });
+    player
+}
+
+fn is_seat_occupied(host: &dyn ServerHost, dim: &str, pos: [i32; 3]) -> bool {
+    let Some(id) = SEATS.with_borrow(|s| s.get(&(dim.to_owned(), pos)).copied()) else {
+        return false;
+    };
+    let Some(seat) = host.entity(id) else {
+        return false;
+    };
+    seat_has_passenger(host, seat)
+}
+
+fn find_leashed_mob(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    player: EntityRef,
+) -> Option<EntityRef> {
+    let [min, max] = player.bounding_box(host)?;
+    let mut found = None;
+    let _ = level.visit_entities_in(
+        host,
+        min.map(|v| v - 10.0),
+        max.map(|v| v + 10.0),
+        &mut |e| {
+            if e.id() != player.id() && host.mob(e).is_some() {
+                let kind = e
+                    .kind(host)
+                    .and_then(|k| k.id(host))
+                    .map(|id| id.as_str().to_owned())
+                    .unwrap_or_default();
+                if can_mob_sit(&kind)
+                    && matches!(e.leash_holder(host), Some(LeashHolder::Entity(h)) if h.id() == player.id())
+                {
+                    found = Some(e);
+                    return std::ops::ControlFlow::Break(());
+                }
+            }
+            std::ops::ControlFlow::Continue(())
+        },
+    );
+    found
+}
+
+fn sit_down(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    dim: &str,
+    pos: [i32; 3],
+    kind: SeatKind,
+    rider: EntityRef,
+) -> bool {
+    if rider.vehicle(&*host).is_some() {
+        rider.stop_riding(host);
+    }
+    if let Some(old_id) = SEATS.with_borrow_mut(|s| s.remove(&(dim.to_owned(), pos)))
+        && let Some(old_seat) = host.entity(old_id)
+    {
+        old_seat.remove(host, RemovalReason::Discarded);
+    }
+    let entity_kind = rider
+        .kind(&*host)
+        .and_then(|k| k.id(&*host))
+        .map(|id| id.as_str().to_owned())
+        .unwrap_or_default();
+    let spawn_pos = seat_anchor(pos, kind, &entity_kind);
+    let Some(seat) = level.spawn_entity(
+        host,
+        kind.entity_type(),
+        spawn_pos,
+        &EntitySpawn::new(SpawnBody::General),
+    ) else {
+        return false;
+    };
+    if rider.start_riding(host, seat, true).is_ok() {
+        if let Some(mob) = host.mob(rider) {
+            mob.set_in_sitting_pose(host, true);
+        }
+        SEATS.with_borrow_mut(|s| s.insert((dim.to_owned(), pos), seat.id()));
+        true
+    } else {
+        seat.discard(host);
+        false
     }
 }
 
@@ -89,8 +242,20 @@ impl Hooks for CreateInteriors {
             &[],
         );
         for color in engine::DYE_COLORS {
-            let key = r.block_key(&format!("interiors:{color}_cushion"));
-            r.block_part(key, CushionPart);
+            let cushion = r.block_key(&format!("interiors:{color}_cushion"));
+            r.block_part(cushion, CushionPart);
+            let chair = r.block_key(&format!("interiors:{color}_chair"));
+            r.block_part(chair, ChairPart);
+            let floor = r.block_key(&format!("interiors:{color}_floor_chair"));
+            r.block_part(floor, ChairPart);
+        }
+        for id in [
+            "interiors:kelp_chair",
+            "interiors:kelp_floor_chair",
+            "interiors:kelp_seat",
+        ] {
+            let key = r.block_key(id);
+            r.block_part(key, ChairPart);
         }
     }
 
@@ -98,6 +263,8 @@ impl Hooks for CreateInteriors {
         SEATS.with_borrow_mut(HashMap::clear);
         PENDING_SITS.with_borrow_mut(Vec::clear);
         LOADED.with_borrow_mut(Vec::clear);
+        LANDED.with_borrow_mut(Vec::clear);
+        INSIDE.with_borrow_mut(Vec::clear);
     }
 
     fn entity_join_level(
@@ -123,18 +290,15 @@ impl Hooks for CreateInteriors {
                 .find(|((d, _), id)| d == &dim && **id == event.vehicle)
                 .map(|((_, pos), _)| *pos)
         });
-        if let Some(pos) = found
-            && let Some(seat) = host.entity(event.vehicle)
-        {
-            let _ = seat.teleport_to(
-                host,
-                [
-                    f64::from(pos[0]) + 0.5,
-                    f64::from(pos[1]) + 1.0,
-                    f64::from(pos[2]) + 0.5,
-                ],
-                None,
-            );
+        if let Some(pos) = found {
+            if let Some(seat) = host.entity(event.vehicle) {
+                let _ = seat.teleport_to(host, dismount_at(pos), None);
+            }
+            if let Some(rider) = host.entity(event.entity)
+                && let Some(mob) = host.mob(rider)
+            {
+                mob.set_in_sitting_pose(host, false);
+            }
         }
         Flow::Continue
     }
@@ -189,7 +353,8 @@ impl Hooks for CreateInteriors {
             }
         }
 
-        // 2. Process pending sit clicks.
+        // 2. Process pending sit clicks (player or their leashed mob). A mob on the chair gives it up;
+        // a player does not.
         let pending: Vec<([i32; 3], u128, SeatKind)> = PENDING_SITS.with_borrow_mut(|q| {
             let mut mine = Vec::new();
             q.retain(|(d, pos, uuid, kind)| {
@@ -203,39 +368,93 @@ impl Hooks for CreateInteriors {
             mine
         });
         for (pos, uuid, kind) in pending {
+            if is_seat_taken_by_player(&*host, &dim, pos) {
+                continue;
+            }
+            let still_valid = level
+                .block_state(&*host, pos)
+                .and_then(|s| s.block().id(&*host))
+                .and_then(seat_kind)
+                == Some(kind);
+            if !still_valid {
+                continue;
+            }
             let Some(player) = host.player(uuid) else {
                 continue;
             };
-            let rider = player.entity();
-            if rider.vehicle(&*host).is_some() {
-                rider.stop_riding(host);
-            }
-            if let Some(old_id) = SEATS.with_borrow_mut(|s| s.remove(&(dim.clone(), pos)))
-                && let Some(old_seat) = host.entity(old_id)
-            {
-                old_seat.remove(host, RemovalReason::Discarded);
-            }
-            let spawn_pos = [
-                f64::from(pos[0]) + 0.5,
-                f64::from(pos[1]) + kind.spawn_y_offset(),
-                f64::from(pos[2]) + 0.5,
-            ];
-            let Some(seat) = level.spawn_entity(
-                host,
-                kind.entity_type(),
-                spawn_pos,
-                &EntitySpawn::new(SpawnBody::General),
-            ) else {
-                continue;
-            };
-            if rider.start_riding(host, seat, true).is_ok() {
-                SEATS.with_borrow_mut(|s| s.insert((dim.clone(), pos), seat.id()));
-            } else {
-                seat.discard(host);
-            }
+            let player_ent = player.entity();
+            let rider = find_leashed_mob(&*host, level, player_ent).unwrap_or(player_ent);
+            sit_down(host, level, &dim, pos, kind, rider);
         }
 
-        // 3. Remove seat entities that have no passengers or whose block is gone.
+        // 3. Seat mobs that landed or walked onto a free chair/seat.
+        let mut try_mob_sit = |pos: [i32; 3], entity_id: u32, landed: bool| {
+            if is_seat_occupied(&*host, &dim, pos) {
+                return;
+            }
+            let Some(kind) = level
+                .block_state(&*host, pos)
+                .and_then(|s| s.block().id(&*host))
+                .and_then(seat_kind)
+            else {
+                return;
+            };
+            let Some(ent) = host.entity(entity_id) else {
+                return;
+            };
+            if host.mob(ent).is_none() {
+                return;
+            }
+            let entity_kind = ent
+                .kind(&*host)
+                .and_then(|k| k.id(&*host))
+                .map(|id| id.as_str().to_owned())
+                .unwrap_or_default();
+            let feet = ent.position(&*host).unwrap_or_default();
+            let on_ground = landed || ent.on_ground(&*host) == Some(true);
+            let riding = ent.vehicle(&*host).is_some();
+            if should_mob_sit_on_block(pos, &entity_kind, feet, on_ground, riding, false) {
+                sit_down(host, level, &dim, pos, kind, ent);
+            }
+        };
+
+        let mut landed: Vec<([i32; 3], u32)> = LANDED.with_borrow_mut(|l| {
+            let mut mine = Vec::new();
+            l.retain(|(d, pos, id)| {
+                if d == &dim {
+                    mine.push((*pos, *id));
+                    false
+                } else {
+                    true
+                }
+            });
+            mine
+        });
+        landed.sort();
+        landed.dedup();
+        for (pos, id) in landed {
+            try_mob_sit(pos, id, true);
+        }
+
+        let mut inside: Vec<([i32; 3], u32)> = INSIDE.with_borrow_mut(|i| {
+            let mut mine = Vec::new();
+            i.retain(|(d, pos, id)| {
+                if d == &dim {
+                    mine.push((*pos, *id));
+                    false
+                } else {
+                    true
+                }
+            });
+            mine
+        });
+        inside.sort();
+        inside.dedup();
+        for (pos, id) in inside {
+            try_mob_sit(pos, id, false);
+        }
+
+        // 4. Remove seat entities that have no passengers or whose block is gone.
         let tracked: Vec<([i32; 3], u32)> = SEATS.with_borrow(|s| {
             s.iter()
                 .filter(|((d, _), _)| d == &dim)
@@ -252,12 +471,7 @@ impl Hooks for CreateInteriors {
                 .and_then(|s| s.block().id(&*host))
                 .and_then(seat_kind)
                 .is_some();
-            let mut has_passenger = false;
-            let _ = seat.visit_passengers(&*host, &mut |_| {
-                has_passenger = true;
-                std::ops::ControlFlow::Break(())
-            });
-            if !block_still_seat || !has_passenger {
+            if !block_still_seat || !seat_has_passenger(&*host, seat) {
                 seat.remove(host, RemovalReason::Discarded);
                 SEATS.with_borrow_mut(|s| s.remove(&(dim.clone(), pos)));
             }
@@ -296,8 +510,9 @@ impl Hooks for CreateInteriors {
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
 
-        // 1. Dye recoloring on chairs, floor chairs, and cushions.
-        if let Some(ref item_id) = held_id
+        // 1. Dye recolouring of chairs and floor chairs (not while sneaking; the dye is kept).
+        if !sneaking
+            && let Some(ref item_id) = held_id
             && let Some(new_id) = recolor_furniture(&block_id, item_id)
             && let Some(key) = host.block_key(&new_id)
         {
@@ -307,7 +522,7 @@ impl Hooks for CreateInteriors {
                     .states_of(key)
                     .and_then(|r| r.iter().next())
                     .map(|mut s| {
-                        for prop in ["facing", "armrests", "cropped_back"] {
+                        for prop in ["facing", "armrests", "cropped_back", "waterlogged"] {
                             if let Ok(Some(v)) = state.property(&facts, prop)
                                 && let Ok(u) = s.with(&facts, prop, v)
                             {
@@ -318,20 +533,13 @@ impl Hooks for CreateInteriors {
                     })
             };
             if let Some(next_state) = next_state {
-                if !held::use_one(host, player, click.hand) {
-                    return Flow::Continue;
-                }
                 let _ = level.set_block(host, click.pos, next_state, flags);
                 level.play_sound(
                     host,
                     "minecraft:item.dye.use",
-                    [
-                        f64::from(click.pos[0]) + 0.5,
-                        f64::from(click.pos[1]) + 0.5,
-                        f64::from(click.pos[2]) + 0.5,
-                    ],
+                    center(click.pos),
                     SoundSource::Blocks,
-                    0.7,
+                    1.0,
                     1.0,
                     None,
                 );
@@ -340,42 +548,28 @@ impl Hooks for CreateInteriors {
             }
         }
 
-        // 2. Wrench cycles armrests, toggles cropped_back (sneaking), or rotates facing.
+        // 2. Wrench: chairs toggle the armrest on the clicked side (sneaking: the backrest); blocks
+        // with only a facing turn on a top or bottom click.
         if held_id.as_deref() == Some("create:wrench") {
+            let c = center(click.pos);
+            let off = [
+                c[0] - click.hit.point[0],
+                c[1] - click.hit.point[1],
+                c[2] - click.hit.point[2],
+            ];
             let next_state = {
                 let facts = host.block_states();
-                if sneaking {
-                    if let Ok(Some(cb)) = state.property(&facts, "cropped_back") {
-                        state
-                            .with(
-                                &facts,
-                                "cropped_back",
-                                if cb == "true" { "false" } else { "true" },
-                            )
-                            .ok()
-                    } else if let Ok(Some(ar)) = state.property(&facts, "armrests") {
-                        state.with(&facts, "armrests", next_armrest(ar)).ok()
-                    } else {
-                        None
-                    }
-                } else if let Ok(Some(ar)) = state.property(&facts, "armrests") {
-                    state.with(&facts, "armrests", next_armrest(ar)).ok()
-                } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
-                    state.with(&facts, "facing", rotate_horizontal(facing)).ok()
-                } else {
-                    None
-                }
+                wrench_chair(sneaking, click.hit.face, off, |p| {
+                    state.property(&facts, p).ok().flatten()
+                })
+                .and_then(|(prop, val)| state.with(&facts, prop, &val).ok())
             };
             if let Some(next_state) = next_state {
                 let _ = level.set_block(host, click.pos, next_state, flags);
                 level.play_sound(
                     host,
                     "minecraft:block.wood.place",
-                    [
-                        f64::from(click.pos[0]) + 0.5,
-                        f64::from(click.pos[1]) + 0.5,
-                        f64::from(click.pos[2]) + 0.5,
-                    ],
+                    c,
                     SoundSource::Blocks,
                     0.7,
                     1.15,
@@ -384,13 +578,15 @@ impl Hooks for CreateInteriors {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
+            return Flow::Continue;
         }
 
-        // 3. Sitting on chairs, floor chairs, and kelp seats (empty hand, not sneaking).
-        if held_id.is_none()
-            && !sneaking
+        // 3. Sitting on chairs, floor chairs, and kelp seats (not sneaking, any item in hand). A seat
+        // a player sits on passes; a mob's is taken over at the level's next tick.
+        if !sneaking
             && !is_cushion(&block_id)
             && let Some(kind) = seat_kind(&block_id)
+            && !is_seat_taken_by_player(&*host, &dim, click.pos)
         {
             PENDING_SITS.with_borrow_mut(|q| q.push((dim, click.pos, click.player, kind)));
             *event.cancellation_result = InteractionResult::Success;
@@ -399,4 +595,12 @@ impl Hooks for CreateInteriors {
 
         Flow::Continue
     }
+}
+
+fn center(pos: [i32; 3]) -> [f64; 3] {
+    [
+        f64::from(pos[0]) + 0.5,
+        f64::from(pos[1]) + 0.5,
+        f64::from(pos[2]) + 0.5,
+    ]
 }

@@ -163,6 +163,11 @@ pub fn next_cycle_value(prop: &str, current: &str) -> Option<&'static str> {
     }
 }
 
+/// Extract the base block ID from a material blockstate string (`minecraft:oak_log[axis=x]` -> `minecraft:oak_log`).
+pub fn material_id_from_state(state_str: &str) -> &str {
+    state_str.split('[').next().unwrap_or(state_str)
+}
+
 /// Friction of special vanilla materials (`CopycatBlock.getFriction`).
 pub fn material_friction(block_id: &str) -> Option<f32> {
     match block_id {
@@ -267,5 +272,13 @@ mod tests {
         assert!(is_copycat_block("copycats:copycat_vertical_stairs"));
         assert!(!is_copycat_block("copycats:copycat_base"));
         assert!(!is_copycat_block("minecraft:stone"));
+        assert_eq!(
+            material_id_from_state("minecraft:blue_ice[foo=bar]"),
+            "minecraft:blue_ice"
+        );
+        assert_eq!(
+            material_friction(material_id_from_state("minecraft:blue_ice[foo=bar]")),
+            Some(0.989)
+        );
     }
 }

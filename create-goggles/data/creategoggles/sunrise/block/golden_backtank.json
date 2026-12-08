@@ -26,5 +26,115 @@
   "default_state": {
     "facing": "north",
     "waterlogged": "false"
+  },
+  "components": {
+    "minecraft:max_stack_size": 1,
+    "minecraft:max_damage": 112,
+    "minecraft:enchantable": {
+      "value": 25
+    },
+    "minecraft:repairable": {
+      "items": "minecraft:gold_ingot"
+    },
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_gold",
+      "asset_id": "minecraft:gold"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 5.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 0.0,
+        "id": "minecraft:armor.chestplate",
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.1875,
+          0.0,
+          0.1875,
+          0.8125,
+          0.75,
+          0.8125
+        ],
+        [
+          0.3125,
+          0.0,
+          0.3125,
+          0.6875,
+          1.0,
+          0.6875
+        ]
+      ],
+      "south": [
+        [
+          0.1875,
+          0.0,
+          0.1875,
+          0.8125,
+          0.75,
+          0.8125
+        ],
+        [
+          0.3125,
+          0.0,
+          0.3125,
+          0.6875,
+          1.0,
+          0.6875
+        ]
+      ],
+      "west": [
+        [
+          0.1875,
+          0.0,
+          0.1875,
+          0.8125,
+          0.75,
+          0.8125
+        ],
+        [
+          0.3125,
+          0.0,
+          0.3125,
+          0.6875,
+          1.0,
+          0.6875
+        ]
+      ],
+      "east": [
+        [
+          0.1875,
+          0.0,
+          0.1875,
+          0.8125,
+          0.75,
+          0.8125
+        ],
+        [
+          0.3125,
+          0.0,
+          0.3125,
+          0.6875,
+          1.0,
+          0.6875
+        ]
+      ]
+    }
   }
 }

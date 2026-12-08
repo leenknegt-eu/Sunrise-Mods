@@ -10,13 +10,20 @@
 
 ## What works
 
-- 13 blocks and 4 items, with recipes and loot.
-- **PR1+PR2 kinetics + `FLUIDS` + `ENERGY` + `ITEMS`:** Void Motor transmits rotational speed wirelessly across dimensions on 16 channels; Gearcube (6-way gearbox) and L-Shaped Gearbox join Create's kinetic network; Void Tank exposes Sunrise `FLUIDS` (32,000 mB/channel, reachable by Create pumps/pipes and buckets across dimensions); Void Battery exposes Sunrise `ENERGY` (200,000 FE/channel); Void Chest exposes 27-slot `ITEMS`.
-- Wrench cycles channels (0..15); sneak-wrench toggles private player ownership. Everything persists in `createutilities/void_chests.nbt`.
+- 13 blocks and 4 items, with recipes, loot, proper bars/scaffolding templates, and non-cube collision/outline shapes.
+- **Owner-scoped wireless channels & 3-item frequency GUI:** Every Void block scopes its pool by `(Option<OwnerUuid>, ChannelKey)`. Wrench cycles channels `0..15`, sneak-wrench toggles private player ownership, and sneak+empty-hand opens the 3-slot Frequency selector GUI (`createutilities:void_frequency`). Channel switching immediately resyncs live `ENERGY` / `FLUIDS` / `OutRpm` state with zero FE or fluid duplication.
+- **Void Chest:** 27-slot `ITEMS` capability + interactive 27-slot chest GUI (`createutilities:void_chest`), persisted across dimensions in `createutilities/void_chests.nbt`.
+- **Void Battery & Void Tank:** 200,000 FE/channel via Sunrise `ENERGY`; 32,000 mB/channel via Sunrise `FLUIDS` with bucket fill/drain.
+- **PR1+PR2 kinetics:** Void Motor transmits rotational speed wirelessly with matching stress impact applied on the sender and available capacity propagated to receivers, resetting `OutRpm` cleanly on channel switch, sender break, and reload; Gearcube (6-way gearbox) and L-Shaped Gearbox (relative `facing` + `facing_2` with wrench rotation) join Create's kinetic network.
+- **Graviton Tube & Void Steel Scaffolding:** Graviton Tube pulls nearby dropped items (or repels entities while sneaking); Void Steel Scaffolding supports climbing via `is_scaffolding`.
 
 ## What doesn't
 
-- Void Chest GUI screen, 3-item frequency slots, Graviton Tube, and spinning partials (PR3) are not ported yet.
+- **Blocked on `create::api` (create-sunrise):**
+  - The Void Motor, Gearcube and L-Shaped Gearbox spin in the network but have no spinning model and no goggles/stressometer overlay: both need PR3 (kinetic parts on the client; unmerged).
+  - Void blocks on moving contraptions need PR9 (other mods' blocks on contraptions).
+- **Not blocked, but unproven:** nothing here has been run in game. The wireless pools (FE, mB, RPM) are keyed `(owner, channel)` and saved in `createutilities/void_chests.nbt`; a freshly placed Void Battery or Void Tank joins the channel's pool without draining it (fixed in this pass, with a test).
+- Messages are translatable keys (`createutilities.sunrise.*`) in `assets/createutilities/lang/en_us.json`.
 
 ## Licence
 

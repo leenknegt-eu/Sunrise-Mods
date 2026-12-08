@@ -1,5 +1,5 @@
 {
-  "type": "create_jetpack:copy_components_mechanical_crafting",
+  "type": "create:mechanical_crafting",
   "accept_mirrored": true,
   "category": "misc",
   "pattern": [
@@ -17,6 +17,7 @@
     "P": "#c:plates/brass"
   },
   "result": {
+    "count": 1,
     "id": "create_jetpack:jetpack"
   }
 }

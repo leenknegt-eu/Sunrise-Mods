@@ -5,10 +5,22 @@
     "explosion_resistance": 6.0,
     "requires_tool": true,
     "sounds": "minecraft:iron_block",
-    "occludes": false
+    "occludes": false,
+    "push_reaction": "POPPED"
   },
   "item": false,
   "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    },
     "size": {
       "type": "enum",
       "values": [
@@ -20,6 +32,201 @@
     }
   },
   "default_state": {
-    "size": "normal"
+    "facing": "down",
+    "size": "small"
+  },
+  "shapes": {
+    "properties": [
+      "facing",
+      "size"
+    ],
+    "values": {
+      "down,small": [],
+      "down,normal": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.5,
+          1.0
+        ]
+      ],
+      "down,medium": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.75,
+          1.0
+        ]
+      ],
+      "down,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,small": [],
+      "east,normal": [
+        [
+          0.5,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,medium": [
+        [
+          0.25,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "north,small": [],
+      "north,normal": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.5
+        ]
+      ],
+      "north,medium": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.75
+        ]
+      ],
+      "north,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,small": [],
+      "south,normal": [
+        [
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,medium": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "up,small": [],
+      "up,normal": [
+        [
+          0.0,
+          0.5,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "up,medium": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "up,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,small": [],
+      "west,normal": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,medium": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,large": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ]
+    }
   }
 }

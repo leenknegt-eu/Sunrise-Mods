@@ -1,15 +1,119 @@
 //! Functional block registrations for Create: Design n' Decor:
-//! - 240 PR2 Create kinetic blocks (colored cogwheels, industrial cogwheels, flywheels, large fans,
-//!   stone millstones, stone crushing wheels).
-//! - 64 colored Storage Containers (`ModContainer`, 27 slots, compatible with hoppers and Create
+//! - PR2 Create kinetic blocks (colored & uncolored cogwheels, industrial cogwheels, flywheels,
+//!   large fans, stone millstones, stone crushing wheels @ 8.0 SU/RPM, 32 colored display boards,
+//!   and `dndecor:belt`).
+//! - 65 Storage Containers (`ModContainer`, 20 slots, compatible with hoppers and Create
 //!   funnels, chutes, and arms).
-//! - 8 Boilers (`ModFluidTanks`, 8,000 mB, compatible with Create fluid pumps & pipes).
+//! - 22 Stone Millstones (10-slot `ModContainer`, ticking Create milling recipes at kinetic RPM).
 
 #[cfg(not(test))]
 use crate::create_kinetics;
-use mod_api::{ModContainer, ModFluidTanks, Registrar};
+use crate::engine::{
+    MillingOutputSpec, MillingRecipeSpec, roll_milling_outputs, step_millstone_timer,
+};
+use mod_api::{
+    AnalogOutputEvent, BlockEntityPart, BlockEntityTickEvent, BlockPart, Flow,
+    HasAnalogOutputEvent, HostSide, HostTransaction, Identifier, InteractionResult,
+    ItemAfterVerticalCollisionEvent, ItemStack, LevelHost, LevelRandomHost, ModContainer,
+    Registrar, ServerHost, UseWithoutItemEvent,
+};
+use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+/// Stacks one container block holds: Create's `logistics.vaultCapacity` default.
+const CONTAINER_SLOTS: usize = 20;
 const MANIFEST: &str = include_str!("functional_blocks.txt");
+
+#[derive(Default)]
+struct MillstoneCache {
+    recipes: Vec<MillingRecipeSpec>,
+    recipes_loaded: bool,
+    states: HashMap<(String, [i32; 3]), (i32, Option<usize>)>,
+}
+
+static MILLSTONES: Mutex<Option<MillstoneCache>> = Mutex::new(None);
+
+fn mill_cache() -> MutexGuard<'static, Option<MillstoneCache>> {
+    MILLSTONES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub fn reset_recipe_cache() {
+    if let Some(c) = mill_cache().as_mut() {
+        c.recipes.clear();
+        c.recipes_loaded = false;
+    }
+}
+
+pub fn forget_world_state() {
+    *mill_cache() = None;
+}
+
+fn build_milling_recipes(host: &dyn ServerHost) -> Vec<MillingRecipeSpec> {
+    host.recipes_of_type("create:milling")
+        .iter()
+        .filter_map(|r| {
+            let json = &*r.json;
+            let ingredients = json["ingredients"].as_array()?;
+            let first = ingredients.first()?;
+            let ing = host.recipe_ingredient(&first.to_string()).ok()??;
+            if ing.order.is_empty() {
+                return None;
+            }
+            let raw_results = json["results"].as_array()?;
+            let mut results = Vec::new();
+            for o in raw_results {
+                let stack = host.recipe_result(&o.to_string()).ok()??;
+                let item = stack.item().id(&*host)?.to_owned();
+                let count = stack.count().clamp(1, 255) as u8;
+                let chance = o["chance"].as_f64().unwrap_or(1.0) as f32;
+                results.push(MillingOutputSpec {
+                    item,
+                    count,
+                    chance,
+                });
+            }
+            if results.is_empty() {
+                return None;
+            }
+            let time = json["processing_time"]
+                .as_i64()
+                .or_else(|| json["processingTime"].as_i64())
+                .unwrap_or(100) as i32;
+            Some(MillingRecipeSpec {
+                inputs: ing.order.clone(),
+                time,
+                results,
+            })
+        })
+        .collect()
+}
+
+fn ensure_recipes_loaded(host: &dyn ServerHost) {
+    let need = mill_cache()
+        .as_ref()
+        .map_or(true, |c| !c.recipes_loaded);
+    if need {
+        let built = build_milling_recipes(host);
+        let mut g = mill_cache();
+        let c = g.get_or_insert_with(MillstoneCache::default);
+        c.recipes = built;
+        c.recipes_loaded = true;
+    }
+}
+
+fn find_milling_recipe(recipes: &[MillingRecipeSpec], item_id: &str) -> Option<usize> {
+    recipes
+        .iter()
+        .position(|r| r.inputs.iter().any(|i| i == item_id))
+}
+
+pub fn can_mill_item(host: &dyn ServerHost, item_id: &str) -> bool {
+    ensure_recipes_loaded(host);
+    mill_cache()
+        .as_ref()
+        .and_then(|c| find_milling_recipe(&c.recipes, item_id))
+        .is_some()
+}
 
 pub fn register(r: &mut dyn Registrar) {
     let entries: Vec<(&str, &str)> = MANIFEST
@@ -20,28 +124,33 @@ pub fn register(r: &mut dyn Registrar) {
     let kinetic_entries: Vec<(&str, &str)> = entries
         .iter()
         .copied()
-        .filter(|(k, _)| matches!(*k, "shaft" | "cog" | "large_cog" | "millstone"))
+        .filter(|(k, _)| {
+            matches!(
+                *k,
+                "shaft" | "cog" | "large_cog" | "crushing_wheel" | "display_board" | "belt"
+            )
+        })
         .collect();
     let kinetic_ids: Vec<&str> = kinetic_entries.iter().map(|(_, id)| *id).collect();
+    let millstone_ids: Vec<&str> = entries
+        .iter()
+        .filter(|(k, _)| *k == "millstone")
+        .map(|(_, id)| *id)
+        .collect();
     let container_ids: Vec<&str> = entries
         .iter()
         .filter(|(k, _)| *k == "container")
         .map(|(_, id)| *id)
         .collect();
-    let boiler_ids: Vec<&str> = entries
-        .iter()
-        .filter(|(k, _)| *k == "boiler")
-        .map(|(_, id)| *id)
-        .collect();
 
-    // 1. 27-slot Storage Containers.
-    let slots: Vec<usize> = (0..27).collect();
+    // 1. 20-slot Storage Containers (one `ItemVaultBlockEntity` block holds 20 stacks).
+    let slots: Vec<usize> = (0..CONTAINER_SLOTS).collect();
     for &id in &container_ids {
         let key = r.block_key(id);
         r.block_container(
             &key,
             ModContainer {
-                slots: 27,
+                slots: CONTAINER_SLOTS,
                 faces: std::array::from_fn(|_| slots.clone()),
                 inputs: slots.clone(),
                 outputs: slots.clone(),
@@ -49,6 +158,7 @@ pub fn register(r: &mut dyn Registrar) {
                 menu: None,
             },
         );
+        r.block_part(key, ContainerBlockPart);
     }
     if !container_ids.is_empty() {
         let _ = r
@@ -57,21 +167,53 @@ pub fn register(r: &mut dyn Registrar) {
             .build();
     }
 
-    // 2. 8,000 mB Boilers (`FLUIDS`).
-    for &id in &boiler_ids {
-        let key = r.block_key(id);
-        let mut ft = ModFluidTanks::default();
-        ft.tanks = vec![8_000];
-        ft.faces = std::array::from_fn(|_| vec![0]);
-        ft.inputs = vec![0];
-        ft.outputs = vec![0];
-        r.block_fluids(&key, ft);
-    }
-    if !boiler_ids.is_empty() {
-        let _ = r.block_entity_type("boiler").blocks(&boiler_ids).build();
+    // 3. Stone Millstones: 10-slot container + ticking BE + kinetic part.
+    if !millstone_ids.is_empty() {
+        let mill_all_slots: Vec<usize> = (0..10).collect();
+        let mill_outputs: Vec<usize> = (1..10).collect();
+        for &id in &millstone_ids {
+            let key = r.block_key(id);
+            r.block_container(
+                &key,
+                ModContainer {
+                    slots: 10,
+                    faces: std::array::from_fn(|d| {
+                        if d == 0 {
+                            mill_outputs.clone()
+                        } else {
+                            mill_all_slots.clone()
+                        }
+                    }),
+                    inputs: vec![0],
+                    outputs: mill_outputs.clone(),
+                    insert_rules: Vec::new(),
+                    menu: None,
+                },
+            );
+            r.block_part(key, MillstoneBlockPart);
+        }
+        let mill_be = r
+            .block_entity_type("millstone")
+            .blocks(&millstone_ids)
+            .build();
+        let _ = r.block_entity_part(&mill_be, MillstoneBePart);
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{Cog, KineticPart, register_part};
+            for &id in &millstone_ids {
+                let _ = register_part(r, id, &mill_be, |_| {
+                    Some(
+                        KineticPart::half(mod_api::Direction::Down)
+                            .with_cog(Cog::Small)
+                            .with_impact(4.0),
+                    )
+                });
+            }
+        }
     }
 
-    // 3. 240 PR2 Kinetic blocks.
+    // 4. Remaining PR2 Kinetic blocks (shafts, cogwheels, large cogs, crushing wheels,
+    // display boards, and belt).
     if !kinetic_ids.is_empty() {
         let kin_be = r
             .block_entity_type("dndecor_kinetic")
@@ -104,8 +246,37 @@ pub fn register(r: &mut dyn Registrar) {
                             .unwrap_or(Axis::Y);
                         Some(KineticPart::shaft(axis).with_cog(Cog::Large))
                     }),
-                    "millstone" => register_part(r, id, &kin_be, |_| {
-                        Some(KineticPart::half(mod_api::Direction::Down).with_cog(Cog::Small).with_impact(4.0))
+                    "crushing_wheel" => register_part(r, id, &kin_be, |q| {
+                        let axis = q
+                            .property("axis")
+                            .and_then(create_kinetics::parse_axis)
+                            .unwrap_or(Axis::Y);
+                        Some(KineticPart::shaft(axis).with_impact(8.0))
+                    }),
+                    "display_board" => register_part(r, id, &kin_be, |q| {
+                        let axis = q
+                            .property("facing")
+                            .and_then(create_kinetics::parse_direction)
+                            .map(create_kinetics::axis_of_direction)
+                            .unwrap_or(Axis::X);
+                        let mut part = KineticPart::shaft(axis).with_cog(Cog::Small);
+                        part.shafts = [false; 6];
+                        Some(part)
+                    }),
+                    "belt" => register_part(r, id, &kin_be, |q| {
+                        let facing = q.property("facing").unwrap_or("north");
+                        let slope = q.property("slope").unwrap_or("horizontal");
+                        let seg_part = q.property("part").unwrap_or("middle");
+                        let axis = match crate::engine::belt_rotation_axis(facing, slope) {
+                            crate::engine::Axis3::X => Axis::X,
+                            crate::engine::Axis3::Y => Axis::Y,
+                            crate::engine::Axis3::Z => Axis::Z,
+                        };
+                        let mut part = KineticPart::shaft(axis);
+                        if !crate::engine::belt_has_pulley(seg_part) {
+                            part.shafts = [false; 6];
+                        }
+                        Some(part)
                     }),
                     _ => Ok(()),
                 };
@@ -114,17 +285,304 @@ pub fn register(r: &mut dyn Registrar) {
     }
 }
 
+/// Try to insert a dropped item stack into a `*_millstone` block if it has a `create:milling` recipe.
+pub fn try_insert_landed_stack(
+    host: &mut dyn ServerHost,
+    dim_id: &str,
+    pos: [i32; 3],
+    stack: &mut Option<ItemStack>,
+) {
+    let Some(s) = stack.as_ref() else {
+        return;
+    };
+    if s.components().is_some() || s.damage() != 0 {
+        return;
+    }
+    let Some(item_id) = s.item().id(&*host).map(str::to_owned) else {
+        return;
+    };
+    if !can_mill_item(host, &item_id) {
+        return;
+    }
+    let Some(level) = host.level(dim_id) else {
+        return;
+    };
+    let Some(be) = host.block_entity(level, pos) else {
+        return;
+    };
+    let max = host.max_stack_size(s.item()).unwrap_or(64).clamp(1, 64);
+    let cur = be.item_slot(&*host, 0).ok().flatten();
+    let room = match cur.as_ref() {
+        None => max,
+        Some(existing) if existing.item().id(&*host) == Some(item_id.as_str()) => {
+            max.saturating_sub(existing.count())
+        }
+        Some(_) => 0,
+    };
+    if room == 0 {
+        return;
+    }
+    let take = s.count().min(room);
+    if take == 0 {
+        return;
+    }
+    let new_slot = match cur {
+        None => ItemStack::new(s.item(), take),
+        Some(existing) => ItemStack::new(existing.item(), existing.count() + take),
+    };
+    let Some(new_slot) = new_slot else {
+        return;
+    };
+    let ok = host
+        .transaction(|host, tx| {
+            be.set_item_slot(host, tx, 0, Some(new_slot))
+                .map(|_| ())
+                .map_err(|_| ())
+        })
+        .is_ok();
+    if ok {
+        *stack = stack.take().and_then(|old| old.shrink(take));
+    }
+}
+
+struct MillstoneBlockPart;
+
+/// The comparator beside a storage container.
+struct ContainerBlockPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for ContainerBlockPart {
+    /// `DyedContainerBlock.hasAnalogOutputSignal`.
+    fn has_analog_output(&self, _level: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
+        event.output = true;
+    }
+
+    /// `ItemHelper.calcRedstoneFromBlockEntity`: how full the container is, each slot by its
+    /// stack's own limit, through the game's comparator path. That path is `ItemHelper`'s sum:
+    /// `floor(14 * filled / slots)`, plus one for anything in it at all.
+    fn analog_output(&self, level: &mut dyn LevelRandomHost, event: &mut AnalogOutputEvent) {
+        if let Some(signal) = level.container_signal([event.pos.x, event.pos.y, event.pos.z]) {
+            event.output = signal;
+        }
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for MillstoneBlockPart {
+    fn item_after_vertical_collision(
+        &self,
+        host: HostSide,
+        event: &mut ItemAfterVerticalCollisionEvent<'_>,
+    ) -> Flow {
+        if let HostSide::Server(host) = host {
+            try_insert_landed_stack(host, event.dimension, event.block_pos, event.stack);
+        }
+        Flow::Continue
+    }
+
+    fn use_without_item(
+        &self,
+        host: HostSide,
+        event: &mut UseWithoutItemEvent<'_>,
+    ) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
+        let click = event.click;
+        let dim = click.dimension.key().id().to_owned();
+        let level = host.level(&dim)?;
+        let player = host.player(click.player)?;
+        let be = host.block_entity(level, click.pos)?;
+
+        let _ = host.transaction(|host, tx| {
+            let mut extracted = false;
+            for slot in 1..10u32 {
+                if let Ok(Some(stack)) = be.item_slot(&*host, slot) {
+                    if player.give_stack(host, stack).is_ok() {
+                        let _ = be.set_item_slot(host, tx, slot, None);
+                        extracted = true;
+                    }
+                }
+            }
+            if !extracted {
+                if let Ok(Some(input_stack)) = be.item_slot(&*host, 0) {
+                    if player.give_stack(host, input_stack).is_ok() {
+                        let _ = be.set_item_slot(host, tx, 0, None);
+                    }
+                }
+            }
+            Ok::<(), ()>(())
+        });
+        Some(InteractionResult::Success)
+    }
+}
+
+struct MillstoneBePart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for MillstoneBePart {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for MillstoneBePart {
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((pos, level)) = event.subject.with_view(|v| (v.position(), v.level())) else {
+            return;
+        };
+        let host = event.subject.host();
+        let Some(be) = host.block_entity(level, pos) else {
+            return;
+        };
+        let rpm = {
+            #[cfg(not(test))]
+            {
+                create_kinetics::speed(host, level, pos).unwrap_or(0.0)
+            }
+            #[cfg(test)]
+            {
+                let _ = (level, pos);
+                0.0_f32
+            }
+        };
+        if rpm == 0.0 {
+            return;
+        }
+        ensure_recipes_loaded(host);
+
+        let Ok(Some(input_stack)) = be.item_slot(&*host, 0) else {
+            let dim = level.dimension().id(&*host).unwrap_or("minecraft:overworld").to_owned();
+            if let Some(c) = mill_cache().as_mut() {
+                c.states.remove(&(dim, pos));
+            }
+            return;
+        };
+        let Some(input_id) = input_stack.item().id(&*host).map(str::to_owned) else {
+            return;
+        };
+
+        let mut outputs: Vec<Option<ItemStack>> = (1..10u32)
+            .map(|i| be.item_slot(&*host, i).ok().flatten())
+            .collect();
+        let outputs_full = outputs.iter().any(|opt| {
+            opt.as_ref().is_some_and(|s| {
+                let lim = host.max_stack_size(s.item()).unwrap_or(64);
+                s.count() >= lim
+            })
+        });
+
+        let dim = level
+            .dimension()
+            .id(&*host)
+            .unwrap_or("minecraft:overworld")
+            .to_owned();
+        let seed = (level.game_time(&*host).unwrap_or(0) as u64)
+            ^ ((pos[0] as i64 as u64).wrapping_mul(73856093))
+            ^ ((pos[1] as i64 as u64).wrapping_mul(19349663))
+            ^ ((pos[2] as i64 as u64).wrapping_mul(83492791));
+
+        let completed_results: Option<Vec<MillingOutputSpec>> = {
+            let mut guard = mill_cache();
+            let cache = guard.get_or_insert_with(MillstoneCache::default);
+            let matched = find_milling_recipe(&cache.recipes, &input_id);
+            let time = matched.map(|i| cache.recipes[i].time).unwrap_or(100);
+            let state = cache.states.entry((dim, pos)).or_insert((0, None));
+            let done = step_millstone_timer(
+                &mut state.0,
+                &mut state.1,
+                rpm,
+                matched,
+                time,
+                outputs_full,
+            );
+            if done {
+                matched.map(|i| cache.recipes[i].results.clone())
+            } else {
+                None
+            }
+        };
+
+        let Some(results) = completed_results else {
+            return;
+        };
+
+        let next_input = input_stack.shrink(1);
+        for (out_id, out_count) in roll_milling_outputs(&results, seed) {
+            let Ok(ident) = Identifier::parse(&out_id) else {
+                continue;
+            };
+            let Some(item_key) = host.item_key(&ident) else {
+                continue;
+            };
+            let limit = host.max_stack_size(item_key).unwrap_or(64).clamp(1, 64);
+            let mut rem = u32::from(out_count);
+            for slot in &mut outputs {
+                if rem == 0 {
+                    break;
+                }
+                if let Some(existing) = slot.as_ref()
+                    && existing.item().id(&*host) == Some(out_id.as_str())
+                    && existing.count() < limit
+                {
+                    let add = rem.min(limit - existing.count());
+                    *slot = ItemStack::new(existing.item(), existing.count() + add);
+                    rem -= add;
+                }
+            }
+            for slot in &mut outputs {
+                if rem == 0 {
+                    break;
+                }
+                if slot.is_none() {
+                    let add = rem.min(limit);
+                    *slot = ItemStack::new(item_key, add);
+                    rem -= add;
+                }
+            }
+        }
+        let _ = host.transaction(|host, tx| {
+            let _ = be.set_item_slot(host, tx, 0, next_input);
+            for (i, slot) in outputs.into_iter().enumerate() {
+                let _ = be.set_item_slot(host, tx, (i + 1) as u32, slot);
+            }
+            Ok::<(), ()>(())
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn manifest_covers_kinetic_containers_and_boilers() {
-        let kin = MANIFEST.lines().filter(|l| l.starts_with("shaft ") || l.starts_with("cog ") || l.starts_with("large_cog ") || l.starts_with("millstone ")).count();
-        let cont = MANIFEST.lines().filter(|l| l.starts_with("container ")).count();
-        let boil = MANIFEST.lines().filter(|l| l.starts_with("boiler ")).count();
-        assert!(kin >= 200, "expected >= 200 kinetic blocks, got {kin}");
-        assert!(cont >= 60, "expected >= 60 containers, got {cont}");
-        assert!(boil >= 4, "expected >= 4 boilers, got {boil}");
+    fn manifest_covers_all_functional_and_kinetic_blocks() {
+        let entries: Vec<(&str, &str)> = MANIFEST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .collect();
+
+        let kin = entries
+            .iter()
+            .filter(|(k, _)| {
+                matches!(
+                    *k,
+                    "shaft" | "cog" | "large_cog" | "crushing_wheel" | "display_board" | "belt"
+                )
+            })
+            .count();
+        let mill = entries.iter().filter(|(k, _)| *k == "millstone").count();
+        let cont = entries.iter().filter(|(k, _)| *k == "container").count();
+        let boards = entries.iter().filter(|(k, _)| *k == "display_board").count();
+        let crushers = entries.iter().filter(|(k, _)| *k == "crushing_wheel").count();
+
+        assert_eq!(mill, 22);
+        assert_eq!(boards, 32);
+        assert_eq!(crushers, 22);
+        assert_eq!(cont, 65);
+        assert!(kin >= 250, "expected >= 250 non-millstone kinetic blocks, got {kin}");
+
+        assert!(entries.contains(&("large_cog", "dndecor:large_dark_metal_cogwheel")));
+        assert!(entries.contains(&("large_cog", "dndecor:large_industrial_cogwheel")));
+        assert!(entries.contains(&("shaft", "dndecor:large_fan")));
+        assert!(entries.contains(&("belt", "dndecor:belt")));
+        assert!(entries.contains(&("container", "dndecor:container")));
     }
 }

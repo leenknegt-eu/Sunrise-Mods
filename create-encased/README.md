@@ -1,26 +1,35 @@
 # Create Encased for Sunrise
 
-- **Popularity Rank:** #22 (2.65M Modrinth downloads)
+- **Popularity Rank:** #22 (2.63M Modrinth downloads)
 - **Mod ID / Namespace:** `createcasing`
 - **Modrinth:** https://modrinth.com/mod/create-encased
-- **Upstream Source:** https://github.com/iglee42/CreateCasing
+- **Upstream Source:** https://github.com/Iglee42/Create-Encased
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**, so the kinetics are checked against the PR2 API at build time only.
 
 ## What works
 
-- 771 blocks and 19 items, with recipes and loot, and wrench rotation.
-- **PR2 kinetics + `FLUIDS`:** All 574 encased/custom shafts, cogwheels, large cogwheels, gearboxes, configurable gearboxes, clutches, automatic clutches, gearshifts, and chain drives participate directly in Create's kinetic network (with live redstone tracking on clutches & gearshifts), and all 3 encased fluid tanks (`andesite`, `brass`, `zinc`) expose 8,000 mB Sunrise `FLUIDS`.
+- 771 blocks and 19 items, with recipes, loot, and non-cube collision/outline shapes for shafts, cogwheels, valve handles, depots, presses, pipes, and Create machine variants.
+- **PR1+PR2 kinetics (577 blocks):**
+  - 202 shafts, 15 small cogwheels, 14 large cogwheels, 296 encased cogwheels (wrenching end faces toggles `top_shaft`/`bottom_shaft`; side faces cycle `axis`), 9 gearboxes, 9 clutches, 9 gearshifts, 10 redstone-driven `*_automatic_clutch` blocks, 10 `*_configurable_gearbox` blocks (wrenching any face toggles its shaft end), 9 `*_encased_chain_drive` and 9 redstone-modulated `*_adjustable_chain_gearshift` blocks (with chain shape updates and `1 + (signal + 1) / 16` speed scaling), and 3 `*_valve_handle` generators (clicking spins at 16 RPM for 40 ticks).
+- **Vertical Gearboxes & Recaser:** `vertical_*_gearbox` items place their matching gearbox with vertical axis; `recaser` cycles casing materials across `create` and `createcasing` encased blocks.
+- **In-world encasing:** Right-clicking a Create or Create Encased shaft, cogwheel or fluid pipe with a casing block encases it in place and uses up one casing (nothing in creative). Breaking the encased block gives back the inner block, not the casing, as in Create. Create's own andesite and brass shaft/cogwheel encasing and its copper pipe casing are left to Create.
+- **Encased Fluid Tanks:** `andesite`, `brass`, and `zinc` single-block 8,000 mB tanks on Sunrise `FLUIDS`, with bucket fill and drain (fluid buckets only: no milk, mob or powder snow buckets) and bare-hand inspection.
+- Messages are translatable keys (`createcasing.sunrise.*`) in `assets/createcasing/lang/en_us.json`.
 
 ## What doesn't
 
-- Encased presses, mixers, depots, fans, drills, saws, deployers, and fluid pipe segments wait on `create::api` behaviour aliases (PR4); spinning partials wait on PR3.
-
+- **Blocked on `create::api` PR4 (blocks that act as one of Create's; not written yet):** the casing variants of Create's machines are placeable blocks with shapes, recipes and loot but do nothing yet: deployer, depot, press, mixer, saw, drill, harvester, plough, roller, slicer, encased fan, chain conveyor, item drain, spout, mechanical pump, fluid valve, fluid/glass/smart/encased fluid pipes, portable fluid and storage interfaces, steam engine, steam whistle and hose pulley. Their behaviour is Create's own block entity logic, which only an alias of a Create block can reuse. `fluid_tank` blocks are standalone 8,000 mB tanks; Create's multi-block tank merging needs the same.
+- **Blocked on `create::api` (create-sunrise):**
+  - Chain coupling between `*_encased_chain_drive` blocks and Create's own `create:encased_chain_drive` needs a `Chain` connection kind in `KineticPart`, which PR2 does not have. Encased chain drives and adjustable chain gearshifts do join and split their own neighbours.
+  - Spinning models and goggles/stressometer readings for all kinetic blocks need PR3 (kinetic parts on the client; unmerged).
+  - Blocks on moving contraptions need PR9.
+- `mldeg_shaft` and the `*_encased_mldeg_shaft` blocks pass rotation as shafts; this port has no crafting recipe for them, so they come from the creative tab.
 
 ## Licence
 
-Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE).
+Manifest: `GPL-3.0-or-later AND MIT`. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream's licence, for what was converted from it, is in [LICENSE](LICENSE). The licence covers more than code upstream: see the text.
 Textures, models, sounds and translations are read from the player's own copy of the jar.
 
 ## Validation

@@ -20,7 +20,7 @@ pub const VANILLA_COLORS: [&str; 16] = [
     "black",
 ];
 
-/// All 32 Steam 'n' Rails locometal palette colors (16 vanilla + 16 extended palette dyes).
+/// All 32 Steam 'n' Rails paint pitcher palette colors (31 colored + `sandy` for uncolored locometal).
 pub const PALETTE_COLORS: [&str; 32] = [
     "black",
     "blue",
@@ -54,6 +54,114 @@ pub const PALETTE_COLORS: [&str; 32] = [
     "vermilion",
     "white",
     "yellow",
+];
+
+/// The 31 colored locometal palette prefixes (`PALETTE_COLORS` excluding `"sandy"`, which uses unprefixed blocks).
+pub const COLORED_PALETTE_COLORS: [&str; 31] = [
+    "black",
+    "blue",
+    "brown",
+    "chartreuse",
+    "cyan",
+    "diorite",
+    "dripstone",
+    "granite",
+    "gray",
+    "green",
+    "light_blue",
+    "light_gray",
+    "lime",
+    "limestone",
+    "magenta",
+    "maroon",
+    "ochrum",
+    "olive_green",
+    "orange",
+    "pine_green",
+    "pink",
+    "purple",
+    "red",
+    "royal_blue",
+    "scorchia",
+    "sea_green",
+    "tuff",
+    "turquoise",
+    "vermilion",
+    "white",
+    "yellow",
+];
+
+/// All 33 palette block suffixes shared by uncolored (`sandy`) and all 31 colored palettes.
+pub const PALETTE_SUFFIXES: [&str; 33] = [
+    "brass_wrapped_locometal",
+    "brass_wrapped_locometal_boiler",
+    "copper_wrapped_locometal",
+    "copper_wrapped_locometal_boiler",
+    "copper_wrapped_locometal_smokebox",
+    "flat_riveted_locometal",
+    "flat_slashed_locometal",
+    "folding_locometal_door",
+    "four_pane_locometal_window",
+    "hazard_stripes_chevron_on_black",
+    "hazard_stripes_chevron_on_white",
+    "hazard_stripes_diagonal_on_black",
+    "hazard_stripes_diagonal_on_white",
+    "hinged_locometal_door",
+    "iron_wrapped_locometal",
+    "iron_wrapped_locometal_boiler",
+    "iron_wrapped_locometal_smokebox",
+    "locometal_boiler",
+    "locometal_end_ladder",
+    "locometal_flywheel",
+    "locometal_pillar",
+    "locometal_rung_ladder",
+    "locometal_smokebox",
+    "locometal_trapdoor",
+    "locometal_vent",
+    "plated_locometal",
+    "riveted_locometal",
+    "round_pane_locometal_window",
+    "single_pane_locometal_window",
+    "slashed_locometal",
+    "sliding_locometal_door",
+    "two_pane_locometal_window",
+    "wrapped_locometal_smokebox",
+];
+
+/// All 32 locometal flywheel block IDs (`locometal_flywheel` + 31 colored variants).
+pub const FLYWHEEL_BLOCKS: [&str; 32] = [
+    "railways:locometal_flywheel",
+    "railways:black_locometal_flywheel",
+    "railways:blue_locometal_flywheel",
+    "railways:brown_locometal_flywheel",
+    "railways:chartreuse_locometal_flywheel",
+    "railways:cyan_locometal_flywheel",
+    "railways:diorite_locometal_flywheel",
+    "railways:dripstone_locometal_flywheel",
+    "railways:granite_locometal_flywheel",
+    "railways:gray_locometal_flywheel",
+    "railways:green_locometal_flywheel",
+    "railways:light_blue_locometal_flywheel",
+    "railways:light_gray_locometal_flywheel",
+    "railways:lime_locometal_flywheel",
+    "railways:limestone_locometal_flywheel",
+    "railways:magenta_locometal_flywheel",
+    "railways:maroon_locometal_flywheel",
+    "railways:ochrum_locometal_flywheel",
+    "railways:olive_green_locometal_flywheel",
+    "railways:orange_locometal_flywheel",
+    "railways:pine_green_locometal_flywheel",
+    "railways:pink_locometal_flywheel",
+    "railways:purple_locometal_flywheel",
+    "railways:red_locometal_flywheel",
+    "railways:royal_blue_locometal_flywheel",
+    "railways:scorchia_locometal_flywheel",
+    "railways:sea_green_locometal_flywheel",
+    "railways:tuff_locometal_flywheel",
+    "railways:turquoise_locometal_flywheel",
+    "railways:vermilion_locometal_flywheel",
+    "railways:white_locometal_flywheel",
+    "railways:yellow_locometal_flywheel",
 ];
 
 /// All 10 smokestack finish/cap styles in Steam 'n' Rails.
@@ -100,23 +208,58 @@ pub const SMOKESTACK_BLOCKS: [&str; 12] = [
     "railways:smokestack_woodburner_extension",
 ];
 
-/// Split a `railways:<color>_<suffix>` locometal or hazard block ID into `(color, suffix)`.
-/// Matches longest color prefix first so `light_blue` doesn't collide with anything shorter.
+/// All 96 locometal door block IDs (3 door kinds x 32 palettes).
+pub fn all_locometal_door_ids() -> Vec<String> {
+    let mut out = Vec::with_capacity(96);
+    for kind in [
+        "folding_locometal_door",
+        "hinged_locometal_door",
+        "sliding_locometal_door",
+    ] {
+        out.push(format!("railways:{kind}"));
+        for &color in &COLORED_PALETTE_COLORS {
+            out.push(format!("railways:{color}_{kind}"));
+        }
+    }
+    out
+}
+
+/// All 32 locometal trapdoor block IDs.
+pub fn all_locometal_trapdoor_ids() -> Vec<String> {
+    let mut out = Vec::with_capacity(32);
+    out.push("railways:locometal_trapdoor".to_owned());
+    for &color in &COLORED_PALETTE_COLORS {
+        out.push(format!("railways:{color}_locometal_trapdoor"));
+    }
+    out
+}
+
+/// Split a `railways:[<color>_]<suffix>` locometal or hazard block ID into `(color, suffix)`.
+/// Uncolored base locometal/hazard blocks report `"sandy"` as their palette color.
 pub fn split_palette_block(block_id: &str) -> Option<(&'static str, &str)> {
     let path = block_id.strip_prefix("railways:")?;
     let mut best: Option<(&'static str, &str)> = None;
-    for &color in &PALETTE_COLORS {
-        if let Some(rest) = path.strip_prefix(color).and_then(|r| r.strip_prefix('_')) {
-            if is_palette_suffix(rest) && best.is_none_or(|(b, _)| color.len() > b.len()) {
-                best = Some((color, rest));
-            }
+    for &color in &COLORED_PALETTE_COLORS {
+        if let Some(rest) = path.strip_prefix(color).and_then(|r| r.strip_prefix('_'))
+            && PALETTE_SUFFIXES.contains(&rest)
+            && best.is_none_or(|(b, _)| color.len() > b.len())
+        {
+            best = Some((color, rest));
         }
     }
-    best
+    if best.is_some() {
+        return best;
+    }
+    PALETTE_SUFFIXES.contains(&path).then_some(("sandy", path))
 }
 
-fn is_palette_suffix(suffix: &str) -> bool {
-    suffix.contains("locometal") || suffix.starts_with("hazard_stripes_")
+/// Format the block ID for `(color, suffix)` (`"sandy"` maps to unprefixed `railways:<suffix>`).
+pub fn palette_block_id(color: &str, suffix: &str) -> String {
+    if color == "sandy" {
+        format!("railways:{suffix}")
+    } else {
+        format!("railways:{color}_{suffix}")
+    }
 }
 
 /// Extract palette color from a paint pitcher item ID (`railways:<color>_paint_pitcher`).
@@ -126,15 +269,40 @@ pub fn pitcher_color(item_id: &str) -> Option<&'static str> {
     PALETTE_COLORS.iter().copied().find(|&c| c == color)
 }
 
-/// Compute the repainted block ID when applying `pitcher_item_id` to `target_block_id`.
+/// Return the paint pitcher item ID for a valid palette color.
+pub fn pitcher_item_for_color(color: &str) -> Option<String> {
+    PALETTE_COLORS
+        .iter()
+        .copied()
+        .find(|&c| c == color)
+        .map(|c| format!("railways:{c}_paint_pitcher"))
+}
+
+/// Compute the repainted block ID when applying `pitcher_item_id` (or color) to `target_block_id`.
 /// Returns `None` if either is incompatible or the block is already that color.
 pub fn repaint_locometal(target_block_id: &str, pitcher_item_id: &str) -> Option<String> {
     let new_color = pitcher_color(pitcher_item_id)?;
+    repaint_locometal_color(target_block_id, new_color)
+}
+
+/// Compute the repainted block ID when applying `new_color` to `target_block_id`.
+pub fn repaint_locometal_color(target_block_id: &str, new_color: &str) -> Option<String> {
+    let &new_color = PALETTE_COLORS.iter().find(|&&c| c == new_color)?;
     let (old_color, suffix) = split_palette_block(target_block_id)?;
     if old_color == new_color {
         return None;
     }
-    Some(format!("railways:{new_color}_{suffix}"))
+    Some(palette_block_id(new_color, suffix))
+}
+
+/// Resolve the paint color for `paint_brush`: prefers stored brush color, else offhand pitcher color.
+pub fn brush_paint_color(nbt_color: Option<&str>, offhand_item: Option<&str>) -> Option<&'static str> {
+    if let Some(c) = nbt_color
+        && let Some(&valid) = PALETTE_COLORS.iter().find(|&&p| p == c)
+    {
+        return Some(valid);
+    }
+    offhand_item.and_then(pitcher_color)
 }
 
 /// Map a vanilla dye item ID (`minecraft:<color>_dye`) to its dye color name.
@@ -163,13 +331,13 @@ pub fn resolve_variant_item(item_id: &str) -> Option<VariantPlacement> {
         "woodburner",
     ] {
         let prefix = format!("smokestack_{kind}_");
-        if let Some(style_str) = path.strip_prefix(&prefix) {
-            if let Some(&style) = SMOKESTACK_STYLES.iter().find(|&&s| s == style_str) {
-                return Some(VariantPlacement {
-                    block_id: format!("railways:smokestack_{kind}"),
-                    style: Some(style),
-                });
-            }
+        if let Some(style_str) = path.strip_prefix(&prefix)
+            && let Some(&style) = SMOKESTACK_STYLES.iter().find(|&&s| s == style_str)
+        {
+            return Some(VariantPlacement {
+                block_id: format!("railways:smokestack_{kind}"),
+                style: Some(style),
+            });
         }
     }
 
@@ -291,7 +459,8 @@ pub fn cycle_axis(axis: &str) -> &'static str {
 pub struct StateChange {
     pub property: &'static str,
     pub value: &'static str,
-    pub feedback: Option<&'static str>,
+    /// Optional translation key under `railways.sunrise.*`.
+    pub feedback_key: Option<&'static str>,
 }
 
 /// Compute the state change when wrenching a Steam 'n' Rails block.
@@ -306,15 +475,15 @@ pub fn wrench_action<'a>(
     if path == "track_coupler" {
         let cur = get_prop("mode").unwrap_or("both");
         let next = cycle_next(&COUPLER_MODES, cur);
-        let msg = match next {
-            "coupling" => "Track Coupler: Coupling Only",
-            "decoupling" => "Track Coupler: Decoupling Only",
-            _ => "Track Coupler: Coupling & Decoupling",
+        let key = match next {
+            "coupling" => "railways.sunrise.coupler.mode.coupling",
+            "decoupling" => "railways.sunrise.coupler.mode.decoupling",
+            _ => "railways.sunrise.coupler.mode.both",
         };
         return Some(StateChange {
             property: "mode",
             value: next,
-            feedback: Some(msg),
+            feedback_key: Some(key),
         });
     }
 
@@ -325,10 +494,10 @@ pub fn wrench_action<'a>(
             return Some(StateChange {
                 property: "enabled",
                 value: next,
-                feedback: Some(if next == "true" {
-                    "Diesel Smokestack: Enabled"
+                feedback_key: Some(if next == "true" {
+                    "railways.sunrise.smokestack.enabled"
                 } else {
-                    "Diesel Smokestack: Disabled"
+                    "railways.sunrise.smokestack.disabled"
                 }),
             });
         }
@@ -336,31 +505,31 @@ pub fn wrench_action<'a>(
             return Some(StateChange {
                 property: "facing",
                 value: rotate_horizontal(facing),
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
 
     if path.starts_with("smokestack_") {
-        if sneaking {
-            if let Some(part) = get_prop("part") {
-                let parts: &[&str] = if path.contains("woodburner") {
-                    &["double", "segment"]
-                } else {
-                    &["single", "segment", "double"]
-                };
-                return Some(StateChange {
-                    property: "part",
-                    value: cycle_next(parts, part),
-                    feedback: None,
-                });
-            }
+        if sneaking
+            && let Some(part) = get_prop("part")
+        {
+            let parts: &[&str] = if path.contains("woodburner") {
+                &["double", "segment"]
+            } else {
+                &["single", "segment", "double"]
+            };
+            return Some(StateChange {
+                property: "part",
+                value: cycle_next(parts, part),
+                feedback_key: None,
+            });
         }
         if let Some(style) = get_prop("style") {
             return Some(StateChange {
                 property: "style",
                 value: cycle_next(&SMOKESTACK_STYLES, style),
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
@@ -371,14 +540,14 @@ pub fn wrench_action<'a>(
             return Some(StateChange {
                 property: "flipped",
                 value: if cur == "true" { "false" } else { "true" },
-                feedback: None,
+                feedback_key: None,
             });
         }
         if let Some(facing) = get_prop("facing") {
             return Some(StateChange {
                 property: "facing",
                 value: rotate_horizontal(facing),
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
@@ -389,36 +558,36 @@ pub fn wrench_action<'a>(
             return Some(StateChange {
                 property: "upside_down",
                 value: if cur == "true" { "false" } else { "true" },
-                feedback: None,
+                feedback_key: None,
             });
         }
         if let Some(style) = get_prop("style") {
             return Some(StateChange {
                 property: "style",
                 value: cycle_next(&HEADSTOCK_STYLES, style),
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
 
-    if path == "link_and_pin" {
-        if let Some(style) = get_prop("style") {
-            return Some(StateChange {
-                property: "style",
-                value: cycle_next(&LINK_AND_PIN_STYLES, style),
-                feedback: None,
-            });
-        }
+    if path == "link_and_pin"
+        && let Some(style) = get_prop("style")
+    {
+        return Some(StateChange {
+            property: "style",
+            value: cycle_next(&LINK_AND_PIN_STYLES, style),
+            feedback_key: None,
+        });
     }
 
-    if path.ends_with("_locometal_door") || path.ends_with("_locometal_trapdoor") {
-        if let Some(w) = get_prop("windowed") {
-            return Some(StateChange {
-                property: "windowed",
-                value: if w == "true" { "false" } else { "true" },
-                feedback: None,
-            });
-        }
+    if (path.ends_with("_locometal_door") || path.ends_with("_locometal_trapdoor"))
+        && let Some(w) = get_prop("windowed")
+    {
+        return Some(StateChange {
+            property: "windowed",
+            value: if w == "true" { "false" } else { "true" },
+            feedback_key: None,
+        });
     }
 
     if path.ends_with("_locometal_boiler") {
@@ -427,7 +596,7 @@ pub fn wrench_action<'a>(
             return Some(StateChange {
                 property: "raised",
                 value: if cur == "true" { "false" } else { "true" },
-                feedback: None,
+                feedback_key: None,
             });
         }
         if let Some(style) = get_prop("style") {
@@ -438,39 +607,39 @@ pub fn wrench_action<'a>(
                 } else {
                     "gullet"
                 },
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
 
     if path.starts_with("buffer") {
-        if sneaking {
-            if let Some(diag) = get_prop("diagonal") {
-                return Some(StateChange {
-                    property: "diagonal",
-                    value: if diag == "true" { "false" } else { "true" },
-                    feedback: None,
-                });
-            }
+        if sneaking
+            && let Some(diag) = get_prop("diagonal")
+        {
+            return Some(StateChange {
+                property: "diagonal",
+                value: if diag == "true" { "false" } else { "true" },
+                feedback_key: None,
+            });
         }
         if let Some(facing) = get_prop("facing") {
             return Some(StateChange {
                 property: "facing",
                 value: rotate_horizontal(facing),
-                feedback: None,
+                feedback_key: None,
             });
         }
     }
 
-    // Generic facing/axis rotation for switches, smokeboxes, pillars, bogeys, hazard stripes
-    if let Some(facing) = get_prop("facing") {
-        if matches!(facing, "north" | "south" | "east" | "west") {
-            return Some(StateChange {
-                property: "facing",
-                value: rotate_horizontal(facing),
-                feedback: None,
-            });
-        }
+    // Generic facing/axis rotation for switches, smokeboxes, pillars, bogeys, flywheels, hazard stripes
+    if let Some(facing) = get_prop("facing")
+        && matches!(facing, "north" | "south" | "east" | "west")
+    {
+        return Some(StateChange {
+            property: "facing",
+            value: rotate_horizontal(facing),
+            feedback_key: None,
+        });
     }
     if let Some(axis) = get_prop("axis") {
         let next = if path.contains("bogey") || path.contains("boiler") || path == "handcar" {
@@ -481,7 +650,7 @@ pub fn wrench_action<'a>(
         return Some(StateChange {
             property: "axis",
             value: next,
-            feedback: None,
+            feedback_key: None,
         });
     }
 
@@ -534,7 +703,6 @@ pub enum SwitchDirection {
 }
 
 impl SwitchDirection {
-    #[allow(dead_code)]
     pub fn from_i32(v: i32) -> Self {
         match v {
             1 => Self::Left,
@@ -559,11 +727,11 @@ impl SwitchDirection {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn translation_key(self) -> &'static str {
         match self {
-            Self::Straight => "Track Switch: Straight",
-            Self::Left => "Track Switch: Left",
-            Self::Right => "Track Switch: Right",
+            Self::Straight => "railways.sunrise.switch.straight",
+            Self::Left => "railways.sunrise.switch.left",
+            Self::Right => "railways.sunrise.switch.right",
         }
     }
 }
@@ -573,7 +741,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn repaints_locometal_preserving_suffix() {
+    fn repaints_colored_and_uncolored_locometal() {
         assert_eq!(
             repaint_locometal(
                 "railways:red_riveted_locometal",
@@ -588,6 +756,51 @@ mod tests {
             ),
             Some("railways:pine_green_folding_locometal_door".to_owned())
         );
+        // Uncolored locometal & hazard blocks can be painted to any color
+        assert_eq!(
+            repaint_locometal(
+                "railways:slashed_locometal",
+                "railways:red_paint_pitcher"
+            ),
+            Some("railways:red_slashed_locometal".to_owned())
+        );
+        assert_eq!(
+            repaint_locometal(
+                "railways:locometal_flywheel",
+                "railways:ochrum_paint_pitcher"
+            ),
+            Some("railways:ochrum_locometal_flywheel".to_owned())
+        );
+        assert_eq!(
+            repaint_locometal(
+                "railways:hazard_stripes_chevron_on_black",
+                "railways:blue_paint_pitcher"
+            ),
+            Some("railways:blue_hazard_stripes_chevron_on_black".to_owned())
+        );
+        // Sandy pitcher maps colored locometal back to unprefixed base blocks (never `sandy_*`)
+        assert_eq!(
+            repaint_locometal(
+                "railways:red_slashed_locometal",
+                "railways:sandy_paint_pitcher"
+            ),
+            Some("railways:slashed_locometal".to_owned())
+        );
+        assert_eq!(
+            repaint_locometal(
+                "railways:ochrum_locometal_flywheel",
+                "railways:sandy_paint_pitcher"
+            ),
+            Some("railways:locometal_flywheel".to_owned())
+        );
+        // Uncolored block with sandy pitcher is already sandy -> None
+        assert_eq!(
+            repaint_locometal(
+                "railways:slashed_locometal",
+                "railways:sandy_paint_pitcher"
+            ),
+            None
+        );
         // Same color returns None
         assert_eq!(
             repaint_locometal(
@@ -601,6 +814,24 @@ mod tests {
             repaint_locometal("railways:track_oak", "railways:red_paint_pitcher"),
             None
         );
+    }
+
+    #[test]
+    fn pitcher_and_brush_helpers_work() {
+        assert_eq!(
+            pitcher_item_for_color("sandy"),
+            Some("railways:sandy_paint_pitcher".to_owned())
+        );
+        assert_eq!(pitcher_item_for_color("bogus"), None);
+        assert_eq!(
+            brush_paint_color(Some("ochrum"), Some("railways:red_paint_pitcher")),
+            Some("ochrum")
+        );
+        assert_eq!(
+            brush_paint_color(None, Some("railways:sandy_paint_pitcher")),
+            Some("sandy")
+        );
+        assert_eq!(brush_paint_color(Some("invalid"), None), None);
     }
 
     #[test]
@@ -650,6 +881,13 @@ mod tests {
         .unwrap();
         assert_eq!(boiler.property, "raised");
         assert_eq!(boiler.value, "true");
+
+        let flywheel = wrench_action("railways:locometal_flywheel", false, |p| {
+            (p == "axis").then_some("y")
+        })
+        .unwrap();
+        assert_eq!(flywheel.property, "axis");
+        assert_eq!(flywheel.value, "x");
     }
 
     #[test]
@@ -664,5 +902,34 @@ mod tests {
         assert_eq!(d.next(), SwitchDirection::Left);
         assert_eq!(d.next().next(), SwitchDirection::Right);
         assert_eq!(d.next().next().next(), SwitchDirection::Straight);
+    }
+
+    #[test]
+    fn all_flywheel_door_and_trapdoor_files_exist() {
+        let dir = format!(
+            "{}/data/railways/sunrise/block",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        for id in FLYWHEEL_BLOCKS {
+            let path = id.strip_prefix("railways:").unwrap();
+            assert!(
+                std::path::Path::new(&format!("{dir}/{path}.json")).exists(),
+                "missing flywheel json: {id}"
+            );
+        }
+        for id in all_locometal_door_ids() {
+            let path = id.strip_prefix("railways:").unwrap();
+            assert!(
+                std::path::Path::new(&format!("{dir}/{path}.json")).exists(),
+                "missing door json: {id}"
+            );
+        }
+        for id in all_locometal_trapdoor_ids() {
+            let path = id.strip_prefix("railways:").unwrap();
+            assert!(
+                std::path::Path::new(&format!("{dir}/{path}.json")).exists(),
+                "missing trapdoor json: {id}"
+            );
+        }
     }
 }

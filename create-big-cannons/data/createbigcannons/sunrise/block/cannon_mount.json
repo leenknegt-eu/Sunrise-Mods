@@ -37,5 +37,17 @@
     "facing": "north",
     "fire_powered": "false",
     "vertical_direction": "up"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.875,
+        1.0
+      ]
+    ]
   }
 }

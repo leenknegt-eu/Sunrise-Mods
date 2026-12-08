@@ -6,17 +6,21 @@
 - **Upstream Source:** https://github.com/PssbleTrngle/CreateJetpack
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial (no accessory slot, so no elytra boost). Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- Two jetpacks with armor attributes, recipes, and loot, storing pressurized air directly on the item stack (`minecraft:custom_data.Air`, scaling with `create:capacity`).
-- **PR1+PR2 kinetics:** Placed jetpacks join Create's kinetic network (`KineticPart::half(Up).with_impact(4.0)`), refill from their live kinetic speed, right-click equip onto an empty chest slot, and preserve air when broken.
-- Dedicated `G` (engine) and `H` (hover) keybinds, client-predicted flight/hover physics at upstream burn rates, and client HUD gauge.
+- Two jetpacks (copper/brass Jetpack and enchantable, fireproof Netherite Jetpack) crafted via `create:mechanical_crafting` and smithing upgrades, with non-cube VoxelShapes, item air bars, and comparator output on placed jetpacks.
+- **PR1+PR2 kinetics:** Placed jetpacks join Create's kinetic network (`KineticPart::half(Up).with_impact(4.0)`, as Create's backtank) and fill as `BacktankBlockEntity.tick` does: nothing while still or waterlogged, `clamp((rpm - 100) / 20, 1, 5)` air per fill with a wait of up to 20 ticks between fills. Right-click equips from the world, and the full item components (enchantments including `create:capacity`, trims, custom names, damage) survive placement, breaking, pickup, and Ctrl+pick-block.
+- Flight follows FlightLib and upstream's config defaults: `G` toggles the engine, `H` hover (plus sneak+right-click in air); jump thrusts to 0.4 b/t, hover falls at 0.03 b/t and holds 0.8 of the speeds, sneaking in hover descends, and held direction keys push 0.02 b/t. A full tank lasts 450 s of thrust or 900 s of hover whatever its Capacity. The tank warns at a tenth and when empty. Fall distance resets while active; flame/smoke thruster particles, worn 3D player layer, state sync on login/unequip, translated HUD gauge.
+- Gliding boost: with the engine on and jump held, a gliding wearer is pushed along the look every 15 ticks (`features.elytra_boost` 1.25).
 
 ## What doesn't
 
-- Thruster particles, worn 3D backtank model layer, and elytra boost are not ported yet.
+- The jetpack takes the chest slot, so it cannot be worn with an elytra and the boost above has nothing to boost. Upstream wears it in Curios/Trinkets slots through FlightLib; Sunrise has no accessory or back slot (engine feature). The jetpacks are not made gliders in compensation.
+- The jetpack's air is not shared with Create's diving helmet, extendo grip or `#create:pressurized_air_sources` users: Create's gear list is closed (`create_engine::equipment::Gear::of`) and `create::api` has no way to register an addon backtank. Air is kept under the `Air` key of `minecraft:custom_data`, not Create's `create:backtank_air`.
+- The mechanical crafting recipes are plain `create:mechanical_crafting`: upstream's `copy_components_mechanical_crafting` (carrying the backtank's air and Capacity into the jetpack) needs a component-copying recipe type from Create. The smithing upgrade to Netherite does keep everything.
+- Not configurable: upstream's `ServerConfig` (speeds, seconds per tank, enchantment list, height limit) is fixed at its defaults.
 
 ## Licence
 

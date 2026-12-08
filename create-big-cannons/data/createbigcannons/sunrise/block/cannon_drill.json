@@ -36,5 +36,17 @@
     "axis_along_first": "false",
     "facing": "north",
     "state": "retracted"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.9375,
+        0.9375
+      ]
+    ]
   }
 }

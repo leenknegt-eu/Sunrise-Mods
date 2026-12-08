@@ -55,10 +55,20 @@ pub fn register(r: &mut dyn Registrar) {
     #[cfg(not(test))]
     if let Err(e) = create::api::kinetics::register_part(r, BLOCK, &kind, |q| {
         let facing = q.property("facing").unwrap_or("north");
-        let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+        let axis = create_kinetics::parse_axis(shaft_axis_name(facing))
+            .unwrap_or(create::api::kinetics::Axis::Z);
         Some(create::api::kinetics::KineticPart::shaft(axis).with_impact(8.0))
     }) {
         log::error!("rolling_mill kinetic part registration refused: {e:?}");
+    }
+}
+
+/// Rolling mill's shaft runs along its `facing` axis (`north`/`south` -> `z`, `east`/`west` -> `x`).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn shaft_axis_name(facing: &str) -> &'static str {
+    match facing {
+        "east" | "west" => "x",
+        _ => "z",
     }
 }
 
@@ -158,11 +168,14 @@ impl BlockEntityPart for Mill {
         if timer <= 0 && slot(host, INPUT).is_none() {
             return;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
-        if rpm == 0.0
-            || OUTPUTS
-                .into_iter()
-                .any(|i| slot(host, i).is_some_and(|s| s.count() >= limit(host, &s)))
+        let rpm = create_kinetics::own_or_adjacent_rpm(host, level, pos);
+        if rpm == 0.0 {
+            return;
+        }
+        let input_stack = slot(host, INPUT);
+        let recipe_result = input_stack.as_ref().and_then(|s| result_of(s.item()));
+        if let Some(ref res) = recipe_result
+            && !can_fit_output(host, mill, res)
         {
             return;
         }
@@ -180,6 +193,21 @@ impl BlockEntityPart for Mill {
             .subject
             .with_view(|mut v| v.set_nbt(TIMER.into(), Some(Tag::Int(left))));
     }
+}
+
+fn can_fit_output(host: &dyn ServerHost, mill: BlockEntityRef, result: &ItemStack) -> bool {
+    let Ok(room) = OUTPUTS
+        .map(|i| {
+            Ok::<_, ()>(match mill.item_slot(host, i).map_err(drop)? {
+                None => Some(0),
+                Some(s) => same(&s, result).then(|| s.count()),
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+    else {
+        return false;
+    };
+    fit(&room, result.count(), limit(host, result)).is_some()
 }
 
 /// `process`: one of the input becomes the recipe's result, all of it or nothing.
@@ -315,11 +343,19 @@ fn take_out(
 
 #[cfg(test)]
 mod tests {
-    use super::{fit, step};
+    use super::{fit, shaft_axis_name, step};
 
     #[test]
     fn the_mill_works_at_the_shafts_speed() {
         assert_eq!((step(8.0), step(-64.0), step(256.0)), (1, 4, 16));
+    }
+
+    #[test]
+    fn shaft_axis_aligns_with_facing() {
+        assert_eq!(shaft_axis_name("north"), "z");
+        assert_eq!(shaft_axis_name("south"), "z");
+        assert_eq!(shaft_axis_name("east"), "x");
+        assert_eq!(shaft_axis_name("west"), "x");
     }
 
     #[test]
@@ -328,5 +364,22 @@ mod tests {
         let slots = [None, Some(63), Some(0)];
         assert_eq!(fit(&slots, 2, 64), Some(vec![None, Some(64), Some(1)]));
         assert_eq!(fit(&slots[..2], 2, 64), None, "nothing is cut off");
+
+        // Slot 0 is full (64 of a different item -> None), slots 1..9 are empty -> must NOT stall!
+        let full_first = [
+            None,
+            Some(0),
+            Some(0),
+            Some(0),
+            Some(0),
+            Some(0),
+            Some(0),
+            Some(0),
+            Some(0),
+        ];
+        assert_eq!(
+            fit(&full_first, 1, 64),
+            Some(vec![None, Some(1), None, None, None, None, None, None, None])
+        );
     }
 }

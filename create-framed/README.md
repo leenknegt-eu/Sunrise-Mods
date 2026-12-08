@@ -10,11 +10,13 @@
 
 ## What works
 
-- 489 glass blocks, panes, doors and trapdoors, with recipes and loot. The wrench turns them.
+- 489 decorative blocks: colored framed glass blocks, panes, hand-openable framed doors (oak-door template: thin, vanilla door collision and selection shapes, default `visible=true`) and trapdoors (oak-trapdoor template, so they open by hand), light-blocking tinted framed glass blocks, glowing radon lamps (`light = 15`), and colored cardboard blocks, with recipes and loot tables.
+- Create wrench rotation works on doors (rotating both `lower` and `upper` halves cleanly together), trapdoors, and all 66 cardboard blocks (`facing` and horizontal `axis`).
 
 ## What doesn't
 
-- Connected textures are missing.
+- Connected textures (the jar's glass-border connection models) need Sunrise engine support for connected-texture block models, which does not exist yet; blocks render with their unconnected textures.
+- Tinted framed glass panes, doors, and trapdoors cannot override light occlusion separately from their pane/door/trapdoor templates in the current Sunrise block schema (the 4 full tinted glass blocks use `minecraft:tinted_glass` and block light).
 
 ## Licence
 
@@ -24,6 +26,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

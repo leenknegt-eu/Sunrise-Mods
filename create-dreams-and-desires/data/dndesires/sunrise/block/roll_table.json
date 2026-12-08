@@ -7,5 +7,17 @@
     "sounds": "minecraft:iron_block",
     "occludes": false
   },
-  "item": true
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.875,
+        1.0
+      ]
+    ]
+  }
 }

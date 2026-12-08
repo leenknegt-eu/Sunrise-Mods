@@ -1,16 +1,18 @@
-//! PR2 Create kinetic parts for all 574 kinetic blocks of Create Encased, plus `FLUIDS`
-//! (`ModFluidTanks`) for its 3 encased fluid tanks (`andesite`, `brass`, `zinc`).
+//! PR2 Create kinetic parts for Create Encased blocks (including valve handles, chain drives,
+//! adjustable chain gearshifts, automatic clutches, configurable gearboxes, encased cogwheels),
+//! plus `FLUIDS` (`ModFluidTanks`) for its 3 encased fluid tanks (`andesite`, `brass`, `zinc`).
 
-#[cfg(not(test))]
 use crate::create_kinetics;
+#[cfg(not(test))]
+use crate::engine::{chain_drive_faces, chain_gearshift_modifier, valve_rpm};
 use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, HostBlockStates,
-    ModFluidTanks, Registrar,
+    BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, Compound,
+    HostBlockStates, ModFluidTanks, Registrar, Tag,
 };
 
 const KINETIC_LIST: &str = include_str!("kinetic_blocks.txt");
 
-const FLUID_TANKS: [&str; 3] = [
+pub(crate) const FLUID_TANKS: [&str; 3] = [
     "createcasing:andesite_fluid_tank",
     "createcasing:brass_fluid_tank",
     "createcasing:zinc_fluid_tank",
@@ -31,30 +33,107 @@ impl BlockEntityPart for RedstoneKineticPart {
         let Some(state) = level.block_state(&*host, pos) else {
             return;
         };
-        let Some(id) = state.block().id(&*host) else {
+        let Some(id) = state.block().id(&*host).map(str::to_owned) else {
             return;
         };
-        if !(id.ends_with("_clutch") || id.ends_with("_gearshift"))
-            || id.ends_with("_automatic_clutch")
-            || id.ends_with("_adjustable_chain_gearshift")
-        {
+
+        // 1. Valve handles: count down SpinTicks and refresh kinetics when returning to rest.
+        if id.ends_with("_valve_handle") {
+            let Some(be) = host.block_entity(level, pos) else {
+                return;
+            };
+            let ticks = match be.data(&*host).and_then(|d| d.get(&"SpinTicks".into()).cloned()) {
+                Some(Tag::Int(t)) if t > 0 => t,
+                _ => return,
+            };
+            let next_ticks = ticks - 1;
+            let _ = be.merge_data(host, Compound::from([("SpinTicks".into(), Tag::Int(next_ticks))]));
+            if next_ticks == 0 {
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
             return;
         }
-        let sig = level.has_neighbor_signal(&*host, pos);
-        let want = if sig { "true" } else { "false" };
-        let next = {
-            let facts = host.block_states();
-            if state.property(&facts, "powered").ok().flatten() != Some(want) {
-                state.with(&facts, "powered", want).ok()
-            } else {
-                None
+
+        // 2. Adjustable chain gearshifts: track 0..=15 redstone signal + `powered` property.
+        if id.ends_with("_adjustable_chain_gearshift") {
+            let sig = level.best_neighbor_signal(&*host, pos).unwrap_or(0).clamp(0, 15);
+            let want_powered = if sig > 0 { "true" } else { "false" };
+            let next = {
+                let facts = host.block_states();
+                if state.property(&facts, "powered").ok().flatten() != Some(want_powered) {
+                    state.with(&facts, "powered", want_powered).ok()
+                } else {
+                    None
+                }
+            };
+            let mut changed = false;
+            if let Some(u) = next {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, pos, u, flags);
+                changed = true;
             }
-        };
-        if let Some(u) = next {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, pos, u, flags);
+            if let Some(be) = host.block_entity(level, pos) {
+                let old_sig = match be.data(&*host).and_then(|d| d.get(&"Signal".into()).cloned()) {
+                    Some(Tag::Int(s)) => s,
+                    _ => -1,
+                };
+                if old_sig != sig {
+                    let _ = be.merge_data(host, Compound::from([("Signal".into(), Tag::Int(sig))]));
+                    changed = true;
+                }
+            }
+            if changed {
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
+            return;
+        }
+
+        // 3. Automatic clutches: active when receiving a redstone signal.
+        if id.ends_with("_automatic_clutch") {
+            let sig = level.has_neighbor_signal(&*host, pos);
+            let want = if sig { "true" } else { "false" };
+            let next = {
+                let facts = host.block_states();
+                if state.property(&facts, "active").ok().flatten() != Some(want) {
+                    state.with(&facts, "active", want).ok()
+                } else {
+                    None
+                }
+            };
+            if let Some(u) = next {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, pos, u, flags);
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
+            return;
+        }
+
+        // 4. Standard clutches & gearshifts: powered when receiving a redstone signal.
+        if id.ends_with("_clutch") || id.ends_with("_gearshift") {
+            let sig = level.has_neighbor_signal(&*host, pos);
+            let want = if sig { "true" } else { "false" };
+            let next = {
+                let facts = host.block_states();
+                if state.property(&facts, "powered").ok().flatten() != Some(want) {
+                    state.with(&facts, "powered", want).ok()
+                } else {
+                    None
+                }
+            };
+            if let Some(u) = next {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, pos, u, flags);
+                let _ = create_kinetics::refresh(host, level, pos);
+            }
         }
     }
+}
+
+fn is_ticked_kinetic(kind: &str) -> bool {
+    matches!(
+        kind,
+        "clutch" | "gearshift" | "auto_clutch" | "chain_gearshift" | "valve_handle"
+    )
 }
 
 pub fn register(r: &mut dyn Registrar) {
@@ -62,18 +141,16 @@ pub fn register(r: &mut dyn Registrar) {
         .lines()
         .filter_map(|l| l.split_once(' '))
         .collect();
-    let all_blocks: Vec<&str> = entries.iter().map(|(_, id)| *id).collect();
     let redstone_blocks: Vec<&str> = entries
         .iter()
-        .filter(|(kind, _)| matches!(*kind, "clutch" | "gearshift"))
+        .filter(|(kind, _)| is_ticked_kinetic(kind))
         .map(|(_, id)| *id)
         .collect();
     let passive_blocks: Vec<&str> = entries
         .iter()
-        .filter(|(kind, _)| !matches!(*kind, "clutch" | "gearshift"))
+        .filter(|(kind, _)| !is_ticked_kinetic(kind))
         .map(|(_, id)| *id)
         .collect();
-    let _ = all_blocks;
 
     let passive_be = r
         .block_entity_type("encased_kinetic")
@@ -139,8 +216,21 @@ fn register_parts(
         Some(p)
     }
 
+    fn chain_part(q: &PartQuery<'_>, signal: i32) -> Option<KineticPart> {
+        let axis_str = q.property("axis").unwrap_or("y");
+        let axis = create_kinetics::parse_axis(axis_str).unwrap_or(Axis::Y);
+        let part = q.property("part").unwrap_or("none");
+        let along_first = q.property("axis_along_first") == Some("true");
+        let mut p = KineticPart::shaft(axis);
+        p.shafts = chain_drive_faces(axis_str, part, along_first);
+        if part != "none" && signal > 0 {
+            p = p.with_rotation(Rotation::Split(chain_gearshift_modifier(signal)));
+        }
+        Some(p)
+    }
+
     for &(kind, block_id) in entries {
-        let be = if matches!(kind, "clutch" | "gearshift") {
+        let be = if is_ticked_kinetic(kind) {
             redstone_be
         } else {
             passive_be
@@ -231,6 +321,35 @@ fn register_parts(
                 };
                 Some(KineticPart::shaft(axis).with_rotation(rot))
             }),
+            "chain_drive" => register_part(r, block_id, be, |q| chain_part(q, 0)),
+            "chain_gearshift" => register_part(r, block_id, be, |q| {
+                let signal = match q.data.get(&"Signal".into()) {
+                    Some(Tag::Int(s)) => *s,
+                    _ if q.property("powered") == Some("true") => 15,
+                    _ => 0,
+                };
+                chain_part(q, signal)
+            }),
+            "valve_handle" => register_part(r, block_id, be, |q| {
+                let face = q
+                    .property("facing")
+                    .and_then(create_kinetics::parse_direction)
+                    .unwrap_or(mod_api::Direction::Up);
+                let spin_ticks = match q.data.get(&"SpinTicks".into()) {
+                    Some(Tag::Int(t)) => *t,
+                    _ => 0,
+                };
+                let spin_dir = match q.data.get(&"SpinDir".into()) {
+                    Some(Tag::Int(d)) => *d,
+                    _ => 1,
+                };
+                let part = KineticPart::half(create_kinetics::opposite(face));
+                if spin_ticks > 0 {
+                    Some(part.generating(valve_rpm(spin_ticks, spin_dir, face), 8.0))
+                } else {
+                    Some(part)
+                }
+            }),
             _ => Ok(()),
         };
     }
@@ -241,8 +360,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn kinetic_manifest_has_over_500_blocks() {
-        let count = KINETIC_LIST.lines().filter(|l| l.contains(' ')).count();
-        assert!(count >= 500, "expected >= 500 kinetic blocks, got {count}");
+    fn kinetic_manifest_has_all_expected_blocks_including_valves_and_chains() {
+        let entries: Vec<(&str, &str)> = KINETIC_LIST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .collect();
+        assert!(entries.len() >= 577, "expected >= 577, got {}", entries.len());
+        assert_eq!(entries.iter().filter(|(k, _)| *k == "valve_handle").count(), 3);
+        assert_eq!(entries.iter().filter(|(k, _)| *k == "chain_drive").count(), 9);
+        assert_eq!(
+            entries
+                .iter()
+                .filter(|(k, _)| *k == "chain_gearshift")
+                .count(),
+            9
+        );
     }
 }

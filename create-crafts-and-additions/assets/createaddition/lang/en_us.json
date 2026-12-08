@@ -1,0 +1,17 @@
+{
+  "createaddition.sunrise.accumulator.status": "Accumulator (%s blocks): %s / %s FE (%s%%)",
+  "createaddition.sunrise.burner.empty": "Liquid Blaze Burner: Empty (burn %st)",
+  "createaddition.sunrise.burner.status": "Liquid Blaze Burner: %s (%s/4000 mB, burn %st)",
+  "createaddition.sunrise.connector.mode.none": "Connector mode: Passive",
+  "createaddition.sunrise.connector.mode.pull": "Connector mode: Pull",
+  "createaddition.sunrise.connector.mode.push": "Connector mode: Push",
+  "createaddition.sunrise.motor.status_idle": "Motor: %s RPM (needs FE, %s FE)",
+  "createaddition.sunrise.motor.status_running": "Motor: %s RPM (running, %s FE)",
+  "createaddition.sunrise.straw.installed": "Installed Straw on Blaze Burner",
+  "createaddition.sunrise.tesla_coil.needs_fe": "Tesla Coil needs %s FE!",
+  "createaddition.sunrise.wire.already_connected": "These connectors are already linked",
+  "createaddition.sunrise.wire.connected": "Connected electrical wire link!",
+  "createaddition.sunrise.wire.same_position": "Cannot connect a connector to itself",
+  "createaddition.sunrise.wire.start": "Wire start selected — click another connector to link",
+  "createaddition.sunrise.wire.too_far": "Connectors are too far apart for this wire spool"
+}

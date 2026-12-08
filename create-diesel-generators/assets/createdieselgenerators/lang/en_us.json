@@ -1,0 +1,13 @@
+{
+  "createdieselgenerators.sunrise.oil_scanner.none": "Oil Scanner: No crude oil deposit detected in this chunk",
+  "createdieselgenerators.sunrise.oil_scanner.low": "Oil Scanner: Low crude oil deposit (%s mB remaining)",
+  "createdieselgenerators.sunrise.oil_scanner.medium": "Oil Scanner: Medium crude oil deposit (%s mB remaining)",
+  "createdieselgenerators.sunrise.oil_scanner.high": "Oil Scanner: High crude oil deposit (%s mB remaining)",
+  "createdieselgenerators.sunrise.oil_scanner.infinite": "Oil Scanner: Infinite crude oil deposit!",
+  "createdieselgenerators.sunrise.distillation.converted": "Converted Fluid Tank to Distillation Tower",
+  "createdieselgenerators.sunrise.distillation.status": "Distillation Tank: Input %s mB | Out1 %s mB | Out2 %s mB",
+  "createdieselgenerators.sunrise.tank.filled": "Filled %s (%s/%s mB)",
+  "createdieselgenerators.sunrise.tank.status": "%s: %s/%s mB",
+  "createdieselgenerators.sunrise.tank.empty": "Empty (0/%s mB)",
+  "createdieselgenerators.sunrise.sprayer.fuel": "Sprayer: %s (%s/1000 mB)"
+}

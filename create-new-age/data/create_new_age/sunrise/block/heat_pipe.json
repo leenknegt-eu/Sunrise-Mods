@@ -35,5 +35,17 @@
     "south": "false",
     "up": "false",
     "west": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.25,
+        0.25,
+        0.75,
+        0.75,
+        0.75
+      ]
+    ]
   }
 }

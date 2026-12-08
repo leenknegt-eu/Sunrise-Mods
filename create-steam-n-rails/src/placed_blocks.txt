@@ -284,7 +284,6 @@ railways:locometal_boiler
 railways:locometal_flywheel
 railways:locometal_pillar
 railways:locometal_smokebox
-railways:locometal_trapdoor
 railways:magenta_brass_wrapped_locometal_boiler
 railways:magenta_copper_wrapped_locometal_boiler
 railways:magenta_copper_wrapped_locometal_smokebox

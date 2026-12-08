@@ -1,0 +1,18 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    "minecraft:exposed_copper_golem_statue",
+    {
+      "type": "fluid_stack",
+      "amount": 250,
+      "fluid": "minecraft:water"
+    }
+  ],
+  "results": [
+    {
+      "item": {
+        "id": "minecraft:weathered_copper_golem_statue"
+      }
+    }
+  ]
+}

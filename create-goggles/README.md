@@ -10,13 +10,16 @@
 
 ## What works
 
-- 5 backtank blocks and 17 items with exact armor-tier stats, recipes, loot, and the 26.3 `creategoggles:goggle` armor trim.
-- **PR1+PR2 kinetics:** Wearing any addon goggle helmet or `creategoggles:goggle`-trimmed helmet renders a Create-style HUD overlay via `create::api::kinetics::client::*`, and bare-hand right-click reports live RPM + network stress impact/capacity via `create::api::kinetics::stress`.
-- All 5 placed armor backtanks (`leather`, `chainmail`, `iron`, `golden`, `diamond`) join Create's kinetic network (4 SU/RPM), refill air from turning shafts, right-click equip onto an empty chest slot, and preserve air when broken.
+- 5 wearable & placeable armored backtank blocks (`leather`, `chainmail`, `iron`, `golden`, `diamond`) with non-cube shapes, chestplate stats (`max_stack_size = 1`, equippable, armor/toughness, durability), air durability bar, and full preservation of air, enchantments (`create:capacity` and others), durability damage, trims, and dye color across place, break, and right-click equip.
+- **PR1+PR2 kinetics:** Wearing any addon goggle helmet or `creategoggles:goggle`-trimmed helmet renders a Create-style HUD overlay via `create::api::kinetics::client::*` (including RPM, overstressed state, and stress readout when synced), and bare-hand right-click reports live RPM + network stress impact/capacity via `create::api::kinetics::stress`.
+- Placed backtanks join Create's kinetic network (4 SU/RPM) and refill air from turning shafts (skipping refilling while `waterlogged=true`).
+- Diving helmets (`goggle_diving_helmet`, `goggle_netherite_diving_helmet`, and `create:*_diving_helmet` paired with addon backtanks) consume worn backtank air underwater to refill breath; addon backtanks absorb durability damage for Create Goggles helmets and backtanks while air remains.
+- 10 material-accurate goggle helmets, the `creategoggles:goggle` armor trim, and `creategoggles:modifier_remover` in an anvil to strip goggle modifiers/trim back to base helmets.
 
 ## What doesn't
 
-- Per-subsystem custom goggle lines for addon blocks wait on `create::api` PR3.
+- Client-side stress/subsystem goggle lookup for addon kinetic blocks (and full per-subsystem goggle lines) awaits `create::api` PR3; Create blocks continue using `create::api::kinetics::client` and addon blocks use synced `Theory`/`Over` NBT fallback.
+- Create's own tools (`create:potato_cannon`, `create:extendo_grip`) query Create's internal backtank list and do not draw air from addon `creategoggles:*_backtank` items.
 
 ## Licence
 

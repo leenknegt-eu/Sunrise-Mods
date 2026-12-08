@@ -2,8 +2,6 @@
   "title": "item_group.create_sa.create_stuff_additions_tab",
   "icon": "create_sa:brass_jetpack_chestplate",
   "items": [
-    "create_sa:brass_cube",
-    "create_sa:propeller_render_prop",
     "create_sa:andesite_exoskeleton_chestplate",
     "create_sa:andesite_jetpack_chestplate",
     "create_sa:blazing_axe",
@@ -46,8 +44,6 @@
     "create_sa:experience_sword",
     "create_sa:fan_component",
     "create_sa:flamethrower",
-    "create_sa:flamethrower_pr",
-    "create_sa:flamethrower_pr_2",
     "create_sa:grapplin_whisk",
     "create_sa:heap_of_experience",
     "create_sa:heat_engine",

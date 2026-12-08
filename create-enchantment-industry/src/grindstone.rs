@@ -127,7 +127,7 @@ fn find_recipe(item: ItemKey) -> Option<(Option<ItemStack>, u32)> {
 }
 
 /// Extract total enchantment level sum from `minecraft:enchantments` or `minecraft:stored_enchantments`.
-fn enchantment_xp_value(stack: &ItemStack) -> u32 {
+pub fn enchantment_xp_value(stack: &ItemStack) -> u32 {
     let Some(comps) = stack.components() else {
         return 0;
     };
@@ -150,27 +150,37 @@ fn enchantment_xp_value(stack: &ItemStack) -> u32 {
     levels * 15
 }
 
-fn strip_enchantments(host: &dyn ServerHost, stack: &ItemStack) -> Option<ItemStack> {
+pub fn stripped_enchantment_patch() -> Compound {
+    Compound::from([
+        (
+            "!minecraft:enchantments".into(),
+            Tag::Compound(Compound::new()),
+        ),
+        (
+            "!minecraft:stored_enchantments".into(),
+            Tag::Compound(Compound::new()),
+        ),
+    ])
+}
+
+pub fn strip_enchantments(host: &dyn ServerHost, stack: &ItemStack) -> Option<ItemStack> {
     let id = stack.item().id(host)?;
-    let out_id = if id == "minecraft:enchanted_book" {
-        "minecraft:book"
-    } else {
-        id
-    };
-    let key = host.item_key(&Identifier::parse(out_id).ok()?)?;
-    let mut clean = ItemStack::new(key, 1)?;
-    // Copy custom name / damage if same item, omit enchantments.
-    if out_id == id {
-        let patch = Compound::from([
-            ("!minecraft:enchantments".into(), Tag::Compound(Compound::new())),
-            (
-                "!minecraft:stored_enchantments".into(),
-                Tag::Compound(Compound::new()),
-            ),
-        ]);
+    let patch = stripped_enchantment_patch();
+    if id == "minecraft:enchanted_book" {
+        let key = host.item_key(&Identifier::parse("minecraft:book").ok()?)?;
+        let mut clean = ItemStack::new(key, 1)?;
+        if let Some(comps) = stack.components() {
+            let _ = clean.apply_components(comps.as_nbt());
+        }
         let _ = clean.apply_components(&patch);
+        Some(clean)
+    } else {
+        // Clone original stack so durability damage and all unrelated components are preserved.
+        let mut clean = stack.clone();
+        let _ = clean.set_count(1);
+        let _ = clean.apply_components(&patch);
+        Some(clean)
     }
-    Some(clean)
 }
 
 fn step(rpm: f32) -> i32 {
@@ -248,7 +258,7 @@ impl BlockEntityPart for Grindstone {
         if timer <= 0 && input.is_none() {
             return;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
+        let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
         let inc = step(rpm);
         if inc <= 0 {
             return;
@@ -414,5 +424,15 @@ mod tests {
         assert_eq!(step(0.0), 0);
         assert_eq!(step(32.0), 2);
         assert_eq!(fit(&[None, Some(63), Some(0)], 2, 64), Some(vec![None, Some(64), Some(1)]));
+    }
+
+    #[test]
+    fn strip_enchantment_patch_only_removes_enchantment_components() {
+        let patch = stripped_enchantment_patch();
+        assert!(patch.contains_key(&"!minecraft:enchantments".into()));
+        assert!(patch.contains_key(&"!minecraft:stored_enchantments".into()));
+        assert!(!patch.contains_key(&"!minecraft:damage".into()));
+        assert!(!patch.contains_key(&"!minecraft:custom_name".into()));
+        assert_eq!(patch.len(), 2);
     }
 }

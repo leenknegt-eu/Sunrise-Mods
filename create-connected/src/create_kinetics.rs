@@ -15,14 +15,14 @@ pub struct NetworkStress {
     pub overstressed: bool,
 }
 
-/// `create::api::kinetics::speed`: signed RPM at `pos` (0 while overstressed).
+/// `create::api::kinetics::speed`: signed RPM at `pos` (0 while overstressed or frozen).
 #[cfg(not(test))]
-pub fn speed(level: LevelRef, pos: [i32; 3]) -> Option<f32> {
-    create::api::kinetics::speed(level, pos)
+pub fn speed(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<f32> {
+    create::api::kinetics::speed(host, level, pos)
 }
 
 #[cfg(test)]
-pub fn speed(_level: LevelRef, _pos: [i32; 3]) -> Option<f32> {
+pub fn speed(_host: &dyn ServerHost, _level: LevelRef, _pos: [i32; 3]) -> Option<f32> {
     None
 }
 
@@ -39,12 +39,22 @@ pub fn theoretical_speed(_level: LevelRef, _pos: [i32; 3]) -> Option<f32> {
 
 /// `create::api::kinetics::face_speed`: signed RPM on `face` of the kinetic block at `pos`.
 #[cfg(not(test))]
-pub fn face_speed(level: LevelRef, pos: [i32; 3], face: Direction) -> Option<f32> {
-    create::api::kinetics::face_speed(level, pos, face)
+pub fn face_speed(
+    host: &dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    face: Direction,
+) -> Option<f32> {
+    create::api::kinetics::face_speed(host, level, pos, face)
 }
 
 #[cfg(test)]
-pub fn face_speed(_level: LevelRef, _pos: [i32; 3], _face: Direction) -> Option<f32> {
+pub fn face_speed(
+    _host: &dyn ServerHost,
+    _level: LevelRef,
+    _pos: [i32; 3],
+    _face: Direction,
+) -> Option<f32> {
     None
 }
 
@@ -52,7 +62,7 @@ pub fn face_speed(_level: LevelRef, _pos: [i32; 3], _face: Direction) -> Option<
 #[cfg(not(test))]
 pub fn stress(level: LevelRef, pos: [i32; 3]) -> Option<NetworkStress> {
     create::api::kinetics::stress(level, pos).map(|s| NetworkStress {
-        impact: s.impact,
+        impact: s.applied,
         capacity: s.capacity,
         overstressed: s.overstressed,
     })
@@ -116,7 +126,7 @@ pub fn client_overstressed(_host: &dyn ClientHost, _level: LevelRef, _pos: [i32;
 }
 
 /// The fastest turning shaft end among the six neighbours facing `pos`, in absolute RPM.
-pub fn adjacent_face_rpm(level: LevelRef, pos: [i32; 3]) -> f32 {
+pub fn adjacent_face_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
     let mut best = 0.0_f32;
     for (offset, facing_us) in [
         ([1, 0, 0], Direction::West),
@@ -127,7 +137,7 @@ pub fn adjacent_face_rpm(level: LevelRef, pos: [i32; 3]) -> f32 {
         ([0, 0, -1], Direction::South),
     ] {
         let nb = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
-        if let Some(rpm) = face_speed(level, nb, facing_us) {
+        if let Some(rpm) = face_speed(host, level, nb, facing_us) {
             best = best.max(rpm.abs());
         }
     }
@@ -137,11 +147,11 @@ pub fn adjacent_face_rpm(level: LevelRef, pos: [i32; 3]) -> f32 {
 /// Absolute RPM at `pos` when `pos` itself is a kinetic part, falling back to `adjacent_face_rpm`
 /// only if `pos` is not registered as a part. When `pos` IS a kinetic part (even overstressed at
 /// 0 RPM), its own speed is authoritative!
-pub fn own_or_adjacent_rpm(level: LevelRef, pos: [i32; 3]) -> f32 {
-    if let Some(rpm) = speed(level, pos) {
+pub fn own_or_adjacent_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
+    if let Some(rpm) = speed(host, level, pos) {
         rpm.abs()
     } else {
-        adjacent_face_rpm(level, pos)
+        adjacent_face_rpm(host, level, pos)
     }
 }
 

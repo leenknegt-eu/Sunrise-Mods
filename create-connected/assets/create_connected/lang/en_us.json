@@ -1,0 +1,15 @@
+{
+  "create_connected.sunrise.fan_catalyst.emptied": "Emptied Fan Catalyst",
+  "create_connected.sunrise.item_silo.status": "Item Silo: %s items (%s/%s slots)",
+  "create_connected.sunrise.bridge.bound": "Kinetic Bridge bound at %s, %s, %s",
+  "create_connected.sunrise.bridge.linked": "Linked Kinetic Bridge Destination",
+  "create_connected.sunrise.creative_vessel.set": "Creative Fluid Vessel set to %s",
+  "create_connected.sunrise.creative_vessel.cleared": "Cleared Creative Fluid Vessel",
+  "create_connected.sunrise.centrifugal_clutch.threshold": "Centrifugal Clutch threshold: %s RPM",
+  "create_connected.sunrise.chute.empty": "Brass Chute: empty",
+  "create_connected.sunrise.chute.contents": "Brass Chute: %sx %s",
+  "create_connected.sunrise.pulse_generator.preset.single": "Pulse Generator: Single Pulse (10t)",
+  "create_connected.sunrise.pulse_generator.preset.double": "Pulse Generator: Double Pulse (10t / 10t / 10t)",
+  "create_connected.sunrise.pulse_generator.preset.loop": "Pulse Generator: Clock Loop (10t / 10t)",
+  "create_connected.sunrise.pulse_generator.preset.long": "Pulse Generator: Long Pulse (20t)"
+}

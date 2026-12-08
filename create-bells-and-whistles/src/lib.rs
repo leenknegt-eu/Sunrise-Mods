@@ -3,11 +3,45 @@
 mod engine;
 mod placement;
 
-use engine::wrench_target;
+use engine::{headlight_placement, wrench_target};
 use mod_api::{
-    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    RightClickBlockEvent, SoundSource,
+    self, BlockPart, BlockState, BlockUpdateFlags, Direction, Flow, Hand, Hooks, HostBlockStates,
+    HostSide, InteractionResult, LevelSide, PlacementSource, RightClickBlockEvent, SoundSource,
+    StateForPlacementEvent,
 };
+
+struct HeadlightPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for HeadlightPart {
+    fn state_for_placement(
+        &self,
+        level: LevelSide,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
+        let yaw = match event.context.source {
+            PlacementSource::Player { yaw, .. } => yaw,
+            _ => 0.0,
+        };
+        let clicked = match event.context.face {
+            Direction::Down => "down",
+            Direction::Up => "up",
+            Direction::North => "north",
+            Direction::South => "south",
+            Direction::West => "west",
+            Direction::East => "east",
+        };
+        let (face, facing) = headlight_placement(clicked, yaw);
+        let state = level
+            .state_with_property(event.state, "face", face)
+            .unwrap_or(event.state);
+        let state = level
+            .state_with_property(state, "facing", facing)
+            .unwrap_or(state);
+        Some(Some(state))
+    }
+}
 
 #[derive(Default)]
 struct BellsAndWhistles;
@@ -16,6 +50,8 @@ struct BellsAndWhistles;
 impl Hooks for BellsAndWhistles {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
+        let headlight = r.block_key("bellsandwhistles:headlight");
+        r.block_part(headlight, HeadlightPart);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

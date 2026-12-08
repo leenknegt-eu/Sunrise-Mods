@@ -4,7 +4,8 @@
     "hardness": 2.0,
     "explosion_resistance": 6.0,
     "requires_tool": true,
-    "sounds": "minecraft:iron_block"
+    "sounds": "minecraft:iron_block",
+    "occludes": false
   },
   "item": true,
   "state_properties": {
@@ -19,5 +20,42 @@
   },
   "default_state": {
     "axis": "y"
+  },
+  "shapes": {
+    "properties": [
+      "axis"
+    ],
+    "values": {
+      "x": [
+        [
+          0.1875,
+          0.0,
+          0.0,
+          0.8125,
+          1.0,
+          1.0
+        ]
+      ],
+      "y": [
+        [
+          0.0,
+          0.1875,
+          0.0,
+          1.0,
+          0.8125,
+          1.0
+        ]
+      ],
+      "z": [
+        [
+          0.0,
+          0.0,
+          0.1875,
+          1.0,
+          1.0,
+          0.8125
+        ]
+      ]
+    }
   }
 }

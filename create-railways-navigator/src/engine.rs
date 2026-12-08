@@ -55,6 +55,7 @@ pub struct Call {
     pub station: String,
     pub arrival: i64,
     pub departure: i64,
+    pub delay: i64,
 }
 
 /// `*` in a filter matches any text (`Glob.toRegexPattern`).
@@ -78,12 +79,25 @@ pub fn matches(filter: &str, name: &str) -> bool {
 }
 
 impl Train {
+    /// How many ticks this train is currently behind its expected transit or dwell time.
+    pub fn current_delay(&self) -> i64 {
+        if self.paused || self.derailed || self.current >= self.stops.len() {
+            return 0;
+        }
+        let stop = &self.stops[self.current];
+        match self.phase {
+            Phase::Moving => stop.transit.map_or(0, |t| (self.elapsed - t).max(0)),
+            Phase::Waiting => stop.dwell.map_or(0, |d| (self.elapsed - d).max(0)),
+        }
+    }
+
     /// The calls the train makes within [`HORIZON_TICKS`], soonest first.
     pub fn calls(&self) -> Vec<Call> {
         let mut calls = Vec::new();
         if self.paused || self.derailed || self.current >= self.stops.len() {
             return calls;
         }
+        let delay = self.current_delay();
         let mut at = 0;
         let mut index = self.current;
         let mut first = true;
@@ -112,6 +126,7 @@ impl Train {
                 station,
                 arrival,
                 departure,
+                delay,
             });
             // Where it waits for something else than a delay, its departure can't be told.
             if stop.dwell.is_none() {
@@ -142,6 +157,7 @@ pub struct Departure {
     pub destination: String,
     pub arrival: i64,
     pub departure: i64,
+    pub delay: i64,
 }
 
 /// The trains calling at the stations `filter` names, soonest first.
@@ -164,6 +180,7 @@ pub fn departures(trains: &[Train], filter: &str, limit: usize) -> Vec<Departure
                 destination,
                 arrival: call.arrival,
                 departure: call.departure,
+                delay: call.delay,
             });
         }
     }
@@ -173,7 +190,7 @@ pub fn departures(trains: &[Train], filter: &str, limit: usize) -> Vec<Departure
 }
 
 /// A call's station may itself be a filter (an entry not reached yet), so either may match.
-fn same_station(asked: &str, call: &str) -> bool {
+pub fn same_station(asked: &str, call: &str) -> bool {
     matches(asked, call) || matches(call, asked)
 }
 
@@ -185,6 +202,7 @@ pub struct Leg {
     pub to: String,
     pub departure: i64,
     pub arrival: i64,
+    pub delay: i64,
 }
 
 /// The connections from one station to another, earliest arrival first, with at most `limit`.
@@ -258,6 +276,7 @@ fn earliest_arrival(
                         to: call.station.clone(),
                         departure: calls[board].departure,
                         arrival: call.arrival,
+                        delay: calls[board].delay,
                     });
                     next.insert(call.station.clone(), (call.arrival, legs));
                 }
@@ -283,6 +302,309 @@ fn earliest_arrival(
 pub fn clock(day_time: i64, ticks: i64) -> String {
     let minutes = ((day_time + ticks + 6000).rem_euclid(24_000)) * 60 / 1000;
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+/// Formats a delay in ticks into `"+Xm"` when at least one second late.
+pub fn format_delay(ticks: i64) -> Option<String> {
+    if ticks < 20 {
+        return None;
+    }
+    let minutes = ((ticks * 60 + 500) / 1000).max(1);
+    Some(format!("+{minutes}m"))
+}
+
+/// Layouts supported by CRN advanced displays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DisplayLayout {
+    #[default]
+    Departures,
+    Platform,
+    Compact,
+    Detailed,
+}
+
+impl DisplayLayout {
+    pub fn from_name(name: &str) -> Self {
+        match name {
+            "platform" => Self::Platform,
+            "compact" => Self::Compact,
+            "detailed" => Self::Detailed,
+            _ => Self::Departures,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Departures => "departures",
+            Self::Platform => "platform",
+            Self::Compact => "compact",
+            Self::Detailed => "detailed",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Departures => Self::Platform,
+            Self::Platform => Self::Compact,
+            Self::Compact => Self::Detailed,
+            Self::Detailed => Self::Departures,
+        }
+    }
+
+    pub fn translation_key(self) -> &'static str {
+        match self {
+            Self::Departures => "createrailwaysnavigator.sunrise.layout.departures",
+            Self::Platform => "createrailwaysnavigator.sunrise.layout.platform",
+            Self::Compact => "createrailwaysnavigator.sunrise.layout.compact",
+            Self::Detailed => "createrailwaysnavigator.sunrise.layout.detailed",
+        }
+    }
+
+    /// Maximum departures to query for a board with `max_rows` lines.
+    pub fn departure_limit(self, max_rows: usize) -> usize {
+        match self {
+            Self::Platform => max_rows.saturating_sub(1).max(1),
+            Self::Detailed if max_rows >= 2 => (max_rows / 2).max(1),
+            _ => max_rows.max(1),
+        }
+    }
+
+    /// Formats `departures` into display rows according to the active layout.
+    pub fn format_departures(
+        self,
+        day_time: i64,
+        station: &str,
+        deps: &[Departure],
+        max_rows: usize,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        let delay_tag = |d: &Departure| {
+            format_delay(d.delay)
+                .map(|m| format!(" {m}"))
+                .unwrap_or_default()
+        };
+        match self {
+            Self::Departures => {
+                for d in deps.iter().take(max_rows) {
+                    lines.push(format!(
+                        "{}\t{}{}\t{}",
+                        clock(day_time, d.departure),
+                        d.train,
+                        delay_tag(d),
+                        d.destination
+                    ));
+                }
+            }
+            Self::Platform => {
+                if max_rows >= 2 {
+                    lines.push(station.to_owned());
+                }
+                for d in deps.iter().take(self.departure_limit(max_rows)) {
+                    lines.push(format!(
+                        "{}\t{}{}\t{}",
+                        clock(day_time, d.departure),
+                        d.train,
+                        delay_tag(d),
+                        d.destination
+                    ));
+                }
+            }
+            Self::Compact => {
+                for d in deps.iter().take(max_rows) {
+                    lines.push(format!(
+                        "{} {}{} → {}",
+                        clock(day_time, d.departure),
+                        d.train,
+                        delay_tag(d),
+                        d.destination
+                    ));
+                }
+            }
+            Self::Detailed => {
+                if max_rows < 2 {
+                    for d in deps.iter().take(max_rows) {
+                        lines.push(format!(
+                            "{} {}{} → {}",
+                            clock(day_time, d.departure),
+                            d.train,
+                            delay_tag(d),
+                            d.destination
+                        ));
+                    }
+                } else {
+                    for d in deps.iter().take(self.departure_limit(max_rows)) {
+                        lines.push(format!(
+                            "{}\t{}{}\t{}",
+                            clock(day_time, d.departure),
+                            d.train,
+                            delay_tag(d),
+                            ""
+                        ));
+                        lines.push(format!("  → {}", d.destination));
+                    }
+                    lines.truncate(max_rows);
+                }
+            }
+        }
+        lines
+    }
+}
+
+/// Notification milestone raised for a tracked journey.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RouteAlert {
+    DepartingSoon {
+        train: String,
+        station: String,
+        eta_clock: String,
+    },
+    ApproachingStop {
+        train: String,
+        station: String,
+        eta_clock: String,
+    },
+    TransferReady {
+        station: String,
+        next_train: String,
+        next_clock: String,
+    },
+    JourneyComplete {
+        station: String,
+    },
+}
+
+/// Snapshot of a tracked route for client HUD rendering & alert deduplication.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrackedProgress {
+    pub current_leg: usize,
+    pub total_legs: usize,
+    pub train: String,
+    pub from: String,
+    pub to: String,
+    pub departure_clock: String,
+    pub arrival_clock: String,
+    pub delay: i64,
+    pub remaining_ticks: i64,
+    pub boarding: bool,
+    pub completed: bool,
+    pub alert: Option<RouteAlert>,
+    pub notified_mask: u8,
+}
+
+const FLAG_DEPARTING: u8 = 1 << 0;
+const FLAG_APPROACHING: u8 = 1 << 1;
+
+/// Evaluates live progress of a tracked route against current railway predictions.
+///
+/// `legs` stores absolute `game_time` deadlines for `departure` and `arrival`? No — `evaluate_tracked`
+/// uses `(day_time, now, legs, start_game_time, current_leg, trains, notified_mask)` so remaining ticks
+/// stay synchronized with real game ticks while also incorporating live train delay when matched.
+pub fn evaluate_tracked(
+    now: i64,
+    day_time: i64,
+    start_time: i64,
+    legs: &[Leg],
+    mut current_leg: usize,
+    trains: &[Train],
+    mut notified_mask: u8,
+) -> Option<TrackedProgress> {
+    if legs.is_empty() {
+        return None;
+    }
+    while current_leg < legs.len() {
+        let leg = &legs[current_leg];
+        let live_delay = trains
+            .iter()
+            .find(|t| t.name == leg.train)
+            .map_or(leg.delay, Train::current_delay);
+        let eff_dep = start_time + leg.departure + live_delay;
+        let eff_arr = start_time + leg.arrival + live_delay;
+        if now >= eff_arr {
+            if current_leg + 1 < legs.len() {
+                current_leg += 1;
+                notified_mask = 0;
+                let next = &legs[current_leg];
+                let next_dep = start_time + next.departure;
+                return Some(TrackedProgress {
+                    current_leg,
+                    total_legs: legs.len(),
+                    train: next.train.clone(),
+                    from: next.from.clone(),
+                    to: next.to.clone(),
+                    departure_clock: clock(day_time, (next_dep - now).max(0)),
+                    arrival_clock: clock(day_time, (start_time + next.arrival - now).max(0)),
+                    delay: 0,
+                    remaining_ticks: (next_dep - now).max(0),
+                    boarding: true,
+                    completed: false,
+                    alert: Some(RouteAlert::TransferReady {
+                        station: leg.to.clone(),
+                        next_train: next.train.clone(),
+                        next_clock: clock(day_time, (next_dep - now).max(0)),
+                    }),
+                    notified_mask,
+                });
+            }
+            return Some(TrackedProgress {
+                current_leg,
+                total_legs: legs.len(),
+                train: leg.train.clone(),
+                from: leg.from.clone(),
+                to: leg.to.clone(),
+                departure_clock: clock(day_time, 0),
+                arrival_clock: clock(day_time, 0),
+                delay: live_delay,
+                remaining_ticks: 0,
+                boarding: false,
+                completed: true,
+                alert: Some(RouteAlert::JourneyComplete {
+                    station: leg.to.clone(),
+                }),
+                notified_mask,
+            });
+        }
+
+        let boarding = now < eff_dep;
+        let remaining_ticks = if boarding {
+            (eff_dep - now).max(0)
+        } else {
+            (eff_arr - now).max(0)
+        };
+        let dep_clk = clock(day_time, eff_dep - now);
+        let arr_clk = clock(day_time, eff_arr - now);
+        let mut alert = None;
+        if boarding && remaining_ticks <= 240 && (notified_mask & FLAG_DEPARTING) == 0 {
+            notified_mask |= FLAG_DEPARTING;
+            alert = Some(RouteAlert::DepartingSoon {
+                train: leg.train.clone(),
+                station: leg.from.clone(),
+                eta_clock: dep_clk.clone(),
+            });
+        } else if !boarding && remaining_ticks <= 200 && (notified_mask & FLAG_APPROACHING) == 0 {
+            notified_mask |= FLAG_APPROACHING;
+            alert = Some(RouteAlert::ApproachingStop {
+                train: leg.train.clone(),
+                station: leg.to.clone(),
+                eta_clock: arr_clk.clone(),
+            });
+        }
+        return Some(TrackedProgress {
+            current_leg,
+            total_legs: legs.len(),
+            train: leg.train.clone(),
+            from: leg.from.clone(),
+            to: leg.to.clone(),
+            departure_clock: dep_clk,
+            arrival_clock: arr_clk,
+            delay: live_delay,
+            remaining_ticks,
+            boarding,
+            completed: false,
+            alert,
+            notified_mask,
+        });
+    }
+    None
 }
 
 #[cfg(test)]
@@ -395,5 +717,87 @@ mod tests {
         assert_eq!(clock(0, 0), "06:00");
         assert_eq!(clock(18_000, 0), "00:00");
         assert_eq!(clock(23_000, 1500), "06:30");
+    }
+
+    #[test]
+    fn delay_tracks_overrun_on_transit_and_dwell() {
+        let mut t = train("IC 2", vec![stop("A", 300, 100), stop("B", 200, 50)]);
+        assert_eq!(t.current_delay(), 0);
+        t.elapsed = 160;
+        assert_eq!(t.current_delay(), 60);
+        assert_eq!(format_delay(60).as_deref(), Some("+4m"));
+
+        t.phase = Phase::Moving;
+        t.current = 1;
+        t.elapsed = 190;
+        assert_eq!(t.current_delay(), 0);
+        t.elapsed = 240;
+        assert_eq!(t.current_delay(), 40);
+        let deps = departures(&[t], "B", 2);
+        assert_eq!(deps[0].delay, 40);
+    }
+
+    #[test]
+    fn layouts_format_station_departures_and_compact_views() {
+        let deps = vec![Departure {
+            train: "RE 1".into(),
+            destination: "Central".into(),
+            arrival: 0,
+            departure: 100,
+            delay: 40,
+        }];
+        let platform = DisplayLayout::Platform.format_departures(0, "North", &deps, 3);
+        assert_eq!(platform, ["North", "06:06\tRE 1 +2m\tCentral"]);
+
+        let compact = DisplayLayout::Compact.format_departures(0, "North", &deps, 1);
+        assert_eq!(compact, ["06:06 RE 1 +2m → Central"]);
+
+        let detailed = DisplayLayout::Detailed.format_departures(0, "North", &deps, 3);
+        assert_eq!(detailed, ["06:06\tRE 1 +2m\t", "  → Central"]);
+    }
+
+    #[test]
+    fn tracked_route_triggers_departing_approaching_transfer_and_completion() {
+        let legs = vec![
+            Leg {
+                train: "S1".into(),
+                from: "A".into(),
+                to: "B".into(),
+                departure: 500,
+                arrival: 1000,
+                delay: 0,
+            },
+            Leg {
+                train: "S2".into(),
+                from: "B".into(),
+                to: "C".into(),
+                departure: 2000,
+                arrival: 3000,
+                delay: 0,
+            },
+        ];
+        // Departing soon at tick 300 (remaining 200 <= 240).
+        let p = evaluate_tracked(300, 0, 0, &legs, 0, &[], 0).unwrap();
+        assert!(matches!(p.alert, Some(RouteAlert::DepartingSoon { .. })));
+        assert!(p.boarding);
+
+        // Second poll keeps same mask and suppresses duplicate departing alert.
+        let p2 = evaluate_tracked(350, 0, 0, &legs, 0, &[], p.notified_mask).unwrap();
+        assert!(p2.alert.is_none());
+
+        // Approaching arrival on leg 0 at tick 850 (remaining 150 <= 200).
+        let p3 = evaluate_tracked(850, 0, 0, &legs, 0, &[], p2.notified_mask).unwrap();
+        assert!(matches!(p3.alert, Some(RouteAlert::ApproachingStop { .. })));
+        assert!(!p3.boarding);
+
+        // Arrival at B advances to leg 1 with TransferReady alert.
+        let p4 = evaluate_tracked(1000, 0, 0, &legs, 0, &[], p3.notified_mask).unwrap();
+        assert_eq!(p4.current_leg, 1);
+        assert!(matches!(p4.alert, Some(RouteAlert::TransferReady { .. })));
+
+        // Final arrival at C marks completed.
+        let p5 = evaluate_tracked(3000, 0, 0, &legs, 1, &[], p4.notified_mask).unwrap();
+        assert!(p5.completed);
+        assert!(matches!(p5.alert, Some(RouteAlert::JourneyComplete { .. })));
     }
 }

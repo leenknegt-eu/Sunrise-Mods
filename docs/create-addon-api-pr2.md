@@ -70,11 +70,13 @@ Not in this PR (each is its own later step in the proposal):
 
 ## Checks
 
-The branch is on main at #812 (`0df36eb`). See the new section at the top of `VALIDATION.md`:
+The branch is on main at #815 (`32530f5`). It takes #815's review changes as they are: the server's `speed` and
+`face_speed` take the host, and `Stress.impact` is `Stress.applied`. See the section on this branch in
+`VALIDATION.md`:
 
 - `cargo sunrise-mod check`: pass, with the same warnings as main.
 - `fmt --check` and `clippy --all-targets -D warnings`: pass.
-- Glue tests: 553 pass, 5 of them new in `api::kinetics`. They cover:
+- Glue tests: 558 pass, 5 of them new in `api::kinetics`. They cover:
   - each builder giving the engine part Create builds for its own block of that shape;
   - figures that aren't finite counting as 0;
   - an addon motor driving a Create part, with the reads answering for both;
@@ -82,7 +84,7 @@ The branch is on main at #812 (`0df36eb`). See the new section at the top of `VA
     the addon's own key is kept, and the world loads from them turning as before;
   - a load with no keys, a `KineticState` that isn't a compound, or one with nothing readable in it: no panic, and the
     part turns again on the next solve.
-- Engine tests: 1448 + 1 pass, 6 of them new. The ones #814 asked for:
+- Engine tests: 1449 + 1 pass, 6 of them new. The ones #814 asked for:
   - an addon source: `another_mods_part_turns_create_shafts`;
   - an overstressed network: `another_mods_part_can_overstress_a_network_and_free_it`. An addon load of 128 SU on an
     addon motor's 64 stops the network (overstressed, speed 0 on all three parts), and `set_addon_part` with a
@@ -91,16 +93,18 @@ The branch is on main at #812 (`0df36eb`). See the new section at the top of `VA
   - worlds without addon parts solve exactly as before: `worlds_without_another_mods_part_solve_as_before`. It runs a
     build of Create's own blocks for 40 game ticks, with two lines of motors meeting head-on, a shaft broken and put
     back, and a motor taken away. It hashes every part's speed, network and overstress after each tick, and every
-    event. The hash is the one main (`0df36eb`) gives for the same run. It also checks that a world where an addon
-    part came and went gives the same hash.
+    event. The hash is the one main at #812 (`0df36eb`) gives for the same run. It also checks that a world where an
+    addon part came and went gives the same hash.
   - Also: `…_changes_in_place_and_leaves_with_its_column` and `…_placed_after_the_level_walk_turns_on_its_next_turn`.
 - The same comparison at scale: the 32,768-block build from **Cost** below, run for 200 ticks with a shaft broken or
   put back each tick, gives the same hash of every part and event on main and on this branch.
 - The engine's own `fmt --check` and `clippy --all-targets -D warnings`: pass.
 - `build`, then `check create.smod --build 814d486…`: pass (`made for`).
+- `tools/create-data`: `registry --out ../../create --check` and its 65 tests pass (the tool is unchanged).
 - A dependent mod that declares a block and calls `register_part` and `refresh`, checked with `--with` this branch:
   pass.
-- In game, the probe below on a dedicated server of Dev `814d486`: pass.
+- In game, the probe below on a dedicated server of Dev `814d486`, and both probes again in single player on main at
+  #815: pass.
 
 The hooks themselves (`block_changed`, the on-load part, `refresh`) have no unit test, because the SDK's fake host
 answers no block names. The probe below exercises all three in game. It ran on a dedicated server of Dev `814d486`,
@@ -127,7 +131,14 @@ A second probe, after #814, ran on the same server build with this branch:
   next start the keys were there and the network turned as it was saved.
 - No panic or error in either log.
 
-Not tried in game: a client (drawing and goggles on an addon part).
+After #815's review, both probes ran again in single player on Dev `814d486`, and once more on main at #815, so the
+server reads ran on the integrated server. The probes changed only to pass the host to `speed` and `face_speed`.
+Every result was as above: 32 RPM and capacity 256, then 64 and 512 after `refresh`, everything at 0 once the motor
+went; and the rewritten data, the overstress (`applied: 512.0, capacity: 256.0`), its release (`applied: 128.0`) and
+the second start. The run with the motor kept and its world started again wasn't repeated; the second probe's second
+start covers a load from the saved keys.
+
+Not tried in game: a client (drawing and goggles on an addon part). That's the next phase.
 
 <details><summary>Probe mod (<code>src/lib.rs</code>, plus <code>data/apiprobe/sunrise/block/motor.json</code>: an iron-block template with a six-way <code>facing</code>)</summary>
 
@@ -215,10 +226,10 @@ impl Hooks for Mod {
         if t > 40 && t % 20 == 0 && t <= 400 {
             log::info!(
                 "[apiprobe] t={t} motor={:?} shaft={:?} gearbox west={:?} east={:?} stress={:?}",
-                k::speed(level, MOTOR),
-                k::speed(level, SHAFT),
-                k::face_speed(level, GEARBOX, Direction::West),
-                k::face_speed(level, GEARBOX, Direction::East),
+                k::speed(&*host, level, MOTOR),
+                k::speed(&*host, level, SHAFT),
+                k::face_speed(&*host, level, GEARBOX, Direction::West),
+                k::face_speed(&*host, level, GEARBOX, Direction::East),
                 k::stress(level, SHAFT),
             );
         }
@@ -246,7 +257,8 @@ Timed in game on a dedicated server, with 16,384 kinetic blocks and 4,096 block 
   inside main's range on every measure: 3.07 against 3.06 ms with the build turning, and 20.96 against 20.86 ms with
   the block changes. The largest gap was the block changes alone, 0.15 ms for 4,096 of them (under 1%).
 
-`VALIDATION.md` has the numbers.
+`VALIDATION.md` has the numbers. They were taken before the rebase onto #815, whose changes don't touch the paths
+timed: the block changes, the block-entity walk and the solve.
 
 With an addon part registered, each block change also asks the game for the changed blocks' names, to see whether
 they are registered.

@@ -27,5 +27,17 @@
   "default_state": {
     "facing": "north",
     "waterlogged": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.1875,
+        0.0,
+        0.1875,
+        0.8125,
+        0.875,
+        0.8125
+      ]
+    ]
   }
 }

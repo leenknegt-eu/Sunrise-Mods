@@ -1,0 +1,14 @@
+{
+  "railways.sunrise.conductor_whistle.sounded": "Conductor Whistle sounded!",
+  "railways.sunrise.coupler.mode.both": "Track Coupler: Coupling & Decoupling",
+  "railways.sunrise.coupler.mode.coupling": "Track Coupler: Coupling Only",
+  "railways.sunrise.coupler.mode.decoupling": "Track Coupler: Decoupling Only",
+  "railways.sunrise.fuel_tank.empty": "Fuel Tank: Empty (0 / %s mB)",
+  "railways.sunrise.fuel_tank.status": "Fuel Tank: %s (%s / %s mB)",
+  "railways.sunrise.paint_brush.sampled": "Paint Brush color set to %s",
+  "railways.sunrise.smokestack.disabled": "Diesel Smokestack: Disabled",
+  "railways.sunrise.smokestack.enabled": "Diesel Smokestack: Enabled",
+  "railways.sunrise.switch.left": "Track Switch: Left",
+  "railways.sunrise.switch.right": "Track Switch: Right",
+  "railways.sunrise.switch.straight": "Track Switch: Straight"
+}

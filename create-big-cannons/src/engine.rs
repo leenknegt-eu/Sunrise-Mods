@@ -61,9 +61,23 @@ impl CannonMaterial {
     }
 }
 
+/// Distinct detonation behavior for each shell type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellKind {
+    Solid,
+    Ap,
+    He,
+    Shrapnel,
+    Grapeshot,
+    Mortar,
+    Smoke,
+    Fluid,
+}
+
 /// Munition properties for loaded cannon shells.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShellSpec {
+    pub kind: ShellKind,
     pub explosion_power: f32,
     pub mass: f32,
     pub breaks_blocks: bool,
@@ -73,36 +87,55 @@ impl ShellSpec {
     pub fn from_item_id(item_id: &str) -> Option<Self> {
         match item_id {
             "createbigcannons:solid_shot" => Some(Self {
+                kind: ShellKind::Solid,
                 explosion_power: 2.0,
                 mass: 1.0,
                 breaks_blocks: true,
             }),
             "createbigcannons:ap_shot" => Some(Self {
+                kind: ShellKind::Ap,
                 explosion_power: 2.5,
                 mass: 1.2,
                 breaks_blocks: true,
             }),
             "createbigcannons:he_shell" => Some(Self {
+                kind: ShellKind::He,
                 explosion_power: 5.5,
                 mass: 1.1,
                 breaks_blocks: true,
             }),
             "createbigcannons:ap_shell" => Some(Self {
+                kind: ShellKind::Ap,
                 explosion_power: 4.0,
                 mass: 1.3,
                 breaks_blocks: true,
             }),
             "createbigcannons:shrapnel_shell" => Some(Self {
+                kind: ShellKind::Shrapnel,
                 explosion_power: 3.5,
                 mass: 0.9,
                 breaks_blocks: false,
             }),
+            "createbigcannons:bag_of_grapeshot" => Some(Self {
+                kind: ShellKind::Grapeshot,
+                explosion_power: 2.5,
+                mass: 1.0,
+                breaks_blocks: false,
+            }),
             "createbigcannons:mortar_stone" | "createbigcannons:drop_mortar_shell" => Some(Self {
+                kind: ShellKind::Mortar,
                 explosion_power: 3.0,
                 mass: 1.4,
                 breaks_blocks: true,
             }),
-            "createbigcannons:smoke_shell" | "createbigcannons:fluid_shell" => Some(Self {
+            "createbigcannons:smoke_shell" => Some(Self {
+                kind: ShellKind::Smoke,
+                explosion_power: 0.5,
+                mass: 1.0,
+                breaks_blocks: false,
+            }),
+            "createbigcannons:fluid_shell" => Some(Self {
+                kind: ShellKind::Fluid,
                 explosion_power: 1.0,
                 mass: 1.0,
                 breaks_blocks: false,
@@ -115,19 +148,20 @@ impl ShellSpec {
 pub fn is_propellant(item_id: &str) -> bool {
     matches!(
         item_id,
-        "createbigcannons:powder_charge"
-            | "createbigcannons:big_cartridge"
-            | "createbigcannons:bag_of_grapeshot"
+        "createbigcannons:powder_charge" | "createbigcannons:big_cartridge"
     )
 }
 
-/// Fuze attached to a loaded shell.
+/// Fuze attached to a loaded shell (all 7 Create Big Cannons fuzes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FuzeKind {
     Impact,
     Timed,
     Proximity,
     DelayedImpact,
+    Inertia,
+    DelayedInertia,
+    Wired,
 }
 
 impl FuzeKind {
@@ -137,16 +171,34 @@ impl FuzeKind {
             "createbigcannons:timed_fuze" => Some(Self::Timed),
             "createbigcannons:proximity_fuze" => Some(Self::Proximity),
             "createbigcannons:delayed_impact_fuze" => Some(Self::DelayedImpact),
+            "createbigcannons:inertia_fuze" => Some(Self::Inertia),
+            "createbigcannons:delayed_inertia_fuze" => Some(Self::DelayedInertia),
+            "createbigcannons:wired_fuze" => Some(Self::Wired),
             _ => None,
         }
     }
 
-    pub fn name(self) -> &'static str {
+    pub fn item_id(self) -> &'static str {
         match self {
-            Self::Impact => "Impact Fuze",
-            Self::Timed => "Timed Fuze",
-            Self::Proximity => "Proximity Fuze",
-            Self::DelayedImpact => "Delayed Impact Fuze",
+            Self::Impact => "createbigcannons:impact_fuze",
+            Self::Timed => "createbigcannons:timed_fuze",
+            Self::Proximity => "createbigcannons:proximity_fuze",
+            Self::DelayedImpact => "createbigcannons:delayed_impact_fuze",
+            Self::Inertia => "createbigcannons:inertia_fuze",
+            Self::DelayedInertia => "createbigcannons:delayed_inertia_fuze",
+            Self::Wired => "createbigcannons:wired_fuze",
+        }
+    }
+
+    pub fn translation_key(self) -> &'static str {
+        match self {
+            Self::Impact => "createbigcannons.sunrise.fuze.impact",
+            Self::Timed => "createbigcannons.sunrise.fuze.timed",
+            Self::Proximity => "createbigcannons.sunrise.fuze.proximity",
+            Self::DelayedImpact => "createbigcannons.sunrise.fuze.delayed_impact",
+            Self::Inertia => "createbigcannons.sunrise.fuze.inertia",
+            Self::DelayedInertia => "createbigcannons.sunrise.fuze.delayed_inertia",
+            Self::Wired => "createbigcannons.sunrise.fuze.wired",
         }
     }
 }
@@ -182,7 +234,7 @@ impl CannonLoad {
     }
 
     pub fn ram(&mut self) -> bool {
-        if self.charges == 0 && self.shell_item.is_none() {
+        if (self.charges == 0 && self.shell_item.is_none()) || self.rammed {
             return false;
         }
         self.rammed = true;
@@ -198,9 +250,17 @@ impl CannonLoad {
         (charges, shell)
     }
 
+    /// Requires at least 1 propellant charge, a loaded shell, AND ramming via `ram_rod` / `cannon_loader`.
     pub fn ready_to_fire(&self) -> bool {
-        self.charges > 0 && self.shell_item.is_some()
+        self.charges > 0 && self.shell_item.is_some() && self.rammed
     }
+}
+
+/// One sub-step sample along a projectile's flight path during a tick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RaySample {
+    pub pos: [f64; 3],
+    pub cell: [i32; 3],
 }
 
 /// A live in-flight ballistic shell.
@@ -250,21 +310,44 @@ impl ActiveProjectile {
         }
     }
 
-    /// Advance one tick with gravity and quadratic air drag. Returns the block cell reached.
-    pub fn step(&mut self) -> [i32; 3] {
-        self.pos[0] += self.vel[0];
-        self.pos[1] += self.vel[1];
-        self.pos[2] += self.vel[2];
+    /// Sub-stepped advance along velocity (half-block resolution) so fast shells cannot tunnel
+    /// through walls. Returns every distinct block cell traversed this tick in travel order.
+    pub fn step_substeps(&mut self) -> Vec<RaySample> {
+        let start = self.pos;
+        let speed =
+            (self.vel[0] * self.vel[0] + self.vel[1] * self.vel[1] + self.vel[2] * self.vel[2])
+                .sqrt();
+        let steps = (speed * 2.0).ceil().clamp(1.0, 64.0) as usize;
+        let mut samples = Vec::with_capacity(steps);
+        let mut last_cell: Option<[i32; 3]> = None;
+        for i in 1..=steps {
+            let t = i as f64 / steps as f64;
+            let p = [
+                start[0] + self.vel[0] * t,
+                start[1] + self.vel[1] * t,
+                start[2] + self.vel[2] * t,
+            ];
+            let cell = [
+                p[0].floor() as i32,
+                p[1].floor() as i32,
+                p[2].floor() as i32,
+            ];
+            if last_cell != Some(cell) {
+                samples.push(RaySample { pos: p, cell });
+                last_cell = Some(cell);
+            }
+        }
+        self.pos = [
+            start[0] + self.vel[0],
+            start[1] + self.vel[1],
+            start[2] + self.vel[2],
+        ];
         // Drag + gravity (blocks/tick^2)
         self.vel[0] *= 0.99;
         self.vel[1] = self.vel[1] * 0.99 - 0.05;
         self.vel[2] *= 0.99;
         self.age_ticks += 1;
-        [
-            self.pos[0].floor() as i32,
-            self.pos[1].floor() as i32,
-            self.pos[2].floor() as i32,
-        ]
+        samples
     }
 }
 
@@ -279,6 +362,159 @@ impl CannonWorld {
     pub fn clear(&mut self) {
         self.mounts.clear();
         self.projectiles.clear();
+    }
+}
+
+/// Exact shaft axis for Create's `DirectionalAxisKineticBlock` (`cannon_drill`, `cannon_builder`,
+/// `cannon_loader`, and `*_sliding_breech`) from `facing` + `axis_along_first`.
+pub fn directional_axis_kinetic_axis(facing: &str, axis_along_first: bool) -> &'static str {
+    match facing {
+        "up" | "down" => {
+            if axis_along_first {
+                "x"
+            } else {
+                "z"
+            }
+        }
+        "north" | "south" => {
+            if axis_along_first {
+                "x"
+            } else {
+                "y"
+            }
+        }
+        _ => {
+            if axis_along_first {
+                "y"
+            } else {
+                "z"
+            }
+        }
+    }
+}
+
+/// Starting Y/position where the assembled cannon barrel sits for a mount or breech block.
+/// For `cannon_mount`, the barrel sits 2 blocks above (`vertical_direction != "down"`) or below (`"down"`).
+pub fn barrel_scan_origin(
+    block_id: &str,
+    pos: [i32; 3],
+    vertical_direction: Option<&str>,
+) -> [i32; 3] {
+    match block_id {
+        "createbigcannons:cannon_mount" => {
+            let dy = if vertical_direction == Some("down") {
+                -2
+            } else {
+                2
+            };
+            [pos[0], pos[1] + dy, pos[2]]
+        }
+        "createbigcannons:fixed_cannon_mount" => [pos[0], pos[1] + 1, pos[2]],
+        _ => pos,
+    }
+}
+
+/// Map a sand-packed cast mould block ID + molten metal bucket ID to the cast block ID.
+pub fn cast_result(mould_id: &str, bucket_id: &str) -> Option<&'static str> {
+    let metal = match bucket_id {
+        "createbigcannons:molten_cast_iron_bucket" => "cast_iron",
+        "createbigcannons:molten_bronze_bucket" => "bronze",
+        "createbigcannons:molten_steel_bucket" => "steel",
+        "createbigcannons:molten_nethersteel_bucket" => "nethersteel",
+        _ => return None,
+    };
+    match (mould_id, metal) {
+        ("createbigcannons:cannon_end_cast_mould", "cast_iron") => {
+            Some("createbigcannons:cast_iron_cannon_end")
+        }
+        ("createbigcannons:cannon_end_cast_mould", "bronze") => {
+            Some("createbigcannons:bronze_cannon_end")
+        }
+        ("createbigcannons:very_small_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_very_small_steel_cannon_layer")
+        }
+        ("createbigcannons:very_small_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_very_small_nethersteel_cannon_layer")
+        }
+        ("createbigcannons:small_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_cannon_barrel")
+        }
+        ("createbigcannons:small_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_cannon_barrel")
+        }
+        ("createbigcannons:small_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_small_steel_cannon_layer")
+        }
+        ("createbigcannons:small_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_small_nethersteel_cannon_layer")
+        }
+        ("createbigcannons:medium_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_cannon_chamber")
+        }
+        ("createbigcannons:medium_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_cannon_chamber")
+        }
+        ("createbigcannons:medium_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_medium_steel_cannon_layer")
+        }
+        ("createbigcannons:medium_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_medium_nethersteel_cannon_layer")
+        }
+        ("createbigcannons:large_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_large_steel_cannon_layer")
+        }
+        ("createbigcannons:large_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_large_nethersteel_cannon_layer")
+        }
+        ("createbigcannons:very_large_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_very_large_steel_cannon_layer")
+        }
+        ("createbigcannons:very_large_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_very_large_nethersteel_cannon_layer")
+        }
+        ("createbigcannons:sliding_breech_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_sliding_breech")
+        }
+        ("createbigcannons:sliding_breech_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_sliding_breech")
+        }
+        ("createbigcannons:sliding_breech_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_steel_sliding_breech")
+        }
+        ("createbigcannons:screw_breech_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_steel_screw_breech")
+        }
+        ("createbigcannons:screw_breech_cast_mould", "nethersteel") => {
+            Some("createbigcannons:unbored_nethersteel_screw_breech")
+        }
+        ("createbigcannons:autocannon_barrel_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_autocannon_barrel")
+        }
+        ("createbigcannons:autocannon_barrel_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_autocannon_barrel")
+        }
+        ("createbigcannons:autocannon_barrel_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_steel_autocannon_barrel")
+        }
+        ("createbigcannons:autocannon_breech_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_autocannon_breech")
+        }
+        ("createbigcannons:autocannon_breech_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_autocannon_breech")
+        }
+        ("createbigcannons:autocannon_breech_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_steel_autocannon_breech")
+        }
+        ("createbigcannons:autocannon_recoil_spring_cast_mould", "cast_iron") => {
+            Some("createbigcannons:unbored_cast_iron_autocannon_recoil_spring")
+        }
+        ("createbigcannons:autocannon_recoil_spring_cast_mould", "bronze") => {
+            Some("createbigcannons:unbored_bronze_autocannon_recoil_spring")
+        }
+        ("createbigcannons:autocannon_recoil_spring_cast_mould", "steel") => {
+            Some("createbigcannons:unbored_steel_autocannon_recoil_spring")
+        }
+        _ => None,
     }
 }
 
@@ -323,7 +559,9 @@ mod tests {
         assert!(load.load_charge(4));
         assert!(load.load_shell("createbigcannons:he_shell"));
         assert!(!load.load_shell("createbigcannons:solid_shot")); // already loaded
+        assert!(!load.ready_to_fire(), "unrammed chamber must not fire");
         assert!(load.ram());
+        assert!(!load.ram(), "already rammed");
         assert!(load.ready_to_fire());
 
         let (charges, shell) = load.unload();
@@ -333,23 +571,90 @@ mod tests {
     }
 
     #[test]
-    fn ballistic_projectile_advances_under_gravity_and_drag() {
-        let spec = ShellSpec::from_item_id("createbigcannons:he_shell").unwrap();
+    fn bag_of_grapeshot_is_projectile_not_propellant() {
+        assert!(!is_propellant("createbigcannons:bag_of_grapeshot"));
+        assert!(is_propellant("createbigcannons:powder_charge"));
+        assert!(is_propellant("createbigcannons:big_cartridge"));
+        let grape = ShellSpec::from_item_id("createbigcannons:bag_of_grapeshot").unwrap();
+        assert_eq!(grape.kind, ShellKind::Grapeshot);
+    }
+
+    #[test]
+    fn all_seven_fuzes_round_trip_and_persist_ids() {
+        let items = [
+            "createbigcannons:impact_fuze",
+            "createbigcannons:timed_fuze",
+            "createbigcannons:proximity_fuze",
+            "createbigcannons:delayed_impact_fuze",
+            "createbigcannons:inertia_fuze",
+            "createbigcannons:delayed_inertia_fuze",
+            "createbigcannons:wired_fuze",
+        ];
+        for id in items {
+            let fuze = FuzeKind::from_item_id(id).expect(id);
+            assert_eq!(fuze.item_id(), id);
+        }
+    }
+
+    #[test]
+    fn fast_shells_substep_every_cell_without_tunneling() {
+        let spec = ShellSpec::from_item_id("createbigcannons:ap_shell").unwrap();
         let mut proj = ActiveProjectile::launch(
             "minecraft:overworld".to_owned(),
             [0.5, 70.5, 0.5],
-            [1.0, 0.2, 0.0],
-            4,
-            4,
+            [1.0, 0.0, 0.0],
+            8,
+            12,
             spec,
         );
-        let start_x = proj.pos[0];
-        let start_vy = proj.vel[1];
-        for _ in 0..10 {
-            proj.step();
+        // Speed > 5 blocks/tick
+        let samples = proj.step_substeps();
+        assert!(samples.len() >= 5);
+        let xs: Vec<i32> = samples.iter().map(|s| s.cell[0]).collect();
+        // Every integer x cell along the path from 1 to 5 must be visited (no skipped 1-block wall)
+        for expected_x in 1..=5 {
+            assert!(xs.contains(&expected_x), "skipped x={expected_x} in {xs:?}");
         }
-        assert!(proj.pos[0] > start_x + 10.0);
-        assert!(proj.vel[1] < start_vy);
-        assert_eq!(proj.age_ticks, 10);
+    }
+
+    #[test]
+    fn directional_axis_and_mount_scan_origin_are_accurate() {
+        assert_eq!(directional_axis_kinetic_axis("up", true), "x");
+        assert_eq!(directional_axis_kinetic_axis("up", false), "z");
+        assert_eq!(directional_axis_kinetic_axis("north", true), "x");
+        assert_eq!(directional_axis_kinetic_axis("north", false), "y");
+        assert_eq!(directional_axis_kinetic_axis("east", true), "y");
+        assert_eq!(directional_axis_kinetic_axis("east", false), "z");
+
+        assert_eq!(
+            barrel_scan_origin("createbigcannons:cannon_mount", [10, 64, 10], Some("up")),
+            [10, 66, 10]
+        );
+        assert_eq!(
+            barrel_scan_origin("createbigcannons:cannon_mount", [10, 64, 10], Some("down")),
+            [10, 62, 10]
+        );
+        assert_eq!(
+            barrel_scan_origin("createbigcannons:steel_screw_breech", [10, 64, 10], None),
+            [10, 64, 10]
+        );
+    }
+
+    #[test]
+    fn casting_recipes_map_to_declared_blocks() {
+        assert_eq!(
+            cast_result(
+                "createbigcannons:small_cast_mould",
+                "createbigcannons:molten_cast_iron_bucket"
+            ),
+            Some("createbigcannons:unbored_cast_iron_cannon_barrel")
+        );
+        assert_eq!(
+            cast_result(
+                "createbigcannons:cannon_end_cast_mould",
+                "createbigcannons:molten_bronze_bucket"
+            ),
+            Some("createbigcannons:bronze_cannon_end")
+        );
     }
 }

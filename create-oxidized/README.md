@@ -6,11 +6,19 @@
 - **Upstream Source:** https://modrinth.com/mod/create_oxidized
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Recipes only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Recipes only (no Rust gameplay code, no blocks or items of its own). Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
 ## What works
 
-- 45 spout recipes that oxidize copper, in the 26.3 format, for Create's spout to run.
+- 63 `create:filling` recipes, 250 mB of water per step, so Create's spout oxidizes copper one stage at a time (clean, exposed, weathered, oxidized). 21 block families:
+  - Vanilla: copper block, cut copper (block, slab, stairs), chiseled copper, grate, bulb, door, trapdoor, bars, chain, lantern, lightning rod, chest, golem statue.
+  - Create: copper shingles and copper tiles, each as block, slab and stairs.
+- The bars, chain, lantern, lightning rod, chest and golem statue recipes (18) are this port's addition: those blocks oxidize in Minecraft 26.3 but are not in the upstream's 45. A chest or statue oxidizes as an item, so it comes out empty, with the default pose.
+- A test checks every recipe's shape, that each family is a clean-to-oxidized chain of three steps with no duplicate input or output, and that no waxed block oxidizes.
+
+## What doesn't
+
+- Nothing local is open. Waxed copper does not oxidize, as in vanilla. Nothing here depends on an unmerged `create::api` change.
 
 ## Licence
 
@@ -20,6 +28,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

@@ -1,7 +1,7 @@
 id = "create_structures"
 name = "Create: Structures"
 version = "1.1.0-sunrise.1"
-description = "Create: Structures for Sunrise: naturally generating world structures containing early-game Create contraptions and windmills"
+description = "Create: Structures for Sunrise (blocked: awaiting Sunrise core [[jar]] worldgen filtering for 1.21-format structure/template_pool data)"
 authors = ["FusionSwarly", "Sunrise-Mods Contributors"]
 license = "GPL-3.0-or-later"
 homepage = "https://modrinth.com/mod/create-structures"

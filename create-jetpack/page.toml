@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Create mechanical crafting jetpacks with pressurized air flight and hover"
+description = "Create Jetpack for Sunrise adds the brass Jetpack and fireproof Netherite Jetpack crafted in Create Mechanical Crafters, featuring pressurized air storage, shaft-powered refilling, item air bars, comparator output, thrust and hover flight modes, thruster particles, worn player rendering, and a client HUD gauge."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

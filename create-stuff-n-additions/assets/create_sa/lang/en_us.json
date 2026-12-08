@@ -1,0 +1,15 @@
+{
+  "create_sa.sunrise.flamethrower_no_fuel": "Flamethrower out of fuel!",
+  "create_sa.sunrise.whisk_no_fuel": "Grapplin Whisk out of fuel!",
+  "create_sa.sunrise.block_picker_no_fuel": "Block Picker out of fuel!",
+  "create_sa.sunrise.block_picker_blocked": "The Block Picker can't pick this block!",
+  "create_sa.sunrise.portable_drill_no_fuel": "Portable Drill out of fuel for 3x3 mining!",
+  "create_sa.sunrise.jetpack_refueled": "Jetpack refueled: %s / %s",
+  "create_sa.sunrise.tool_refueled": "Refueled: %s / %s",
+  "create_sa.sunrise.tank_filled": "Tank: %s / %s",
+  "create_sa.sunrise.copper_water_needed": "Copper gear runs on water: use a Water Bucket or a Filling Tank.",
+  "create_sa.sunrise.drone_follow": "Drones follow you (%s)",
+  "create_sa.sunrise.drone_stay": "Drones stay put (%s)",
+  "create_sa.sunrise.drone_go": "Drones sent to that block (%s)",
+  "create_sa.sunrise.drone_none": "No drone of yours is within 64 blocks"
+}

@@ -3,15 +3,31 @@
 //! only read here.
 
 use crate::engine::{Phase, Stop, Train};
+use crate::saved;
 use mod_api::{AttachmentKey, Compound, Holder, Registrar, ServerHost, Tag};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
 /// Ticks between two looks at the railway.
 pub const REFRESH_TICKS: i64 = 20;
 
 static RAILWAY: OnceLock<AttachmentKey<Compound>> = OnceLock::new();
+
+/// A saved origin-destination pair for a player.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedRoute {
+    pub from: String,
+    pub to: String,
+}
+
+#[derive(Default)]
+struct Persisted {
+    /// Player UUID (as u128) -> saved routes.
+    routes: HashMap<u128, Vec<SavedRoute>>,
+    /// Station filter/name -> human tag (e.g. "Central Hub", "Platform 2").
+    station_tags: BTreeMap<String, String>,
+}
 
 #[derive(Default)]
 struct Seen {
@@ -23,9 +39,10 @@ struct Seen {
 
 thread_local! {
     static SEEN: RefCell<Seen> = RefCell::new(Seen::default());
+    static PERSISTED: RefCell<Persisted> = RefCell::new(Persisted::default());
 }
 
-/// Looks up Create's key; Create registers first, as this mod depends on it.
+/// Looks up Create's key and registers persistent navigator data.
 pub fn register(r: &mut dyn Registrar) {
     match r.attachment_key::<Compound>("create:railway") {
         Ok(key) => {
@@ -33,10 +50,127 @@ pub fn register(r: &mut dyn Registrar) {
         }
         Err(e) => log::error!("create:railway is not readable, no train is known: {e:?}"),
     }
+    saved::register(r, "createrailwaysnavigator:data");
 }
 
 pub fn forget() {
     SEEN.with_borrow_mut(|s| *s = Seen::default());
+    PERSISTED.with_borrow_mut(|p| *p = Persisted::default());
+    saved::forget();
+}
+
+pub fn open_saved(host: &mut dyn ServerHost, dimension: &str) {
+    saved::open(host, dimension, |data| {
+        let loaded = decode_persisted(data);
+        PERSISTED.with_borrow_mut(|p| *p = loaded);
+    });
+}
+
+pub fn save_persisted(host: &dyn ServerHost) {
+    saved::save(host, || PERSISTED.with_borrow(encode_persisted));
+}
+
+pub fn saved_routes(player: u128) -> Vec<SavedRoute> {
+    PERSISTED.with_borrow(|p| p.routes.get(&player).cloned().unwrap_or_default())
+}
+
+pub fn add_saved_route(player: u128, from: String, to: String) -> Vec<SavedRoute> {
+    PERSISTED.with_borrow_mut(|p| {
+        let list = p.routes.entry(player).or_default();
+        let entry = SavedRoute { from, to };
+        if !list.contains(&entry) {
+            if list.len() >= 12 {
+                list.remove(0);
+            }
+            list.push(entry);
+        }
+        list.clone()
+    })
+}
+
+pub fn remove_saved_route(player: u128, index: usize) -> Vec<SavedRoute> {
+    PERSISTED.with_borrow_mut(|p| {
+        let list = p.routes.entry(player).or_default();
+        if index < list.len() {
+            list.remove(index);
+        }
+        list.clone()
+    })
+}
+
+pub fn station_tags() -> BTreeMap<String, String> {
+    PERSISTED.with_borrow(|p| p.station_tags.clone())
+}
+
+pub fn set_station_tag(station: String, tag: String) -> BTreeMap<String, String> {
+    PERSISTED.with_borrow_mut(|p| {
+        let trimmed = tag.trim().to_owned();
+        if trimmed.is_empty() {
+            p.station_tags.remove(&station);
+        } else {
+            p.station_tags.insert(station, trimmed);
+        }
+        p.station_tags.clone()
+    })
+}
+
+fn encode_persisted(p: &Persisted) -> Compound {
+    let mut out = Compound::new();
+    let mut routes_map = Compound::new();
+    for (uuid, list) in &p.routes {
+        let items: Vec<Tag> = list
+            .iter()
+            .map(|r| {
+                Tag::Compound(Compound::from([
+                    ("from".into(), Tag::String(r.from.as_str().into())),
+                    ("to".into(), Tag::String(r.to.as_str().into())),
+                ]))
+            })
+            .collect();
+        routes_map.insert(uuid.to_string().as_str().into(), Tag::List(items));
+    }
+    out.insert("Routes".into(), Tag::Compound(routes_map));
+    let mut tags_map = Compound::new();
+    for (station, label) in &p.station_tags {
+        tags_map.insert(station.as_str().into(), Tag::String(label.as_str().into()));
+    }
+    out.insert("StationTags".into(), Tag::Compound(tags_map));
+    out
+}
+
+fn decode_persisted(data: &Compound) -> Persisted {
+    let mut p = Persisted::default();
+    if let Some(Tag::Compound(routes_map)) = get(data, "Routes") {
+        for (k, v) in routes_map {
+            let Ok(uuid) = k.to_string_lossy().parse::<u128>() else {
+                continue;
+            };
+            let Tag::List(items) = v else {
+                continue;
+            };
+            let list = items
+                .iter()
+                .filter_map(|item| {
+                    let Tag::Compound(c) = item else {
+                        return None;
+                    };
+                    Some(SavedRoute {
+                        from: text(c, "from")?,
+                        to: text(c, "to")?,
+                    })
+                })
+                .collect();
+            p.routes.insert(uuid, list);
+        }
+    }
+    if let Some(Tag::Compound(tags_map)) = get(data, "StationTags") {
+        for (k, v) in tags_map {
+            if let Tag::String(s) = v {
+                p.station_tags.insert(k.to_string_lossy(), s.to_string_lossy());
+            }
+        }
+    }
+    p
 }
 
 pub fn with_trains<R>(f: impl FnOnce(&[Train]) -> R) -> R {
@@ -370,5 +504,22 @@ mod tests {
             t.remove(&"schedule2".into());
         }
         assert!(trains(&data).is_empty());
+    }
+
+    #[test]
+    fn persisted_saved_routes_and_station_tags_round_trip() {
+        let mut p = Persisted::default();
+        p.routes.insert(
+            42,
+            vec![SavedRoute {
+                from: "North".into(),
+                to: "South".into(),
+            }],
+        );
+        p.station_tags.insert("North".into(), "Main Hub".into());
+        let encoded = encode_persisted(&p);
+        let decoded = decode_persisted(&encoded);
+        assert_eq!(decoded.routes.get(&42), p.routes.get(&42));
+        assert_eq!(decoded.station_tags, p.station_tags);
     }
 }

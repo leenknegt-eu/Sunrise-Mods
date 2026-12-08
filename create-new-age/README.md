@@ -10,14 +10,19 @@
 
 ## What works
 
-- 36 blocks and 18 items, with recipes and loot.
-- **PR1+PR2 kinetics:** Basic (128 RPM / 512 SU), Advanced (256 RPM / 2,048 SU), and Reinforced (256 RPM / 8,192 SU) Electric Motors consume FE to drive Create shafts (bare-hand adjusts RPM +/-16, Motor Extensions boost capacity); Stirling Engine burns heat to drive shafts (16 RPM / 512 SU); Generator Coil joins Create's kinetic network with magnet-scaled stress impact and generates FE/t from its own live speed.
-- Full bidirectional stock Sunrise `ENERGY` buffers, wire linking (with spool drops on break), Energisers running tag-resolved `energising` recipes, daytime Solar Plates, Heat Pipes/Heaters (Create `blaze` tier), Nuclear Reactor fuel burning, and world persistence.
+- 36 blocks and 18 items, with recipes, non-cube block shapes, loot, and `assets/create_new_age/lang/en_us.json` translations.
+- **PR1+PR2 kinetics:**
+  - Basic (128 RPM / 512 SU), Advanced (256 RPM / 2,048 SU), and Reinforced (256 RPM / 8,192 SU) Electric Motors consume FE to drive Create shafts (bare-hand adjusts RPM +/-16, redstone disables, Motor Extensions update adjacent motor capacity immediately and refresh kinetics, and `TargetRpm = 0` persists across reloads).
+  - Stirling Engine burns heat to drive shafts (16 RPM / 512 SU).
+  - Generator Coil joins Create's kinetic network (0 SU/RPM impact with 0 magnets, scaling per magnet in the 5x5 perpendicular ring around its axis) and generates FE/t from its live speed.
+- **Electrical network & machines:**
+  - Bidirectional stock Sunrise `ENERGY` buffers, Electrical Connectors (`inert`/`pull` modes interfacing with external FE blocks, catenary wire rendering via `block_entity_submit`), per-link `WireTier::max_transfer_fe()` bottlenecks without voiding unused pool energy, and spool drops on break.
+  - Item Energisers with 2-slot `ModContainer` inventories running tag-resolved `energising` recipes.
+  - Sky-exposure-checked daytime Solar Heating Plates, Heat Pipes, directional Heat Pumps, Heaters (Create `blaze` tier), Lamp Posts & FE-powered Street Lights, Nuclear Reactor Rods (containment and meltdown checks) with Reactor Fuel Acceptor (`ModContainer`), and world persistence.
 
 ## What doesn't
 
-- Wires and spinning kinetic partials (PR3) are not drawn visually.
-
+- Spinning kinetic partials (PR3) are not drawn visually.
 
 ## Licence
 

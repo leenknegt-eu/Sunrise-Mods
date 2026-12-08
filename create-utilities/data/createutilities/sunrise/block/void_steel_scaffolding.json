@@ -1,10 +1,9 @@
 {
-  "template": "minecraft:iron_block",
+  "template": "minecraft:scaffolding",
   "properties": {
-    "hardness": 2.5,
-    "explosion_resistance": 6.0,
-    "requires_tool": true,
-    "sounds": "minecraft:iron_block",
+    "hardness": 0.5,
+    "explosion_resistance": 0.5,
+    "sounds": "minecraft:copper_block",
     "occludes": false
   },
   "item": true,
@@ -15,5 +14,105 @@
   },
   "default_state": {
     "bottom": "false"
+  },
+  "context_collision": "scaffolding",
+  "shapes": {
+    "properties": [
+      "bottom"
+    ],
+    "values": {
+      "true": [
+        [
+          0.0,
+          0.875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.125,
+          1.0,
+          0.125
+        ],
+        [
+          0.875,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ],
+        [
+          0.0,
+          0.0,
+          0.875,
+          0.125,
+          1.0,
+          1.0
+        ],
+        [
+          0.875,
+          0.0,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.125,
+          1.0
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.0,
+        0.875,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.125,
+        1.0,
+        0.125
+      ],
+      [
+        0.875,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.125
+      ],
+      [
+        0.0,
+        0.0,
+        0.875,
+        0.125,
+        1.0,
+        1.0
+      ],
+      [
+        0.875,
+        0.0,
+        0.875,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
   }
 }

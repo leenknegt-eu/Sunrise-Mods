@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Diesel, biodiesel, gasoline, ethanol distillation, pumpjacks, bulk fermenters, and fuel engines"
+description = "Create: Diesel Generators for Sunrise adds 43 blocks, 22 fluids, and 15 items including Diesel, Modular Diesel, and Huge Diesel Engines, Distillation Towers producing diesel and gasoline, Pumpjacks with finite oil deposit depletion, Bulk Fermenters, Basin Fermenting, Oil Barrels, Fluid-retaining Canisters, Hammers, Wire Cutters, Chemical Sprayers, and Asphalt roads. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

@@ -4,15 +4,19 @@
 //! the top block at the viewer's left. The controller's block entity holds the settings and the
 //! lines the server wrote, which every client gets with the block entity.
 
-use crate::engine::{clock, departures};
+use crate::engine::{DisplayLayout, clock, departures};
+use crate::held;
 use crate::railway::{self, text};
 use mod_api::{
-    BlockEntityPart, BlockEntityRef, BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent,
-    BlockEntityTickEvent, BlockMetadata, BlockPart, BlockState, BlockUpdateFlags, ClientHost,
-    Compound, Direction, Host, HostBlockStates, HostSide, InteractionResult, LevelRef, LevelSide,
-    PlacementSource, Registrar, ServerHost, SoundSource, StateForPlacementEvent, Tag, Text,
-    UseItemOnEvent, UseWithoutItemEvent,
+    BlockChangedEvent, BlockEntityPart, BlockEntityRef, BlockEntityRenderBoundingBoxEvent,
+    BlockEntitySubmitEvent, BlockEntityTickEvent, BlockKey, BlockMetadata, BlockPart, BlockState,
+    BlockUpdateFlags, ClientHost, Compound, Direction, Host, HostBlockStates, HostSide,
+    InteractionResult, LevelHost, LevelRef, LevelSide, PlacementSource, Registrar, ServerHost,
+    SoundSource, StateForPlacementEvent, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
 };
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
 
 const DISPLAYS: [&str; 7] = [
     "createrailwaysnavigator:advanced_display_block",
@@ -29,12 +33,45 @@ const CLOCK: &str = "createrailwaysnavigator:train_station_clock";
 const MAX_SIZE: i32 = 16;
 /// `BasicDisplaySettings`: white text until it is dyed.
 pub const DEFAULT_COLOR: i32 = 0xFFFFFF;
+/// Unset background colour (`BgColor` NBT value when transparent).
+pub const NO_BG_COLOR: i32 = -1;
+
+/// Vanilla dye colors available for text & backgrounds (paired with CRN/Vanilla names).
+pub const BG_PALETTE: [(&str, i32); 17] = [
+    ("none", NO_BG_COLOR),
+    ("black", 0x000000),
+    ("gray", 0x808080),
+    ("light_gray", 0xD3D3D3),
+    ("white", 0xFFFFFF),
+    ("blue", 0x0000FF),
+    ("light_blue", 0x9AC0CD),
+    ("cyan", 0x00FFFF),
+    ("green", 0x00FF00),
+    ("lime", 0xBFFF00),
+    ("yellow", 0xFFFF00),
+    ("orange", 0xFF9900),
+    ("red", 0xFF0000),
+    ("pink", 0xFF69B4),
+    ("magenta", 0xFF00FF),
+    ("purple", 0xA020F0),
+    ("brown", 0x8B4513),
+];
+
+static DISPLAY_KEYS: OnceLock<Vec<BlockKey>> = OnceLock::new();
+
+thread_local! {
+    /// Display positions waiting for `up`/`down` connected-border state updates.
+    static PENDING_BORDERS: RefCell<BTreeSet<(String, [i32; 3])>> = const { RefCell::new(BTreeSet::new()) };
+}
 
 pub fn register(r: &mut dyn Registrar) {
+    let mut keys = Vec::with_capacity(DISPLAYS.len());
     for id in DISPLAYS {
         let key = r.block_key(id);
+        keys.push(key);
         r.block_part(key, Display);
     }
+    let _ = DISPLAY_KEYS.set(keys);
     let kind = r
         .block_entity_type("advanced_display_block_entity")
         .blocks(&DISPLAYS)
@@ -113,12 +150,148 @@ pub fn controller(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<Blo
     host.block_entity(level, board(host, level, pos)?.controller)
 }
 
-pub fn settings(host: &dyn Host, entity: BlockEntityRef) -> (String, String) {
+/// Settings read from a display board's controller block entity and block state.
+pub struct DisplaySettings {
+    pub station: String,
+    pub text: String,
+    pub layout: DisplayLayout,
+    pub bg_color: i32,
+    pub double_sided: bool,
+    pub supports_double_sided: bool,
+    /// A block atlas sprite drawn across the board, connected from block to block ("" for none).
+    pub bg_sprite: String,
+    /// The block id whose texture frames the board, as a copycat does ("" for none).
+    pub frame_material: String,
+}
+
+/// The controller's settings for the board at `pos`.
+pub fn settings(host: &dyn Host, level: LevelRef, pos: [i32; 3], entity: BlockEntityRef) -> DisplaySettings {
     let data = entity.data(host).unwrap_or_default();
-    (
-        text(&data, "Station").unwrap_or_default(),
-        text(&data, "StaticText").unwrap_or_default(),
-    )
+    let m = host.block_states();
+    let state = level.block_state(host, pos);
+    let side_prop = state.and_then(|s| s.property(&m, "side").ok().flatten());
+    DisplaySettings {
+        station: text(&data, "Station").unwrap_or_default(),
+        text: text(&data, "StaticText").unwrap_or_default(),
+        layout: DisplayLayout::from_name(&text(&data, "Layout").unwrap_or_default()),
+        bg_color: int(&data, "BgColor").unwrap_or(NO_BG_COLOR),
+        double_sided: side_prop == Some("both"),
+        supports_double_sided: side_prop.is_some(),
+        bg_sprite: text(&data, "BgSprite").unwrap_or_default(),
+        frame_material: text(&data, "FrameMaterial").unwrap_or_default(),
+    }
+}
+
+/// Updates `"side"` across every block in the board at `pos` when supported (`"front"` or `"both"`).
+pub fn set_board_double_sided(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    both: bool,
+) {
+    let Some(board) = board(&*host, level, pos) else {
+        return;
+    };
+    let value = if both { "both" } else { "front" };
+    let right = side(&board.facing);
+    let flags = BlockUpdateFlags::CLIENTS;
+    for dy in 0..board.height {
+        for dx in 0..board.width {
+            let p = add(add(board.controller, right, dx), [0, -dy, 0], 1);
+            let Some(state) = level.block_state(&*host, p) else {
+                continue;
+            };
+            let next = {
+                let m = host.block_states();
+                state
+                    .property(&m, "side")
+                    .ok()
+                    .flatten()
+                    .and_then(|_| state.with(&m, "side", value).ok())
+                    .filter(|&updated| updated != state)
+            };
+            if let Some(updated) = next {
+                let _ = level.set_block(host, p, updated, flags);
+            }
+        }
+    }
+}
+
+/// Queues vertical border (`up`/`down`) checks when a display block is placed, moved, or broken.
+pub fn block_changed(_host: &dyn LevelHost, event: &BlockChangedEvent) {
+    let is_disp = |s: BlockState| {
+        DISPLAY_KEYS
+            .get()
+            .is_some_and(|keys| keys.contains(&s.block()))
+    };
+    if !is_disp(event.old) && !is_disp(event.new) {
+        return;
+    }
+    let dim = event.dimension.key().id().to_owned();
+    let p = event.pos;
+    PENDING_BORDERS.with_borrow_mut(|set| {
+        for dy in [-1, 0, 1] {
+            set.insert((dim.clone(), [p.x, p.y + dy, p.z]));
+        }
+    });
+}
+
+/// Applies queued vertical border (`up`/`down`) property updates on display blocks in `dim`.
+pub fn sync_borders(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    let todo: Vec<[i32; 3]> = PENDING_BORDERS.with_borrow_mut(|set| {
+        let matched: Vec<(String, [i32; 3])> = set
+            .iter()
+            .filter(|(d, _)| d == dim)
+            .cloned()
+            .collect();
+        for item in &matched {
+            set.remove(item);
+        }
+        matched.into_iter().map(|(_, p)| p).collect()
+    });
+    if todo.is_empty() {
+        return;
+    }
+    let flags = BlockUpdateFlags::CLIENTS;
+    for pos in todo {
+        let Some(state) = level.block_state(&*host, pos) else {
+            continue;
+        };
+        if !DISPLAY_KEYS
+            .get()
+            .is_some_and(|keys| keys.contains(&state.block()))
+        {
+            continue;
+        }
+        let above = level.block_state(&*host, [pos[0], pos[1] + 1, pos[2]]);
+        let below = level.block_state(&*host, [pos[0], pos[1] - 1, pos[2]]);
+        let next = {
+            let m = host.block_states();
+            let (has_up, has_down) = connected_borders(&m, state, above, below);
+            let updated = state
+                .with(&m, "up", if has_up { "true" } else { "false" })
+                .unwrap_or(state);
+            let updated = updated
+                .with(&m, "down", if has_down { "true" } else { "false" })
+                .unwrap_or(updated);
+            (updated != state).then_some(updated)
+        };
+        if let Some(updated) = next {
+            let _ = level.set_block(host, pos, updated, flags);
+        }
+    }
+}
+
+/// Computes whether a display block has joined vertical neighbors above (`up`) and below (`down`).
+fn connected_borders(
+    m: &dyn BlockMetadata,
+    state: BlockState,
+    above: Option<BlockState>,
+    below: Option<BlockState>,
+) -> (bool, bool) {
+    let has_up = above.is_some_and(|s| joined(m, state, s));
+    let has_down = below.is_some_and(|s| joined(m, state, s));
+    (has_up, has_down)
 }
 
 fn int(c: &Compound, key: &str) -> Option<i32> {
@@ -154,13 +327,30 @@ fn dye(item: &str) -> Option<i32> {
     )
 }
 
-/// A dye or a glow ink sac used on a display or clock: what changes and the sound.
-fn colouring(item: &str) -> Option<(Compound, &'static str)> {
+/// A dye, glow ink sac, or ink sac used on a display or clock: NBT change and sound.
+fn colouring(item: &str, sneaking: bool, allow_bg: bool) -> Option<(Compound, &'static str)> {
     if item == "minecraft:glow_ink_sac" {
         let glow = Compound::from([("IsGlowing".into(), Tag::Byte(1))]);
         return Some((glow, "minecraft:item.glow_ink_sac.use"));
     }
-    let colour = Compound::from([("Color".into(), Tag::Int(dye(item)?))]);
+    if item == "minecraft:ink_sac" {
+        let clear = if sneaking && allow_bg {
+            Compound::from([("BgColor".into(), Tag::Int(NO_BG_COLOR))])
+        } else {
+            Compound::from([
+                ("IsGlowing".into(), Tag::Byte(0)),
+                ("Color".into(), Tag::Int(DEFAULT_COLOR)),
+            ])
+        };
+        return Some((clear, "minecraft:item.ink_sac.use"));
+    }
+    let rgb = dye(item)?;
+    let key = if sneaking && allow_bg {
+        "BgColor"
+    } else {
+        "Color"
+    };
+    let colour = Compound::from([(key.into(), Tag::Int(rgb))]);
     Some((colour, "minecraft:item.dye.use"))
 }
 
@@ -193,24 +383,28 @@ impl BlockPart for Display {
         match host {
             HostSide::Client(host) => {
                 let item = stack.item().id(&*host)?;
-                let used = item == "create:wrench" || colouring(item).is_some();
                 let sneaks = host.local_player()?.entity().is_shift_key_down(&*host) == Some(true);
+                let used = item == "create:wrench" || colouring(item, sneaks, true).is_some();
                 (used && !(item == "create:wrench" && sneaks)).then_some(InteractionResult::Success)
             }
             HostSide::Server(host) => {
                 let item = stack.item().id(&*host)?.to_owned();
                 let level = host.level(click.dimension.key().id())?;
                 let player = host.player(click.player)?;
+                let sneaks = player.entity().is_shift_key_down(&*host) == Some(true);
                 if item == "create:wrench" {
                     // Sneaking picks the block up, which is the wrench's own use.
-                    if player.entity().is_shift_key_down(&*host) == Some(true) {
+                    if sneaks {
                         return None;
                     }
                     crate::navigator::open_display(host, player, level, click.pos);
                     return Some(InteractionResult::Success);
                 }
-                let change = colouring(&item)?;
+                let change = colouring(&item, sneaks, true)?;
                 let entity = controller(&*host, level, click.pos)?;
+                if !held::use_one(host, player, click.hand) {
+                    return Some(InteractionResult::Fail);
+                }
                 colour(host, level, entity, click.pos, change);
                 Some(InteractionResult::Success)
             }
@@ -370,17 +564,14 @@ fn tick_display(event: &mut BlockEntityTickEvent<'_>) {
     } else if let Some(station) = text(&data, "Station").filter(|t| !t.is_empty()) {
         let time = level.day_time(&*host).unwrap_or(0);
         let half = half_height(&*host, level, pos);
-        railway::with_trains(|trains| departures(trains, &station, rows(board.height, half)))
+        let max_rows = rows(board.height, half);
+        let layout = DisplayLayout::from_name(&text(&data, "Layout").unwrap_or_default());
+        let deps =
+            railway::with_trains(|trains| departures(trains, &station, layout.departure_limit(max_rows)));
+        layout
+            .format_departures(time, &station, &deps, max_rows)
             .into_iter()
-            .map(|d| {
-                let line = format!(
-                    "{}\t{}\t{}",
-                    clock(time, d.departure),
-                    d.train,
-                    d.destination
-                );
-                Tag::String(line.as_str().into())
-            })
+            .map(|line| Tag::String(line.as_str().into()))
             .collect()
     } else {
         Vec::new()
@@ -454,25 +645,156 @@ fn turn(facing: &str) -> f32 {
     }
 }
 
+/// A sprite or block id as a display setting may hold it: lowercase letters, digits and
+/// `_ - . / :` only, one `:` at most, no `..`, at most 128 characters. Anything else is "".
+/// A bare `oak_planks` gets the `minecraft:` namespace.
+pub fn sanitize_resource_id(raw: &str) -> String {
+    let id = raw.trim();
+    let ok = !id.is_empty()
+        && id.chars().count() <= 128
+        && id.matches(':').count() <= 1
+        && !id.contains("..")
+        && !id.starts_with(['/', ':'])
+        && !id.ends_with(['/', ':'])
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-./:".contains(c));
+    match (ok, id.contains(':')) {
+        (false, _) => String::new(),
+        (true, true) => id.to_owned(),
+        (true, false) => format!("minecraft:{id}"),
+    }
+}
+
+/// The block atlas sprite a copycat frame material is drawn with: the block's own texture,
+/// `namespace:block/path`. Blocks whose texture is named differently draw no frame.
+pub fn material_sprite(block: &str) -> Option<String> {
+    let id = sanitize_resource_id(block);
+    let (namespace, path) = id.split_once(':')?;
+    Some(format!("{namespace}:block/{path}"))
+}
+
+/// One block of a board with the part of a connected sprite it shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpriteTile {
+    /// Blocks right of the controller, and down from its top.
+    pub x: i32,
+    pub y: i32,
+    /// `[u0, v0, u1, v1]` in texels of 16 per side.
+    pub uv: [f32; 4],
+}
+
+/// The span of a sprite along one axis that block `i` of `n` shows. The sprite is read as three
+/// cells: a board's first block gets the first, its last block the last, and the ones between
+/// repeat the middle one, so that a board reads as one frame whatever its size; a single block
+/// shows the whole sprite.
+fn axis_span(i: i32, n: i32) -> (f32, f32) {
+    let third = 16.0 / 3.0;
+    if n <= 1 {
+        (0.0, 16.0)
+    } else if i == 0 {
+        (0.0, third)
+    } else if i == n - 1 {
+        (2.0 * third, 16.0)
+    } else {
+        (third, 2.0 * third)
+    }
+}
+
+/// How a `width` by `height` board is covered with one sprite that connects across its blocks.
+pub fn connected_tiles(width: i32, height: i32) -> Vec<SpriteTile> {
+    let mut tiles = Vec::new();
+    for y in 0..height.max(0) {
+        for x in 0..width.max(0) {
+            let (u0, u1) = axis_span(x, width);
+            let (v0, v1) = axis_span(y, height);
+            tiles.push(SpriteTile {
+                x,
+                y,
+                uv: [u0, v0, u1, v1],
+            });
+        }
+    }
+    tiles
+}
+
+/// The four strips of a frame `thickness` blocks wide round a `width` by `height` board, each
+/// `[x0, y0, x1, y1]` in blocks from the board's top left, y down: top, bottom, left, right.
+pub fn frame_strips(width: f32, height: f32, thickness: f32) -> [[f32; 4]; 4] {
+    let t = thickness.min(width / 2.0).min(height / 2.0).max(0.0);
+    [
+        [0.0, 0.0, width, t],
+        [0.0, height - t, width, height],
+        [0.0, t, t, height - t],
+        [width - t, t, width, height - t],
+    ]
+}
+
+/// Draws the board's connected sprite and copycat frame behind its text. True when anything
+/// backs the text (so a plain colour fill is not needed under the sprite).
+fn draw_backing(
+    draw: &mut dyn mod_api::BlockEntityDrawContext,
+    board: (i32, i32),
+    bg_h: f32,
+    bg_color: i32,
+    sprite: &str,
+    material: Option<&str>,
+) -> bool {
+    let (w, h) = board;
+    let tint = if bg_color >= 0 { bg_color as u32 & 0xFF_FFFF } else { 0xFF_FFFF };
+    let tile_h = if h == 1 { bg_h } else { 1.0 };
+    let mut backed = false;
+    if !sprite.is_empty() {
+        for tile in connected_tiles(w, h) {
+            let (x0, y0) = (tile.x as f32, -(tile.y as f32) * tile_h);
+            let (x1, y1) = (x0 + 1.0, y0 - tile_h);
+            let z = -0.003;
+            backed |= draw.quad(
+                sprite,
+                [[x0, y0, z], [x0, y1, z], [x1, y1, z], [x1, y0, z]],
+                tile.uv,
+                tint,
+            );
+        }
+    }
+    if let Some(material) = material {
+        for [x0, y0, x1, y1] in frame_strips(w as f32, bg_h, 0.0625) {
+            let z = -0.001;
+            draw.quad(
+                material,
+                [[x0, -y0, z], [x0, -y1, z], [x1, -y1, z], [x1, -y0, z]],
+                [x0 * 16.0, y0 * 16.0, x1 * 16.0, y1 * 16.0],
+                0xFF_FFFF,
+            );
+        }
+    }
+    backed
+}
+
 fn draw_display(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
     let data = event.entity.nbt();
-    let Some(Tag::List(lines)) = data.get(&"Lines".into()) else {
-        return;
+    let lines: Vec<String> = match data.get(&"Lines".into()) {
+        Some(Tag::List(lines)) => lines
+            .iter()
+            .filter_map(|l| match l {
+                Tag::String(s) => Some(s.to_string_lossy()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
     };
-    let lines: Vec<String> = lines
-        .iter()
-        .filter_map(|l| match l {
-            Tag::String(s) => Some(s.to_string_lossy()),
-            _ => None,
-        })
-        .collect();
+    let bg_color = int(data, "BgColor").unwrap_or(NO_BG_COLOR);
     let Some(level) = host.level(host.dimension()) else {
         return;
     };
     let Some(board) = board(host, level, event.pos) else {
         return;
     };
-    if lines.is_empty() || board.controller != event.pos {
+    let bg_sprite = text(data, "BgSprite").unwrap_or_default();
+    let material = text(data, "FrameMaterial").and_then(|m| material_sprite(&m));
+    if (lines.is_empty() && bg_color < 0 && bg_sprite.is_empty() && material.is_none())
+        || board.controller != event.pos
+    {
         return;
     }
     let m = host.block_states();
@@ -483,6 +805,12 @@ fn draw_display(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
     let glowing = int(data, "IsGlowing") == Some(1);
     let sloped = event.block.ends_with("_sloped");
     let both = get("side") == "both";
+    let bg_h = if half && board.height == 1 {
+        0.5
+    } else {
+        board.height as f32
+    };
+    let bg_w = board.width as f32;
     for (back_side, z) in [(false, front), (true, back)] {
         if back_side && !both {
             break;
@@ -497,15 +825,47 @@ fn draw_display(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         if sloped {
             draw.rotate_about([1.0, 0.0, 0.0], -22.5, [0.0, 0.0, 0.0]);
         }
-        draw.scale([1.0 / 64.0, -1.0 / 64.0, 1.0 / 64.0]);
-        draw_lines(
+        if glowing {
+            draw.unlit(true);
+        }
+        let backed = draw_backing(
             draw,
-            &lines,
-            board.width as f32 * 64.0,
-            half,
-            colour,
-            glowing,
+            (board.width, board.height),
+            bg_h,
+            bg_color,
+            &bg_sprite,
+            material.as_deref(),
         );
+        draw.unlit(false);
+        if bg_color >= 0 && !backed {
+            if glowing {
+                draw.unlit(true);
+            }
+            let corners = [
+                [0.02, -0.02, -0.002],
+                [0.02, -bg_h + 0.02, -0.002],
+                [bg_w - 0.02, -bg_h + 0.02, -0.002],
+                [bg_w - 0.02, -0.02, -0.002],
+            ];
+            draw.quad(
+                "minecraft:block/white_concrete",
+                corners,
+                [0.0, 0.0, 16.0, 16.0],
+                bg_color as u32 & 0xFF_FFFF,
+            );
+            draw.unlit(false);
+        }
+        if !lines.is_empty() {
+            draw.scale([1.0 / 64.0, -1.0 / 64.0, 1.0 / 64.0]);
+            draw_lines(
+                draw,
+                &lines,
+                board.width as f32 * 64.0,
+                half,
+                colour,
+                glowing,
+            );
+        }
         draw.pop();
     }
 }
@@ -562,7 +922,8 @@ impl BlockPart for Clock {
                 let item = stack.item().id(&*host)?;
                 let double = item == CLOCK
                     && event.state.property(&host.block_states(), "double") == Ok(Some("false"));
-                (double || colouring(item).is_some()).then_some(InteractionResult::Success)
+                (double || colouring(item, false, false).is_some())
+                    .then_some(InteractionResult::Success)
             }
             HostSide::Server(host) => {
                 let item = stack.item().id(&*host)?.to_owned();
@@ -570,8 +931,12 @@ impl BlockPart for Clock {
                 if item == CLOCK {
                     return make_double(host, level, event);
                 }
-                let change = colouring(&item)?;
+                let change = colouring(&item, false, false)?;
+                let player = host.player(click.player)?;
                 let entity = host.block_entity(level, click.pos)?;
+                if !held::use_one(host, player, click.hand) {
+                    return Some(InteractionResult::Fail);
+                }
                 colour(host, level, entity, click.pos, change);
                 Some(InteractionResult::Success)
             }
@@ -620,7 +985,7 @@ fn make_double(
     }
     let double = event.state.with(&m, "double", "true").ok()?;
     let player = host.player(event.click.player)?;
-    if !crate::navigator::use_one(host, player, event.click.hand) {
+    if !held::use_one(host, player, event.click.hand) {
         return Some(InteractionResult::Fail);
     }
     let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
@@ -694,9 +1059,25 @@ mod tests {
     #[test]
     fn dyes_and_glow_ink_colour_and_nothing_else_does() {
         assert_eq!(dye("minecraft:orange_dye"), Some(0xFF9900));
-        assert!(colouring("minecraft:glow_ink_sac").is_some());
-        assert!(colouring("minecraft:stick").is_none());
-        assert!(colouring("other:red_dye").is_none());
+        assert!(colouring("minecraft:glow_ink_sac", false, true).is_some());
+        assert!(colouring("minecraft:ink_sac", false, true).is_some());
+        assert!(colouring("minecraft:stick", false, true).is_none());
+        assert!(colouring("other:red_dye", false, true).is_none());
+    }
+
+    #[test]
+    fn sneak_dye_sets_background_and_sneak_ink_sac_clears_it() {
+        let (bg, _) = colouring("minecraft:blue_dye", true, true).unwrap();
+        assert_eq!(bg.get(&"BgColor".into()), Some(&Tag::Int(0x0000FF)));
+        assert!(bg.get(&"Color".into()).is_none());
+
+        let (clr, _) = colouring("minecraft:ink_sac", true, true).unwrap();
+        assert_eq!(clr.get(&"BgColor".into()), Some(&Tag::Int(NO_BG_COLOR)));
+
+        // Non-sneak ink sac resets glowing and text colour.
+        let (rst, _) = colouring("minecraft:ink_sac", false, true).unwrap();
+        assert_eq!(rst.get(&"IsGlowing".into()), Some(&Tag::Byte(0)));
+        assert_eq!(rst.get(&"Color".into()), Some(&Tag::Int(DEFAULT_COLOR)));
     }
 
     #[test]
@@ -721,5 +1102,58 @@ mod tests {
             "center",
         );
         assert_eq!(at, (9.55, 9.55, 8.0));
+    }
+
+    #[test]
+    fn ids_are_sanitized_and_namespaced() {
+        assert_eq!(sanitize_resource_id(" oak_planks "), "minecraft:oak_planks");
+        assert_eq!(sanitize_resource_id("create:block/brass_casing"), "create:block/brass_casing");
+        for bad in ["", "A:b", "a:b:c", "a/../b", "/a", "a:", "a b", "a\u{e9}"] {
+            assert_eq!(sanitize_resource_id(bad), "", "{bad:?}");
+        }
+        assert_eq!(sanitize_resource_id(&"a".repeat(129)), "");
+    }
+
+    #[test]
+    fn a_frame_material_is_drawn_with_its_block_texture() {
+        assert_eq!(
+            material_sprite("oak_planks").as_deref(),
+            Some("minecraft:block/oak_planks")
+        );
+        assert_eq!(
+            material_sprite("create:brass_casing").as_deref(),
+            Some("create:block/brass_casing")
+        );
+        assert_eq!(material_sprite("Not Valid"), None);
+    }
+
+    #[test]
+    fn a_connected_sprite_joins_across_a_board() {
+        // One block shows the whole sprite.
+        assert_eq!(
+            connected_tiles(1, 1),
+            vec![SpriteTile { x: 0, y: 0, uv: [0.0, 0.0, 16.0, 16.0] }]
+        );
+        // Three by two: corners at the corners, the middle column repeats the middle cell.
+        let tiles = connected_tiles(3, 2);
+        assert_eq!(tiles.len(), 6);
+        let third = 16.0 / 3.0;
+        assert_eq!(tiles[0].uv, [0.0, 0.0, third, third]);
+        assert_eq!(tiles[1].uv, [third, 0.0, 2.0 * third, third]);
+        assert_eq!(tiles[2].uv, [2.0 * third, 0.0, 16.0, third]);
+        assert_eq!(tiles[5].uv, [2.0 * third, 2.0 * third, 16.0, 16.0]);
+        assert!(connected_tiles(0, 3).is_empty());
+    }
+
+    #[test]
+    fn a_frame_is_four_strips_that_do_not_overlap() {
+        let [top, bottom, left, right] = frame_strips(3.0, 2.0, 0.0625);
+        assert_eq!(top, [0.0, 0.0, 3.0, 0.0625]);
+        assert_eq!(bottom, [0.0, 1.9375, 3.0, 2.0]);
+        assert_eq!(left, [0.0, 0.0625, 0.0625, 1.9375]);
+        assert_eq!(right, [2.9375, 0.0625, 3.0, 1.9375]);
+        // A frame never grows past half the board.
+        let [t, b, ..] = frame_strips(1.0, 0.5, 1.0);
+        assert_eq!((t[3], b[1]), (0.25, 0.25));
     }
 }

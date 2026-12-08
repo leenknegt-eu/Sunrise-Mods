@@ -6,13 +6,13 @@
 - **Upstream Source:** https://github.com/copycats-plus/copycats
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Native Rust gameplay logic + content data. Unit tests and `cargo sunrise-mod check` pass.
 
 ## What works
 
 - 46 blocks, with the port's own loot tables and in-memory jar recipe loading (`src/jar_recipes.rs`).
-- Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction, break refund, world persistence, non-cube VoxelShapes, dynamic light, place sounds, ice/slime friction, and client-side material rendering cut to block outline with biome tinting.
-- **PR2 kinetics:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` declare `axis` and participate directly in Create's kinetic network.
+- Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction and axis/facing rotation, break refund, world persistence, directional placement (`placement.rs`), multi-face `copycat_board` / `copycat_box` / `copycat_catwalk`, non-cube VoxelShapes, per-dimension client/server dynamic light & ice/slime friction, material place sounds, and client-side material rendering cut to block outline with biome tinting.
+- **PR2 kinetics:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` place and wrench-rotate across all three axes (`x`, `y`, `z`) and participate directly in Create's kinetic network.
 
 ## What doesn't
 

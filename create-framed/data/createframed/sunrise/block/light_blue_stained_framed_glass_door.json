@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:iron_door",
+  "template": "minecraft:oak_door",
   "properties": {
     "hardness": 2.5,
     "explosion_resistance": 5.0,
@@ -13,6 +13,6 @@
     }
   },
   "default_state": {
-    "visible": "false"
+    "visible": "true"
   }
 }

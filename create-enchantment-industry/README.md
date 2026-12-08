@@ -10,15 +10,14 @@
 
 ## What works
 
-- 16 blocks, experience fluid and 14 items, with recipes and loot. Bookshelves give enchanting power.
-- **PR2 kinetics + `FLUIDS`:** Mechanical Grindstone joins Create's kinetic network (4 SU/RPM), exposes 10-slot `ITEMS` + 8,000 mB `FLUIDS`, and runs `grinding`, `sandpaper_polishing`, and enchantment stripping.
-- Printer, Blaze Enchanter, Classic Blaze Enchanter, Blaze Forger, Experience Hatch, Experience Lantern, Grindstone Drain, and Infuser expose Sunrise `FLUIDS` (8,000 mB of `create_enchantment_industry:experience`) synced bidirectionally so Create pumps and pipes move liquid XP.
-- Printer duplication, XP nugget consumption, lantern lighting, world persistence, and XP nugget drops on block break.
+- 16 blocks, experience fluid, and 14 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages. Bookshelves give enchanting power (+3 / +15).
+- **PR2 kinetics + `FLUIDS`:** Mechanical Grindstone joins Create's kinetic network (4 SU/RPM, wrench-rotatable axis), exposes 10-slot `ITEMS` + 8,000 mB `FLUIDS`, runs `grinding` & `sandpaper_polishing`, and strips enchantments while preserving tool damage and unrelated components.
+- Printer, Blaze Enchanter, Classic Blaze Enchanter, Blaze Forger, Blaze Composer, Experience Hatch, Experience Lantern (starts unlit `light=0` when empty and updates dynamically), Grindstone Drain, and Infuser expose Sunrise `FLUIDS` (8,000 mB of `create_enchantment_industry:experience`) synced bidirectionally on placement and pipe transfer.
+- Printer duplicates enchanted/written books and name tags (consuming a blank book/name tag + 100 mB XP), Experience Hatch supports both withdraw and sneak-deposit of player XP, Blaze Enchanter/Forger/Composer enchant, merge (with seething overcap), and craft super templates, Infuser infuses XP items, Grindstone Drain disenchants & drains downward, Ender Woven Bag opens the player's Ender Chest, and Experience Cakes/Nuggets grant XP.
 
 ## What doesn't
 
-- Blaze Enchanter/Forger interactive enchanting/hyper-enchanting GUI and spinning grindstone partials (PR3) are not ported yet. The jar's 32 advancements are left out.
-
+- Spinning grindstone partials wait on client kinetic APIs (`PR3`); Gem Cutter & Affix Augmentor depend on Apotheosis integration (optional compat). The jar's 32 advancements are left out.
 
 ## Licence
 

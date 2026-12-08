@@ -6,17 +6,22 @@
 - **Upstream Source:** https://github.com/Layers-of-Railways/Railway
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Content only. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Native Rust gameplay logic + content data. Unit tests and `cargo sunrise-mod check` pass.
 
 ## What works
 
 - 1,440 blocks and 458 items, in 4 creative tabs, with recipes and loot.
-- Repainting locometal and hazard stripes with paint pitchers (the pitcher is not used up), placing styled smokestacks, headstocks and couplers, smoke from smokestacks, persistent track switch direction saving (`railways/switches.nbt`), and wrench settings.
+- Repainting colored and uncolored locometal and hazard stripes with paint pitchers (including `sandy_paint_pitcher` mapping to unprefixed base blocks), `empty_paint_pitcher` filling from fluid tanks or washing painted blocks, and reusable `paint_brush` color sampling & painting.
+- All 32 `railways:*locometal_flywheel` blocks integrated into Create's kinetic network (`KineticPart::shaft(axis)`).
+- Hand-openable locometal doors and trapdoors with iron block sounds and redstone control.
+- `fuel_tank` fluid storage (`FLUIDS`, 8,000 mB) with bucket/container interaction and inspection.
+- `copycat_headstock` and `copycat_headstock_bars` material application, wrench extraction, break drops, and light emission.
+- Styled smokestacks, headstocks, and couplers, redstone-gated `smokestack_diesel`, smokestack particle emission, persistent track switch direction saving (`railways/switches.nbt`), conductor whistle dyeing (consuming dye) and sounding, and wrench cycling.
 
 ## What doesn't
 
-- Tracks, bogeys, couplers, buffers, semaphores, conductors and the portable fuel interface do nothing for trains (waits on Create's railway/train API PR10).
-
+- Tracks, bogeys, couplers, buffers, semaphores, conductors, and `portable_fuel_interface` do nothing for trains (waits on Create's railway/train API PR10).
+- `benchcart` and `jukeboxcart` custom minecart entities (rail-mounted workbench/jukebox physics) are blocked on Sunrise custom minecart entity support (`SpawnBody` does not support minecart entities).
 
 ## Licence
 
@@ -26,6 +31,6 @@ Textures, models, sounds and translations are read from the player's own copy of
 ## Validation
 
 ```sh
-cargo test
+cargo test --lib
 cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

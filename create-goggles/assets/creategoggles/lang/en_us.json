@@ -1,0 +1,16 @@
+{
+  "creategoggles.sunrise.backtank_air": "Backtank Air: %s",
+  "creategoggles.sunrise.goggles_readout": "Goggles Readout: %s RPM",
+  "creategoggles.sunrise.goggles_readout_stress": "Goggles Readout: %s RPM | %s/%s SU (%s)",
+  "creategoggles.sunrise.status_ok": "OK",
+  "creategoggles.sunrise.status_overstressed": "OVERSTRESSED",
+  "creategoggles.sunrise.hud.overstressed": "Network Overstressed!",
+  "creategoggles.sunrise.hud.overstressed_hint": "Add more stress capacity or reduce speed.",
+  "creategoggles.sunrise.hud.speed": "Speed:",
+  "creategoggles.sunrise.hud.rpm_dir": "%s RPM (%s)",
+  "creategoggles.sunrise.hud.idle": "Idle",
+  "creategoggles.sunrise.hud.clockwise": "Clockwise",
+  "creategoggles.sunrise.hud.counter_clockwise": "Counter-Clockwise",
+  "creategoggles.sunrise.hud.stress": "Network Stress:",
+  "creategoggles.sunrise.hud.stress_value": "%s / %s SU"
+}

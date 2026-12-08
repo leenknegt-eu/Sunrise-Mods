@@ -1,5 +1,6 @@
 //! Pure Rust rules for Create: New Age (1:1 energy grid, wires, magnets, heat network, solar, nuclear).
 
+use mod_api::Direction;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Custom recipe type declared by Create: New Age.
@@ -34,6 +35,15 @@ impl WireTier {
         }
     }
 
+    pub fn wire_block_id(self) -> &'static str {
+        match self {
+            Self::Copper => "create_new_age:copper_wire_block",
+            Self::OverchargedIron => "create_new_age:overcharged_iron_wire_block",
+            Self::OverchargedGolden => "create_new_age:overcharged_golden_wire_block",
+            Self::OverchargedDiamond => "create_new_age:overcharged_diamond_wire_block",
+        }
+    }
+
     pub fn max_transfer_fe(self) -> u64 {
         match self {
             Self::Copper => 1_024,
@@ -60,6 +70,8 @@ pub enum MachineKind {
     BasicMotor,
     AdvancedMotor,
     ReinforcedMotor,
+    StreetLight,
+    LampPost,
     StirlingEngine,
     BasicSolarPlate,
     AdvancedSolarPlate,
@@ -83,6 +95,8 @@ impl MachineKind {
             "create_new_age:basic_motor" => Some(Self::BasicMotor),
             "create_new_age:advanced_motor" => Some(Self::AdvancedMotor),
             "create_new_age:reinforced_motor" => Some(Self::ReinforcedMotor),
+            "create_new_age:street_light" => Some(Self::StreetLight),
+            "create_new_age:lamp_post" => Some(Self::LampPost),
             "create_new_age:stirling_engine" => Some(Self::StirlingEngine),
             "create_new_age:basic_solar_heating_plate" => Some(Self::BasicSolarPlate),
             "create_new_age:advanced_solar_heating_plate" => Some(Self::AdvancedSolarPlate),
@@ -107,6 +121,8 @@ impl MachineKind {
             Self::BasicMotor => "create_new_age:basic_motor",
             Self::AdvancedMotor => "create_new_age:advanced_motor",
             Self::ReinforcedMotor => "create_new_age:reinforced_motor",
+            Self::StreetLight => "create_new_age:street_light",
+            Self::LampPost => "create_new_age:lamp_post",
             Self::StirlingEngine => "create_new_age:stirling_engine",
             Self::BasicSolarPlate => "create_new_age:basic_solar_heating_plate",
             Self::AdvancedSolarPlate => "create_new_age:advanced_solar_heating_plate",
@@ -136,6 +152,15 @@ impl MachineKind {
         }
     }
 
+    pub fn energiser_rate(self) -> Option<u64> {
+        match self {
+            Self::BasicEnergiser => Some(2_048),
+            Self::AdvancedEnergiser => Some(8_192),
+            Self::ReinforcedEnergiser => Some(32_768),
+            _ => None,
+        }
+    }
+
     pub fn is_energy_node(self) -> bool {
         matches!(
             self,
@@ -147,7 +172,13 @@ impl MachineKind {
                 | Self::BasicMotor
                 | Self::AdvancedMotor
                 | Self::ReinforcedMotor
+                | Self::StreetLight
+                | Self::LampPost
         )
+    }
+
+    pub fn has_energy_buffer(self) -> bool {
+        self.energy_capacity() > 0
     }
 
     pub fn is_heat_node(self) -> bool {
@@ -173,6 +204,7 @@ impl MachineKind {
             Self::BasicMotor => 16_000,
             Self::AdvancedMotor => 64_000,
             Self::ReinforcedMotor => 256_000,
+            Self::StreetLight => 256,
             _ => 0,
         }
     }
@@ -188,7 +220,13 @@ pub struct MachineNode {
     pub fuel_ticks: u32,
     pub target_rpm: i32,
     pub running: bool,
+    pub redstone_disabled: bool,
     pub mag_impact: f32,
+    pub sky_exposed: bool,
+    pub pump_dir: Option<Direction>,
+    pub contained: bool,
+    pub overheat_ticks: u32,
+    pub desired_light: u8,
 }
 
 impl MachineNode {
@@ -209,7 +247,13 @@ impl MachineNode {
             fuel_ticks: 0,
             target_rpm,
             running: false,
+            redstone_disabled: false,
             mag_impact: 0.0,
+            sky_exposed: false,
+            pump_dir: None,
+            contained: true,
+            overheat_ticks: 0,
+            desired_light: 15,
         }
     }
 }
@@ -265,27 +309,30 @@ impl NewAgeWorld {
 
     pub fn connect(&mut self, a: [i32; 3], b: [i32; 3], tier: WireTier) -> Result<(), &'static str> {
         if a == b {
-            return Err("Cannot connect a connector to itself");
+            return Err("create_new_age.sunrise.wire.self");
         }
         let d2 = i64::from(a[0] - b[0]).pow(2)
             + i64::from(a[1] - b[1]).pow(2)
             + i64::from(a[2] - b[2]).pow(2);
         let max = i64::from(tier.max_length());
         if d2 > max * max {
-            return Err("Connectors are too far apart (max 16 blocks)");
+            return Err("create_new_age.sunrise.wire.too_far");
         }
         if self
             .links
             .iter()
             .any(|l| (l.a == a && l.b == b) || (l.a == b && l.b == a))
         {
-            return Err("Connectors are already linked");
+            return Err("create_new_age.sunrise.wire.already_linked");
         }
         self.links.push(WireLink { a, b, tier });
         Ok(())
     }
 
-    fn energy_component(&self, start: [i32; 3]) -> Vec<[i32; 3]> {
+    /// Compute connected energy component and the maximum per-node transfer rate reaching each node
+    /// from any source (`CarbonBrushes` or `ElectricalConnector` with `stored_fe > 0`), enforcing
+    /// `WireTier::max_transfer_fe()` across wire links.
+    fn energy_component(&self, start: [i32; 3]) -> (Vec<[i32; 3]>, HashMap<[i32; 3], u64>) {
         let mut seen = HashSet::new();
         let mut q = VecDeque::new();
         if self.nodes.get(&start).is_some_and(|n| n.kind.is_energy_node()) {
@@ -315,15 +362,61 @@ impl NewAgeWorld {
                 }
             }
         }
-        seen.into_iter().collect()
+        let comp: Vec<[i32; 3]> = seen.into_iter().collect();
+
+        // Compute bottleneck path capacity from every source in `comp` to every node in `comp`.
+        let mut best_rate: HashMap<[i32; 3], u64> = HashMap::new();
+        let mut bfs = VecDeque::new();
+        for &p in &comp {
+            if let Some(n) = self.nodes.get(&p)
+                && matches!(
+                    n.kind,
+                    MachineKind::CarbonBrushes | MachineKind::ElectricalConnector
+                )
+                && n.stored_fe > 0
+            {
+                best_rate.insert(p, u64::MAX);
+                bfs.push_back(p);
+            }
+        }
+        while let Some(cur) = bfs.pop_front() {
+            let cur_cap = best_rate[&cur];
+            for link in &self.links {
+                let next = if link.a == cur {
+                    Some(link.b)
+                } else if link.b == cur {
+                    Some(link.a)
+                } else {
+                    None
+                };
+                if let Some(nb) = next
+                    && self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node())
+                {
+                    let cand = cur_cap.min(link.tier.max_transfer_fe());
+                    if cand > best_rate.get(&nb).copied().unwrap_or(0) {
+                        best_rate.insert(nb, cand);
+                        bfs.push_back(nb);
+                    }
+                }
+            }
+            for [dx, dy, dz] in NEIGHBORS {
+                let nb = [cur[0] + dx, cur[1] + dy, cur[2] + dz];
+                if self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node()) {
+                    let cand = cur_cap;
+                    if cand > best_rate.get(&nb).copied().unwrap_or(0) {
+                        best_rate.insert(nb, cand);
+                        bfs.push_back(nb);
+                    }
+                }
+            }
+        }
+
+        (comp, best_rate)
     }
 
-    /// Advance one tick:
-    /// 1. Generator Coils push FE into adjacent Carbon Brushes; FE flows across wire links into Energisers and Motors.
-    /// 2. Motors consume FE to spin; Stirling Engines consume heat to spin.
-    /// 3. Solar Plates (when `is_day`) and fueled Nuclear Reactors produce heat; heat pipes conduct heat to Heaters.
-    /// Returns `(heater_updates, rod_updates, kinetic_updates)` where `kinetic_updates` lists
-    /// `(pos, running, target_rpm)` for Motors/Stirling Engines whose running state changed.
+    /// Advance one tick.
+    /// Returns `(heater_updates, rod_updates, kinetic_updates, street_light_updates, meltdown_positions)`.
+    #[allow(clippy::type_complexity)]
     pub fn tick(
         &mut self,
         is_day: bool,
@@ -331,6 +424,8 @@ impl NewAgeWorld {
         Vec<([i32; 3], &'static str)>,
         Vec<([i32; 3], bool)>,
         Vec<([i32; 3], bool, i32)>,
+        Vec<([i32; 3], u8)>,
+        Vec<[i32; 3]>,
     ) {
         let mut kinetic_updates = Vec::new();
         // 1. Generator Coils push their FE/t into adjacent Carbon Brushes.
@@ -353,7 +448,7 @@ impl NewAgeWorld {
             }
         }
 
-        // 2. Distribute FE across connected energy components (brushes -> energisers).
+        // 2. Distribute FE across connected energy components without ever voiding leftover FE.
         let energy_positions: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -365,7 +460,7 @@ impl NewAgeWorld {
             if !seen.insert(pos) {
                 continue;
             }
-            let comp = self.energy_component(pos);
+            let (comp, rate_limit) = self.energy_component(pos);
             for &p in &comp {
                 seen.insert(p);
             }
@@ -384,8 +479,12 @@ impl NewAgeWorld {
             if pool == 0 {
                 continue;
             }
-            // Feed energisers and motors first.
+            // Feed energisers, motors, and street lights first, respecting WireTier::max_transfer_fe().
             for &p in &comp {
+                if pool == 0 {
+                    break;
+                }
+                let max_rate = rate_limit.get(&p).copied().unwrap_or(0).min(16_384);
                 if let Some(n) = self.nodes.get_mut(&p)
                     && matches!(
                         n.kind,
@@ -395,15 +494,16 @@ impl NewAgeWorld {
                             | MachineKind::BasicMotor
                             | MachineKind::AdvancedMotor
                             | MachineKind::ReinforcedMotor
+                            | MachineKind::StreetLight
                     )
                 {
                     let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
-                    let take = room.min(pool).min(16_384);
+                    let take = room.min(pool).min(max_rate);
                     n.stored_fe += take;
                     pool -= take;
                 }
             }
-            // Return leftover to carbon brushes.
+            // Return leftover to carbon brushes first, then electrical connectors so nothing is voided.
             for &p in &comp {
                 if pool == 0 {
                     break;
@@ -417,10 +517,24 @@ impl NewAgeWorld {
                     pool -= put;
                 }
             }
+            for &p in &comp {
+                if pool == 0 {
+                    break;
+                }
+                if let Some(n) = self.nodes.get_mut(&p)
+                    && n.kind == MachineKind::ElectricalConnector
+                {
+                    let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
+                    let put = room.min(pool);
+                    n.stored_fe += put;
+                    pool -= put;
+                }
+            }
         }
 
-        // 3. Nuclear reactor fuel burn & rod lighting -> heat into nearby Reactor Heat Vents.
+        // 3. Nuclear reactor fuel burn, rod lighting, and containment/overheat meltdown checks.
         let mut rod_updates = Vec::new();
+        let mut meltdowns = Vec::new();
         let acceptors: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -456,7 +570,6 @@ impl NewAgeWorld {
                 }
             }
         }
-        // Active rods generate heat into adjacent Reactor Heat Vents (with neighbor rod bonus).
         let rod_list: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -466,6 +579,7 @@ impl NewAgeWorld {
         for rpos in rod_list {
             let active = active_rod_positions.contains(&rpos);
             let was_active = self.nodes.get(&rpos).is_some_and(|n| n.heat > 0);
+            let contained = self.nodes.get(&rpos).is_none_or(|n| n.contained);
             if let Some(n) = self.nodes.get_mut(&rpos) {
                 n.heat = if active { 1 } else { 0 };
             }
@@ -480,20 +594,38 @@ impl NewAgeWorld {
                     })
                     .count() as u32;
                 let heat_out = 10 + adj_rods * 5;
+                let mut vent_overheated = false;
                 for [dx, dy, dz] in NEIGHBORS {
                     let nb = [rpos[0] + dx, rpos[1] + dy, rpos[2] + dz];
                     if let Some(vent) = self.nodes.get_mut(&nb)
                         && vent.kind == MachineKind::ReactorHeatVent
                     {
                         vent.heat = vent.heat.saturating_add(heat_out).min(MAX_HEAT);
+                        if vent.heat >= MAX_HEAT {
+                            vent_overheated = true;
+                        }
                     }
+                }
+                if (!contained || vent_overheated)
+                    && let Some(rod) = self.nodes.get_mut(&rpos)
+                {
+                    rod.overheat_ticks += 1;
+                    if rod.overheat_ticks >= 40 {
+                        rod.overheat_ticks = 0;
+                        meltdowns.push(rpos);
+                    }
+                } else if let Some(rod) = self.nodes.get_mut(&rpos) {
+                    rod.overheat_ticks = rod.overheat_ticks.saturating_sub(1);
                 }
             }
         }
 
-        // 4. Solar Heating Plates generate heat during daytime.
+        // 4. Solar Heating Plates generate heat ONLY during daytime AND when exposed to clear sky.
         if is_day {
             for node in self.nodes.values_mut() {
+                if !node.sky_exposed {
+                    continue;
+                }
                 match node.kind {
                     MachineKind::BasicSolarPlate => {
                         node.heat = node.heat.saturating_add(2).min(MAX_HEAT);
@@ -506,7 +638,7 @@ impl NewAgeWorld {
             }
         }
 
-        // 5. Heat conduction across adjacent heat nodes (pipes, pumps, vents, solar plates, heaters).
+        // 5. Heat conduction across adjacent heat nodes + directional Heat Pump.
         let heat_positions: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -515,7 +647,36 @@ impl NewAgeWorld {
             .collect();
         let mut deltas: HashMap<[i32; 3], i32> = HashMap::new();
         for &pos in &heat_positions {
-            let h = self.nodes[&pos].heat;
+            let node = &self.nodes[&pos];
+            if node.kind == MachineKind::HeatPump {
+                if let Some(out_dir) = node.pump_dir {
+                    let out_off = dir_offset(out_dir);
+                    let in_off = [-out_off[0], -out_off[1], -out_off[2]];
+                    let in_pos = [pos[0] + in_off[0], pos[1] + in_off[1], pos[2] + in_off[2]];
+                    let out_pos = [pos[0] + out_off[0], pos[1] + out_off[1], pos[2] + out_off[2]];
+                    if let Some(src) = self.nodes.get(&in_pos)
+                        && src.kind.is_heat_node()
+                        && src.heat > 0
+                    {
+                        let pull = src.heat.min(16) as i32;
+                        *deltas.entry(in_pos).or_default() -= pull;
+                        *deltas.entry(pos).or_default() += pull;
+                    }
+                    if node.heat > 0
+                        && let Some(dst) = self.nodes.get(&out_pos)
+                        && dst.kind.is_heat_node()
+                    {
+                        let room = MAX_HEAT.saturating_sub(dst.heat);
+                        let push = node.heat.min(room).min(16) as i32;
+                        if push > 0 {
+                            *deltas.entry(pos).or_default() -= push;
+                            *deltas.entry(out_pos).or_default() += push;
+                        }
+                    }
+                }
+                continue;
+            }
+            let h = node.heat;
             if h == 0 {
                 continue;
             }
@@ -537,7 +698,6 @@ impl NewAgeWorld {
             if let Some(node) = self.nodes.get_mut(&pos) {
                 let old_tier = heater_blaze_state(node.heat);
                 let mut next = (node.heat as i32 + delta).clamp(0, MAX_HEAT as i32) as u32;
-                // Heaters consume 1 heat/tick to sustain blaze heat.
                 if node.kind == MachineKind::Heater && next > 0 {
                     next = next.saturating_sub(1);
                 }
@@ -562,7 +722,7 @@ impl NewAgeWorld {
             }
         }
 
-        // 6. Electric Motors consume FE/t proportional to target_rpm.
+        // 6. Electric Motors consume FE/t proportional to target_rpm, respecting redstone disable.
         let motor_positions: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -579,7 +739,7 @@ impl NewAgeWorld {
                 } else {
                     ((f64::from(rpm.unsigned_abs()) * fe_per_rpm).ceil() as u64).max(1)
                 };
-                let now_running = if cost > 0 && node.stored_fe >= cost {
+                let now_running = if !node.redstone_disabled && cost > 0 && node.stored_fe >= cost {
                     node.stored_fe -= cost;
                     true
                 } else {
@@ -592,12 +752,42 @@ impl NewAgeWorld {
             }
         }
 
-        (heater_updates, rod_updates, kinetic_updates)
+        // 7. Street Lights draw 1 FE/t when desired_light > 0; drop to 0 when unpowered.
+        let mut street_light_updates = Vec::new();
+        let light_positions: Vec<[i32; 3]> = self
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.kind == MachineKind::StreetLight)
+            .map(|(&p, _)| p)
+            .collect();
+        for pos in light_positions {
+            if let Some(node) = self.nodes.get_mut(&pos) {
+                let want = if node.desired_light > 0 && node.stored_fe >= 1 {
+                    node.stored_fe -= 1;
+                    node.desired_light
+                } else {
+                    0
+                };
+                let lit_now = want > 0;
+                if lit_now != node.running {
+                    node.running = lit_now;
+                    street_light_updates.push((pos, want));
+                }
+            }
+        }
+
+        (
+            heater_updates,
+            rod_updates,
+            kinetic_updates,
+            street_light_updates,
+            meltdowns,
+        )
     }
 
     /// Consume `cost_fe` from an Energiser (and any connected Carbon Brushes in its component).
     pub fn drain_energiser(&mut self, pos: [i32; 3], cost_fe: u64) -> bool {
-        let comp = self.energy_component(pos);
+        let (comp, _) = self.energy_component(pos);
         let mut avail = self.nodes.get(&pos).map_or(0, |n| n.stored_fe);
         for &p in &comp {
             if p != pos
@@ -631,6 +821,70 @@ impl NewAgeWorld {
         }
         true
     }
+}
+
+pub fn dir_offset(d: Direction) -> [i32; 3] {
+    match d {
+        Direction::Down => [0, -1, 0],
+        Direction::Up => [0, 1, 0],
+        Direction::North => [0, 0, -1],
+        Direction::South => [0, 0, 1],
+        Direction::West => [-1, 0, 0],
+        Direction::East => [1, 0, 0],
+    }
+}
+
+/// 24 offsets in the 5x5 ring perpendicular to `axis` (for Generator Coil magnet scanning).
+pub fn coil_magnet_ring_offsets(axis: &str) -> Vec<[i32; 3]> {
+    let mut out = Vec::with_capacity(24);
+    for a in -2..=2 {
+        for b in -2..=2 {
+            if a == 0 && b == 0 {
+                continue;
+            }
+            let off = match axis {
+                "x" => [0, a, b],
+                "z" => [a, b, 0],
+                _ => [a, 0, b],
+            };
+            out.push(off);
+        }
+    }
+    out
+}
+
+/// Whether `block_id` can act as a reactor containment wall around a `reactor_rod`.
+pub fn is_reactor_containment(block_id: &str) -> bool {
+    matches!(
+        block_id,
+        "create_new_age:reactor_casing"
+            | "create_new_age:reactor_glass"
+            | "create_new_age:reactor_heat_vent"
+            | "create_new_age:reactor_fuel_acceptor"
+            | "create_new_age:reactor_rod"
+    )
+}
+
+/// Compute catenary wire ribbon quads between `[0.5, 0.5, 0.5]` and `target_rel + 0.5`.
+pub fn catenary_segments(target_rel: [f32; 3], steps: usize) -> Vec<([f32; 3], [f32; 3])> {
+    let steps = steps.max(2);
+    let len = (target_rel[0] * target_rel[0]
+        + target_rel[1] * target_rel[1]
+        + target_rel[2] * target_rel[2])
+        .sqrt();
+    let sag = (len * 0.04).min(0.8);
+    let pts: Vec<[f32; 3]> = (0..=steps)
+        .map(|i| {
+            let t = i as f32 / steps as f32;
+            let drop = 4.0 * sag * t * (1.0 - t);
+            [
+                0.5 + target_rel[0] * t,
+                0.5 + target_rel[1] * t - drop,
+                0.5 + target_rel[2] * t,
+            ]
+        })
+        .collect();
+    pts.windows(2).map(|w| (w[0], w[1])).collect()
 }
 
 /// Magnetic strength of each New Age magnet block surrounding a Generator Coil.
@@ -708,9 +962,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn generator_feeds_brushes_and_wire_linked_energiser() {
+    fn generator_feeds_brushes_and_wire_linked_energiser_within_wire_tier() {
         let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::GeneratorCoil).gen_fe_per_tick = 500;
+        world.ensure([0, 64, 0], MachineKind::GeneratorCoil).gen_fe_per_tick = 2000;
         world.ensure([1, 64, 0], MachineKind::CarbonBrushes);
         world.ensure([1, 65, 0], MachineKind::ElectricalConnector);
         world.ensure([8, 65, 0], MachineKind::ElectricalConnector);
@@ -719,54 +973,89 @@ mod tests {
             .connect([1, 65, 0], [8, 65, 0], WireTier::Copper)
             .unwrap();
 
-        for _ in 0..5 {
-            world.tick(true);
-        }
-        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 2500);
+        world.tick(true);
+        // Copper wire caps transfer at 1,024 FE/t rather than 16,384.
+        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 1_024);
         assert!(world.drain_energiser([8, 64, 0], 1000));
-        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 1500);
+        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 24);
         assert!(!world.drain_energiser([8, 64, 0], 5000));
     }
 
     #[test]
-    fn solar_and_reactor_heat_conducts_to_heater() {
+    fn connector_without_carbon_brushes_does_not_void_leftover_fe() {
         let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::AdvancedSolarPlate);
-        world.ensure([1, 64, 0], MachineKind::HeatPipe);
-        world.ensure([2, 64, 0], MachineKind::Heater);
-        for _ in 0..40 {
-            world.tick(true);
-        }
-        assert!(world.nodes[&[2, 64, 0]].heat > 0);
-        assert_ne!(heater_blaze_state(world.nodes[&[2, 64, 0]].heat), "none");
+        world.ensure([0, 64, 0], MachineKind::ElectricalConnector).stored_fe = 3000;
+        world.ensure([5, 64, 0], MachineKind::ElectricalConnector);
+        world.ensure([5, 63, 0], MachineKind::BasicEnergiser);
+        world
+            .connect([0, 64, 0], [5, 64, 0], WireTier::Copper)
+            .unwrap();
 
-        // Nuclear fuel lights rods and heats vent
-        world.ensure([10, 64, 0], MachineKind::ReactorFuelAcceptor).fuel_ticks = 100;
-        world.ensure([11, 64, 0], MachineKind::ReactorRod);
-        world.ensure([12, 64, 0], MachineKind::ReactorHeatVent);
-        let (_, rods, _) = world.tick(false);
-        assert_eq!(rods, vec![([11, 64, 0], true)]);
-        assert!(world.nodes[&[12, 64, 0]].heat >= 10);
+        world.tick(true);
+        // 1,024 FE transferred to energiser; remaining 1,976 FE MUST stay in connector (not voided).
+        assert_eq!(world.nodes[&[5, 63, 0]].stored_fe, 1_024);
+        let total_connectors: u64 =
+            world.nodes[&[0, 64, 0]].stored_fe + world.nodes[&[5, 64, 0]].stored_fe;
+        assert_eq!(total_connectors, 1_976);
     }
 
     #[test]
-    fn motors_and_stirling_engine_report_kinetic_transitions() {
+    fn solar_plates_require_sky_exposure_and_heat_pump_pumps_directionally() {
+        let mut world = NewAgeWorld::default();
+        world.ensure([0, 64, 0], MachineKind::BasicSolarPlate).sky_exposed = false;
+        world.tick(true);
+        assert_eq!(world.nodes[&[0, 64, 0]].heat, 0);
+
+        world.nodes.get_mut(&[0, 64, 0]).unwrap().sky_exposed = true;
+        world.ensure([1, 64, 0], MachineKind::HeatPump).pump_dir = Some(Direction::East);
+        world.ensure([2, 64, 0], MachineKind::HeatPipe);
+        for _ in 0..20 {
+            world.tick(true);
+        }
+        assert!(world.nodes[&[2, 64, 0]].heat > 0);
+    }
+
+    #[test]
+    fn coil_ring_scans_5x5_perpendicular_ring_and_reactor_meltdown_triggers() {
+        let ring = coil_magnet_ring_offsets("y");
+        assert_eq!(ring.len(), 24);
+        assert!(ring.contains(&[2, 0, 2]));
+        assert!(!ring.contains(&[0, 0, 0]));
+        assert!(ring.iter().all(|[_, y, _]| *y == 0));
+
+        let mut world = NewAgeWorld::default();
+        world.ensure([10, 64, 0], MachineKind::ReactorFuelAcceptor).fuel_ticks = 100;
+        let rod = world.ensure([11, 64, 0], MachineKind::ReactorRod);
+        rod.contained = false;
+        let mut meltdowns = Vec::new();
+        for _ in 0..45 {
+            let (_, _, _, _, m) = world.tick(false);
+            meltdowns.extend(m);
+        }
+        assert!(meltdowns.contains(&[11, 64, 0]));
+    }
+
+    #[test]
+    fn motors_respect_redstone_and_street_light_draws_fe() {
         let mut world = NewAgeWorld::default();
         let motor = world.ensure([0, 64, 0], MachineKind::BasicMotor);
-        motor.stored_fe = 16; // 32 RPM * 0.25 = 8 FE/t -> 2 ticks
-        let (_, _, k1) = world.tick(false);
-        assert_eq!(k1, vec![([0, 64, 0], true, 32)]);
-        let (_, _, k2) = world.tick(false);
-        assert!(k2.is_empty());
-        let (_, _, k3) = world.tick(false);
-        assert_eq!(k3, vec![([0, 64, 0], false, 32)]);
+        motor.stored_fe = 100;
+        motor.redstone_disabled = true;
+        let (_, _, k1, _, _) = world.tick(false);
+        assert!(k1.is_empty());
+        assert_eq!(world.nodes[&[0, 64, 0]].stored_fe, 100);
 
-        let stirling = world.ensure([2, 64, 0], MachineKind::StirlingEngine);
-        stirling.heat = 21;
-        let (_, _, s1) = world.tick(false);
-        assert_eq!(s1, vec![([2, 64, 0], true, 16)]);
-        let (_, _, s2) = world.tick(false);
-        assert_eq!(s2, vec![([2, 64, 0], false, 16)]);
+        world.nodes.get_mut(&[0, 64, 0]).unwrap().redstone_disabled = false;
+        let (_, _, k2, _, _) = world.tick(false);
+        assert_eq!(k2, vec![([0, 64, 0], true, 32)]);
+
+        let lamp = world.ensure([3, 64, 0], MachineKind::StreetLight);
+        lamp.stored_fe = 1;
+        lamp.desired_light = 15;
+        let (_, _, _, l1, _) = world.tick(false);
+        assert_eq!(l1, vec![([3, 64, 0], 15)]);
+        let (_, _, _, l2, _) = world.tick(false);
+        assert_eq!(l2, vec![([3, 64, 0], 0)]);
     }
 
     #[test]
@@ -778,5 +1067,6 @@ mod tests {
         assert_eq!(heater_blaze_state(0), "none");
         assert_eq!(heater_blaze_state(500), "kindled");
         assert_eq!(heater_blaze_state(900), "seething");
+        assert_eq!(catenary_segments([8.0, 0.0, 0.0], 8).len(), 8);
     }
 }

@@ -1,0 +1,19 @@
+{
+  "createbigcannons.sunrise.armor_inspect.cannon": "Armor Inspect [%s]: %s (max %s charges)",
+  "createbigcannons.sunrise.armor_inspect.standard": "Armor Inspect [%s]: Standard block",
+  "createbigcannons.sunrise.cannon.armed": "Armed loaded shell with %s",
+  "createbigcannons.sunrise.cannon.burst": "Cannon barrel burst! (%s max %s charges, fired %s)",
+  "createbigcannons.sunrise.cannon.fired": "Cannon fired %s (%s charges, barrel %sm)",
+  "createbigcannons.sunrise.cannon.loaded_charge": "Loaded propellant (%s/%s)",
+  "createbigcannons.sunrise.cannon.loaded_shell": "Loaded shell: %s",
+  "createbigcannons.sunrise.cannon.needs_ram": "Chamber must be rammed with a Ram Rod before firing!",
+  "createbigcannons.sunrise.cannon.rammed": "Rammed cannon chamber — ready to fire!",
+  "createbigcannons.sunrise.cannon.unloaded": "Unloaded cannon chamber",
+  "createbigcannons.sunrise.fuze.delayed_impact": "Delayed Impact Fuze",
+  "createbigcannons.sunrise.fuze.delayed_inertia": "Delayed Inertia Fuze",
+  "createbigcannons.sunrise.fuze.impact": "Impact Fuze",
+  "createbigcannons.sunrise.fuze.inertia": "Inertia Fuze",
+  "createbigcannons.sunrise.fuze.proximity": "Proximity Fuze",
+  "createbigcannons.sunrise.fuze.timed": "Timed Fuze",
+  "createbigcannons.sunrise.fuze.wired": "Wired Fuze"
+}

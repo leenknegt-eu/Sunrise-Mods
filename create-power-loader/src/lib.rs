@@ -2,23 +2,117 @@
 
 mod create_kinetics;
 mod engine;
+mod held;
 mod placement;
 mod saved;
 
-use engine::{chunk_load_radius, loaded_chunks};
+use core::ops::ControlFlow;
+use engine::{
+    chunk_load_radius, cycle_facing, filled_loader_for_empty, is_active_loader_block,
+    loaded_chunks, ticket_delta,
+};
 use mod_api::{
-    self, BlockChangedEvent, Flow, Hand, Hooks, HostSide, InteractionResult, LevelHost, LevelRef,
-    LevelTickPostEvent, RightClickBlockEvent, ServerHost, ServerStoppedEvent, Tag, Text,
+    self, BlockChangedEvent, BlockUpdateFlags, EntityRef, Flow, Hand, Hooks, HostBlockStates,
+    HostSide, InteractionResult, ItemInteractMobEvent, ItemPart, LevelHost, LevelRef,
+    LevelTickPostEvent, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag,
+    Text,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 static TICKETS: std::sync::OnceLock<mod_api::TicketController> = std::sync::OnceLock::new();
 
+#[derive(Clone, Debug)]
+struct LoaderEntry {
+    block: String,
+    chunks: Vec<[i32; 2]>,
+    synced: bool,
+}
+
 thread_local! {
     static RELEASED: RefCell<Vec<(String, [i32; 3], Vec<[i32; 2]>)>> = const { RefCell::new(Vec::new()) };
-    static LOADERS: RefCell<HashMap<(String, [i32; 3]), (String, Vec<[i32; 2]>)>> =
+    static LOADERS: RefCell<HashMap<(String, [i32; 3]), LoaderEntry>> =
         RefCell::new(HashMap::new());
+}
+
+struct GhastCaptureItem;
+
+#[mod_api::sunrise_part]
+impl ItemPart for GhastCaptureItem {
+    fn item_interact_mob(
+        &self,
+        host: HostSide,
+        event: &mut ItemInteractMobEvent<'_>,
+    ) -> Option<InteractionResult> {
+        if event.kind != "minecraft:ghast" {
+            return None;
+        }
+        let item_id = match host {
+            HostSide::Server(ref h) => event.stack.item().id(&**h).map(str::to_owned),
+            HostSide::Client(ref h) => event.stack.item().id(&**h).map(str::to_owned),
+        }?;
+        let filled_id = filled_loader_for_empty(&item_id)?;
+        let HostSide::Server(host) = host else {
+            return Some(InteractionResult::Success);
+        };
+        let player = host.players().acting_player()?;
+        let level = player.level(&*host)?;
+        let target_id = u32::try_from(event.entity).ok()?;
+        let mut ghast: Option<EntityRef> = None;
+        let _ = level.visit_all_entities(&*host, &mut |e| {
+            if e.id() == target_id {
+                ghast = Some(e);
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        });
+        let ghast = ghast?;
+        if ghast.is_alive(&*host) == Some(false) {
+            return None;
+        }
+        let sound_pos = ghast
+            .position(&*host)
+            .or_else(|| player.entity().position(&*host));
+        let filled_stack = held::stack(&*host, filled_id, 1)?;
+        if !ghast.discard(host) {
+            return None;
+        }
+        let creative = player.is_creative(&*host) == Some(true);
+        if creative {
+            let _ = player.give_stack(host, filled_stack);
+        } else {
+            if !held::use_one(host, player, event.hand) {
+                return None;
+            }
+            if let Ok(Some(leftover)) = player.give_stack(host, filled_stack)
+                && let Some(pos) = sound_pos
+            {
+                let block_pos = [
+                    pos[0].floor() as i32,
+                    pos[1].floor() as i32,
+                    pos[2].floor() as i32,
+                ];
+                let _ = level.pop_resource(host, block_pos, leftover);
+            }
+        }
+        if let Some(pos) = sound_pos {
+            level.play_sound(
+                host,
+                "minecraft:block.respawn_anchor.charge",
+                pos,
+                SoundSource::Players,
+                0.8,
+                1.2,
+                None,
+            );
+        }
+        let _ = player.action_bar(
+            host,
+            Text::translate("create_power_loader.sunrise.ghast_captured", vec![]),
+        );
+        Some(InteractionResult::Success)
+    }
 }
 
 #[derive(Default)]
@@ -30,6 +124,13 @@ impl Hooks for PowerLoader {
         placement::register(r);
         let _ = TICKETS.set(r.register_ticket_controller("loaders", None));
         saved::register(r, "create_power_loader:machines");
+        for empty_item in [
+            "create_power_loader:empty_andesite_chunk_loader",
+            "create_power_loader:empty_brass_chunk_loader",
+        ] {
+            let key = r.item_key(empty_item);
+            r.item_part(key, GhastCaptureItem);
+        }
         let loader_be = r
             .block_entity_type("chunk_loader")
             .blocks(&[
@@ -51,8 +152,7 @@ impl Hooks for PowerLoader {
                         .and_then(create_kinetics::parse_direction)
                         .unwrap_or(mod_api::Direction::Up);
                     Some(
-                        KineticPart::shaft(create_kinetics::axis_of_direction(face))
-                            .with_impact(8.0),
+                        KineticPart::half(create_kinetics::opposite(face)).with_impact(8.0),
                     )
                 },
             );
@@ -66,8 +166,7 @@ impl Hooks for PowerLoader {
                         .and_then(create_kinetics::parse_direction)
                         .unwrap_or(mod_api::Direction::Up);
                     Some(
-                        KineticPart::shaft(create_kinetics::axis_of_direction(face))
-                            .with_impact(16.0),
+                        KineticPart::half(create_kinetics::opposite(face)).with_impact(16.0),
                     )
                 },
             );
@@ -101,22 +200,25 @@ impl Hooks for PowerLoader {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let old_l = level
             .state_block(event.old)
-            .is_some_and(|n| n.starts_with("create_power_loader:") && n.ends_with("_chunk_loader"));
+            .is_some_and(is_active_loader_block);
         let new_l = level
             .state_block(event.new)
-            .filter(|n| n.starts_with("create_power_loader:") && n.ends_with("_chunk_loader"))
+            .filter(|n| is_active_loader_block(n))
             .map(str::to_owned);
         if old_l && new_l.is_none() {
-            if let Some((_, chunks)) = LOADERS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos))) {
+            if let Some(entry) = LOADERS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos))) {
                 // Let go in the level's next tick, where the level can be written.
-                RELEASED.with_borrow_mut(|r| r.push((dim, pos, chunks)));
+                RELEASED.with_borrow_mut(|r| r.push((dim, pos, entry.chunks)));
             }
         } else if let Some(bid) = new_l {
             LOADERS.with_borrow_mut(|m| {
-                // An empty frame filled, or the reverse, keeps its chunks until the next tick.
-                m.entry((dim, pos))
-                    .or_insert_with(|| (String::new(), Vec::new()))
-                    .0 = bid;
+                let entry = m.entry((dim, pos)).or_insert_with(|| LoaderEntry {
+                    block: String::new(),
+                    chunks: Vec::new(),
+                    synced: false,
+                });
+                entry.block = bid;
+                entry.synced = false;
             });
         }
     }
@@ -131,10 +233,10 @@ impl Hooks for PowerLoader {
         let Some(level) = host.level(&dim) else {
             return;
         };
-        let entries: Vec<([i32; 3], String)> = LOADERS.with_borrow(|m| {
+        let entries: Vec<([i32; 3], LoaderEntry)> = LOADERS.with_borrow(|m| {
             m.iter()
                 .filter(|((d, _), _)| d == &dim)
-                .map(|((_, p), (bid, _))| (*p, bid.clone()))
+                .map(|((_, p), e)| (*p, e.clone()))
                 .collect()
         });
         let released =
@@ -142,30 +244,37 @@ impl Hooks for PowerLoader {
         for (_, pos, chunks) in released {
             hold(host, level, pos, &chunks, false);
         }
-        for (pos, bid) in entries {
-            // Its chunk is still loading: nothing is known of its shaft yet.
-            if level.block_state(&*host, pos).is_none() {
+        for (pos, entry) in entries {
+            let Some(state) = level.block_state(&*host, pos) else {
+                // On server restart, re-assert previously active chunk tickets immediately so
+                // unloaded loader chunks wake up on the first tick.
+                if !entry.synced && !entry.chunks.is_empty() {
+                    hold(host, level, pos, &entry.chunks, true);
+                }
+                continue;
+            };
+            let actual_id = state.block().id(&*host).map(str::to_owned).unwrap_or_default();
+            if !is_active_loader_block(&actual_id) {
+                hold(host, level, pos, &entry.chunks, false);
+                LOADERS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos)));
                 continue;
             }
-            let rpm = create_kinetics::own_or_adjacent_rpm(level, pos);
-            let want = chunk_load_radius(&bid, rpm)
+            let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
+            let want = chunk_load_radius(&actual_id, rpm)
                 .map(|r| loaded_chunks(pos, r))
                 .unwrap_or_default();
-            let cur = LOADERS.with_borrow(|m| m.get(&(dim.clone(), pos)).map(|l| l.1.clone()));
-            let cur = cur.unwrap_or_default();
-            if cur == want {
-                continue;
+            if !entry.synced || entry.chunks != want || entry.block != actual_id {
+                let (added, removed) = ticket_delta(&entry.chunks, &want, !entry.synced);
+                hold(host, level, pos, &added, true);
+                hold(host, level, pos, &removed, false);
+                LOADERS.with_borrow_mut(|m| {
+                    if let Some(cur) = m.get_mut(&(dim.clone(), pos)) {
+                        cur.block = actual_id;
+                        cur.chunks = want;
+                        cur.synced = true;
+                    }
+                });
             }
-            let of = |a: &[[i32; 2]], b: &[[i32; 2]]| -> Vec<[i32; 2]> {
-                a.iter().filter(|c| !b.contains(c)).copied().collect()
-            };
-            hold(host, level, pos, &of(&want, &cur), true);
-            hold(host, level, pos, &of(&cur, &want), false);
-            LOADERS.with_borrow_mut(|m| {
-                if let Some((_, cur)) = m.get_mut(&(dim.clone(), pos)) {
-                    *cur = want;
-                }
-            });
         }
     }
 
@@ -195,15 +304,78 @@ impl Hooks for PowerLoader {
         if !block_id.starts_with("create_power_loader:") {
             return Flow::Continue;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(level, click.pos);
+        let held_id = click
+            .stack
+            .and_then(|s| s.item().id(&*host).map(str::to_owned));
+        let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+
+        if held_id.as_deref() == Some("create:wrench") {
+            if sneaking {
+                return Flow::Continue;
+            }
+            let next_state = {
+                let facts = host.block_states();
+                state
+                    .property(&facts, "facing")
+                    .ok()
+                    .flatten()
+                    .and_then(|f| state.with(&facts, "facing", cycle_facing(f)).ok())
+            };
+            if let Some(next_state) = next_state {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, click.pos, next_state, flags);
+                level.play_sound(
+                    host,
+                    "minecraft:block.wood.place",
+                    [
+                        f64::from(click.pos[0]) + 0.5,
+                        f64::from(click.pos[1]) + 0.5,
+                        f64::from(click.pos[2]) + 0.5,
+                    ],
+                    SoundSource::Blocks,
+                    0.7,
+                    1.15,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+            return Flow::Continue;
+        }
+
+        // Only inspect with an empty hand; holding any block/shaft/item lets normal placement run.
+        if held_id.is_some() {
+            return Flow::Continue;
+        }
+
+        if !is_active_loader_block(&block_id) {
+            let _ = player.tell(
+                host,
+                Text::translate("create_power_loader.sunrise.empty", vec![]),
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
+        let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, click.pos);
         let msg = match chunk_load_radius(&block_id, rpm) {
             Some(r) => {
                 let side = r * 2 + 1;
-                format!("Power Loader active: {side}x{side} chunks at {rpm:.1} RPM")
+                Text::translate(
+                    "create_power_loader.sunrise.active",
+                    vec![
+                        Text::literal(side.to_string()),
+                        Text::literal(side.to_string()),
+                        Text::literal(format!("{rpm:.1}")),
+                    ],
+                )
             }
-            None => format!("Power Loader idle (needs >= 16 RPM, currently {rpm:.1} RPM)"),
+            None => Text::translate(
+                "create_power_loader.sunrise.idle",
+                vec![Text::literal(format!("{rpm:.1}"))],
+            ),
         };
-        let _ = player.tell(host, Text::literal(msg));
+        let _ = player.tell(host, msg);
         *event.cancellation_result = InteractionResult::Success;
         Flow::Cancel
     }
@@ -223,13 +395,17 @@ fn hold(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], chunks: &[[i3
 
 fn write_state() -> mod_api::Compound {
     let loaders = LOADERS.with_borrow(|m| {
-        saved::list(m.iter().map(|((dim, pos), (block, chunks))| {
-            let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Block", Tag::String(block.as_str().into()));
-            let flat = chunks.iter().flatten().copied().collect();
-            saved::put(&mut c, "Chunks", Tag::IntArray(flat));
-            c
-        }))
+        saved::list(
+            m.iter()
+                .filter(|(_, entry)| is_active_loader_block(&entry.block))
+                .map(|((dim, pos), entry)| {
+                    let mut c = saved::at(dim, *pos);
+                    saved::put(&mut c, "Block", Tag::String(entry.block.as_str().into()));
+                    let flat = entry.chunks.iter().flatten().copied().collect();
+                    saved::put(&mut c, "Chunks", Tag::IntArray(flat));
+                    c
+                }),
+        )
     });
     mod_api::Compound::from([("Loaders".into(), loaders)])
 }
@@ -237,12 +413,21 @@ fn write_state() -> mod_api::Compound {
 fn read_state(data: &mod_api::Compound) {
     LOADERS.with_borrow_mut(|m| {
         for c in saved::entries(data, "Loaders") {
-            if let (Some(place), Some(block)) = (saved::place(c), saved::text(c, "Block")) {
+            if let (Some(place), Some(block)) = (saved::place(c), saved::text(c, "Block"))
+                && is_active_loader_block(&block)
+            {
                 let chunks = match c.get(&"Chunks".into()) {
                     Some(Tag::IntArray(v)) => v.chunks_exact(2).map(|c| [c[0], c[1]]).collect(),
                     _ => Vec::new(),
                 };
-                m.insert(place, (block, chunks));
+                m.insert(
+                    place,
+                    LoaderEntry {
+                        block,
+                        chunks,
+                        synced: false,
+                    },
+                );
             }
         }
     });

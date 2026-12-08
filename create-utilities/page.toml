@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Adds wireless Void Chests, Tanks, Batteries, Motors, L-Shaped Gearboxes, and Void Steel."
+description = "Create Utilities brings wireless cross-dimensional logistics to Create: owner-scoped Void Chests (with 27-slot GUI and 3-item frequencies), Void Tanks (32,000 mB), Void Batteries (200,000 FE), Void Motors (stress-coupled wireless RPM), Gearcubes, L-Shaped Gearboxes, Graviton Tube, and Void Steel building blocks."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

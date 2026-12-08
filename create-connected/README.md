@@ -10,15 +10,16 @@
 
 ## What works
 
-- 109 blocks and 12 items, with recipes and loot.
-- **PR1+PR2 kinetics:** Parallel Gearbox (same-direction 4-way), Six-Way Gearbox, Brass Gearbox, Inverted Clutch, Inverted Gearshift, Brake (redstone stress spike), Freewheel/Centrifugal/Overstress Clutches, Shear Pin (snaps on overstress), Cross Connectors, Encased Chain Cogwheel, hand-crankable Crank Wheels, and bidirectional Kinetic Battery (charges from Create shafts at 4 SU/RPM, discharges 32 RPM / 512 SU when redstone-powered).
-- **FLUIDS & ITEMS:** Fluid Vessel & Creative Fluid Vessel expose Sunrise `FLUIDS` (8,000 mB, reachable by Create pumps/pipes); Item Silo exposes 20-slot `ITEMS`.
-- Connected copycats (material rendering + persistence), Sequenced Pulse Generator redstone pulse sequencing, Linked Transmitter upgrades, fan catalysts, and wrench controls.
+- 109 blocks and 12 items, with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages.
+- **PR1+PR2 kinetics:** Parallel Gearbox (same-direction 4-way), Six-Way Gearbox, Brass Gearbox (all-flipped `Rotation::Straight` or standard `Rotation::Gearbox`), Inverted Clutch, Inverted Gearshift, Brake (redstone stress spike), Freewheel Clutch (direction-checked), Centrifugal Clutch (RPM threshold-checked + sneak-wrench threshold cycling), Overstress Clutch (auto-decouples on overstress and resets on rising redstone signal), Shear Pin (snaps on overstress), Cross Connectors, Encased Chain Cogwheel, hand-crankable Crank Wheels (shaft into attached block + facing rotation), bidirectional Kinetic Battery (charges at any positive RPM, drops impact to 0 when full, discharges 32 RPM / 512 SU on redstone), and linked Kinetic Bridge -> Kinetic Bridge Destination rotation transfer.
+- **FLUIDS & ITEMS:** Fluid Vessel (8,000 mB `ModFluidTanks`), Creative Fluid Vessel (infinite drain / void insert `FLUIDS` capability + bucket binding), Item Silo (20-slot `ITEMS`), Brass Chute (1-slot `ITEMS` with pull/push transfer), Inventory Bridge & Inventory Access Port (`ITEMS` forwarding).
+- **Redstone & Copycats:** Sequenced Pulse Generator (real redstone signal emission + `Output`/`Wait`/`Loop`/`End` instruction sequencing + preset cycling), Linked Levers and Linked Buttons (interactive toggle/timed pulse + weak/direct redstone output), Dashboard toggle, Connected copycats (material rendering + persistence), fan catalysts, and wrench controls.
 
 ## What doesn't
 
-- Linked buttons/levers do not transmit Create Redstone Link wireless signals yet; inventory/kinetic bridges and spinning partials wait on later `create::api` PRs (PR3).
-
+- Linked buttons/levers do not transmit Create Redstone Link wireless signals yet (waits on Create Redstone Link API).
+- Brass Gearbox per-face independent rotation inversion beyond all-flipped `Rotation::Straight` / `Rotation::Gearbox` waits on a per-face `Rotation` variant in `create::api::kinetics` (PR2 only offers `Straight`, `Gearbox`, `Split(f32)`).
+- Spinning client partials wait on client kinetic APIs (`PR3`).
 
 ## Licence
 
