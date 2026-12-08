@@ -19,13 +19,14 @@ use std::collections::HashSet;
 pub const BLOCK: &str = "create_enchantment_industry:mechanical_grindstone";
 const INPUT: u32 = 0;
 const OUTPUTS: std::ops::RangeInclusive<u32> = 1..=9;
-const DURATION: i32 = 100;
+const DURATION: i32 = 50;
 const TIMER: &str = "Timer";
 
 struct GrindRecipe {
     inputs: HashSet<ItemKey>,
     item_result: Option<ItemStack>,
     xp_mb: u32,
+    duration: i32,
 }
 
 thread_local! {
@@ -65,7 +66,7 @@ pub fn register(r: &mut dyn Registrar) {
             let axis = q
                 .property("axis")
                 .and_then(create_kinetics::parse_axis)
-                .unwrap_or(Axis::X);
+                .unwrap_or(Axis::Y);
             Some(KineticPart::shaft(axis).with_impact(4.0))
         });
     }
@@ -106,11 +107,22 @@ pub fn load(cx: &dyn ReloadContext) {
                     }
                 }
             }
+            let default_dur = if recipe_type == "create_enchantment_industry:grinding" {
+                100
+            } else {
+                DURATION
+            };
+            let duration = r
+                .json
+                .get("processing_time")
+                .and_then(|v| v.as_i64())
+                .map_or(default_dur, |v| (v as i32).max(1));
             if item_result.is_some() || xp_mb > 0 {
                 loaded.push(GrindRecipe {
                     inputs,
                     item_result,
                     xp_mb,
+                    duration,
                 });
             }
         }
@@ -118,11 +130,11 @@ pub fn load(cx: &dyn ReloadContext) {
     RECIPES.with_borrow_mut(|r| *r = loaded);
 }
 
-fn find_recipe(item: ItemKey) -> Option<(Option<ItemStack>, u32)> {
+fn find_recipe(item: ItemKey) -> Option<(Option<ItemStack>, u32, i32)> {
     RECIPES.with_borrow(|list| {
         list.iter()
             .find(|r| r.inputs.contains(&item))
-            .map(|r| (r.item_result.clone(), r.xp_mb))
+            .map(|r| (r.item_result.clone(), r.xp_mb, r.duration))
     })
 }
 
@@ -188,7 +200,7 @@ fn step(rpm: f32) -> i32 {
     if abs < 1.0 {
         0
     } else {
-        ((abs / 16.0) as i32).clamp(1, 512)
+        ((abs / 24.0) as i32).clamp(1, 128)
     }
 }
 
@@ -258,7 +270,7 @@ impl BlockEntityPart for Grindstone {
         if timer <= 0 && input.is_none() {
             return;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
+        let rpm = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
         let inc = step(rpm);
         if inc <= 0 {
             return;
@@ -269,11 +281,14 @@ impl BlockEntityPart for Grindstone {
                 grind_one(host, be, level, pos);
             }
             next.max(0)
-        } else if input
-            .as_ref()
-            .is_some_and(|s| find_recipe(s.item()).is_some() || enchantment_xp_value(s) > 0)
-        {
-            DURATION
+        } else if let Some(ref s) = input {
+            if let Some((_, _, dur)) = find_recipe(s.item()) {
+                dur
+            } else if enchantment_xp_value(s) > 0 {
+                DURATION
+            } else {
+                0
+            }
         } else {
             0
         };
@@ -287,7 +302,7 @@ fn grind_one(host: &mut dyn ServerHost, be: BlockEntityRef, level: LevelRef, pos
     let Some(input) = be.item_slot(&*host, INPUT).ok().flatten() else {
         return;
     };
-    let (result_stack, xp_mb) = if let Some((out, xp)) = find_recipe(input.item()) {
+    let (result_stack, xp_mb) = if let Some((out, xp, _)) = find_recipe(input.item()) {
         (out, xp)
     } else {
         let xp = enchantment_xp_value(&input);
@@ -422,7 +437,9 @@ mod tests {
     #[test]
     fn grindstone_step_and_slot_fitting() {
         assert_eq!(step(0.0), 0);
-        assert_eq!(step(32.0), 2);
+        assert_eq!(step(16.0), 1);
+        assert_eq!(step(48.0), 2);
+        assert_eq!(step(256.0), 10);
         assert_eq!(fit(&[None, Some(63), Some(0)], 2, 64), Some(vec![None, Some(64), Some(1)]));
     }
 

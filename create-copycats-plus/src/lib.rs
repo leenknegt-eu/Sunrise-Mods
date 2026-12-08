@@ -4,8 +4,10 @@
 //! - Material application, offhand auto-apply on placement, material orientation cycling,
 //!   wrench extraction, connected-texture toggling, break-block material refunds, dynamic light,
 //!   material place sounds, and ice/slime friction across all 43 placeable Copycats+ block shapes.
+//! - Per-part multi-material support for `copycat_slab` (`bottom`/`top`), `copycat_board` /
+//!   `copycat_box` / `copycat_catwalk` (6 faces), and `copycat_byte` (8 sub-voxels).
 //! - Real visual material rendering on the client via `BlockEntityPart::block_entity_submit`,
-//!   cutting the applied block's sprites to each copycat's exact outline boxes with biome tinting.
+//!   cutting each populated sub-part's material sprites to its exact bounds with biome tinting.
 
 mod create_kinetics;
 mod engine;
@@ -15,20 +17,24 @@ mod placement;
 mod saved;
 
 use engine::{
-    COPYCAT_BLOCKS, CopycatStore, is_copycat_block, material_friction, material_id_from_state,
-    material_light_level, next_cycle_value,
+    BOARD_FACES, BYTES_TAG, COPYCAT_BLOCKS, CopycatStore, DEFAULT_PART, MATERIAL_TAG,
+    MATERIALS_TAG, aggregate_friction, board_face_box, build_sync_nbt, byte_octant_box,
+    byte_octant_index, byte_octant_key, byte_shapes_for_mask, face_name, is_copycat_block,
+    is_kinetic_copycat, is_valid_material, material_id_from_state, material_light_level,
+    next_cycle_value, read_nbt_materials, resolve_board_part, resolve_byte_add_octant,
+    resolve_byte_part, resolve_slab_part, rotate_axis_around_face, slab_active_parts,
+    slab_part_box, sync_part_keys,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockEntityPart, BlockEntitySubmitEvent, BlockEntityUpdateTagEvent,
-    BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound, Direction, Flow, FrictionEvent,
-    Hand, Hooks, Host, HostBlockStates, HostSide, Identifier, InteractionResult, ItemPart,
-    ItemStack, LevelHost, LevelRef, LevelSide, LightEmissionEvent, OnBlockPlacedByEvent, Registrar,
-    RegistrationContext, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag,
-    Text,
+    self, BlockChangedEvent, BlockEntityPart, BlockEntityShapes, BlockEntitySubmitEvent,
+    BlockEntityUpdateTagEvent, BlockFace, BlockMetadata, BlockPart, BlockState, BlockUpdateFlags,
+    ClientHost, Compound, Direction, Flow, FrictionEvent, Hand, Hooks, Host, HostBlockStates,
+    HostSide, Identifier, InteractionResult, ItemPart, ItemStack, LevelHost, LevelRef, LevelSide,
+    LightEmissionEvent, OnBlockPlacedByEvent, Registrar, RegistrationContext, RightClickBlockEvent,
+    ServerHost, ServerStoppedEvent, SoundSource, Tag, Text,
 };
 use std::cell::RefCell;
 
-const MATERIAL_TAG: &str = "Material";
 /// Small expansion so the material's quads sit cleanly over the copycat base model.
 const OVER: f32 = 1.0 / 512.0;
 
@@ -49,12 +55,74 @@ impl mod_api::LoadCondition for FeatureEnabled {
     }
 }
 
-/// Sync a copycat's material string to its block entity so clients immediately draw it.
-fn sync_block_entity(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], material: &str) {
-    if let Some(be) = host.block_entity(level, pos) {
-        let data = Compound::from([(MATERIAL_TAG.into(), Tag::String(material.into()))]);
-        let _ = be.merge_data(host, data);
+/// Sync a copycat block's per-part materials (and byte octant mask) to its block entity NBT.
+fn sync_block_entity(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    dim: &str,
+    block_id: &str,
+) {
+    let Some(be) = host.block_entity(level, pos) else {
+        return;
+    };
+    let include_bytes = block_id == "copycats:copycat_byte";
+    let data = STORE.with_borrow(|s| {
+        build_sync_nbt(s.get_block(dim, pos), sync_part_keys(block_id), include_bytes)
+    });
+    let _ = be.replace_data(host, data);
+}
+
+/// Collect the enabled faces of a `copycat_board` state (falling back to `["down"]`).
+fn board_enabled_faces(facts: &dyn BlockMetadata, state: BlockState) -> Vec<&'static str> {
+    let mut enabled: Vec<&'static str> = BOARD_FACES
+        .iter()
+        .copied()
+        .filter(|&face| state.property(facts, face).ok().flatten() == Some("true"))
+        .collect();
+    if enabled.is_empty() {
+        enabled.push("down");
     }
+    enabled
+}
+
+/// Resolve the sub-part key targeted by a click on `block_id` / `state`.
+fn resolve_target_part(
+    facts: &dyn BlockMetadata,
+    block_id: &str,
+    state: BlockState,
+    bytes_mask: u8,
+    local_hit: [f64; 3],
+    face: [i32; 3],
+) -> &'static str {
+    match block_id {
+        "copycats:copycat_slab" => {
+            let slab_type = state.property(facts, "type").ok().flatten().unwrap_or("bottom");
+            resolve_slab_part(slab_type, local_hit, face)
+        }
+        "copycats:copycat_board" => {
+            let enabled = board_enabled_faces(facts, state);
+            resolve_board_part(&enabled, local_hit, face).unwrap_or("down")
+        }
+        "copycats:copycat_byte" => resolve_byte_part(bytes_mask, local_hit, face),
+        _ => DEFAULT_PART,
+    }
+}
+
+/// Read the active `copycat_byte` mask from `STORE`, falling back to BE NBT if needed.
+fn current_byte_mask(host: &dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3]) -> u8 {
+    if let Some(m) = STORE.with_borrow(|s| s.byte_mask(dim, pos)) {
+        return m;
+    }
+    if let Some(be) = host.block_entity(level, pos)
+        && let Some(data) = be.data(host)
+    {
+        let (_, _, mask) = read_nbt_materials(&data);
+        if mask != 0 {
+            return mask;
+        }
+    }
+    1
 }
 
 /// Cycle the first supported orientation property on `mat_state` (`CopycatBlock.cycleMaterial`).
@@ -80,6 +148,18 @@ fn material_place_sound(host: &dyn Host, state_str: &str) -> String {
         .map(|s| s.place.as_str().to_owned())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "minecraft:block.stone.place".to_owned())
+}
+
+fn block_face_normal(face: BlockFace) -> [i32; 3] {
+    match face {
+        BlockFace::Down => [0, -1, 0],
+        BlockFace::Up => [0, 1, 0],
+        BlockFace::North => [0, 0, -1],
+        BlockFace::South => [0, 0, 1],
+        BlockFace::West => [-1, 0, 0],
+        BlockFace::East => [1, 0, 0],
+        _ => [0, 1, 0],
+    }
 }
 
 #[mod_api::sunrise_mod]
@@ -132,28 +212,30 @@ impl Hooks for CopycatsPlus {
         let _ = r.block_entity_part(&be_type, CopycatBlockPart);
         #[cfg(not(test))]
         {
-            use create::api::kinetics::{Axis, Cog, KineticPart, register_part};
-            let _ = register_part(r, "copycats:copycat_shaft", &be_type, |q| {
-                let axis = q
-                    .property("axis")
+            use create::api::kinetics::{Axis, Cog, KineticPart, PartFn, PartQuery, register_part};
+            fn axis_of(q: &PartQuery<'_>) -> Axis {
+                q.property("axis")
                     .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y);
-                Some(KineticPart::shaft(axis))
-            });
-            let _ = register_part(r, "copycats:copycat_cogwheel", &be_type, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y);
-                Some(KineticPart::shaft(axis).with_cog(Cog::Small))
-            });
-            let _ = register_part(r, "copycats:copycat_large_cogwheel", &be_type, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y);
-                Some(KineticPart::shaft(axis).with_cog(Cog::Large))
-            });
+                    .unwrap_or(Axis::Y)
+            }
+            fn shaft_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                Some(KineticPart::shaft(axis_of(q)))
+            }
+            fn small_cog_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                Some(KineticPart::shaft(axis_of(q)).with_cog(Cog::Small))
+            }
+            fn large_cog_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                Some(KineticPart::shaft(axis_of(q)).with_cog(Cog::Large))
+            }
+            for (block_id, part) in [
+                ("copycats:copycat_shaft", shaft_part as PartFn),
+                ("copycats:copycat_cogwheel", small_cog_part as PartFn),
+                ("copycats:copycat_large_cogwheel", large_cog_part as PartFn),
+            ] {
+                if let Err(e) = register_part(r, block_id, &be_type, part) {
+                    log::error!("{block_id} kinetic part refused: {e:?}");
+                }
+            }
         }
     }
 
@@ -172,13 +254,25 @@ impl Hooks for CopycatsPlus {
     }
 
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
-        let old_is_cc = level.state_block(event.old).is_some_and(is_copycat_block);
+        let old_block = level.state_block(event.old).map(str::to_owned);
+        let old_is_cc = old_block.as_deref().is_some_and(is_copycat_block);
         let new_is_cc = level.state_block(event.new).is_some_and(is_copycat_block);
         if old_is_cc && !new_is_cc {
             let dim = event.dimension.key().id();
             let pos = [event.pos.x, event.pos.y, event.pos.z];
-            if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(dim, pos)) {
-                DROPS.with_borrow_mut(|d| d.push((dim.to_owned(), pos, entry.material_id)));
+            if let Some(block_entry) = STORE.with_borrow_mut(|s| s.remove_all(dim, pos)) {
+                DROPS.with_borrow_mut(|d| {
+                    for part in block_entry.parts.into_values() {
+                        d.push((dim.to_owned(), pos, part.material_id));
+                    }
+                    if old_block.as_deref() == Some("copycats:copycat_byte")
+                        && block_entry.byte_mask.count_ones() > 1
+                    {
+                        for _ in 0..(block_entry.byte_mask.count_ones() - 1) {
+                            d.push((dim.to_owned(), pos, "copycats:copycat_byte".to_owned()));
+                        }
+                    }
+                });
             }
         }
     }
@@ -210,8 +304,13 @@ impl Hooks for CopycatsPlus {
             .stack
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+        let local_hit = [
+            click.hit.point[0] - f64::from(click.pos[0]),
+            click.hit.point[1] - f64::from(click.pos[1]),
+            click.hit.point[2] - f64::from(click.pos[2]),
+        ];
 
-        // 1. copycat_box / copycat_catwalk multi-board placement, and adding faces to copycat_board.
+        // 1. copycat_box / copycat_catwalk placement, copycat_board face addition, and copycat_byte octant addition.
         if block_id == "copycats:copycat_board"
             && held_id.as_deref() == Some("copycats:copycat_board")
             && let Some(face_prop) = face_name(click.hit.face)
@@ -223,6 +322,40 @@ impl Hooks for CopycatsPlus {
             {
                 let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
                 let _ = level.set_block(host, click.pos, next, flags);
+                level.play_sound(
+                    host,
+                    "minecraft:block.iron.place",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.8,
+                    1.0,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+        }
+        if block_id == "copycats:copycat_byte"
+            && held_id.as_deref() == Some("copycats:copycat_byte")
+        {
+            let mask = current_byte_mask(host, level, &dim, click.pos);
+            if let Some([bx, by, bz]) = resolve_byte_add_octant(mask, local_hit, click.hit.face)
+                && held::use_one(host, player, click.hand)
+            {
+                let new_mask = mask | (1u8 << byte_octant_index(bx, by, bz));
+                STORE.with_borrow_mut(|s| s.set_byte_mask(&dim, click.pos, new_mask));
+                if let Some(be) = host.block_entity(level, click.pos) {
+                    let boxes = byte_shapes_for_mask(new_mask);
+                    let _ = be.set_shapes(
+                        host,
+                        Some(BlockEntityShapes {
+                            outline: boxes.clone(),
+                            collision: boxes,
+                            ..Default::default()
+                        }),
+                    );
+                }
+                sync_block_entity(host, level, click.pos, &dim, &block_id);
                 level.play_sound(
                     host,
                     "minecraft:block.iron.place",
@@ -254,9 +387,7 @@ impl Hooks for CopycatsPlus {
                         "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
                     )
                 });
-            if is_air
-                && let Some(key) = host.block_key("copycats:copycat_board")
-            {
+            if is_air && let Some(key) = host.block_key("copycats:copycat_board") {
                 let is_box = held_id.as_deref() == Some("copycats:copycat_box");
                 let next = {
                     let facts = host.block_states();
@@ -314,10 +445,27 @@ impl Hooks for CopycatsPlus {
             return Flow::Continue;
         }
 
-        // 2. Wrench extracts material, toggles CT when sneaking, or rotates axis/facing when empty.
+        let bytes_mask = if block_id == "copycats:copycat_byte" {
+            current_byte_mask(host, level, &dim, click.pos)
+        } else {
+            0
+        };
+        let target_part = {
+            let facts = host.block_states();
+            resolve_target_part(&facts, &block_id, state, bytes_mask, local_hit, click.hit.face)
+        };
+        if target_part != DEFAULT_PART {
+            STORE.with_borrow_mut(|s| s.migrate_legacy_default(&dim, click.pos, target_part));
+        }
+
+        // 2. Wrench extracts only the targeted part's material, toggles CT when sneaking, or rotates when empty.
         if held_id.as_deref() == Some("create:wrench") {
+            let is_kinetic = is_kinetic_copycat(&block_id);
             if sneaking {
-                if let Some(ct) = STORE.with_borrow_mut(|s| s.toggle_ct(&dim, click.pos)) {
+                if !is_kinetic
+                    && let Some(ct) =
+                        STORE.with_borrow_mut(|s| s.toggle_ct_part(&dim, click.pos, target_part))
+                {
                     let key = if ct {
                         "copycats.sunrise.ct.enabled"
                     } else {
@@ -327,8 +475,11 @@ impl Hooks for CopycatsPlus {
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
                 }
-            } else if let Some(entry) = STORE.with_borrow_mut(|s| s.remove(&dim, click.pos)) {
-                sync_block_entity(host, level, click.pos, "");
+                return Flow::Continue;
+            } else if let Some(entry) =
+                STORE.with_borrow_mut(|s| s.remove_part(&dim, click.pos, target_part))
+            {
+                sync_block_entity(host, level, click.pos, &dim, &block_id);
                 if player.is_creative(&*host) != Some(true)
                     && let Some(stack) = make_stack(host, &entry.material_id, 1)
                 {
@@ -347,7 +498,18 @@ impl Hooks for CopycatsPlus {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
-            if let Some(rotated) = cycle_block_state(&*host, state) {
+            let rotated = if is_kinetic {
+                let facts = host.block_states();
+                state
+                    .property(&facts, "axis")
+                    .ok()
+                    .flatten()
+                    .and_then(|axis| rotate_axis_around_face(axis, click.hit.face))
+                    .and_then(|next| state.with(&facts, "axis", next).ok())
+            } else {
+                cycle_block_state(&*host, state)
+            };
+            if let Some(rotated) = rotated {
                 let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
                 let _ = level.set_block(host, click.pos, rotated, flags);
                 level.play_sound(
@@ -365,16 +527,20 @@ impl Hooks for CopycatsPlus {
             return Flow::Continue;
         }
 
-        // 3. Applying a held block item (or cycling orientation if holding the same material).
+        // 3. Applying a held block item to the targeted sub-part (or cycling orientation if holding the same material).
         if let Some(ref item_id) = held_id {
-            if let Some(existing) = STORE.with_borrow(|s| s.get(&dim, click.pos).cloned()) {
+            if let Some(existing) =
+                STORE.with_borrow(|s| s.get_part(&dim, click.pos, target_part).cloned())
+            {
                 if existing.material_id == *item_id
                     && let Some(cur_state) = host.block_state_id(&existing.material_state)
                     && let Some(next_state) = cycle_block_state(&*host, cur_state)
                     && let Some(next_str) = host.block_state_string(next_state)
                 {
-                    STORE.with_borrow_mut(|s| s.set_state(&dim, click.pos, next_str.clone()));
-                    sync_block_entity(host, level, click.pos, &next_str);
+                    STORE.with_borrow_mut(|s| {
+                        s.set_part_state(&dim, click.pos, target_part, next_str.clone())
+                    });
+                    sync_block_entity(host, level, click.pos, &dim, &block_id);
                     let snd = material_place_sound(&*host, &next_str);
                     level.play_sound(
                         host,
@@ -389,13 +555,15 @@ impl Hooks for CopycatsPlus {
                     return Flow::Cancel;
                 }
             } else if host.block_key(item_id).is_some() {
-                let applied = STORE.with_borrow_mut(|s| s.apply(&dim, click.pos, item_id));
+                let applied = STORE.with_borrow_mut(|s| {
+                    s.apply_part(&dim, click.pos, target_part, item_id)
+                });
                 if applied {
                     if !held::use_one(host, player, click.hand) {
-                        STORE.with_borrow_mut(|s| s.remove(&dim, click.pos));
+                        STORE.with_borrow_mut(|s| s.remove_part(&dim, click.pos, target_part));
                         return Flow::Continue;
                     }
-                    sync_block_entity(host, level, click.pos, item_id);
+                    sync_block_entity(host, level, click.pos, &dim, &block_id);
                     let _ = level.check_light(host, click.pos);
                     let snd = material_place_sound(&*host, item_id);
                     level.play_sound(
@@ -422,12 +590,29 @@ struct CopycatItemPart;
 #[mod_api::sunrise_part]
 impl ItemPart for CopycatItemPart {
     /// `CopycatBlock.setPlacedBy`: placing a copycat with a valid block in the offhand
-    /// automatically applies that block as its material.
+    /// automatically applies that block as its material to the newly placed part.
     fn on_block_placed_by(&self, host: &mut dyn ServerHost, event: &mut OnBlockPlacedByEvent<'_>) {
-        let Some(player) = event.placer else {
+        let Some(block_id) = event.stack.item().id(&*host).map(str::to_owned) else {
             return;
         };
         let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        if block_id == "copycats:copycat_byte" {
+            STORE.with_borrow_mut(|s| s.set_byte_mask(&dim, event.pos, 1));
+            if let Some(be) = host.block_entity(event.level, event.pos) {
+                let boxes = byte_shapes_for_mask(1);
+                let _ = be.set_shapes(
+                    host,
+                    Some(BlockEntityShapes {
+                        outline: boxes.clone(),
+                        collision: boxes,
+                        ..Default::default()
+                    }),
+                );
+            }
+        }
+        let Some(player) = event.placer else {
             return;
         };
         let Some(living) = host.living(player.entity()) else {
@@ -439,17 +624,59 @@ impl ItemPart for CopycatItemPart {
         else {
             return;
         };
-        if host.block_key(&offhand_id).is_none() {
+        if host.block_key(&offhand_id).is_none() || !is_valid_material(&offhand_id) {
             return;
         }
-        if !STORE.with_borrow_mut(|s| s.apply(&dim, event.pos, &offhand_id)) {
+        let local_click = [
+            event.click[0] - f64::from(event.pos[0]),
+            event.click[1] - f64::from(event.pos[1]),
+            event.click[2] - f64::from(event.pos[2]),
+        ];
+        let target_part = if block_id == "copycats:copycat_slab" {
+            let slab_type = {
+                let facts = host.block_states();
+                event
+                    .state
+                    .property(&facts, "type")
+                    .ok()
+                    .flatten()
+                    .unwrap_or("bottom")
+                    .to_owned()
+            };
+            if slab_type == "double" {
+                STORE.with_borrow(|s| {
+                    let has_bottom = s.get_part(&dim, event.pos, "bottom").is_some();
+                    let has_top = s.get_part(&dim, event.pos, "top").is_some();
+                    if has_bottom && !has_top {
+                        "top"
+                    } else if has_top && !has_bottom {
+                        "bottom"
+                    } else {
+                        resolve_slab_part("double", local_click, block_face_normal(event.face))
+                    }
+                })
+            } else {
+                resolve_slab_part(&slab_type, local_click, block_face_normal(event.face))
+            }
+        } else {
+            let facts = host.block_states();
+            resolve_target_part(
+                &facts,
+                &block_id,
+                event.state,
+                1,
+                local_click,
+                block_face_normal(event.face),
+            )
+        };
+        if !STORE.with_borrow_mut(|s| s.apply_part(&dim, event.pos, target_part, &offhand_id)) {
             return;
         }
         if !held::use_one(host, player, Hand::Off) {
-            STORE.with_borrow_mut(|s| s.remove(&dim, event.pos));
+            STORE.with_borrow_mut(|s| s.remove_part(&dim, event.pos, target_part));
             return;
         }
-        sync_block_entity(host, event.level, event.pos, &offhand_id);
+        sync_block_entity(host, event.level, event.pos, &dim, &block_id);
         let _ = event.level.check_light(host, event.pos);
     }
 }
@@ -464,19 +691,27 @@ impl BlockPart for CopycatBlockPart {
         if let Some(level) = host.level(dim)
             && let Some(be) = host.block_entity(level, pos)
             && let Some(data) = be.data(host)
-            && let Some(Tag::String(s)) = data.get(&MATERIAL_TAG.into())
+            && (data.get(&MATERIALS_TAG.into()).is_some()
+                || data.get(&MATERIAL_TAG.into()).is_some())
         {
-            let mat_str = s.to_string_lossy();
-            if mat_str.is_empty() {
-                return None;
+            let (parts, legacy, _) = read_nbt_materials(&data);
+            let mut max_light = 0u8;
+            let iter: Box<dyn Iterator<Item = &str>> = if !parts.is_empty() {
+                Box::new(parts.values().map(String::as_str))
+            } else {
+                Box::new(legacy.as_deref().into_iter())
+            };
+            for mat_str in iter {
+                let light = if let Some(mat_state) = host.block_state_id(mat_str)
+                    && let Some(l) = host.block_states().light_emission(mat_state)
+                {
+                    l
+                } else {
+                    material_light_level(material_id_from_state(mat_str))
+                };
+                max_light = max_light.max(light);
             }
-            if let Some(mat_state) = host.block_state_id(&mat_str)
-                && let Some(light) = host.block_states().light_emission(mat_state)
-            {
-                return (light > 0).then_some(light);
-            }
-            let light = material_light_level(material_id_from_state(&mat_str));
-            return (light > 0).then_some(light);
+            return (max_light > 0).then_some(max_light);
         }
         let light = STORE.with_borrow(|s| s.light_at(dim, pos));
         (light > 0).then_some(light)
@@ -491,24 +726,45 @@ impl BlockPart for CopycatBlockPart {
         let Some(data) = lv.block_entity_data(be) else {
             return;
         };
-        if let Some(Tag::String(s)) = data.get(&MATERIAL_TAG.into()) {
-            let mat_str = s.to_string_lossy();
-            if let Some(f) = material_friction(material_id_from_state(&mat_str)) {
-                event.friction = f;
-            }
+        let (parts, legacy, _) = read_nbt_materials(&data);
+        let f = if !parts.is_empty() {
+            aggregate_friction(parts.values().map(String::as_str))
+        } else {
+            aggregate_friction(legacy.as_deref())
+        };
+        if let Some(friction) = f {
+            event.friction = friction;
         }
     }
 }
 
-fn face_name(normal: [i32; 3]) -> Option<&'static str> {
-    match normal {
-        [0, 1, 0] => Some("up"),
-        [0, -1, 0] => Some("down"),
-        [0, 0, -1] => Some("north"),
-        [0, 0, 1] => Some("south"),
-        [-1, 0, 0] => Some("west"),
-        [1, 0, 0] => Some("east"),
-        _ => None,
+/// Resolve `(part_key, boxes)` pairs for client rendering of a copycat block.
+fn resolve_render_parts(
+    block_id: &str,
+    state: BlockState,
+    facts: &dyn BlockMetadata,
+    bytes_mask: u8,
+) -> Vec<(&'static str, Vec<[f64; 6]>)> {
+    match block_id {
+        "copycats:copycat_slab" => {
+            let slab_type = state.property(facts, "type").ok().flatten().unwrap_or("bottom");
+            slab_active_parts(slab_type)
+                .iter()
+                .filter_map(|&part| Some((part, vec![slab_part_box(part)?])))
+                .collect()
+        }
+        "copycats:copycat_board" => board_enabled_faces(facts, state)
+            .into_iter()
+            .filter_map(|face| Some((face, vec![board_face_box(face)?])))
+            .collect(),
+        "copycats:copycat_byte" => {
+            let mask = if bytes_mask == 0 { 1 } else { bytes_mask };
+            (0..8u8)
+                .filter(|&idx| (mask & (1 << idx)) != 0)
+                .map(|idx| (byte_octant_key(idx), vec![byte_octant_box(idx)]))
+                .collect()
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -518,75 +774,155 @@ impl BlockEntityPart for CopycatBlockPart {
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
     ) -> Option<Compound> {
-        let material = event.entity.nbt().get(&MATERIAL_TAG.into())?.clone();
-        Some(Compound::from([(MATERIAL_TAG.into(), material)]))
+        engine::extract_update_tag(event.entity.nbt())
     }
 
-    /// Cuts the applied material's block sprites to every box of this copycat block's outline
-    /// shape, applying biome/block tinting (mirrors Create's `CopycatModel`).
+    /// Cuts each populated sub-part's material sprites to its exact bounds (or the block's outline
+    /// shape for single-part copycats), applying biome/block tinting.
     fn block_entity_submit(
         &self,
         host: &dyn ClientHost,
         event: &mut BlockEntitySubmitEvent<'_>,
     ) {
-        let text = match event.entity.nbt().get(&MATERIAL_TAG.into()) {
-            Some(Tag::String(s)) => s.to_string_lossy(),
-            _ => return,
-        };
-        if text.is_empty() {
+        let (materials, legacy, bytes_mask) = read_nbt_materials(event.entity.nbt());
+        let facts = host.block_states();
+        let multi_parts = resolve_render_parts(event.block, event.state, &facts, bytes_mask);
+
+        struct RenderPart {
+            boxes: Vec<[f64; 6]>,
+            state: BlockState,
+            over: f32,
+        }
+
+        let mut render_parts: Vec<RenderPart> = Vec::new();
+        if !multi_parts.is_empty() {
+            let empty_byte_state = (event.block == "copycats:copycat_byte" && bytes_mask > 1)
+                .then(|| {
+                    host.block_state_id("copycats:copycat_base")
+                        .or_else(|| host.block_state_id("minecraft:iron_block"))
+                })
+                .flatten();
+            for (part_key, boxes) in multi_parts {
+                let mat_str = materials
+                    .get(part_key)
+                    .map(String::as_str)
+                    .or_else(|| materials.is_empty().then_some(legacy.as_deref()).flatten());
+                if let Some(mat_str) = mat_str
+                    && let Some(mat_state) = host.block_state_id(mat_str)
+                {
+                    render_parts.push(RenderPart {
+                        boxes,
+                        state: mat_state,
+                        over: OVER,
+                    });
+                } else if event.block == "copycats:copycat_byte"
+                    && part_key != "0_0_0"
+                    && let Some(base_state) = empty_byte_state
+                {
+                    render_parts.push(RenderPart {
+                        boxes,
+                        state: base_state,
+                        over: 0.0,
+                    });
+                }
+            }
+        } else {
+            let mat_str = materials
+                .get(DEFAULT_PART)
+                .map(String::as_str)
+                .or_else(|| materials.values().next().map(String::as_str))
+                .or(legacy.as_deref());
+            if let Some(mat_str) = mat_str
+                && let Some(mat_state) = host.block_state_id(mat_str)
+                && let Some(outline) = event.state.outline(&facts)
+                && !outline.is_empty()
+            {
+                render_parts.push(RenderPart {
+                    boxes: outline.to_vec(),
+                    state: mat_state,
+                    over: OVER,
+                });
+            }
+        }
+
+        if render_parts.is_empty() {
             return;
         }
-        let Some(material) = host.block_state_id(&text) else {
-            return;
-        };
-        let Some(Some(sprites)) = host.block_sprites(&[material]).pop() else {
-            return;
-        };
-        let outline: Vec<[f64; 6]> = event
-            .state
-            .outline(&host.block_states())
-            .map(<[_]>::to_vec)
-            .unwrap_or_default();
-        if outline.is_empty() {
-            return;
+
+        let mut unique_states: Vec<BlockState> = Vec::new();
+        for rp in &render_parts {
+            if !unique_states.contains(&rp.state) {
+                unique_states.push(rp.state);
+            }
         }
+        let sprite_sets = host.block_sprites(&unique_states);
         let draw = &mut *event.draw;
-        for b in &outline {
-            let from = [b[0] as f32 - OVER, b[1] as f32 - OVER, b[2] as f32 - OVER];
-            let to = [b[3] as f32 + OVER, b[4] as f32 + OVER, b[5] as f32 + OVER];
-            for side in Direction::ALL {
-                for face in &sprites.sides[side as usize] {
-                    if face.inset != 0.0 {
-                        continue;
+        let mut drew_any = false;
+
+        for rp in &render_parts {
+            let Some(pos_idx) = unique_states.iter().position(|&s| s == rp.state) else {
+                continue;
+            };
+            let Some(Some(sprites)) = sprite_sets.get(pos_idx) else {
+                continue;
+            };
+            for b in &rp.boxes {
+                let from = [
+                    b[0] as f32 - rp.over,
+                    b[1] as f32 - rp.over,
+                    b[2] as f32 - rp.over,
+                ];
+                let to = [
+                    b[3] as f32 + rp.over,
+                    b[4] as f32 + rp.over,
+                    b[5] as f32 + rp.over,
+                ];
+                for side in Direction::ALL {
+                    for face in &sprites.sides[side as usize] {
+                        if face.inset != 0.0 {
+                            continue;
+                        }
+                        let Some((corners, uv)) = face.quad_on(side, from, to) else {
+                            continue;
+                        };
+                        let tint = if face.tint_index >= 0 {
+                            host.block_tint_color(rp.state, face.tint_index, event.pos)
+                                .unwrap_or(0xFF_FFFF)
+                        } else {
+                            0xFF_FFFF
+                        };
+                        draw.quad(&face.texture, corners, uv, tint & 0xFF_FFFF);
+                        drew_any = true;
                     }
-                    let Some((corners, uv)) = face.quad_on(side, from, to) else {
-                        continue;
-                    };
-                    let tint = if face.tint_index >= 0 {
-                        host.block_tint_color(material, face.tint_index, event.pos)
-                            .unwrap_or(0xFF_FFFF)
-                    } else {
-                        0xFF_FFFF
-                    };
-                    draw.quad(&face.texture, corners, uv, tint & 0xFF_FFFF);
                 }
             }
         }
-        draw.keep();
+        if drew_any {
+            draw.keep();
+        }
     }
 }
 
 fn write_state() -> Compound {
     let blocks = STORE.with_borrow(|s| {
-        saved::list(s.iter().map(|((dim, pos), e)| {
+        saved::list(s.iter().map(|((dim, pos), block)| {
             let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Material", Tag::String(e.material_id.as_str().into()));
-            saved::put(
-                &mut c,
-                "MaterialState",
-                Tag::String(e.material_state.as_str().into()),
-            );
-            saved::put(&mut c, "Connected", Tag::Int(i32::from(e.ct_enabled)));
+            if block.byte_mask != 0 {
+                saved::put(&mut c, BYTES_TAG, Tag::Int(i32::from(block.byte_mask)));
+            }
+            let mut parts = Compound::new();
+            for (key, e) in &block.parts {
+                let mut pc = Compound::new();
+                saved::put(&mut pc, "Material", Tag::String(e.material_id.as_str().into()));
+                saved::put(
+                    &mut pc,
+                    "MaterialState",
+                    Tag::String(e.material_state.as_str().into()),
+                );
+                saved::put(&mut pc, "Connected", Tag::Int(i32::from(e.ct_enabled)));
+                parts.insert(key.as_str().into(), Tag::Compound(pc));
+            }
+            saved::put(&mut c, "Parts", Tag::Compound(parts));
             c
         }))
     });
@@ -596,9 +932,29 @@ fn write_state() -> Compound {
 fn read_state(data: &Compound) {
     STORE.with_borrow_mut(|s| {
         for c in saved::entries(data, "Blocks") {
-            if let (Some((dim, pos)), Some(material)) =
-                (saved::place(c), saved::text(c, "Material"))
-            {
+            let Some((dim, pos)) = saved::place(c) else {
+                continue;
+            };
+            let mask = saved::int(c, BYTES_TAG);
+            if mask > 0 {
+                s.set_byte_mask(&dim, pos, mask.clamp(0, 255) as u8);
+            }
+            if let Some(Tag::Compound(parts)) = c.get(&"Parts".into()) {
+                for (part_key, tag) in parts.iter() {
+                    if let Tag::Compound(pc) = tag
+                        && let Some(material) = saved::text(pc, "Material")
+                    {
+                        let key = part_key.to_string_lossy();
+                        let state =
+                            saved::text(pc, "MaterialState").unwrap_or_else(|| material.clone());
+                        if s.apply_part_with_state(&dim, pos, &key, &material, &state)
+                            && saved::int(pc, "Connected") == 0
+                        {
+                            s.toggle_ct_part(&dim, pos, &key);
+                        }
+                    }
+                }
+            } else if let Some(material) = saved::text(c, "Material") {
                 let state = saved::text(c, "MaterialState").unwrap_or_else(|| material.clone());
                 if s.apply_with_state(&dim, pos, &material, &state)
                     && saved::int(c, "Connected") == 0
@@ -622,4 +978,62 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     let ident = Identifier::parse(id).ok()?;
     let key = host.item_key(&ident)?;
     ItemStack::new(key, count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_state_round_trips_multipart_and_reads_legacy() {
+        STORE.with_borrow_mut(CopycatStore::clear);
+        let dim = "minecraft:overworld";
+        STORE.with_borrow_mut(|s| {
+            s.apply_part_with_state(
+                dim,
+                [1, 64, 2],
+                "bottom",
+                "minecraft:oak_log",
+                "minecraft:oak_log[axis=x]",
+            );
+            s.apply_part(dim, [1, 64, 2], "top", "minecraft:glowstone");
+            s.toggle_ct_part(dim, [1, 64, 2], "top");
+            s.set_byte_mask(dim, [5, 64, 5], 0b11);
+            s.apply_part(dim, [5, 64, 5], "0_0_0", "minecraft:stone");
+            s.apply_part(dim, [5, 64, 5], "0_0_1", "minecraft:blue_ice");
+        });
+
+        let saved = write_state();
+        STORE.with_borrow_mut(CopycatStore::clear);
+        read_state(&saved);
+
+        STORE.with_borrow(|s| {
+            let bottom = s.get_part(dim, [1, 64, 2], "bottom").unwrap();
+            assert_eq!(bottom.material_state, "minecraft:oak_log[axis=x]");
+            assert!(bottom.ct_enabled);
+            let top = s.get_part(dim, [1, 64, 2], "top").unwrap();
+            assert_eq!(top.material_id, "minecraft:glowstone");
+            assert!(!top.ct_enabled);
+            assert_eq!(s.byte_mask(dim, [5, 64, 5]), Some(0b11));
+            assert_eq!(
+                s.get_part(dim, [5, 64, 5], "0_0_1").unwrap().material_id,
+                "minecraft:blue_ice"
+            );
+        });
+
+        // Legacy single-material world save without "Parts" still loads cleanly.
+        STORE.with_borrow_mut(CopycatStore::clear);
+        let mut legacy_entry = saved::at(dim, [9, 70, -3]);
+        saved::put(&mut legacy_entry, "Material", Tag::String("minecraft:sea_lantern".into()));
+        saved::put(&mut legacy_entry, "MaterialState", Tag::String("minecraft:sea_lantern".into()));
+        saved::put(&mut legacy_entry, "Connected", Tag::Int(0));
+        let legacy_root = Compound::from([("Blocks".into(), saved::list([legacy_entry].into_iter()))]);
+        read_state(&legacy_root);
+
+        STORE.with_borrow(|s| {
+            let entry = s.get_part(dim, [9, 70, -3], DEFAULT_PART).unwrap();
+            assert_eq!(entry.material_id, "minecraft:sea_lantern");
+            assert!(!entry.ct_enabled);
+        });
+    }
 }

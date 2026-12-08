@@ -154,106 +154,258 @@ pub fn linked_input_signal(
     }
 }
 
-/// Compute kinetic battery display level (`0..=5`) and comparator power (`0..=15`) from stored charge.
-pub fn battery_levels(charge: u32, max_charge: u32) -> (&'static str, &'static str) {
-    let ratio = if max_charge == 0 {
-        0.0
+/// `CServer.batteryCapacity` default: the most a Kinetic Battery holds, in su-hours.
+pub const BATTERY_CAPACITY_SU_HOURS: f64 = 512.0;
+/// The most charge a Kinetic Battery holds, in stress-unit ticks (`getMaxBatteryLevel`).
+pub const BATTERY_MAX_LEVEL: f64 = BATTERY_CAPACITY_SU_HOURS * 3600.0 * 20.0;
+/// `CServer.batteryDischargeRPM` default.
+pub const BATTERY_DISCHARGE_RPM: f32 = 64.0;
+/// The Kinetic Battery's `CStress` capacity, per RPM it drives while discharging.
+pub const BATTERY_CAPACITY_PER_RPM: f32 = 32.0;
+/// The Kinetic Battery's `CStress` impact, per RPM while it charges.
+pub const BATTERY_IMPACT_PER_RPM: f32 = 64.0;
+
+/// `KineticBatteryBlockEntity.getCrudeBatteryLevel`: the charge as `0..=total`, with the ends
+/// kept for empty and full.
+pub fn battery_crude_level(level: f64, total: u32) -> u32 {
+    if level >= BATTERY_MAX_LEVEL {
+        total
+    } else if level <= 0.0 || !level.is_finite() {
+        0
     } else {
-        (charge.min(max_charge) as f32) / (max_charge as f32)
-    };
-    let level = match (ratio * 5.0).round() as u32 {
-        0 => "0",
-        1 => "1",
-        2 => "2",
-        3 => "3",
-        4 => "4",
-        _ => "5",
-    };
-    let power = match (ratio * 15.0).round() as u32 {
-        0 => "0",
-        1 => "1",
-        2 => "2",
-        3 => "3",
-        4 => "4",
-        5 => "5",
-        6 => "6",
-        7 => "7",
-        8 => "8",
-        9 => "9",
-        10 => "10",
-        11 => "11",
-        12 => "12",
-        13 => "13",
-        14 => "14",
-        _ => "15",
-    };
-    (level, power)
-}
-
-/// Advance Kinetic Battery charging by one tick for any positive `rpm > 0.0`, returning `(next_charge, next_frac)`.
-pub fn battery_charge_step(cur: u32, max_charge: u32, rpm: f32, frac: f32) -> (u32, f32) {
-    if cur >= max_charge || rpm <= 0.0 || !rpm.is_finite() {
-        return (cur.min(max_charge), 0.0);
+        ((level / BATTERY_MAX_LEVEL) * f64::from(total.saturating_sub(1))).floor() as u32 + 1
     }
-    let total = frac.max(0.0) + (rpm / 16.0);
-    let whole = total.floor() as u32;
-    let rem = total - (whole as f32);
-    let next = cur.saturating_add(whole).min(max_charge);
-    (next, if next >= max_charge { 0.0 } else { rem })
 }
 
-/// Freewheel Clutch uncouples only when turning opposite to its `facing` axis direction.
-pub fn freewheel_uncoupled(facing: &str, signed_speed: f32) -> bool {
-    if signed_speed == 0.0 || !signed_speed.is_finite() {
+/// `KineticBatteryBlock.isCurrentStageComplete`: full while charging, empty while discharging.
+pub fn battery_stage_complete(power: u8, level_prop: u32) -> bool {
+    if power > 0 {
+        level_prop == 0
+    } else {
+        level_prop == 5
+    }
+}
+
+/// `KineticBatteryBlock.calculatePower`: the `power` a battery takes, 15 from a redstone signal
+/// or one less than a battery beside it along its facing.
+pub fn battery_power(has_signal: bool, neighbour_powers: &[u8]) -> u8 {
+    if has_signal {
+        15
+    } else {
+        neighbour_powers
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .saturating_sub(1)
+    }
+}
+
+/// `KineticBatteryBlockEntity.getGeneratedSpeed`: the signed RPM a discharging, not yet empty
+/// battery drives at: `convertToDirection(rpm, facing)`, reversed by the clockwise option
+/// (`ScrollValue` 0, the default).
+pub fn battery_generated_speed(facing: &str, scroll_value: i32) -> f32 {
+    let toward = if is_positive_facing(facing) {
+        BATTERY_DISCHARGE_RPM
+    } else {
+        -BATTERY_DISCHARGE_RPM
+    };
+    if scroll_value == 0 { -toward } else { toward }
+}
+
+/// A charging battery's level after a tick (`KineticBatteryBlockEntity.tick`): it adds its
+/// stress impact times its theoretical speed while it turns and its network has capacity.
+pub fn battery_charge_tick(
+    level: f64,
+    speed: f32,
+    theoretical_speed: f32,
+    network_capacity: f32,
+) -> f64 {
+    if speed == 0.0 || level >= BATTERY_MAX_LEVEL || !(network_capacity > 0.0) {
+        return level;
+    }
+    (level + f64::from(BATTERY_IMPACT_PER_RPM) * f64::from(theoretical_speed.abs()))
+        .min(BATTERY_MAX_LEVEL)
+}
+
+/// The load a discharging battery covers each tick (`updateConsumedStress`): what its network
+/// applies beyond the capacity of the other sources, shared among `batteries` discharging
+/// batteries.
+pub fn battery_consumed_stress(applied: f32, capacity: f32, batteries: usize) -> f32 {
+    let n = batteries.max(1) as f32;
+    let own = n * BATTERY_CAPACITY_PER_RPM * BATTERY_DISCHARGE_RPM;
+    let others = (capacity - own).max(0.0);
+    ((applied - others) / n).max(0.0)
+}
+
+/// A discharging battery's level after a tick: it drains what it covers while it turns.
+pub fn battery_discharge_tick(level: f64, speed: f32, consumed: f32) -> f64 {
+    if speed == 0.0 || level <= 0.0 {
+        return level;
+    }
+    (level - f64::from(consumed.max(0.0))).max(0.0)
+}
+
+/// Whether `facing` points along its axis' positive direction (`Direction.AxisDirection`).
+pub fn is_positive_facing(facing: &str) -> bool {
+    matches!(facing, "up" | "south" | "east")
+}
+
+/// `HandCrankBlockEntity.getGeneratedSpeed` for a crank wheel (`getRotationSpeed` 32): 32 RPM
+/// while `in_use`, reversed when turned `backwards`, as `convertToDirection` along `facing`.
+pub fn crank_generated_speed(in_use: i32, backwards: bool, facing: &str) -> f32 {
+    if in_use <= 0 {
+        return 0.0;
+    }
+    let speed = if backwards { -32.0 } else { 32.0 };
+    if is_positive_facing(facing) { speed } else { -speed }
+}
+
+/// `FreewheelClutchBlockEntity.onKineticUpdate`: it couples while its own speed turns the way
+/// its direction option says (`ScrollValue` 0 turns negative, 1 positive). A stopped clutch
+/// uncouples.
+pub fn freewheel_coupled(speed: f32, scroll_value: i32) -> bool {
+    if !speed.is_finite() || speed == 0.0 {
         return false;
     }
-    let positive_face = matches!(facing, "up" | "south" | "east");
-    (signed_speed > 0.0) != positive_face
+    let wanted = if scroll_value == 0 { -1.0 } else { 1.0 };
+    speed.signum() == wanted
 }
 
-/// Centrifugal Clutch uncouples whenever `abs(speed) < threshold` (default 64 RPM).
-pub fn centrifugal_uncoupled(speed: f32, threshold: f32) -> bool {
-    let abs_speed = if speed.is_finite() { speed.abs() } else { 0.0 };
-    abs_speed < threshold.max(1.0)
+/// `CentrifugalClutchBlockEntity.onKineticUpdate`: it couples at or above the threshold's
+/// magnitude, or, for a negative threshold, at or below it (a turning clutch either way).
+pub fn centrifugal_coupled(speed: f32, threshold: i32) -> bool {
+    if !speed.is_finite() || speed == 0.0 {
+        return false;
+    }
+    let abs = speed.abs();
+    let limit = threshold.unsigned_abs() as f32;
+    if threshold < 0 { abs <= limit } else { abs >= limit }
 }
 
+/// The thresholds a sneaking wrench cycles a Centrifugal Clutch through (upstream scrolls
+/// -256..=256, 64 by default).
 pub fn cycle_centrifugal_threshold(cur: i32) -> i32 {
     match cur {
         16 => 32,
         32 => 64,
         64 => 128,
         128 => 256,
+        256 => -16,
+        -16 => -32,
+        -32 => -64,
+        -64 => -128,
+        -128 => -256,
         _ => 16,
     }
 }
 
-/// Map a Brass Gearbox hit normal + axis to which `face_1_flipped`..`face_4_flipped` property was clicked.
-pub fn brass_gearbox_hit_prop(axis: &str, hit_face: [i32; 3]) -> &'static str {
-    match (axis, hit_face) {
-        ("y", [0, 0, -1]) | ("x", [0, -1, 0]) | ("z", [0, -1, 0]) => "face_1_flipped",
-        ("y", [0, 0, 1]) | ("x", [0, 1, 0]) | ("z", [0, 1, 0]) => "face_2_flipped",
-        ("y", [-1, 0, 0]) | ("x", [0, 0, -1]) | ("z", [-1, 0, 0]) => "face_3_flipped",
-        _ => "face_4_flipped",
+/// `OverstressClutchBlock.ClutchState`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClutchState {
+    Coupled,
+    Uncoupling,
+    Uncoupled,
+}
+
+impl ClutchState {
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "uncoupling" => Self::Uncoupling,
+            "uncoupled" => Self::Uncoupled,
+            _ => Self::Coupled,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Coupled => "coupled",
+            Self::Uncoupling => "uncoupling",
+            Self::Uncoupled => "uncoupled",
+        }
     }
 }
 
-/// Compute `(rpm, capacity_per_rpm)` for a `kinetic_bridge_destination` from its linked source bridge.
-pub fn compute_bridge_output(
-    src_speed: f32,
-    src_stress: Option<(f32, f32, bool)>,
-) -> (f32, f32) {
+/// One tick of an Overstress Clutch (`OverstressClutchBlockEntity.onKineticUpdate` and
+/// `OverstressClutchBlock.tick`): the new state and its remaining uncoupling delay. `max_delay`
+/// is its delay setting in ticks (1 by default).
+pub fn overstress_clutch_step(
+    state: ClutchState,
+    powered: bool,
+    overstressed: bool,
+    delay: i32,
+    max_delay: i32,
+) -> (ClutchState, i32) {
+    if state == ClutchState::Uncoupled && powered {
+        // A rising redstone signal resets it, unless the network is still overstressed.
+        return (
+            if overstressed { state } else { ClutchState::Coupled },
+            delay,
+        );
+    }
+    if !powered && overstressed && state == ClutchState::Coupled {
+        return (ClutchState::Uncoupling, max_delay.max(1) - 1);
+    }
+    let mut state = state;
+    let mut delay = delay;
+    if !overstressed && state == ClutchState::Uncoupling {
+        state = ClutchState::Coupled;
+    }
+    if state == ClutchState::Uncoupling {
+        if powered {
+            state = ClutchState::Coupled;
+            delay = 0;
+        } else if delay <= 0 {
+            state = ClutchState::Uncoupled;
+        } else {
+            delay -= 1;
+        }
+    }
+    (state, delay)
+}
+
+/// `OverstressClutchBlockEntity.resetClutch` (a wrench): an uncoupled clutch couples again when
+/// its network is no longer overstressed.
+pub fn overstress_clutch_reset(state: ClutchState, overstressed: bool) -> ClutchState {
+    if state == ClutchState::Uncoupled && !overstressed {
+        ClutchState::Coupled
+    } else {
+        state
+    }
+}
+
+/// Map a Brass Gearbox hit normal + axis to which `face_1_flipped`..`face_4_flipped` property was clicked,
+/// or `None` when clicking a face along `axis` (which has no shaft end, `BrassGearboxBlock.getFaceId == 0`).
+pub fn brass_gearbox_hit_prop(axis: &str, hit_face: [i32; 3]) -> Option<&'static str> {
+    match (axis, hit_face) {
+        ("y", [0, 0, -1]) | ("x", [0, -1, 0]) | ("z", [0, -1, 0]) => Some("face_1_flipped"),
+        ("y", [0, 0, 1]) | ("x", [0, 1, 0]) | ("z", [0, 1, 0]) => Some("face_2_flipped"),
+        ("y", [-1, 0, 0]) | ("x", [0, 0, -1]) | ("z", [-1, 0, 0]) => Some("face_3_flipped"),
+        ("y", [1, 0, 0]) | ("x", [0, 0, 1]) | ("z", [1, 0, 0]) => Some("face_4_flipped"),
+        _ => None,
+    }
+}
+
+/// `StressImpactScrollValueBehaviour.convertValue`: the stress a Kinetic Bridge applies per RPM
+/// for its setting (40 by default, 16 SU/RPM).
+pub fn bridge_impact(scroll_value: i32) -> f32 {
+    let abs = scroll_value.unsigned_abs().min(2048);
+    let result = 2f64.powf(f64::from(abs) / 10.0);
+    if abs < 40 {
+        result as f32
+    } else {
+        result.trunc() as f32
+    }
+}
+
+/// `(rpm, capacity_per_rpm)` a `kinetic_bridge_destination` drives its network with: its source
+/// bridge's own speed, with the stress the source applies per RPM as its capacity
+/// (`getGeneratedSpeed`, `calculateAddedStressCapacity`).
+pub fn compute_bridge_output(src_speed: f32, src_impact: f32) -> (f32, f32) {
     if !src_speed.is_finite() || src_speed == 0.0 {
         return (0.0, 0.0);
     }
-    match src_stress {
-        Some((_, _, true)) => (0.0, 0.0),
-        Some((impact, capacity, false)) => {
-            let free_su = (capacity - impact).max(0.0);
-            let cap_per_rpm = (free_su / src_speed.abs()).max(8.0);
-            (src_speed, cap_per_rpm)
-        }
-        None => (src_speed, 8.0),
-    }
+    (src_speed, src_impact.max(0.0))
 }
 
 /// Direction from `inventory_access_port` toward its attached inventory.
@@ -510,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_vertical_gearboxes_linked_inputs_and_battery_levels() {
+    fn resolves_vertical_gearboxes_and_linked_inputs() {
         assert_eq!(
             special_item_placement("create_connected:vertical_brass_gearbox"),
             Some(("create_connected:brass_gearbox", "axis", "x"))
@@ -519,36 +671,127 @@ mod tests {
             link_redstone_input("minecraft:lever"),
             Some("create_connected:linked_lever")
         );
-        assert_eq!(battery_levels(0, 1000), ("0", "0"));
-        assert_eq!(battery_levels(500, 1000), ("3", "8"));
-        assert_eq!(battery_levels(1000, 1000), ("5", "15"));
     }
 
     #[test]
-    fn battery_charges_at_low_positive_rpm() {
-        let mut charge = 0u32;
-        let mut frac = 0.0f32;
-        for _ in 0..16 {
-            (charge, frac) = battery_charge_step(charge, 1200, 1.0, frac);
-        }
-        assert_eq!(charge, 1);
-        assert!((frac - 0.0).abs() < 1e-4);
-
-        let (c2, _) = battery_charge_step(1199, 1200, 32.0, 0.0);
-        assert_eq!(c2, 1200);
+    fn battery_levels_and_power_follow_upstream() {
+        assert_eq!(battery_crude_level(0.0, 5), 0);
+        assert_eq!(battery_crude_level(1.0, 5), 1);
+        assert_eq!(battery_crude_level(BATTERY_MAX_LEVEL * 0.5, 5), 3);
+        assert_eq!(battery_crude_level(BATTERY_MAX_LEVEL * 0.99, 5), 4);
+        assert_eq!(battery_crude_level(BATTERY_MAX_LEVEL, 5), 5);
+        assert_eq!(battery_crude_level(BATTERY_MAX_LEVEL, 15), 15);
+        // 512 su-hours of 20 ticks of 3600 seconds.
+        assert_eq!(BATTERY_MAX_LEVEL, 36_864_000.0);
+        // A signal powers it fully; a neighbour battery passes one less.
+        assert_eq!(battery_power(true, &[]), 15);
+        assert_eq!(battery_power(false, &[0, 9]), 8);
+        assert_eq!(battery_power(false, &[0, 0]), 0);
+        // Complete: full while charging, empty while discharging.
+        assert!(battery_stage_complete(0, 5));
+        assert!(!battery_stage_complete(0, 4));
+        assert!(battery_stage_complete(1, 0));
+        assert!(!battery_stage_complete(15, 5));
     }
 
     #[test]
-    fn clutches_evaluate_direction_and_threshold() {
-        assert!(!freewheel_uncoupled("east", 32.0));
-        assert!(freewheel_uncoupled("east", -32.0));
-        assert!(!freewheel_uncoupled("north", -32.0));
-        assert!(freewheel_uncoupled("north", 32.0));
-        assert!(!freewheel_uncoupled("north", 0.0));
+    fn a_battery_discharges_at_64_rpm_turned_by_its_option() {
+        // `convertToDirection(64, facing) * (clockwise ? -1 : 1)`: clockwise is the default.
+        assert_eq!(battery_generated_speed("up", 0), -64.0);
+        assert_eq!(battery_generated_speed("down", 0), 64.0);
+        assert_eq!(battery_generated_speed("north", 0), 64.0);
+        assert_eq!(battery_generated_speed("up", 1), 64.0);
+        assert_eq!(battery_generated_speed("west", 1), -64.0);
+        // 32 SU per RPM of 64 RPM.
+        assert_eq!(BATTERY_CAPACITY_PER_RPM * BATTERY_DISCHARGE_RPM, 2048.0);
+    }
 
-        assert!(centrifugal_uncoupled(32.0, 64.0));
-        assert!(!centrifugal_uncoupled(64.0, 64.0));
-        assert!(!centrifugal_uncoupled(-128.0, 64.0));
+    #[test]
+    fn a_battery_charges_with_its_impact_times_its_speed() {
+        let tick = |level, speed, capacity| battery_charge_tick(level, speed, speed, capacity);
+        assert_eq!(tick(0.0, 16.0, 1.0), 1024.0);
+        assert_eq!(tick(0.0, -16.0, 1.0), 1024.0);
+        // Stopped, overstressed (speed 0), or on a network with no capacity: no charge.
+        assert_eq!(tick(5.0, 0.0, 1.0), 5.0);
+        assert_eq!(battery_charge_tick(5.0, 0.0, 16.0, 1.0), 5.0);
+        assert_eq!(tick(5.0, 16.0, 0.0), 5.0);
+        // Never past full.
+        assert_eq!(tick(BATTERY_MAX_LEVEL - 1.0, 256.0, 1.0), BATTERY_MAX_LEVEL);
+    }
+
+    #[test]
+    fn a_discharging_battery_covers_the_load_its_network_has_no_other_capacity_for() {
+        // One battery alone: it covers all of the load.
+        assert_eq!(battery_consumed_stress(1000.0, 2048.0, 1), 1000.0);
+        // With 512 SU of other sources it covers the rest.
+        assert_eq!(battery_consumed_stress(1000.0, 2048.0 + 512.0, 1), 488.0);
+        // And nothing while the others cover it.
+        assert_eq!(battery_consumed_stress(400.0, 2048.0 + 512.0, 1), 0.0);
+        // Two batteries share it.
+        assert_eq!(battery_consumed_stress(1000.0, 4096.0, 2), 500.0);
+        assert_eq!(battery_discharge_tick(10.0, 64.0, 4.0), 6.0);
+        assert_eq!(battery_discharge_tick(3.0, 64.0, 4.0), 0.0);
+        assert_eq!(battery_discharge_tick(10.0, 0.0, 4.0), 10.0);
+    }
+
+    #[test]
+    fn crank_wheels_turn_32_rpm_while_in_use_in_the_direction_clicked() {
+        assert_eq!(crank_generated_speed(10, false, "up"), 32.0);
+        assert_eq!(crank_generated_speed(10, true, "up"), -32.0);
+        assert_eq!(crank_generated_speed(10, false, "north"), -32.0);
+        assert_eq!(crank_generated_speed(10, true, "west"), 32.0);
+        assert_eq!(crank_generated_speed(0, false, "up"), 0.0);
+    }
+
+    #[test]
+    fn clutches_evaluate_their_own_speed_against_their_options() {
+        // The default option couples on a negative speed, whatever the facing.
+        assert!(freewheel_coupled(-32.0, 0));
+        assert!(!freewheel_coupled(32.0, 0));
+        assert!(freewheel_coupled(32.0, 1));
+        assert!(!freewheel_coupled(-32.0, 1));
+        // A stopped clutch uncouples.
+        assert!(!freewheel_coupled(0.0, 0));
+
+        assert!(!centrifugal_coupled(32.0, 64));
+        assert!(centrifugal_coupled(64.0, 64));
+        assert!(centrifugal_coupled(-128.0, 64));
+        assert!(!centrifugal_coupled(0.0, 0));
+        // A negative threshold couples at or below its magnitude, but not at standstill.
+        assert!(centrifugal_coupled(32.0, -64));
+        assert!(centrifugal_coupled(64.0, -64));
+        assert!(!centrifugal_coupled(65.0, -64));
+        assert!(!centrifugal_coupled(0.0, -64));
+        assert_eq!(cycle_centrifugal_threshold(64), 128);
+        assert_eq!(cycle_centrifugal_threshold(256), -16);
+        assert_eq!(cycle_centrifugal_threshold(-256), 16);
+    }
+
+    #[test]
+    fn an_overstress_clutch_uncouples_after_its_delay_and_resets() {
+        use ClutchState::*;
+        // Overstressed: uncoupling, then uncoupled after the delay (1 tick by default).
+        let (s, d) = overstress_clutch_step(Coupled, false, true, 0, 1);
+        assert_eq!((s, d), (Uncoupling, 0));
+        assert_eq!(overstress_clutch_step(s, false, true, d, 1), (Uncoupled, 0));
+        // A longer delay counts down.
+        let (s, d) = overstress_clutch_step(Coupled, false, true, 0, 3);
+        assert_eq!((s, d), (Uncoupling, 2));
+        assert_eq!(overstress_clutch_step(s, false, true, d, 3), (Uncoupling, 1));
+        assert_eq!(overstress_clutch_step(Uncoupling, false, true, 1, 3), (Uncoupling, 0));
+        assert_eq!(overstress_clutch_step(Uncoupling, false, true, 0, 3), (Uncoupled, 0));
+        // Relief in time couples it again, and a powered clutch never uncouples.
+        assert_eq!(overstress_clutch_step(Uncoupling, false, false, 2, 3).0, Coupled);
+        assert_eq!(overstress_clutch_step(Coupled, true, true, 0, 1).0, Coupled);
+        assert_eq!(overstress_clutch_step(Uncoupling, true, true, 2, 3), (Coupled, 0));
+        // Redstone resets an uncoupled one, once the overstress is gone; a wrench the same.
+        assert_eq!(overstress_clutch_step(Uncoupled, true, false, 0, 1).0, Coupled);
+        assert_eq!(overstress_clutch_step(Uncoupled, true, true, 0, 1).0, Uncoupled);
+        assert_eq!(overstress_clutch_step(Uncoupled, false, false, 0, 1).0, Uncoupled);
+        assert_eq!(overstress_clutch_reset(Uncoupled, false), Coupled);
+        assert_eq!(overstress_clutch_reset(Uncoupled, true), Uncoupled);
+        assert_eq!(overstress_clutch_reset(Uncoupling, false), Uncoupling);
+        assert_eq!(ClutchState::parse("uncoupling").name(), "uncoupling");
     }
 
     #[test]
@@ -612,11 +855,24 @@ mod tests {
     }
 
     #[test]
-    fn kinetic_bridge_transfers_only_when_unoverstressed() {
-        assert_eq!(compute_bridge_output(0.0, None), (0.0, 0.0));
-        assert_eq!(compute_bridge_output(32.0, Some((512.0, 256.0, true))), (0.0, 0.0));
-        let (rpm, cap) = compute_bridge_output(32.0, Some((0.0, 512.0, false)));
-        assert_eq!(rpm, 32.0);
-        assert_eq!(cap, 16.0);
+    fn a_kinetic_bridge_passes_its_speed_and_the_stress_it_applies() {
+        // The default setting 40 is 16 SU per RPM; below 40 it is a fractional 2^(n/10).
+        assert_eq!(bridge_impact(40), 16.0);
+        assert_eq!(bridge_impact(0), 1.0);
+        assert_eq!(bridge_impact(10), 2.0);
+        assert!((bridge_impact(25) - 2f32.powf(2.5)).abs() < 1e-5);
+        assert_eq!(bridge_impact(105), 1448.0);
+        assert_eq!(bridge_impact(-40), 16.0);
+        assert_eq!(compute_bridge_output(0.0, 16.0), (0.0, 0.0));
+        assert_eq!(compute_bridge_output(-32.0, 16.0), (-32.0, 16.0));
+    }
+
+    #[test]
+    fn brass_gearbox_hit_prop_ignores_faces_along_axis() {
+        assert_eq!(brass_gearbox_hit_prop("y", [0, 0, -1]), Some("face_1_flipped"));
+        assert_eq!(brass_gearbox_hit_prop("y", [1, 0, 0]), Some("face_4_flipped"));
+        assert_eq!(brass_gearbox_hit_prop("y", [0, 1, 0]), None);
+        assert_eq!(brass_gearbox_hit_prop("x", [1, 0, 0]), None);
+        assert_eq!(brass_gearbox_hit_prop("z", [0, 0, -1]), None);
     }
 }

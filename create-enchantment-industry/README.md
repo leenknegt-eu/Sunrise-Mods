@@ -11,7 +11,7 @@
 ## What works
 
 - 16 blocks, experience fluid, and 14 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages. Bookshelves give enchanting power (+3 / +15).
-- **PR2 kinetics + `FLUIDS`:** Mechanical Grindstone joins Create's kinetic network (4 SU/RPM, wrench-rotatable axis), exposes 10-slot `ITEMS` + 8,000 mB `FLUIDS`, runs `grinding` & `sandpaper_polishing`, and strips enchantments while preserving tool damage and unrelated components.
+- **PR2 kinetics + `FLUIDS`:** Mechanical Grindstone (4 SU/RPM, shaft on both ends of `axis`, wrench-rotatable axis) and Grindstone Drain (4 SU/RPM, single shaft end on `facing`, wrench-rotatable facing) join Create's kinetic network; Mechanical Grindstone exposes 10-slot `ITEMS` + 8,000 mB `FLUIDS`, runs `grinding` & `sandpaper_polishing` at speed-scaled duration (`clamp(|rpm| / 24, 1, 128)` per tick), and strips enchantments while preserving tool damage and unrelated components.
 - Printer, Blaze Enchanter, Classic Blaze Enchanter, Blaze Forger, Blaze Composer, Experience Hatch, Experience Lantern (starts unlit `light=0` when empty and updates dynamically), Grindstone Drain, and Infuser expose Sunrise `FLUIDS` (8,000 mB of `create_enchantment_industry:experience`) synced bidirectionally on placement and pipe transfer.
 - Printer duplicates enchanted/written books and name tags (consuming a blank book/name tag + 100 mB XP), Experience Hatch supports both withdraw and sneak-deposit of player XP, Blaze Enchanter/Forger/Composer enchant, merge (with seething overcap), and craft super templates, Infuser infuses XP items, Grindstone Drain disenchants & drains downward, Ender Woven Bag opens the player's Ender Chest, and Experience Cakes/Nuggets grant XP.
 

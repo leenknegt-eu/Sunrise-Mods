@@ -3,10 +3,10 @@
 
 use crate::create_kinetics;
 use crate::engine::{
-    PulseProgramState, axis_endpoints, centrifugal_uncoupled, compute_bridge_output,
-    direction_offset, freewheel_uncoupled, inventory_access_target_dir, linked_input_placement,
-    linked_input_signal, opposite_direction, pulse_gen_output_face, pulse_gen_signal,
-    pulse_preset_instructions, step_pulse_program,
+    ClutchState, PulseProgramState, axis_endpoints, bridge_impact, centrifugal_coupled,
+    compute_bridge_output, direction_offset, freewheel_coupled, inventory_access_target_dir,
+    linked_input_placement, linked_input_signal, opposite_direction, overstress_clutch_step,
+    pulse_gen_output_face, pulse_gen_signal, pulse_preset_instructions, step_pulse_program,
 };
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockSignalEvent, BlockState,
@@ -18,7 +18,9 @@ use mod_api::{
 };
 use std::cell::Cell;
 
-pub const KINETIC_BLOCKS: [&str; 19] = [
+/// The blocks with a kinetic block entity upstream. The cross connectors have none: they only
+/// forward a neighbour's connection, which no `create::api` part can do.
+pub const KINETIC_BLOCKS: [&str; 16] = [
     "create_connected:parallel_gearbox",
     "create_connected:six_way_gearbox",
     "create_connected:brass_gearbox",
@@ -29,9 +31,6 @@ pub const KINETIC_BLOCKS: [&str; 19] = [
     "create_connected:centrifugal_clutch",
     "create_connected:overstress_clutch",
     "create_connected:shear_pin",
-    "create_connected:cross_connector",
-    "create_connected:andesite_encased_cross_connector",
-    "create_connected:brass_encased_cross_connector",
     "create_connected:encased_chain_cogwheel",
     "create_connected:crank_wheel",
     "create_connected:large_crank_wheel",
@@ -71,6 +70,11 @@ thread_local! {
     static BRIDGE_DEPTH: Cell<u8> = const { Cell::new(0) };
 }
 
+/// `CentrifugalClutchBlockEntity.DEFAULT_SPEED`.
+pub const CENTRIFUGAL_DEFAULT_THRESHOLD: i32 = 64;
+/// `KineticBridgeBlockEntity`'s default stress setting (16 SU/RPM, `StressImpactScrollValueBehaviour`).
+pub const BRIDGE_DEFAULT_SCROLL: i32 = 40;
+
 struct ConnectedKineticPart;
 
 #[mod_api::sunrise_part]
@@ -79,16 +83,18 @@ impl BlockPart for ConnectedKineticPart {}
 #[mod_api::sunrise_part]
 impl BlockEntityPart for ConnectedKineticPart {
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level, crank_ticks, threshold)) = event.subject.with_view(|v| {
-            let ct = match v.nbt().get(&"CrankTicks".into()) {
-                Some(Tag::Int(n)) => *n,
-                _ => 0,
+        let Some((pos, level, in_use, scroll_value, delay)) = event.subject.with_view(|v| {
+            let int_of = |k: &str| match v.nbt().get(&k.into()) {
+                Some(Tag::Int(n)) => Some(*n),
+                _ => None,
             };
-            let thr = match v.nbt().get(&"Threshold".into()) {
-                Some(Tag::Int(n)) if *n > 0 => *n as f32,
-                _ => 64.0,
-            };
-            (v.position(), v.level(), ct, thr)
+            (
+                v.position(),
+                v.level(),
+                int_of("InUse").unwrap_or(0),
+                int_of("ScrollValue"),
+                int_of("Delay").unwrap_or(0),
+            )
         }) else {
             return;
         };
@@ -100,15 +106,15 @@ impl BlockEntityPart for ConnectedKineticPart {
             return;
         };
 
-        // 1. Crank wheels count down and stop generating after 10 ticks.
+        // 1. Crank wheels count their use down and stop generating at 0 (`HandCrankBlockEntity.tick`).
         if matches!(
             block_id.as_str(),
             "create_connected:crank_wheel" | "create_connected:large_crank_wheel"
-        ) && crank_ticks > 0
+        ) && in_use > 0
         {
-            let next = crank_ticks - 1;
+            let next = in_use - 1;
             event.subject.with_view(|mut v| {
-                v.set_nbt("CrankTicks".into(), Some(Tag::Int(next)));
+                v.set_nbt("InUse".into(), Some(Tag::Int(next)));
             });
             if next == 0 {
                 let host = event.subject.host();
@@ -125,76 +131,72 @@ impl BlockEntityPart for ConnectedKineticPart {
             return;
         }
 
-        // 3. Overstress Clutch decouples on overstress AND resets on rising redstone signal.
+        // 3. Overstress Clutch: uncouples a delay after its network is overstressed, couples
+        // again once the redstone signal returns or a wrench resets it.
         if block_id == "create_connected:overstress_clutch" {
             let sig = level.has_neighbor_signal(&*host, pos);
-            let want_pow = if sig { "true" } else { "false" };
             let overstressed = create_kinetics::stress(level, pos).is_some_and(|s| s.overstressed);
-            let (next_state, state_changed) = {
+            let (cur_state, cur_powered) = {
                 let facts = host.block_states();
-                let was_pow = state.property(&facts, "powered").ok().flatten() == Some("true");
-                let cur_state = state.property(&facts, "state").ok().flatten().unwrap_or("coupled");
-                let want_state = if sig && !was_pow && cur_state != "coupled" {
-                    "coupled"
-                } else if cur_state == "coupled" && overstressed {
-                    "uncoupled"
-                } else {
-                    cur_state
-                };
-                let changed = want_state != cur_state;
-                let updated = if (if was_pow { "true" } else { "false" }) != want_pow || changed {
-                    state
-                        .with(&facts, "powered", want_pow)
-                        .and_then(|s| s.with(&facts, "state", want_state))
-                        .ok()
-                } else {
-                    None
-                };
-                (updated, changed)
+                (
+                    ClutchState::parse(
+                        state.property(&facts, "state").ok().flatten().unwrap_or("coupled"),
+                    ),
+                    state.property(&facts, "powered").ok().flatten() == Some("true"),
+                )
             };
-            if let Some(u) = next_state {
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let _ = level.set_block(host, pos, u, flags);
-                if state_changed {
-                    let _ = create_kinetics::refresh(host, level, pos);
-                }
+            let max_delay = scroll_value.unwrap_or(1).max(1);
+            let (want_state, want_delay) =
+                overstress_clutch_step(cur_state, sig, overstressed, delay, max_delay);
+            if want_delay != delay {
+                event.subject.with_view(|mut v| {
+                    v.set_nbt("Delay".into(), Some(Tag::Int(want_delay)));
+                });
             }
-            return;
-        }
-
-        // 4. Freewheel Clutch & Centrifugal Clutch: evaluate speed/direction/threshold and refresh.
-        if matches!(
-            block_id.as_str(),
-            "create_connected:freewheel_clutch" | "create_connected:centrifugal_clutch"
-        ) {
-            let (facing_str, cur_uncoupled) = {
-                let facts = host.block_states();
-                let f = state
-                    .property(&facts, "facing")
-                    .ok()
-                    .flatten()
-                    .unwrap_or("north")
-                    .to_owned();
-                let u = state.property(&facts, "uncoupled").ok().flatten() == Some("true");
-                (f, u)
-            };
-            let input_speed = clutch_input_speed(&*host, level, pos, &facing_str);
-            let want_uncoupled = if block_id == "create_connected:freewheel_clutch" {
-                freewheel_uncoupled(&facing_str, input_speed)
-            } else {
-                centrifugal_uncoupled(input_speed, threshold)
-            };
-            if want_uncoupled != cur_uncoupled {
+            let host = event.subject.host();
+            if want_state != cur_state || sig != cur_powered {
                 let next_state = {
                     let facts = host.block_states();
                     state
-                        .with(&facts, "uncoupled", if want_uncoupled { "true" } else { "false" })
+                        .with(&facts, "powered", if sig { "true" } else { "false" })
+                        .and_then(|s| s.with(&facts, "state", want_state.name()))
                         .ok()
                 };
                 if let Some(u) = next_state {
                     let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
                     let _ = level.set_block(host, pos, u, flags);
-                    let _ = create_kinetics::refresh(host, level, pos);
+                }
+            }
+            return;
+        }
+
+        // 4. Freewheel & Centrifugal Clutch: couple on the block's own speed (direction or
+        // threshold), unless its network is overstressed.
+        if matches!(
+            block_id.as_str(),
+            "create_connected:freewheel_clutch" | "create_connected:centrifugal_clutch"
+        ) {
+            let cur_uncoupled = {
+                let facts = host.block_states();
+                state.property(&facts, "uncoupled").ok().flatten() == Some("true")
+            };
+            let overstressed = create_kinetics::stress(level, pos).is_some_and(|s| s.overstressed);
+            let speed = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
+            let want_coupled = if block_id == "create_connected:freewheel_clutch" {
+                freewheel_coupled(speed, scroll_value.unwrap_or(0))
+            } else {
+                centrifugal_coupled(speed, scroll_value.unwrap_or(CENTRIFUGAL_DEFAULT_THRESHOLD))
+            };
+            if !overstressed && want_coupled == cur_uncoupled {
+                let next_state = {
+                    let facts = host.block_states();
+                    state
+                        .with(&facts, "uncoupled", if want_coupled { "false" } else { "true" })
+                        .ok()
+                };
+                if let Some(u) = next_state {
+                    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                    let _ = level.set_block(host, pos, u, flags);
                 }
             }
             return;
@@ -225,31 +227,6 @@ impl BlockEntityPart for ConnectedKineticPart {
             }
         }
     }
-}
-
-fn clutch_input_speed(
-    host: &dyn ServerHost,
-    level: LevelRef,
-    pos: [i32; 3],
-    facing: &str,
-) -> f32 {
-    if let Some(s) = create_kinetics::speed(host, level, pos)
-        && s != 0.0
-    {
-        return s;
-    }
-    if let Some(dir) = create_kinetics::parse_direction(facing) {
-        for d in [dir, opposite_direction(dir)] {
-            let o = direction_offset(d);
-            let nb = [pos[0] + o[0], pos[1] + o[1], pos[2] + o[2]];
-            if let Some(s) = create_kinetics::face_speed(host, level, nb, opposite_direction(d))
-                && s != 0.0
-            {
-                return s;
-            }
-        }
-    }
-    0.0
 }
 
 struct PulseGenPart;
@@ -930,9 +907,15 @@ pub fn register(r: &mut dyn Registrar) {
 
 #[cfg(not(test))]
 fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTypeKey) {
-    use create::api::kinetics::{Axis, Cog, KineticPart, Rotation, register_part};
+    use crate::engine::{
+        BATTERY_CAPACITY_PER_RPM, BATTERY_IMPACT_PER_RPM, battery_generated_speed,
+        battery_stage_complete, crank_generated_speed,
+    };
+    use create::api::kinetics::{Axis, Cog, KineticPart, PartQuery, Rotation, register_part};
 
-    // Parallel Gearbox: 4 shaft ends around `axis`, all rotating in the SAME direction.
+    // Parallel Gearbox: 4 shaft ends around `axis`. Upstream flips opposite faces by
+    // `face.AxisDirection == source.AxisDirection ? 1 : -1`; `Rotation` lacks a parallel
+    // gearbox variant, so `Straight` is used as the closest PR2 fit.
     let _ = register_part(r, "create_connected:parallel_gearbox", kin_be, |q| {
         let axis = q
             .property("axis")
@@ -941,7 +924,8 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         Some(KineticPart::gearbox(axis).with_rotation(Rotation::Straight))
     });
 
-    // Six-Way Gearbox: shaft ends on all 6 faces.
+    // Six-Way Gearbox: shaft ends on all 6 faces (`Rotation::Gearbox` approximation; upstream
+    // `0.5x`/`2x` ratio between `axis` ends and side ends waits on per-face `Rotation`).
     let _ = register_part(r, "create_connected:six_way_gearbox", kin_be, |q| {
         let axis = q
             .property("axis")
@@ -952,19 +936,20 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         Some(p)
     });
 
-    // Brass Gearbox: 4 shaft ends around `axis`.
-    // PR2 `Rotation` only supports `Straight`, `Gearbox`, and `Split(f32)` (not per-face flips),
-    // so when all 4 faces are flipped we switch to `Rotation::Straight` and otherwise `Rotation::Gearbox`.
+    // Brass Gearbox: 4 shaft ends around `axis`, each end's ratio from the source end times both
+    // ends' flips (`BrassGearboxBlockEntity.getRotationSpeedModifier`). `Rotation` has no per-face
+    // ratios, so the two flip patterns that match a part are mapped: opposite ends flipped alike
+    // and unlike the other pair (the default) is Create's gearbox, all ends alike is a Parallel
+    // Gearbox (taken as `Straight`); other patterns are left as a gearbox.
     let _ = register_part(r, "create_connected:brass_gearbox", kin_be, |q| {
         let axis = q
             .property("axis")
             .and_then(create_kinetics::parse_axis)
             .unwrap_or(Axis::Y);
-        let all_flipped = ["face_1_flipped", "face_2_flipped", "face_3_flipped", "face_4_flipped"]
-            .into_iter()
-            .all(|prop| q.property(prop) == Some("true"));
+        let flips = ["face_1_flipped", "face_2_flipped", "face_3_flipped", "face_4_flipped"]
+            .map(|prop| q.property(prop) == Some("true"));
         let part = KineticPart::gearbox(axis);
-        Some(if all_flipped {
+        Some(if flips.iter().all(|f| *f == flips[0]) {
             part.with_rotation(Rotation::Straight)
         } else {
             part
@@ -1048,23 +1033,16 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         Some(KineticPart::shaft(axis).with_rotation(rot))
     });
 
-    // Shear Pin & Cross Connectors.
-    for id in [
-        "create_connected:shear_pin",
-        "create_connected:cross_connector",
-        "create_connected:andesite_encased_cross_connector",
-        "create_connected:brass_encased_cross_connector",
-    ] {
-        let _ = register_part(r, id, kin_be, |q| {
-            let axis = q
-                .property("axis")
-                .and_then(create_kinetics::parse_axis)
-                .unwrap_or(Axis::X);
-            Some(KineticPart::shaft(axis))
-        });
-    }
+    // Shear Pin: a plain shaft (it breaks itself when its network is overstressed, see the tick).
+    let _ = register_part(r, "create_connected:shear_pin", kin_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::X);
+        Some(KineticPart::shaft(axis))
+    });
 
-    // Encased Chain Cogwheel.
+    // Encased Chain Cogwheel (no stress impact upstream; the chain links need `create::api`).
     let _ = register_part(r, "create_connected:encased_chain_cogwheel", kin_be, |q| {
         let axis = q
             .property("axis")
@@ -1073,63 +1051,68 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         Some(KineticPart::shaft(axis).with_cog(Cog::Small))
     });
 
-    // Crank Wheel & Large Crank Wheel (hand-crankable kinetic source; shaft points into attached block).
-    let _ = register_part(r, "create_connected:crank_wheel", kin_be, |q| {
-        let face = q
-            .property("facing")
-            .and_then(create_kinetics::parse_direction)
-            .unwrap_or(mod_api::Direction::North);
-        let shaft_face = create_kinetics::opposite(face);
-        let active = matches!(q.data.get(&"CrankTicks".into()), Some(Tag::Int(n)) if *n > 0);
-        let part = KineticPart::half(shaft_face).with_cog(Cog::Small);
-        Some(if active {
-            part.generating(32.0, 8.0)
+    // Crank Wheel & Large Crank Wheel: a hand-crank source (32 RPM, 8 SU/RPM) while `InUse`
+    // counts down from 10, with the shaft toward `FACING.opposite` (`HandCrankBlock.hasShaftTowards`).
+    fn crank_wheel_part(q: &PartQuery<'_>, cog: Cog) -> Option<KineticPart> {
+        let facing = q.property("facing").unwrap_or("north");
+        let face = create_kinetics::parse_direction(facing).unwrap_or(mod_api::Direction::North);
+        let in_use = match q.data.get(&"InUse".into()) {
+            Some(Tag::Int(n)) => *n,
+            _ => 0,
+        };
+        let backwards = matches!(q.data.get(&"Backwards".into()), Some(Tag::Byte(b)) if *b != 0);
+        let part = KineticPart::half(create_kinetics::opposite(face)).with_cog(cog);
+        Some(if in_use > 0 {
+            part.generating(crank_generated_speed(in_use, backwards, facing), 8.0)
         } else {
             part
         })
+    }
+    let _ = register_part(r, "create_connected:crank_wheel", kin_be, |q| {
+        crank_wheel_part(q, Cog::Small)
     });
     let _ = register_part(r, "create_connected:large_crank_wheel", kin_be, |q| {
-        let face = q
-            .property("facing")
-            .and_then(create_kinetics::parse_direction)
-            .unwrap_or(mod_api::Direction::North);
-        let shaft_face = create_kinetics::opposite(face);
-        let active = matches!(q.data.get(&"CrankTicks".into()), Some(Tag::Int(n)) if *n > 0);
-        let part = KineticPart::half(shaft_face).with_cog(Cog::Large);
-        Some(if active {
-            part.generating(32.0, 8.0)
-        } else {
-            part
-        })
+        crank_wheel_part(q, Cog::Large)
     });
 
-    // Kinetic Battery: 4 SU/RPM while charging, 0 impact when full, 32 RPM / 16 SU/RPM when discharging.
+    // Kinetic Battery: a split shaft whose back end only connects while its stage is complete
+    // (full while charging, empty while discharging), then a plain shaft. Charging it applies
+    // 64 SU/RPM; discharging it drives 64 RPM with 32 SU/RPM (`ScrollValue` 0 turns clockwise).
     let _ = register_part(r, "create_connected:kinetic_battery", kin_be, |q| {
-        let face = q
-            .property("facing")
-            .and_then(create_kinetics::parse_direction)
-            .unwrap_or(mod_api::Direction::North);
-        let discharging =
-            matches!(q.data.get(&"Discharging".into()), Some(Tag::Byte(b)) if *b != 0);
-        let full = matches!(q.data.get(&"Full".into()), Some(Tag::Byte(b)) if *b != 0);
+        let facing = q.property("facing").unwrap_or("north");
+        let face = create_kinetics::parse_direction(facing).unwrap_or(mod_api::Direction::North);
+        let power = q.property("power").and_then(|p| p.parse::<u8>().ok()).unwrap_or(0);
+        let level = q.property("level").and_then(|l| l.parse::<u32>().ok()).unwrap_or(0);
+        if battery_stage_complete(power, level) {
+            return Some(KineticPart::shaft(create_kinetics::axis_of_direction(face)));
+        }
         let part = KineticPart::half(face);
-        if discharging {
-            Some(part.generating(32.0, 16.0))
-        } else if full {
-            Some(part.with_impact(0.0))
+        if power > 0 {
+            let scroll = match q.data.get(&"ScrollValue".into()) {
+                Some(Tag::Int(n)) => *n,
+                _ => 0,
+            };
+            Some(part.generating(battery_generated_speed(facing, scroll), BATTERY_CAPACITY_PER_RPM))
         } else {
-            Some(part.with_impact(4.0))
+            Some(part.with_impact(BATTERY_IMPACT_PER_RPM))
         }
     });
 
-    // Kinetic Bridge (sender) & Kinetic Bridge Destination (receiver).
+    // Kinetic Bridge (source): applies the stress its setting names, 16 SU/RPM by default
+    // (`ScrollValue` 40), with its shaft toward `FACING.opposite`.
     let _ = register_part(r, "create_connected:kinetic_bridge", kin_be, |q| {
         let face = q
             .property("facing")
             .and_then(create_kinetics::parse_direction)
             .unwrap_or(mod_api::Direction::North);
-        Some(KineticPart::half(create_kinetics::opposite(face)))
+        let scroll = match q.data.get(&"ScrollValue".into()) {
+            Some(Tag::Int(n)) => *n,
+            _ => BRIDGE_DEFAULT_SCROLL,
+        };
+        Some(KineticPart::half(create_kinetics::opposite(face)).with_impact(bridge_impact(scroll)))
     });
+    // Kinetic Bridge Destination: drives at its source's speed, with the source's stress as its
+    // capacity, with its shaft toward `FACING` (`KineticBridgeDestinationBlock.hasShaftTowards`).
     let _ = register_part(r, "create_connected:kinetic_bridge_destination", kin_be, |q| {
         let face = q
             .property("facing")
@@ -1143,7 +1126,7 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
             Some(Tag::Float(bits)) => f32::from_bits(*bits),
             _ => 0.0,
         };
-        let part = KineticPart::half(create_kinetics::opposite(face));
+        let part = KineticPart::half(face);
         Some(if rpm != 0.0 && cap > 0.0 {
             part.generating(rpm, cap)
         } else {
@@ -1152,48 +1135,42 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
     });
 }
 
-/// Start a 10-tick hand-crank impulse on a `crank_wheel` or `large_crank_wheel`.
-pub fn crank_wheel_click(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
-    let Some(be) = host.block_entity(level, pos) else {
-        return false;
-    };
-    let _ = be.merge_data(host, Compound::from([("CrankTicks".into(), Tag::Int(10))]));
-    create_kinetics::refresh(host, level, pos)
-}
-
-/// Update `Discharging` / `Full` flags on a Kinetic Battery BE and refresh Create kinetics on change.
-pub fn set_battery_mode(
+/// `HandCrankBlockEntity.turn`: start (or keep) a 10-tick hand-crank impulse on a `crank_wheel`
+/// or `large_crank_wheel`, backwards when `backwards` (a sneaking player).
+pub fn crank_wheel_click(
     host: &mut dyn ServerHost,
     level: LevelRef,
     pos: [i32; 3],
-    discharging: bool,
-    full: bool,
-) {
+    backwards: bool,
+) -> bool {
     let Some(be) = host.block_entity(level, pos) else {
-        return;
+        return false;
     };
-    let (prev_d, prev_f) = be
+    let (was_in_use, was_backwards) = be
         .data(&*host)
         .map(|d| {
             (
-                matches!(d.get(&"Discharging".into()), Some(Tag::Byte(b)) if *b != 0),
-                matches!(d.get(&"Full".into()), Some(Tag::Byte(b)) if *b != 0),
+                matches!(d.get(&"InUse".into()), Some(Tag::Int(n)) if *n > 0),
+                matches!(d.get(&"Backwards".into()), Some(Tag::Byte(b)) if *b != 0),
             )
         })
         .unwrap_or((false, false));
-    if prev_d != discharging || prev_f != full {
-        let _ = be.merge_data(
-            host,
-            Compound::from([
-                ("Discharging".into(), Tag::Byte(if discharging { 1 } else { 0 })),
-                ("Full".into(), Tag::Byte(if full { 1 } else { 0 })),
-            ]),
-        );
-        let _ = create_kinetics::refresh(host, level, pos);
+    let _ = be.merge_data(
+        host,
+        Compound::from([
+            ("InUse".into(), Tag::Int(10)),
+            ("Backwards".into(), Tag::Byte(i8::from(backwards))),
+        ]),
+    );
+    if !was_in_use || was_backwards != backwards {
+        create_kinetics::refresh(host, level, pos)
+    } else {
+        true
     }
 }
 
-/// Sync a linked `kinetic_bridge_destination` from its source `kinetic_bridge` network.
+/// Sync a linked `kinetic_bridge_destination` from its source `kinetic_bridge` network
+/// (`KineticBridgeDestinationBlockEntity.getGeneratedSpeed` / `calculateAddedStressCapacity`).
 pub fn sync_bridge_destination(
     host: &mut dyn ServerHost,
     dest_level: LevelRef,
@@ -1207,8 +1184,15 @@ pub fn sync_bridge_destination(
         == Some("create_connected:kinetic_bridge");
     let (rpm, cap) = if src_valid {
         let spd = create_kinetics::speed(&*host, src_level, src_pos).unwrap_or(0.0);
-        let st = create_kinetics::stress(src_level, src_pos).map(|s| (s.impact, s.capacity, s.overstressed));
-        compute_bridge_output(spd, st)
+        let scroll = host
+            .block_entity(src_level, src_pos)
+            .and_then(|be| be.data(&*host))
+            .and_then(|d| match d.get(&"ScrollValue".into()) {
+                Some(Tag::Int(n)) => Some(*n),
+                _ => None,
+            })
+            .unwrap_or(BRIDGE_DEFAULT_SCROLL);
+        compute_bridge_output(spd, bridge_impact(scroll))
     } else {
         (0.0, 0.0)
     };

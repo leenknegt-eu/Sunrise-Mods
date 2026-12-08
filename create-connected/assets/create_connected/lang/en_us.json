@@ -6,6 +6,8 @@
   "create_connected.sunrise.creative_vessel.set": "Creative Fluid Vessel set to %s",
   "create_connected.sunrise.creative_vessel.cleared": "Cleared Creative Fluid Vessel",
   "create_connected.sunrise.centrifugal_clutch.threshold": "Centrifugal Clutch threshold: %s RPM",
+  "create_connected.sunrise.freewheel_clutch.direction": "Freewheel Clutch couples turning %s",
+  "create_connected.sunrise.kinetic_battery.direction": "Kinetic Battery discharges turning %s",
   "create_connected.sunrise.chute.empty": "Brass Chute: empty",
   "create_connected.sunrise.chute.contents": "Brass Chute: %sx %s",
   "create_connected.sunrise.pulse_generator.preset.single": "Pulse Generator: Single Pulse (10t)",

@@ -6,6 +6,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 /// Custom recipe type declared by Create: New Age.
 pub const CNA_RECIPE_TYPE: &str = "create_new_age:energising";
 
+/// Default `suToEnergy` ratio in `CNAConfig` (`15 / 512`).
+pub const SU_TO_ENERGY: f64 = 0.029296875;
+
+/// Default plain stress impact per RPM of a Generator Coil (`CNABlocks.GENERATOR_COIL`).
+pub const GENERATOR_PLAIN_IMPACT: f32 = 24.0;
+
 /// Wire tiers (`WireType` in Create: New Age).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WireTier {
@@ -142,23 +148,29 @@ impl MachineKind {
         )
     }
 
-    /// `(max_rpm, stress_capacity_per_rpm, fe_per_rpm_tick)` for New Age electric motors.
-    pub fn motor_spec(self) -> Option<(i32, f32, f64)> {
+    /// `(max_rpm, total_stress_su)` for New Age electric motors (`CNAConfig` defaults).
+    pub fn motor_spec(self) -> Option<(i32, f32)> {
         match self {
-            Self::BasicMotor => Some((128, 4.0, 0.25)),
-            Self::AdvancedMotor => Some((256, 8.0, 0.5)),
-            Self::ReinforcedMotor => Some((256, 32.0, 1.0)),
+            Self::BasicMotor => Some((128, 512.0)),
+            Self::AdvancedMotor => Some((256, 2_048.0)),
+            Self::ReinforcedMotor => Some((256, 8_192.0)),
             _ => None,
         }
     }
 
-    pub fn energiser_rate(self) -> Option<u64> {
-        match self {
-            Self::BasicEnergiser => Some(2_048),
-            Self::AdvancedEnergiser => Some(8_192),
-            Self::ReinforcedEnergiser => Some(32_768),
-            _ => None,
+    /// FE/t charged by an Energiser at `rpm` (`4^tier * floor(|rpm| * 0.1)`).
+    pub fn energiser_rate_at(self, rpm: f32) -> u64 {
+        if rpm.abs() < 1.0 {
+            return 0;
         }
+        let strength = match self {
+            Self::BasicEnergiser => 4_u64,
+            Self::AdvancedEnergiser => 16_u64,
+            Self::ReinforcedEnergiser => 64_u64,
+            _ => return 0,
+        };
+        let steps = (f64::from(rpm.abs()) * 0.1).floor() as u64;
+        strength * steps
     }
 
     pub fn is_energy_node(self) -> bool {
@@ -203,7 +215,7 @@ impl MachineKind {
             Self::ReinforcedEnergiser => 320_000,
             Self::BasicMotor => 16_000,
             Self::AdvancedMotor => 64_000,
-            Self::ReinforcedMotor => 256_000,
+            Self::ReinforcedMotor => 128_000,
             Self::StreetLight => 256,
             _ => 0,
         }
@@ -227,13 +239,14 @@ pub struct MachineNode {
     pub contained: bool,
     pub overheat_ticks: u32,
     pub desired_light: u8,
+    pub ext_mult: f32,
+    pub extra_energy_cap: u64,
+    pub stirling_tick: u8,
 }
 
 impl MachineNode {
     pub fn new(kind: MachineKind) -> Self {
         let target_rpm = if kind.is_motor() {
-            32
-        } else if kind == MachineKind::StirlingEngine {
             16
         } else {
             0
@@ -248,12 +261,15 @@ impl MachineNode {
             target_rpm,
             running: false,
             redstone_disabled: false,
-            mag_impact: 0.0,
+            mag_impact: GENERATOR_PLAIN_IMPACT,
             sky_exposed: false,
             pump_dir: None,
             contained: true,
             overheat_ticks: 0,
             desired_light: 15,
+            ext_mult: 1.0,
+            extra_energy_cap: 0,
+            stirling_tick: 0,
         }
     }
 }
@@ -497,7 +513,7 @@ impl NewAgeWorld {
                             | MachineKind::StreetLight
                     )
                 {
-                    let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
+                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
                     let take = room.min(pool).min(max_rate);
                     n.stored_fe += take;
                     pool -= take;
@@ -511,7 +527,7 @@ impl NewAgeWorld {
                 if let Some(n) = self.nodes.get_mut(&p)
                     && n.kind == MachineKind::CarbonBrushes
                 {
-                    let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
+                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
                     let put = room.min(pool);
                     n.stored_fe += put;
                     pool -= put;
@@ -524,7 +540,7 @@ impl NewAgeWorld {
                 if let Some(n) = self.nodes.get_mut(&p)
                     && n.kind == MachineKind::ElectricalConnector
                 {
-                    let room = n.kind.energy_capacity().saturating_sub(n.stored_fe);
+                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
                     let put = room.min(pool);
                     n.stored_fe += put;
                     pool -= put;
@@ -708,21 +724,28 @@ impl NewAgeWorld {
                         heater_updates.push((pos, new_tier));
                     }
                 } else if node.kind == MachineKind::StirlingEngine {
-                    let now_running = if node.heat >= 20 {
-                        node.heat = node.heat.saturating_sub(2);
-                        true
-                    } else {
-                        false
-                    };
-                    if now_running != node.running {
-                        node.running = now_running;
-                        kinetic_updates.push((pos, now_running, 16));
+                    node.stirling_tick = (node.stirling_tick + 1) % 20;
+                    if node.stirling_tick == 0 {
+                        let (now_running, want_rpm) = if node.heat > 100 {
+                            node.heat -= 100;
+                            (true, 32)
+                        } else if node.heat > 50 {
+                            node.heat -= 50;
+                            (true, 16)
+                        } else {
+                            (false, 0)
+                        };
+                        if now_running != node.running || want_rpm != node.target_rpm {
+                            node.running = now_running;
+                            node.target_rpm = want_rpm;
+                            kinetic_updates.push((pos, now_running, want_rpm));
+                        }
                     }
                 }
             }
         }
 
-        // 6. Electric Motors consume FE/t proportional to target_rpm, respecting redstone disable.
+        // 6. Electric Motors consume FE/t proportional to total SU * ext_mult, respecting redstone disable.
         let motor_positions: Vec<[i32; 3]> = self
             .nodes
             .iter()
@@ -731,13 +754,13 @@ impl NewAgeWorld {
             .collect();
         for pos in motor_positions {
             if let Some(node) = self.nodes.get_mut(&pos)
-                && let Some((_, _, fe_per_rpm)) = node.kind.motor_spec()
+                && let Some((_, total_su)) = node.kind.motor_spec()
             {
                 let rpm = node.target_rpm;
                 let cost = if rpm == 0 {
                     0
                 } else {
-                    ((f64::from(rpm.unsigned_abs()) * fe_per_rpm).ceil() as u64).max(1)
+                    motor_fe_per_tick(total_su, node.ext_mult)
                 };
                 let now_running = if !node.redstone_disabled && cost > 0 && node.stored_fe >= cost {
                     node.stored_fe -= cost;
@@ -894,17 +917,39 @@ pub fn magnet_strength(block_id: &str) -> u32 {
         "create_new_age:redstone_magnet" => 2,
         "create_new_age:layered_magnet" => 4,
         "create_new_age:fluxuated_magnetite" => 8,
-        "create_new_age:netherite_magnet" => 16,
+        "create_new_age:netherite_magnet" => 24,
         _ => 0,
     }
 }
 
-/// Compute FE/t output of a Generator Coil from surrounding magnet strength and rotational RPM.
+/// Total stress impact per RPM of a Generator Coil (`24.0 + sum(magnet_strength)`).
+pub fn generator_total_impact(total_magnet_strength: u32) -> f32 {
+    GENERATOR_PLAIN_IMPACT + total_magnet_strength as f32
+}
+
+/// Compute FE/t output of a Generator Coil from surrounding magnet strength and rotational RPM
+/// (`(int)(magnet_strength * |rpm| * suToEnergy)`).
 pub fn generator_fe_per_tick(total_magnet_strength: u32, rpm: f32) -> u64 {
     if total_magnet_strength == 0 || rpm.abs() < 1.0 {
         return 0;
     }
-    ((f64::from(total_magnet_strength) * f64::from(rpm.abs())) * 0.25).round() as u64
+    ((f64::from(total_magnet_strength) * f64::from(rpm.abs())) * SU_TO_ENERGY) as u64
+}
+
+/// FE/t drawn by an Electric Motor (`ceil(total_su * ext_mult * suToEnergy)`).
+pub fn motor_fe_per_tick(total_su: f32, ext_mult: f32) -> u64 {
+    ((f64::from(total_su) * f64::from(ext_mult)) * SU_TO_ENERGY)
+        .ceil()
+        .max(1.0) as u64
+}
+
+/// Stress capacity per RPM provided by an Electric Motor (`(total_su * ext_mult) / |rpm|`).
+pub fn motor_capacity_per_rpm(total_su: f32, ext_mult: f32, rpm: i32) -> f32 {
+    if rpm == 0 {
+        0.0
+    } else {
+        (total_su * ext_mult) / (rpm.unsigned_abs() as f32)
+    }
 }
 
 /// Map heat level (0..=1000) on a New Age Heater to its Create Blaze Burner heat tier string.
@@ -1047,7 +1092,8 @@ mod tests {
 
         world.nodes.get_mut(&[0, 64, 0]).unwrap().redstone_disabled = false;
         let (_, _, k2, _, _) = world.tick(false);
-        assert_eq!(k2, vec![([0, 64, 0], true, 32)]);
+        assert_eq!(k2, vec![([0, 64, 0], true, 16)]);
+        assert_eq!(world.nodes[&[0, 64, 0]].stored_fe, 85);
 
         let lamp = world.ensure([3, 64, 0], MachineKind::StreetLight);
         lamp.stored_fe = 1;
@@ -1059,14 +1105,46 @@ mod tests {
     }
 
     #[test]
-    fn computes_magnetic_generator_output_and_heater_tiers() {
+    fn computes_magnetic_generator_output_motor_su_and_heater_tiers() {
         let strength = magnet_strength("create_new_age:netherite_magnet") * 4;
-        assert_eq!(strength, 64);
-        assert_eq!(generator_fe_per_tick(strength, 64.0), 1024);
+        assert_eq!(strength, 96);
+        assert_eq!(generator_total_impact(strength), 120.0);
+        assert_eq!(generator_total_impact(0), 24.0);
+        // 96 * 64 * 0.029296875 = 180 FE/t
+        assert_eq!(generator_fe_per_tick(strength, 64.0), 180);
         assert_eq!(generator_fe_per_tick(0, 256.0), 0);
+        assert_eq!(motor_fe_per_tick(512.0, 1.0), 15);
+        assert_eq!(motor_fe_per_tick(2048.0, 1.0), 60);
+        assert_eq!(motor_fe_per_tick(8192.0, 1.0), 240);
+        assert_eq!(motor_capacity_per_rpm(512.0, 1.0, 32), 16.0);
+        assert_eq!(motor_capacity_per_rpm(512.0, 2.0, 128), 8.0);
+        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(256.0), 100);
+        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(0.0), 0);
         assert_eq!(heater_blaze_state(0), "none");
         assert_eq!(heater_blaze_state(500), "kindled");
         assert_eq!(heater_blaze_state(900), "seething");
         assert_eq!(catenary_segments([8.0, 0.0, 0.0], 8).len(), 8);
+    }
+
+    #[test]
+    fn stirling_engine_runs_at_16_or_32_rpm_based_on_heat() {
+        let mut world = NewAgeWorld::default();
+        world.ensure([0, 64, 0], MachineKind::StirlingEngine).heat = 80;
+        let mut updates = Vec::new();
+        for _ in 0..20 {
+            let (_, _, k, _, _) = world.tick(false);
+            updates.extend(k);
+        }
+        assert_eq!(updates, vec![([0, 64, 0], true, 16)]);
+        assert_eq!(world.nodes[&[0, 64, 0]].heat, 30);
+
+        world.nodes.get_mut(&[0, 64, 0]).unwrap().heat = 150;
+        updates.clear();
+        for _ in 0..20 {
+            let (_, _, k, _, _) = world.tick(false);
+            updates.extend(k);
+        }
+        assert_eq!(updates, vec![([0, 64, 0], true, 32)]);
+        assert_eq!(world.nodes[&[0, 64, 0]].heat, 50);
     }
 }

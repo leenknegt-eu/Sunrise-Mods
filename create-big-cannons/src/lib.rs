@@ -57,6 +57,9 @@ fn overrides() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// How far a cannon loader reaches along its facing, in blocks.
+const LOADER_REACH: i32 = 6;
+
 struct CbcMachinePart;
 
 #[mod_api::sunrise_part]
@@ -88,10 +91,72 @@ impl BlockEntityPart for CbcMachinePart {
             .flatten()
             .unwrap_or("north")
             .to_owned();
-        let rpm = create_kinetics::speed(host, level, pos)
-            .unwrap_or(0.0)
-            .abs();
-        if rpm < 1.0 {
+        // The block's own signed speed (0 while its network is overstressed).
+        let speed = create_kinetics::speed(host, level, pos).unwrap_or(0.0);
+        if speed == 0.0 {
+            return;
+        }
+
+        // `ScrewBreechBlockEntity.tick`: the breech opens and closes with its own rotation.
+        if matches!(
+            block_id.as_str(),
+            "createbigcannons:steel_screw_breech" | "createbigcannons:nethersteel_screw_breech"
+        ) {
+            let open = {
+                let facts = host.block_states();
+                state
+                    .property(&facts, "open")
+                    .ok()
+                    .flatten()
+                    .unwrap_or("closed")
+                    .to_owned()
+            };
+            let stored = event
+                .subject
+                .with_view(|v| match v.nbt().get(&"Progress".into()) {
+                    Some(Tag::Float(bits)) => Some(f32::from_bits(*bits)),
+                    _ => None,
+                })
+                .flatten();
+            let (next, next_open) = engine::screw_breech_step(stored, &open, speed, &facing);
+            if stored != Some(next) {
+                event.subject.with_view(|mut v| {
+                    v.set_nbt("Progress".into(), Some(Tag::Float(next.to_bits())));
+                });
+            }
+            if next_open != open {
+                let host = event.subject.host();
+                let next_state = {
+                    let facts = host.block_states();
+                    state.with(&facts, "open", next_open).ok()
+                };
+                if let Some(next_state) = next_state {
+                    let _ = level.set_block(
+                        host,
+                        pos,
+                        next_state,
+                        BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                    );
+                }
+            }
+            return;
+        }
+
+        // The drill, builder and loader are pole movers: they extend only one way round, at
+        // `speed / 512` blocks per tick, and retract the other. `progress` counts thousandths
+        // of a block of travel.
+        if !matches!(
+            block_id.as_str(),
+            "createbigcannons:cannon_drill"
+                | "createbigcannons:cannon_builder"
+                | "createbigcannons:cannon_loader"
+        ) {
+            return;
+        }
+        let stored_progress = progress;
+        let travel = (engine::pole_extension_speed(speed, &facing) * 1000.0).round() as i32;
+        progress = (progress + travel).clamp(0, LOADER_REACH * 1000);
+        if progress == 0 && stored_progress == 0 {
             return;
         }
         let step_v = facing_vector(&facing);
@@ -123,46 +188,31 @@ impl BlockEntityPart for CbcMachinePart {
                     }
                 }
                 if let Some((tpos, bored_id)) = target {
-                    progress += (rpm / 8.0).ceil().max(1.0) as i32;
-                    if progress >= 100 {
+                    if progress >= 1000 {
                         progress = 0;
                         if let Some(old_st) = level.block_state(&*host, tpos)
                             && let Some(new_key) = host.block_key(&bored_id)
+                            && let Some(next) = copy_cannon_props(&*host, old_st, new_key)
                         {
-                            let next = {
-                                let facts = host.block_states();
-                                facts.states_of(new_key).and_then(|r| {
-                                    let mut s = r.iter().next()?;
-                                    if let Ok(Some(f)) = old_st.property(&facts, "facing")
-                                        && let Ok(u) = s.with(&facts, "facing", f)
-                                    {
-                                        s = u;
-                                    }
-                                    Some(s)
-                                })
-                            };
-                            if let Some(next) = next {
-                                let _ = level.set_block(
-                                    host,
-                                    tpos,
-                                    next,
-                                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
-                                );
-                                level.play_sound(
-                                    host,
-                                    "minecraft:block.grindstone.use",
-                                    center(tpos),
-                                    SoundSource::Blocks,
-                                    0.7,
-                                    1.1,
-                                    None,
-                                );
-                            }
+                            let _ = level.set_block(
+                                host,
+                                tpos,
+                                next,
+                                BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                            );
+                            level.play_sound(
+                                host,
+                                "minecraft:block.grindstone.use",
+                                center(tpos),
+                                SoundSource::Blocks,
+                                0.7,
+                                1.1,
+                                None,
+                            );
                         }
                     }
-                    event
-                        .subject
-                        .with_view(|mut v| v.set_nbt("WorkProgress".into(), Some(Tag::Int(progress))));
+                } else {
+                    progress = 0;
                 }
             }
             "createbigcannons:cannon_builder" => {
@@ -186,52 +236,41 @@ impl BlockEntityPart for CbcMachinePart {
                     }
                 }
                 if let Some((tpos, built_id)) = target {
-                    progress += (rpm / 8.0).ceil().max(1.0) as i32;
-                    if progress >= 80 {
+                    if progress >= 1000 {
                         progress = 0;
                         if let Some(old_st) = level.block_state(&*host, tpos)
                             && let Some(new_key) = host.block_key(&built_id)
+                            && let Some(next) = copy_cannon_props(&*host, old_st, new_key)
                         {
-                            let next = {
-                                let facts = host.block_states();
-                                facts.states_of(new_key).and_then(|r| {
-                                    let mut s = r.iter().next()?;
-                                    if let Ok(Some(f)) = old_st.property(&facts, "facing")
-                                        && let Ok(u) = s.with(&facts, "facing", f)
-                                    {
-                                        s = u;
-                                    }
-                                    Some(s)
-                                })
-                            };
-                            if let Some(next) = next {
-                                let _ = level.set_block(
-                                    host,
-                                    tpos,
-                                    next,
-                                    BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
-                                );
-                                level.play_sound(
-                                    host,
-                                    "minecraft:block.anvil.use",
-                                    center(tpos),
-                                    SoundSource::Blocks,
-                                    0.6,
-                                    1.2,
-                                    None,
-                                );
-                            }
+                            let _ = level.set_block(
+                                host,
+                                tpos,
+                                next,
+                                BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+                            );
+                            level.play_sound(
+                                host,
+                                "minecraft:block.anvil.use",
+                                center(tpos),
+                                SoundSource::Blocks,
+                                0.6,
+                                1.2,
+                                None,
+                            );
                         }
                     }
-                    event
-                        .subject
-                        .with_view(|mut v| v.set_nbt("WorkProgress".into(), Some(Tag::Int(progress))));
+                } else {
+                    progress = 0;
                 }
             }
             "createbigcannons:cannon_loader" => {
-                // Rams any unrammed loaded cannon mount/breech within 6 blocks along `facing`.
+                // Rams the first unrammed loaded cannon mount/breech along `facing` that the
+                // extended loader has reached: `dist - 1` blocks of travel, within its reach.
                 let dim = level.dimension().id(&*host).unwrap_or("").to_owned();
-                for dist in 1..=6 {
+                for dist in 1..=LOADER_REACH {
+                    if progress == 0 || progress < (dist - 1) * 1000 {
+                        break;
+                    }
                     let p = [
                         pos[0] + step_i[0] * dist,
                         pos[1] + step_i[1] * dist,
@@ -255,6 +294,11 @@ impl BlockEntityPart for CbcMachinePart {
                 }
             }
             _ => {}
+        }
+        if progress != stored_progress {
+            event
+                .subject
+                .with_view(|mut v| v.set_nbt("WorkProgress".into(), Some(Tag::Int(progress))));
         }
     }
 }
@@ -461,6 +505,7 @@ impl Hooks for CreateBigCannons {
         // Kinetic CBC machines & breeches (excluding `fixed_cannon_mount`, which is static).
         let cbc_kin_blocks = [
             "createbigcannons:cannon_mount",
+            "createbigcannons:cannon_mount_extension",
             "createbigcannons:cannon_drill",
             "createbigcannons:cannon_builder",
             "createbigcannons:cannon_loader",
@@ -480,6 +525,8 @@ impl Hooks for CreateBigCannons {
         {
             use create::api::kinetics::{Axis, KineticPart, PartQuery, register_part};
 
+            /// `DirectionalAxisKineticBlock`: the shaft axis from `facing` and
+            /// `axis_along_first`, on both ends.
             fn directional_axis_part(q: &PartQuery<'_>, impact: f32) -> Option<KineticPart> {
                 let facing = q.property("facing").unwrap_or("north");
                 let along_first = q.property("axis_along_first") == Some("true");
@@ -491,42 +538,101 @@ impl Hooks for CreateBigCannons {
                 Some(KineticPart::shaft(axis).with_impact(impact))
             }
 
+            // The mount's pitch interface: its shaft ends along the axis across `facing`
+            // (`CannonMountBlock.hasShaftTowards`). Its yaw interface, the shaft end on
+            // `vertical_direction`, is a second kinetic block entity in the same block: no part
+            // can say that.
             let _ = register_part(r, "createbigcannons:cannon_mount", &kin_be, |q| {
                 let facing = q.property("facing").unwrap_or("north");
                 let axis = create_kinetics::horizontal_perpendicular_axis(facing);
-                Some(KineticPart::shaft(axis).with_impact(8.0))
+                Some(
+                    KineticPart::shaft(axis)
+                        .with_impact(engine::kinetic_impact("createbigcannons:cannon_mount")),
+                )
             });
-            for id in [
-                "createbigcannons:cannon_drill",
-                "createbigcannons:cannon_builder",
-                "createbigcannons:cannon_loader",
-            ] {
-                let _ = register_part(r, id, &kin_be, |q| directional_axis_part(q, 8.0));
-            }
-            for id in [
-                "createbigcannons:cast_iron_sliding_breech",
-                "createbigcannons:bronze_sliding_breech",
-                "createbigcannons:steel_sliding_breech",
-            ] {
-                let _ = register_part(r, id, &kin_be, |q| directional_axis_part(q, 4.0));
-            }
-            for id in [
-                "createbigcannons:steel_screw_breech",
-                "createbigcannons:nethersteel_screw_breech",
-            ] {
-                let _ = register_part(r, id, &kin_be, |q| {
-                    let face = q
-                        .property("facing")
-                        .and_then(create_kinetics::parse_direction)
-                        .unwrap_or(mod_api::Direction::North);
-                    Some(
-                        KineticPart::half(create_kinetics::opposite(face)).with_impact(4.0),
-                    )
-                });
-            }
+            // `CannonMountExtensionBlock`: a shaft along `facing`.
+            let _ = register_part(r, "createbigcannons:cannon_mount_extension", &kin_be, |q| {
+                let face = q
+                    .property("facing")
+                    .and_then(create_kinetics::parse_direction)
+                    .unwrap_or(mod_api::Direction::North);
+                Some(KineticPart::shaft(create_kinetics::axis_of_direction(face)))
+            });
+            // `YawControllerBlock`: a vertical shaft.
             let _ = register_part(r, "createbigcannons:yaw_controller", &kin_be, |_| {
-                Some(KineticPart::half(mod_api::Direction::Down).with_impact(8.0))
+                Some(KineticPart::shaft(Axis::Y))
             });
+            fn drill_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(q, engine::kinetic_impact("createbigcannons:cannon_drill"))
+            }
+            fn builder_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(q, engine::kinetic_impact("createbigcannons:cannon_builder"))
+            }
+            fn loader_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(q, engine::kinetic_impact("createbigcannons:cannon_loader"))
+            }
+            let _ = register_part(r, "createbigcannons:cannon_drill", &kin_be, drill_part);
+            let _ = register_part(r, "createbigcannons:cannon_builder", &kin_be, builder_part);
+            let _ = register_part(r, "createbigcannons:cannon_loader", &kin_be, loader_part);
+            fn cast_iron_sliding(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(
+                    q,
+                    engine::kinetic_impact("createbigcannons:cast_iron_sliding_breech"),
+                )
+            }
+            fn bronze_sliding(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(
+                    q,
+                    engine::kinetic_impact("createbigcannons:bronze_sliding_breech"),
+                )
+            }
+            fn steel_sliding(q: &PartQuery<'_>) -> Option<KineticPart> {
+                directional_axis_part(
+                    q,
+                    engine::kinetic_impact("createbigcannons:steel_sliding_breech"),
+                )
+            }
+            let _ = register_part(
+                r,
+                "createbigcannons:cast_iron_sliding_breech",
+                &kin_be,
+                cast_iron_sliding,
+            );
+            let _ = register_part(
+                r,
+                "createbigcannons:bronze_sliding_breech",
+                &kin_be,
+                bronze_sliding,
+            );
+            let _ = register_part(
+                r,
+                "createbigcannons:steel_sliding_breech",
+                &kin_be,
+                steel_sliding,
+            );
+            // `ScrewBreechBlock` is a `DirectionalKineticBlock` with its one shaft end on its
+            // `facing` (`hasShaftTowards`), turning on that axis.
+            fn screw_breech_shaft(q: &PartQuery<'_>) -> mod_api::Direction {
+                q.property("facing")
+                    .and_then(create_kinetics::parse_direction)
+                    .unwrap_or(mod_api::Direction::North)
+            }
+            let _ =
+                register_part(r, "createbigcannons:steel_screw_breech", &kin_be, |q| {
+                    Some(KineticPart::half(screw_breech_shaft(q)).with_impact(
+                        engine::kinetic_impact("createbigcannons:steel_screw_breech"),
+                    ))
+                });
+            let _ = register_part(
+                r,
+                "createbigcannons:nethersteel_screw_breech",
+                &kin_be,
+                |q| {
+                    Some(KineticPart::half(screw_breech_shaft(q)).with_impact(
+                        engine::kinetic_impact("createbigcannons:nethersteel_screw_breech"),
+                    ))
+                },
+            );
         }
     }
 
@@ -598,15 +704,21 @@ impl Hooks for CreateBigCannons {
         });
 
         for mut proj in active {
-            let samples = proj.step_substeps();
-            if let Some(&smoke) = SMOKE_PARTICLE.get() {
-                let opts = ParticleOptions::simple(smoke);
-                level.send_particles(host, &opts, None, proj.pos, [0.1, 0.1, 0.1], 0.01, 2);
+            if is_chunk_unloaded(&*host, level, proj.pos) {
+                remaining.push(proj);
+                continue;
             }
+            let prev = proj.clone();
+            let samples = proj.step_substeps();
 
             // Sub-stepped solid-block hit check prevents fast shells from tunneling through walls.
             let mut hit_sample = None;
+            let mut entered_unloaded = false;
             for sample in samples {
+                if is_chunk_unloaded(&*host, level, sample.pos) {
+                    entered_unloaded = true;
+                    break;
+                }
                 let is_solid = level
                     .block_state(&*host, sample.cell)
                     .and_then(|s| s.block().id(&*host).map(str::to_owned))
@@ -620,6 +732,14 @@ impl Hooks for CreateBigCannons {
                     hit_sample = Some(sample);
                     break;
                 }
+            }
+            if entered_unloaded {
+                remaining.push(prev);
+                continue;
+            }
+            if let Some(&smoke) = SMOKE_PARTICLE.get() {
+                let opts = ParticleOptions::simple(smoke);
+                level.send_particles(host, &opts, None, proj.pos, [0.1, 0.1, 0.1], 0.01, 2);
             }
             if let Some(sample) = hit_sample {
                 proj.pos = sample.pos;
@@ -1338,53 +1458,243 @@ fn detonate_shell(
     }
 }
 
-/// What is loaded; a shell in flight is not saved.
-fn write_state() -> Compound {
+fn is_chunk_unloaded(host: &dyn ServerHost, level: LevelRef, pos: [f64; 3]) -> bool {
+    let chunk_pos = [
+        (pos[0].floor() as i32).div_euclid(16),
+        (pos[2].floor() as i32).div_euclid(16),
+    ];
+    level
+        .chunk_ref(host, chunk_pos)
+        .is_some_and(|c| !c.loaded(host))
+}
+
+fn nbt_double(c: &Compound, key: &str) -> Option<f64> {
+    let val = match c.get(&key.into()) {
+        Some(Tag::Double(bits)) => f64::from_bits(*bits),
+        Some(Tag::Float(bits)) => f64::from(f32::from_bits(*bits)),
+        _ => return None,
+    };
+    val.is_finite().then_some(val)
+}
+
+fn nbt_float(c: &Compound, key: &str) -> Option<f32> {
+    let val = match c.get(&key.into()) {
+        Some(Tag::Float(bits)) => f32::from_bits(*bits),
+        Some(Tag::Double(bits)) => f64::from_bits(*bits) as f32,
+        _ => return None,
+    };
+    val.is_finite().then_some(val)
+}
+
+fn nbt_flag(c: &Compound, key: &str) -> Option<bool> {
+    match c.get(&key.into()) {
+        Some(Tag::Byte(v)) => Some(*v != 0),
+        Some(Tag::Int(v)) => Some(*v != 0),
+        _ => None,
+    }
+}
+
+fn nbt_vec3_f64(c: &Compound, key: &str) -> Option<[f64; 3]> {
+    let Tag::List(items) = c.get(&key.into())? else {
+        return None;
+    };
+    if items.len() != 3 {
+        return None;
+    }
+    let mut out = [0.0_f64; 3];
+    for (slot, tag) in out.iter_mut().zip(items.iter()) {
+        let val = match tag {
+            Tag::Double(bits) => f64::from_bits(*bits),
+            Tag::Float(bits) => f64::from(f32::from_bits(*bits)),
+            _ => return None,
+        };
+        if !val.is_finite() {
+            return None;
+        }
+        *slot = val;
+    }
+    Some(out)
+}
+
+fn put_vec3_f64(c: &mut Compound, key: &str, v: [f64; 3]) {
+    saved::put(
+        c,
+        key,
+        Tag::List(vec![
+            Tag::Double(v[0].to_bits()),
+            Tag::Double(v[1].to_bits()),
+            Tag::Double(v[2].to_bits()),
+        ]),
+    );
+}
+
+fn encode_projectile(proj: &ActiveProjectile) -> Compound {
+    let mut c = Compound::new();
+    saved::put(&mut c, "Dim", Tag::String(proj.dim.as_str().into()));
+    put_vec3_f64(&mut c, "Pos", proj.pos);
+    put_vec3_f64(&mut c, "Vel", proj.vel);
+    saved::put(&mut c, "Kind", Tag::String(proj.spec.kind.as_str().into()));
+    saved::put(&mut c, "Power", Tag::Float(proj.spec.explosion_power.to_bits()));
+    saved::put(&mut c, "Mass", Tag::Float(proj.spec.mass.to_bits()));
+    saved::put(
+        &mut c,
+        "BreaksBlocks",
+        Tag::Byte(i8::from(proj.spec.breaks_blocks)),
+    );
+    if let Some(fuze) = proj.fuze {
+        saved::put(&mut c, "Fuze", Tag::String(fuze.item_id().into()));
+    }
+    if let Some(delay) = proj.delay_countdown {
+        saved::put(
+            &mut c,
+            "DelayCountdown",
+            Tag::Int(delay.min(i32::MAX as u32) as i32),
+        );
+    }
+    saved::put(
+        &mut c,
+        "AgeTicks",
+        Tag::Int(proj.age_ticks.min(i32::MAX as u32) as i32),
+    );
+    saved::put(&mut c, "Gravity", Tag::Double(proj.gravity.to_bits()));
+    saved::put(&mut c, "Drag", Tag::Double(proj.drag.to_bits()));
+    if let Some(origin) = proj.origin {
+        saved::put(&mut c, "Origin", Tag::IntArray(origin.to_vec()));
+    }
+    c
+}
+
+fn decode_projectile(c: &Compound) -> Option<ActiveProjectile> {
+    let dim = saved::text(c, "Dim").filter(|s| !s.is_empty())?;
+    let pos = nbt_vec3_f64(c, "Pos")?;
+    let vel = nbt_vec3_f64(c, "Vel")?;
+
+    let fallback_spec = saved::text(c, "Kind")
+        .and_then(|s| ShellKind::from_str(&s))
+        .map(ShellKind::default_spec)
+        .or_else(|| saved::text(c, "Shell").and_then(|id| ShellSpec::from_item_id(&id)))?;
+
+    let explosion_power = nbt_float(c, "Power")
+        .filter(|&p| p >= 0.0)
+        .unwrap_or(fallback_spec.explosion_power);
+    let mass = nbt_float(c, "Mass")
+        .filter(|&m| m > 0.0)
+        .unwrap_or(fallback_spec.mass);
+    let breaks_blocks = nbt_flag(c, "BreaksBlocks").unwrap_or(fallback_spec.breaks_blocks);
+
+    let fuze = saved::text(c, "Fuze").and_then(|s| FuzeKind::from_item_id(&s));
+    let delay_countdown = match c.get(&"DelayCountdown".into()) {
+        Some(Tag::Int(v)) if *v >= 0 => Some(*v as u32),
+        _ => None,
+    };
+    let age_ticks = match c.get(&"AgeTicks".into()) {
+        Some(Tag::Int(v)) if *v >= 0 => *v as u32,
+        _ => 0,
+    };
+    let gravity = nbt_double(c, "Gravity").unwrap_or(engine::DEFAULT_GRAVITY);
+    let drag = nbt_double(c, "Drag")
+        .filter(|&d| (0.0..=1.0).contains(&d))
+        .unwrap_or(engine::DEFAULT_DRAG);
+    let origin = saved::position(c, "Origin");
+
+    Some(ActiveProjectile {
+        dim,
+        pos,
+        vel,
+        spec: ShellSpec {
+            kind: fallback_spec.kind,
+            explosion_power,
+            mass,
+            breaks_blocks,
+        },
+        fuze,
+        delay_countdown,
+        age_ticks,
+        gravity,
+        drag,
+        origin,
+    })
+}
+
+fn encode_state(w: &CannonWorld) -> Compound {
     let string = |s: &String| Tag::String(s.as_str().into());
-    let mounts = WORLD.with_borrow(|w| {
-        saved::list(w.mounts.iter().map(|((dim, pos), l)| {
-            let mut c = saved::at(dim, *pos);
-            let charges = l.charge_items.iter().map(string).collect();
-            saved::put(&mut c, "Charges", Tag::List(charges));
-            if let Some(shell) = &l.shell_item {
-                saved::put(&mut c, "Shell", string(shell));
-            }
-            if let Some(fuze) = l.fuze {
-                saved::put(&mut c, "Fuze", Tag::String(fuze.item_id().into()));
-            }
-            saved::put(&mut c, "Rammed", Tag::Int(i32::from(l.rammed)));
-            c
-        }))
-    });
-    Compound::from([("Mounts".into(), mounts)])
+    let mounts = saved::list(w.mounts.iter().map(|((dim, pos), l)| {
+        let mut c = saved::at(dim, *pos);
+        let charges = l.charge_items.iter().map(string).collect();
+        saved::put(&mut c, "Charges", Tag::List(charges));
+        if let Some(shell) = &l.shell_item {
+            saved::put(&mut c, "Shell", string(shell));
+        }
+        if let Some(fuze) = l.fuze {
+            saved::put(&mut c, "Fuze", Tag::String(fuze.item_id().into()));
+        }
+        saved::put(&mut c, "Rammed", Tag::Int(i32::from(l.rammed)));
+        c
+    }));
+    let mut data = Compound::from([("Mounts".into(), mounts)]);
+    if !w.projectiles.is_empty() {
+        let projectiles = saved::list(w.projectiles.iter().map(encode_projectile));
+        saved::put(&mut data, "Projectiles", projectiles);
+    }
+    data
+}
+
+fn decode_state(data: &Compound, w: &mut CannonWorld) {
+    w.clear();
+    for c in saved::entries(data, "Mounts") {
+        let Some(place) = saved::place(c) else {
+            continue;
+        };
+        let charge_items: Vec<String> = match c.get(&"Charges".into()) {
+            Some(Tag::List(l)) => l
+                .iter()
+                .filter_map(|t| match t {
+                    Tag::String(s) => Some(s.to_string_lossy()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let load = engine::CannonLoad {
+            charges: charge_items.len() as u32,
+            charge_items,
+            shell_item: saved::text(c, "Shell"),
+            fuze: saved::text(c, "Fuze").and_then(|s| FuzeKind::from_item_id(&s)),
+            rammed: saved::int(c, "Rammed") != 0,
+        };
+        w.mounts.insert(place, load);
+    }
+    for c in saved::entries(data, "Projectiles") {
+        if let Some(proj) = decode_projectile(c) {
+            w.projectiles.push(proj);
+        }
+    }
+}
+
+/// Loaded mounts/breeches and active in-flight shells.
+fn write_state() -> Compound {
+    WORLD.with_borrow(encode_state)
 }
 
 fn read_state(data: &Compound) {
-    WORLD.with_borrow_mut(|w| {
-        for c in saved::entries(data, "Mounts") {
-            let Some(place) = saved::place(c) else {
-                continue;
-            };
-            let charge_items: Vec<String> = match c.get(&"Charges".into()) {
-                Some(Tag::List(l)) => l
-                    .iter()
-                    .filter_map(|t| match t {
-                        Tag::String(s) => Some(s.to_string_lossy()),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            let load = engine::CannonLoad {
-                charges: charge_items.len() as u32,
-                charge_items,
-                shell_item: saved::text(c, "Shell"),
-                fuze: saved::text(c, "Fuze").and_then(|s| FuzeKind::from_item_id(&s)),
-                rammed: saved::int(c, "Rammed") != 0,
-            };
-            w.mounts.insert(place, load);
+    WORLD.with_borrow_mut(|w| decode_state(data, w));
+}
+
+fn copy_cannon_props(
+    host: &dyn ServerHost,
+    old_st: mod_api::BlockState,
+    new_key: mod_api::BlockKey,
+) -> Option<mod_api::BlockState> {
+    let facts = host.block_states();
+    let mut s = facts.states_of(new_key)?.iter().next()?;
+    for prop in ["facing", "axis_along_first"] {
+        if let Ok(Some(val)) = old_st.property(&facts, prop)
+            && let Ok(u) = s.with(&facts, prop, val)
+        {
+            s = u;
         }
-    });
+    }
+    Some(s)
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {
@@ -1566,7 +1876,8 @@ fn fire_cannon(
         barrel_len.max(1),
         spec,
         fuze,
-    );
+    )
+    .with_origin(pos);
     WORLD.with_borrow_mut(|w| w.projectiles.push(proj));
     level.play_sound(
         host,
@@ -1608,5 +1919,240 @@ mod overrides_tests {
                 .iter()
                 .all(|(key, _)| key.contains('/') && key.contains(':'))
         );
+    }
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::*;
+
+    fn nbt_round_trip(data: Compound) -> Compound {
+        let bytes = Tag::Compound(data).to_network_bytes().unwrap();
+        let (Tag::Compound(decoded), _) = Tag::from_network_bytes(&bytes, Some(1 << 28)).unwrap()
+        else {
+            panic!("expected Tag::Compound");
+        };
+        decoded
+    }
+
+    #[test]
+    fn every_shell_type_fuze_and_dimension_round_trips_through_nbt() {
+        let shell_items = [
+            "createbigcannons:solid_shot",
+            "createbigcannons:ap_shot",
+            "createbigcannons:he_shell",
+            "createbigcannons:ap_shell",
+            "createbigcannons:shrapnel_shell",
+            "createbigcannons:bag_of_grapeshot",
+            "createbigcannons:mortar_stone",
+            "createbigcannons:smoke_shell",
+            "createbigcannons:fluid_shell",
+        ];
+        let fuzes = [
+            None,
+            Some(FuzeKind::Impact),
+            Some(FuzeKind::Timed),
+            Some(FuzeKind::Proximity),
+            Some(FuzeKind::DelayedImpact),
+            Some(FuzeKind::Inertia),
+            Some(FuzeKind::DelayedInertia),
+            Some(FuzeKind::Wired),
+        ];
+        let dims = [
+            "minecraft:overworld",
+            "minecraft:the_nether",
+            "minecraft:the_end",
+        ];
+
+        let mut world = CannonWorld::default();
+        world.mounts.insert(
+            ("minecraft:overworld".to_owned(), [10, 64, -20]),
+            engine::CannonLoad {
+                charges: 2,
+                charge_items: vec![
+                    "createbigcannons:powder_charge".to_owned(),
+                    "createbigcannons:big_cartridge".to_owned(),
+                ],
+                shell_item: Some("createbigcannons:he_shell".to_owned()),
+                fuze: Some(FuzeKind::DelayedImpact),
+                rammed: true,
+            },
+        );
+
+        for (i, item_id) in shell_items.iter().enumerate() {
+            let spec = ShellSpec::from_item_id(item_id).unwrap();
+            let fuze = fuzes[i % fuzes.len()];
+            let dim = dims[i % dims.len()].to_owned();
+            let mut proj = ActiveProjectile::launch_fuzed(
+                dim,
+                [100.25 + i as f64, 72.5, -40.75 - i as f64],
+                [0.6, 0.25, -0.75],
+                (i as u32 % 4) + 1,
+                6,
+                spec,
+                fuze,
+            );
+            proj.age_ticks = (i as u32) * 3 + 1;
+            proj.delay_countdown = match fuze {
+                Some(FuzeKind::DelayedImpact | FuzeKind::DelayedInertia) => Some(4),
+                _ => None,
+            };
+            proj.gravity = 0.045 + (i as f64) * 0.002;
+            proj.drag = 0.985;
+            proj.origin = if i % 2 == 0 {
+                Some([i as i32 * 5, 64, -(i as i32) * 3])
+            } else {
+                None
+            };
+            world.projectiles.push(proj);
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "cbc_shells_rt_{}_{}",
+            module_path!().replace("::", "_"),
+            std::process::id()
+        ));
+        let path = dir.join("createbigcannons").join("machines.nbt");
+        saved::write_file(&path, encode_state(&world)).unwrap();
+        let disk_data = saved::read_file(&path).unwrap().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let mut restored = CannonWorld::default();
+        decode_state(&disk_data, &mut restored);
+
+        assert_eq!(restored.mounts, world.mounts);
+        assert_eq!(restored.projectiles, world.projectiles);
+    }
+
+    #[test]
+    fn clearing_shells_after_detonation_clears_saved_nbt() {
+        let spec = ShellSpec::from_item_id("createbigcannons:he_shell").unwrap();
+        let proj = ActiveProjectile::launch_fuzed(
+            "minecraft:overworld".to_owned(),
+            [12.5, 80.0, -5.5],
+            [1.0, 0.1, 0.0],
+            3,
+            8,
+            spec,
+            Some(FuzeKind::Timed),
+        )
+        .with_origin([4, 78, -6]);
+
+        WORLD.with_borrow_mut(|w| {
+            w.clear();
+            w.projectiles.push(proj);
+        });
+        let saved_with_shell = nbt_round_trip(write_state());
+        assert_eq!(saved::entries(&saved_with_shell, "Projectiles").len(), 1);
+
+        // Simulate shell detonation/despawn clearing the active projectile list.
+        WORLD.with_borrow_mut(|w| w.projectiles.clear());
+        let saved_after_clear = nbt_round_trip(write_state());
+        assert!(saved_after_clear.get(&"Projectiles".into()).is_none());
+
+        // Reloading from the cleared save must not resurrect stale shells.
+        WORLD.with_borrow_mut(|w| {
+            w.projectiles.push(ActiveProjectile::launch(
+                "minecraft:the_nether".to_owned(),
+                [0.0, 64.0, 0.0],
+                [0.0, 0.0, 1.0],
+                1,
+                1,
+                spec,
+            ));
+        });
+        read_state(&saved_after_clear);
+        WORLD.with_borrow(|w| assert!(w.projectiles.is_empty()));
+    }
+
+    #[test]
+    fn corrupted_and_missing_projectile_fields_do_not_panic() {
+        let mut missing_dim = Compound::new();
+        put_vec3_f64(&mut missing_dim, "Pos", [1.0, 64.0, 2.0]);
+        put_vec3_f64(&mut missing_dim, "Vel", [0.5, 0.0, 0.0]);
+        saved::put(&mut missing_dim, "Kind", Tag::String("he".into()));
+
+        let mut empty_dim = missing_dim.clone();
+        saved::put(&mut empty_dim, "Dim", Tag::String("".into()));
+
+        let mut nan_pos = Compound::new();
+        saved::put(&mut nan_pos, "Dim", Tag::String("minecraft:overworld".into()));
+        put_vec3_f64(&mut nan_pos, "Pos", [f64::NAN, 64.0, 0.0]);
+        put_vec3_f64(&mut nan_pos, "Vel", [0.5, 0.0, 0.0]);
+        saved::put(&mut nan_pos, "Kind", Tag::String("solid".into()));
+
+        let mut inf_vel = Compound::new();
+        saved::put(&mut inf_vel, "Dim", Tag::String("minecraft:overworld".into()));
+        put_vec3_f64(&mut inf_vel, "Pos", [0.0, 64.0, 0.0]);
+        put_vec3_f64(&mut inf_vel, "Vel", [f64::INFINITY, 0.0, 0.0]);
+        saved::put(&mut inf_vel, "Kind", Tag::String("solid".into()));
+
+        let mut unknown_kind = Compound::new();
+        saved::put(
+            &mut unknown_kind,
+            "Dim",
+            Tag::String("minecraft:overworld".into()),
+        );
+        put_vec3_f64(&mut unknown_kind, "Pos", [0.0, 64.0, 0.0]);
+        put_vec3_f64(&mut unknown_kind, "Vel", [1.0, 0.0, 0.0]);
+        saved::put(&mut unknown_kind, "Kind", Tag::String("bogus_shell".into()));
+
+        // Valid fallback via Shell item id, with missing/corrupted optional metadata.
+        let mut fallback_valid = Compound::new();
+        saved::put(
+            &mut fallback_valid,
+            "Dim",
+            Tag::String("minecraft:the_nether".into()),
+        );
+        put_vec3_f64(&mut fallback_valid, "Pos", [5.0, 70.0, -3.0]);
+        put_vec3_f64(&mut fallback_valid, "Vel", [0.0, 0.2, 1.5]);
+        saved::put(
+            &mut fallback_valid,
+            "Shell",
+            Tag::String("createbigcannons:ap_shot".into()),
+        );
+        saved::put(&mut fallback_valid, "Power", Tag::Float(f32::NAN.to_bits()));
+        saved::put(&mut fallback_valid, "Mass", Tag::Float((-2.0_f32).to_bits()));
+        saved::put(&mut fallback_valid, "Gravity", Tag::Double(f64::NAN.to_bits()));
+        saved::put(&mut fallback_valid, "Drag", Tag::Double(5.0_f64.to_bits()));
+        saved::put(&mut fallback_valid, "AgeTicks", Tag::Int(-10));
+        saved::put(&mut fallback_valid, "DelayCountdown", Tag::Int(-1));
+        saved::put(
+            &mut fallback_valid,
+            "Fuze",
+            Tag::String("createbigcannons:nonexistent_fuze".into()),
+        );
+        saved::put(&mut fallback_valid, "Origin", Tag::IntArray(vec![1, 2]));
+
+        let data = Compound::from([(
+            "Projectiles".into(),
+            Tag::List(vec![
+                Tag::Int(42),
+                Tag::Compound(missing_dim),
+                Tag::Compound(empty_dim),
+                Tag::Compound(nan_pos),
+                Tag::Compound(inf_vel),
+                Tag::Compound(unknown_kind),
+                Tag::Compound(fallback_valid),
+            ]),
+        )]);
+
+        let round_tripped = nbt_round_trip(data);
+        let mut world = CannonWorld::default();
+        decode_state(&round_tripped, &mut world);
+
+        assert_eq!(world.projectiles.len(), 1);
+        let p = &world.projectiles[0];
+        let expected_ap_shot = ShellSpec::from_item_id("createbigcannons:ap_shot").unwrap();
+        assert_eq!(p.dim, "minecraft:the_nether");
+        assert_eq!(p.pos, [5.0, 70.0, -3.0]);
+        assert_eq!(p.vel, [0.0, 0.2, 1.5]);
+        assert_eq!(p.spec, expected_ap_shot);
+        assert_eq!(p.gravity, engine::DEFAULT_GRAVITY);
+        assert_eq!(p.drag, engine::DEFAULT_DRAG);
+        assert_eq!(p.age_ticks, 0);
+        assert_eq!(p.delay_countdown, None);
+        assert_eq!(p.fuze, None);
+        assert_eq!(p.origin, None);
     }
 }

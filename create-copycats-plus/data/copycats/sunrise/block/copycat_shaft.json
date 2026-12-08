@@ -10,6 +10,9 @@
       ]
     }
   },
+  "default_state": {
+    "axis": "y"
+  },
   "properties": {
     "hardness": 1.5,
     "explosion_resistance": 4.0,

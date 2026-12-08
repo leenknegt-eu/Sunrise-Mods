@@ -11,13 +11,13 @@
 ## What works
 
 - 23 blocks, 2 fluids and 27 items, with recipes and loot.
-- Electrical grids with wire spools (Copper 256 FE/t, Gold 1024 FE/t, Electrum 4096 FE/t, Festive 256 FE/t), connector `push`/`pull`/`none` modes, redstone-gated `redstone_relay`, `modular_accumulator` multiblock connectivity, and bidirectional Sunrise `ENERGY` buffers without FE duplication.
-- **PR1+PR2 kinetics:** Electric Motor and Servo Motor drive Create shafts (preserving saved 0 RPM, syncing on reload, pausing FE burn while overstressed); Alternator (8 SU/RPM) and Rolling Mill (8 SU/RPM, aligned to `facing` axis, 9-slot non-stalling output) join Create's kinetic network directly.
+- Electrical grids with wire spools (Copper 256 FE/t, Gold 1024 FE/t, Electrum 4096 FE/t, Festive 256 FE/t), catenary wire beam rendering between connected connectors and relays (distinct colors per wire type, synced to block entity NBT and drawn via `block_entity_submit`), connector `push`/`pull`/`none` modes, redstone-gated `redstone_relay`, `modular_accumulator` multiblock connectivity, and bidirectional Sunrise `ENERGY` buffers without FE duplication.
+- **PR1+PR2 kinetics:** Electric Motor (one shaft end on its `facing`; 64 SU per RPM of capacity, 16,384 SU at 256 RPM; runs its target RPM at 480 FE/t per 256 RPM, starts on more than two ticks' FE, stops on a redstone signal, keeps its RPM across reloads), Alternator (shaft ends along its `facing` axis, 64 SU/RPM, makes FE at its own speed: 360 FE/t at 256 RPM) and Rolling Mill (shaft ends along its `facing` axis, 8 SU/RPM, works at its own speed, 9-slot non-stalling output) are parts of Create's kinetic network. Servo Motor is Create's generator with no shaft end on any face, as upstream's is.
 - Tesla Coil charging (preserving full `ItemStack` components such as enchanted books), Diamond Grit Sandpaper (`create:sandpaper_polishing` & copper scraping), Electric Pump (`FLUIDS`), Barbed Wire slow+damage, and Liquid Blaze Burner (`FLUIDS` + `createaddition:liquid_burning` recipes).
 
 ## What doesn't
 
-- `portable_energy_interface` and `digital_adapter` are not ported yet; wire beams and spinning partials are not drawn visually (spinning partials wait on `create::api` PR3; blaze burner boiler heat hooks wait on PR7).
+- `portable_energy_interface` and `digital_adapter` are not ported yet; the Servo Motor's bearing (assembling a contraption, its min/max angle and redstone control) waits on a `create::api` contraption bearing; spinning partials are not drawn visually (spinning partials wait on `create::api` PR3; blaze burner boiler heat hooks wait on PR7).
 
 ## Licence
 

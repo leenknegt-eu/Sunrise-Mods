@@ -222,10 +222,27 @@ impl Hooks for EnchantmentIndustry {
             ft.outputs = vec![0];
             r.block_fluids(&key, ft);
         }
-        let _ = r
+        let xp_be = r
             .block_entity_type("xp_fluid_machine")
             .blocks(&XP_FLUID_BLOCKS)
             .build();
+        #[cfg(not(test))]
+        {
+            use create::api::kinetics::{KineticPart, register_part};
+            let _ = register_part(
+                r,
+                "create_enchantment_industry:grindstone_drain",
+                &xp_be,
+                |q| {
+                    let facing = q
+                        .property("facing")
+                        .and_then(create_kinetics::parse_direction)
+                        .unwrap_or(mod_api::Direction::North);
+                    Some(KineticPart::half(facing).with_impact(4.0))
+                },
+            );
+        }
+        let _ = &xp_be;
     }
 
     fn level_load(

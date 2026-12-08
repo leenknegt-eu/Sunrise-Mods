@@ -21,6 +21,7 @@
 ## What doesn't
 
 - Tracks, bogeys, couplers, buffers, semaphores, conductors, and `portable_fuel_interface` do nothing for trains (waits on Create's railway/train API PR10).
+- Spinning flywheel wheel visuals wait on `create::api` PR3.
 - `benchcart` and `jukeboxcart` custom minecart entities (rail-mounted workbench/jukebox physics) are blocked on Sunrise custom minecart entity support (`SpawnBody` does not support minecart entities).
 
 ## Licence

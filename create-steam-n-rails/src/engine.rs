@@ -454,6 +454,25 @@ pub fn cycle_axis(axis: &str) -> &'static str {
     }
 }
 
+/// Rotate an axis 90 degrees about the clicked block face's axis (`IWrenchable.getRotatedBlockState`
+/// for `RotatedPillarKineticBlock`), or `None` if clicked along the shaft's own axis.
+pub fn rotate_axis_around_face(axis: &str, face_normal: [i32; 3]) -> Option<&'static str> {
+    let clicked_axis = match face_normal {
+        [1, 0, 0] | [-1, 0, 0] => "x",
+        [0, 1, 0] | [0, -1, 0] => "y",
+        [0, 0, 1] | [0, 0, -1] => "z",
+        _ => return None,
+    };
+    if axis == clicked_axis {
+        return None;
+    }
+    Some(match (axis, clicked_axis) {
+        ("y", "x") | ("x", "y") => "z",
+        ("z", "x") | ("x", "z") => "y",
+        _ => "x",
+    })
+}
+
 /// A property mutation proposed by wrenching or clicking a Steam 'n' Rails block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StateChange {
@@ -931,5 +950,21 @@ mod tests {
                 "missing trapdoor json: {id}"
             );
         }
+    }
+
+    #[test]
+    fn flywheels_cover_all_32_palettes_and_rotate_around_clicked_face() {
+        assert_eq!(FLYWHEEL_BLOCKS.len(), 32);
+        let placed = include_str!("placed_blocks.txt");
+        for id in FLYWHEEL_BLOCKS {
+            assert!(
+                placed.lines().any(|line| line == id),
+                "missing flywheel in placed_blocks.txt: {id}"
+            );
+        }
+        assert_eq!(rotate_axis_around_face("y", [0, 1, 0]), None);
+        assert_eq!(rotate_axis_around_face("y", [1, 0, 0]), Some("z"));
+        assert_eq!(rotate_axis_around_face("z", [1, 0, 0]), Some("y"));
+        assert_eq!(rotate_axis_around_face("x", [0, 1, 0]), Some("z"));
     }
 }

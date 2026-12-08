@@ -15,8 +15,8 @@ mod saved;
 use engine::{
     FLYWHEEL_BLOCKS, SMOKESTACK_BLOCKS, SwitchDirection, all_locometal_door_ids,
     all_locometal_trapdoor_ids, brush_paint_color, pitcher_item_for_color, repaint_locometal,
-    repaint_locometal_color, resolve_variant_item, smokestack_smoke, split_palette_block,
-    vanilla_dye_color, wrench_action,
+    repaint_locometal_color, resolve_variant_item, rotate_axis_around_face, smokestack_smoke,
+    split_palette_block, vanilla_dye_color, wrench_action,
 };
 use mod_api::{
     self, AnimateTickEvent, BlockChangedEvent, BlockEntityPart, BlockEntityUpdateTagEvent,
@@ -76,13 +76,15 @@ impl Hooks for SteamNRails {
         {
             use create::api::kinetics::{Axis, KineticPart, register_part};
             for block_id in FLYWHEEL_BLOCKS {
-                let _ = register_part(r, block_id, &flywheel_be, |q| {
+                if let Err(e) = register_part(r, block_id, &flywheel_be, |q| {
                     let axis = q
                         .property("axis")
                         .and_then(create_kinetics::parse_axis)
                         .unwrap_or(Axis::Y);
                     Some(KineticPart::shaft(axis))
-                });
+                }) {
+                    log::error!("{block_id} kinetic part refused: {e:?}");
+                }
             }
         }
         #[cfg(test)]
@@ -428,9 +430,21 @@ impl Hooks for SteamNRails {
         // 4. Create wrench interactions on Steam 'n' Rails blocks.
         if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("railways:") {
             let facts = host.block_states();
-            let change = wrench_action(&block_id, sneaking, |prop| {
-                state.property(&facts, prop).ok().flatten()
-            });
+            let change = if FLYWHEEL_BLOCKS.contains(&block_id.as_str()) {
+                (!sneaking)
+                    .then(|| state.property(&facts, "axis").ok().flatten())
+                    .flatten()
+                    .and_then(|axis| rotate_axis_around_face(axis, click.hit.face))
+                    .map(|value| engine::StateChange {
+                        property: "axis",
+                        value,
+                        feedback_key: None,
+                    })
+            } else {
+                wrench_action(&block_id, sneaking, |prop| {
+                    state.property(&facts, prop).ok().flatten()
+                })
+            };
             if let Some(change) = change
                 && let Ok(next_state) = state.with(&facts, change.property, change.value)
             {

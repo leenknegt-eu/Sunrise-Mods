@@ -32,8 +32,8 @@
   },
   "default_state": {
     "axis": "y",
-    "face_1_flipped": "false",
-    "face_2_flipped": "false",
+    "face_1_flipped": "true",
+    "face_2_flipped": "true",
     "face_3_flipped": "false",
     "face_4_flipped": "false"
   },

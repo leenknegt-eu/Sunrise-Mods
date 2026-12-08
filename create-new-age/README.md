@@ -12,9 +12,10 @@
 
 - 36 blocks and 18 items, with recipes, non-cube block shapes, loot, and `assets/create_new_age/lang/en_us.json` translations.
 - **PR1+PR2 kinetics:**
-  - Basic (128 RPM / 512 SU), Advanced (256 RPM / 2,048 SU), and Reinforced (256 RPM / 8,192 SU) Electric Motors consume FE to drive Create shafts (bare-hand adjusts RPM +/-16, redstone disables, Motor Extensions update adjacent motor capacity immediately and refresh kinetics, and `TargetRpm = 0` persists across reloads).
-  - Stirling Engine burns heat to drive shafts (16 RPM / 512 SU).
-  - Generator Coil joins Create's kinetic network (0 SU/RPM impact with 0 magnets, scaling per magnet in the 5x5 perpendicular ring around its axis) and generates FE/t from its live speed.
+  - Basic (128 max RPM / 512 SU / 15 FE/t, 16,000 FE), Advanced (256 max RPM / 2,048 SU / 60 FE/t, 64,000 FE), and Reinforced (256 max RPM / 8,192 SU / 240 FE/t, 128,000 FE) Electric Motors consume FE (`ceil(SU * suToEnergy)`) to drive Create shafts (bare-hand adjusts RPM +/-16, redstone disables, Basic/Advanced Motor Extensions directly behind the motor multiply SU by 2x/8x and add +64k/+256k FE, and `TargetRpm = 0` persists across reloads).
+  - Stirling Engine burns heat every 20 ticks to drive shafts (16 RPM / 512 SU above 50 heat; 32 RPM / 1,024 SU above 100 heat; 32 SU/RPM).
+  - Generator Coil joins Create's kinetic network (24 SU/RPM base impact plus magnet strength in the 5x5 perpendicular ring around its axis: magnetite 1, redstone 2, layered 4, fluxuated 8, netherite 24) and generates `floor(magnet_strength * |RPM| * 0.029296875)` FE/t from its live speed; Carbon Brushes relay shaft rotation along `facing` at 0 SU/RPM.
+  - Basic (4 SU/RPM), Advanced (8 SU/RPM), and Reinforced (32 SU/RPM) Energisers join Create's kinetic network along `facing` and energise items at `4^tier * floor(|RPM| * 0.1)` FE/t.
 - **Electrical network & machines:**
   - Bidirectional stock Sunrise `ENERGY` buffers, Electrical Connectors (`inert`/`pull` modes interfacing with external FE blocks, catenary wire rendering via `block_entity_submit`), per-link `WireTier::max_transfer_fe()` bottlenecks without voiding unused pool energy, and spool drops on break.
   - Item Energisers with 2-slot `ModContainer` inventories running tag-resolved `energising` recipes.

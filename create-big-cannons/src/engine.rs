@@ -74,6 +74,49 @@ pub enum ShellKind {
     Fluid,
 }
 
+impl ShellKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Ap => "ap",
+            Self::He => "he",
+            Self::Shrapnel => "shrapnel",
+            Self::Grapeshot => "grapeshot",
+            Self::Mortar => "mortar",
+            Self::Smoke => "smoke",
+            Self::Fluid => "fluid",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "solid" => Some(Self::Solid),
+            "ap" => Some(Self::Ap),
+            "he" => Some(Self::He),
+            "shrapnel" => Some(Self::Shrapnel),
+            "grapeshot" => Some(Self::Grapeshot),
+            "mortar" => Some(Self::Mortar),
+            "smoke" => Some(Self::Smoke),
+            "fluid" => Some(Self::Fluid),
+            _ => None,
+        }
+    }
+
+    pub fn default_spec(self) -> ShellSpec {
+        let item_id = match self {
+            Self::Solid => "createbigcannons:solid_shot",
+            Self::Ap => "createbigcannons:ap_shell",
+            Self::He => "createbigcannons:he_shell",
+            Self::Shrapnel => "createbigcannons:shrapnel_shell",
+            Self::Grapeshot => "createbigcannons:bag_of_grapeshot",
+            Self::Mortar => "createbigcannons:mortar_stone",
+            Self::Smoke => "createbigcannons:smoke_shell",
+            Self::Fluid => "createbigcannons:fluid_shell",
+        };
+        ShellSpec::from_item_id(item_id).expect("every ShellKind has a declared item_id")
+    }
+}
+
 /// Munition properties for loaded cannon shells.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShellSpec {
@@ -263,8 +306,11 @@ pub struct RaySample {
     pub cell: [i32; 3],
 }
 
+pub const DEFAULT_GRAVITY: f64 = 0.05;
+pub const DEFAULT_DRAG: f64 = 0.99;
+
 /// A live in-flight ballistic shell.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ActiveProjectile {
     pub dim: String,
     pub pos: [f64; 3],
@@ -273,6 +319,9 @@ pub struct ActiveProjectile {
     pub fuze: Option<FuzeKind>,
     pub delay_countdown: Option<u32>,
     pub age_ticks: u32,
+    pub gravity: f64,
+    pub drag: f64,
+    pub origin: Option<[i32; 3]>,
 }
 
 impl ActiveProjectile {
@@ -307,7 +356,15 @@ impl ActiveProjectile {
             fuze,
             delay_countdown: None,
             age_ticks: 0,
+            gravity: DEFAULT_GRAVITY,
+            drag: DEFAULT_DRAG,
+            origin: None,
         }
+    }
+
+    pub fn with_origin(mut self, origin: [i32; 3]) -> Self {
+        self.origin = Some(origin);
+        self
     }
 
     /// Sub-stepped advance along velocity (half-block resolution) so fast shells cannot tunnel
@@ -343,9 +400,9 @@ impl ActiveProjectile {
             start[2] + self.vel[2],
         ];
         // Drag + gravity (blocks/tick^2)
-        self.vel[0] *= 0.99;
-        self.vel[1] = self.vel[1] * 0.99 - 0.05;
-        self.vel[2] *= 0.99;
+        self.vel[0] *= self.drag;
+        self.vel[1] = self.vel[1] * self.drag - self.gravity;
+        self.vel[2] *= self.drag;
         self.age_ticks += 1;
         samples
     }
@@ -391,6 +448,84 @@ pub fn directional_axis_kinetic_axis(facing: &str, axis_along_first: bool) -> &'
             }
         }
     }
+}
+
+/// The stress each kinetic CBC block applies per RPM: `CBCBlocks`' `CBCCfgStress.setImpact`
+/// defaults. The blocks upstream registers no impact for (`cannon_mount`, `yaw_controller`,
+/// `cannon_mount_extension`) apply none until a contraption's weight loads the mount.
+pub fn kinetic_impact(block_id: &str) -> f32 {
+    match block_id {
+        "createbigcannons:cast_iron_sliding_breech" => 16.0,
+        "createbigcannons:bronze_sliding_breech" => 12.0,
+        "createbigcannons:steel_sliding_breech" => 32.0,
+        "createbigcannons:steel_screw_breech" => 16.0,
+        "createbigcannons:nethersteel_screw_breech" => 40.0,
+        "createbigcannons:cannon_loader" => 4.0,
+        "createbigcannons:cannon_drill" | "createbigcannons:cannon_builder" => 8.0,
+        _ => 0.0,
+    }
+}
+
+/// `PoleMoverBlockEntity.getMovementSpeed` for a retracted pole mover (`cannon_drill`,
+/// `cannon_builder`, `cannon_loader`) at `speed` RPM: blocks per tick, positive when it extends.
+/// `convertToLinear` is `speed / 512` clamped to +-0.49; the sign follows the facing
+/// (`movementModifier`), so the other way round it only stays retracted.
+pub fn pole_extension_speed(speed: f32, facing: &str) -> f32 {
+    if !speed.is_finite() {
+        return 0.0;
+    }
+    let linear = (speed / 512.0).clamp(-0.49, 0.49);
+    let step = if matches!(facing, "up" | "east" | "south") {
+        1.0
+    } else {
+        -1.0
+    };
+    let along_z = if matches!(facing, "north" | "south") {
+        -1.0
+    } else {
+        1.0
+    };
+    linear * -(step * along_z)
+}
+
+/// The `open` state a screw breech shows at `progress` (`ScrewBreechBlockEntity.openProgress`).
+pub fn screw_breech_open_state(progress: f32) -> &'static str {
+    if progress <= 0.0 {
+        "closed"
+    } else if progress >= 1.0 {
+        "open"
+    } else {
+        "partial"
+    }
+}
+
+/// `ScrewBreechBlockEntity.tick`: the opening progress (0 closed to 1 open) and the `open` state
+/// after a tick at `speed` RPM. `stored` is the saved `Progress`; when the block's `open` state
+/// disagrees with it (a wrench set it) the state is what counts.
+pub fn screw_breech_step(
+    stored: Option<f32>,
+    open: &str,
+    speed: f32,
+    facing: &str,
+) -> (f32, &'static str) {
+    let mut progress = match stored {
+        Some(p) if p.is_finite() && screw_breech_open_state(p) == open => p,
+        _ => match open {
+            "closed" => 0.0,
+            "open" => 1.0,
+            _ => 0.5,
+        },
+    };
+    if speed.is_finite() && speed != 0.0 {
+        let opening = speed / 512.0;
+        let toward = if matches!(facing, "up" | "east" | "south") {
+            opening
+        } else {
+            -opening
+        };
+        progress = (progress + toward).clamp(0.0, 1.0);
+    }
+    (progress, screw_breech_open_state(progress))
 }
 
 /// Starting Y/position where the assembled cannon barrel sits for a mount or breech block.
@@ -637,6 +772,78 @@ mod tests {
         assert_eq!(
             barrel_scan_origin("createbigcannons:steel_screw_breech", [10, 64, 10], None),
             [10, 64, 10]
+        );
+    }
+
+    #[test]
+    fn kinetic_blocks_apply_the_stress_upstream_configures() {
+        for (id, su) in [
+            ("cast_iron_sliding_breech", 16.0),
+            ("bronze_sliding_breech", 12.0),
+            ("steel_sliding_breech", 32.0),
+            ("steel_screw_breech", 16.0),
+            ("nethersteel_screw_breech", 40.0),
+            ("cannon_loader", 4.0),
+            ("cannon_drill", 8.0),
+            ("cannon_builder", 8.0),
+            ("cannon_mount", 0.0),
+            ("cannon_mount_extension", 0.0),
+            ("yaw_controller", 0.0),
+        ] {
+            assert_eq!(
+                kinetic_impact(&format!("createbigcannons:{id}")),
+                su,
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn pole_movers_only_extend_one_way_at_speed_over_512() {
+        // Facing up: the modifier is +1, so a negative speed extends.
+        assert_eq!(pole_extension_speed(-256.0, "up"), 0.49);
+        assert_eq!(pole_extension_speed(256.0, "up"), -0.49);
+        assert!((pole_extension_speed(-16.0, "up") - 16.0 / 512.0).abs() < 1e-6);
+        // North and south are on the Z axis, where the modifier flips.
+        assert!(pole_extension_speed(16.0, "north") < 0.0);
+        assert!(pole_extension_speed(16.0, "south") > 0.0);
+        assert!(pole_extension_speed(16.0, "west") > 0.0);
+        assert!(pole_extension_speed(16.0, "east") < 0.0);
+        assert_eq!(pole_extension_speed(0.0, "up"), 0.0);
+        assert_eq!(pole_extension_speed(f32::NAN, "up"), 0.0);
+    }
+
+    #[test]
+    fn screw_breeches_open_with_the_speed_and_follow_the_state() {
+        // 512 RPM opens a breech facing up in one tick; the other way closes it.
+        assert_eq!(
+            screw_breech_step(Some(0.0), "closed", 512.0, "up"),
+            (1.0, "open")
+        );
+        assert_eq!(
+            screw_breech_step(Some(1.0), "open", -512.0, "up"),
+            (0.0, "closed")
+        );
+        // A negative facing reverses it.
+        assert_eq!(
+            screw_breech_step(Some(0.0), "closed", -512.0, "north"),
+            (1.0, "open")
+        );
+        let (p, state) = screw_breech_step(Some(0.0), "closed", 16.0, "south");
+        assert!((p - 16.0 / 512.0).abs() < 1e-6);
+        assert_eq!(state, "partial");
+        // Standing still keeps the progress; a wrench-set state wins over a stale progress.
+        assert_eq!(
+            screw_breech_step(Some(0.3), "partial", 0.0, "up"),
+            (0.3, "partial")
+        );
+        assert_eq!(
+            screw_breech_step(Some(0.3), "open", 0.0, "up"),
+            (1.0, "open")
+        );
+        assert_eq!(
+            screw_breech_step(None, "closed", 0.0, "up"),
+            (0.0, "closed")
         );
     }
 

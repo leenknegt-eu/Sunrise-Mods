@@ -8,6 +8,7 @@
     "dynamic_light": true
   },
   "item": true,
+  "shapes_from_block_entity": true,
   "shapes": {
     "default": [
       [

@@ -2,6 +2,8 @@
 
 mod create_kinetics;
 mod engine;
+mod engines;
+mod fuel;
 mod held;
 mod machines;
 mod placement;
@@ -481,10 +483,9 @@ impl Hooks for DieselGenerators {
                         machines::DIESEL_ENGINE
                             | machines::LARGE_DIESEL_ENGINE
                             | machines::HUGE_DIESEL_ENGINE
+                            | machines::BURNER
                     ) {
-                        machines::engine_fuel_spec(fid).is_some()
-                    } else if block_id == machines::BURNER {
-                        machines::engine_fuel_spec(fid).is_some() || fid == "minecraft:lava"
+                        engines::fuel_for(&*host, fid).is_some()
                     } else {
                         true
                     };
@@ -624,6 +625,28 @@ impl Hooks for DieselGenerators {
             }
         }
 
+        // 2b. Engine upgrades (`engine_silencer`, `engine_turbocharger`).
+        if let Some(kind) = engines::kind_of(&block_id)
+            && let Some(ref item_id) = held_id
+            && let Some(upgrade) = fuel::Upgrade::from_item(item_id)
+            && engines::can_take(kind, upgrade)
+            && engines::try_install_upgrade(host, level, click.pos, state, kind, upgrade, |h| {
+                held::use_one(h, player, click.hand)
+            })
+        {
+            level.play_sound(
+                host,
+                "minecraft:block.lever.click",
+                center(click.pos),
+                SoundSource::Blocks,
+                0.7,
+                1.15,
+                None,
+            );
+            *event.cancellation_result = InteractionResult::Success;
+            return Flow::Cancel;
+        }
+
         // 3. Oil Barrel dyeing.
         if block_id == "createdieselgenerators:oil_barrel" {
             if let Some(ref item_id) = held_id {
@@ -672,7 +695,7 @@ impl Hooks for DieselGenerators {
             }
         }
 
-        // 5. Wrench rotation, shaft un-encasing, & engine pipe toggle.
+        // 5. Wrench rotation, shaft un-encasing, engine upgrade removal, & engine pipe toggle.
         if held_id.as_deref() == Some("create:wrench") {
             if sneaking
                 && matches!(
@@ -719,6 +742,29 @@ impl Hooks for DieselGenerators {
                 }
             }
 
+            if !(block_id == machines::LARGE_DIESEL_ENGINE && sneaking)
+                && let Some(kind) = engines::kind_of(&block_id)
+                && let Some(removed) = engines::try_remove_upgrade(host, level, click.pos, state, kind)
+            {
+                if player.is_creative(&*host) != Some(true)
+                    && let Some(item_id) = removed.item()
+                    && let Some(st) = held::stack(&*host, item_id, 1)
+                {
+                    let _ = player.give_stack(host, st);
+                }
+                level.play_sound(
+                    host,
+                    "minecraft:block.lever.click",
+                    center(click.pos),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.15,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+
             let next_state = {
                 let facts = host.block_states();
                 if block_id == machines::LARGE_DIESEL_ENGINE && sneaking {
@@ -736,6 +782,17 @@ impl Hooks for DieselGenerators {
                     } else {
                         None
                     }
+                } else if let Ok(Some(axis)) = state.property(&facts, "axis") {
+                    let next_axis = if block_id == machines::POWERED_SHAFT {
+                        match axis {
+                            "x" => "z",
+                            "z" => "y",
+                            _ => "x",
+                        }
+                    } else {
+                        if axis == "x" { "z" } else { "x" }
+                    };
+                    state.with(&facts, "axis", next_axis).ok()
                 } else {
                     None
                 }

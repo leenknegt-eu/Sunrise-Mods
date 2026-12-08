@@ -2,10 +2,14 @@
 //! game, so hoppers and Create's funnels, chutes and arms reach them, and they are saved, rolled
 //! back and dropped with the block.
 //!
-//! Upstream's mill is a Create machine on a shaft. Create runs only its own blocks, so this one
-//! works at the speed of a Create block beside it and puts no stress on it.
+//! Upstream's mill is a Create machine on a shaft, a kinetic part of Create's networks with a shaft
+//! end at both ends of its `facing` axis (`HorizontalKineticBlock`), applying `rolling_mill_stress`
+//! (8) SU per RPM. It works at its own speed (`getSpeed`), which is 0 while its network is
+//! overstressed.
 
 use crate::create_kinetics;
+#[cfg(not(test))]
+use crate::engine::ROLLING_MILL_STRESS_PER_RPM;
 use mod_api::{
     BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart, CanPlaceItemEvent, Hand,
     HostSide, HostTransaction, InteractionResult, ItemKey, ItemStack, ModContainer, PlayerRef,
@@ -57,7 +61,10 @@ pub fn register(r: &mut dyn Registrar) {
         let facing = q.property("facing").unwrap_or("north");
         let axis = create_kinetics::parse_axis(shaft_axis_name(facing))
             .unwrap_or(create::api::kinetics::Axis::Z);
-        Some(create::api::kinetics::KineticPart::shaft(axis).with_impact(8.0))
+        Some(
+            create::api::kinetics::KineticPart::shaft(axis)
+                .with_impact(ROLLING_MILL_STRESS_PER_RPM),
+        )
     }) {
         log::error!("rolling_mill kinetic part registration refused: {e:?}");
     }
@@ -168,7 +175,8 @@ impl BlockEntityPart for Mill {
         if timer <= 0 && slot(host, INPUT).is_none() {
             return;
         }
-        let rpm = create_kinetics::own_or_adjacent_rpm(host, level, pos);
+        // `getSpeed`: the mill's own, signed; 0 (or no part yet) does nothing.
+        let rpm = create_kinetics::speed(host, level, pos).unwrap_or(0.0);
         if rpm == 0.0 {
             return;
         }

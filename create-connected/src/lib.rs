@@ -14,11 +14,12 @@ mod saved;
 mod silo_and_copycats;
 
 use engine::{
-    axis_of_facing, battery_charge_step, battery_levels, brass_gearbox_hit_prop,
-    centrifugal_uncoupled, cycle_axis, cycle_centrifugal_threshold, cycle_chute_shape,
+    BATTERY_MAX_LEVEL, ClutchState, axis_of_facing, battery_charge_tick, battery_consumed_stress,
+    battery_crude_level, battery_discharge_tick, battery_power,
+    brass_gearbox_hit_prop, cycle_axis, cycle_centrifugal_threshold, cycle_chute_shape,
     cycle_six_way, direction_offset, fill_fan_catalyst, is_filled_fan_catalyst, is_linked_button,
     is_linked_lever, link_redstone_input, linked_button_duration, pulse_preset_key,
-    rotate_horizontal, special_item_placement,
+    overstress_clutch_reset, rotate_horizontal, special_item_placement,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockUpdateFlags, Compound, Direction, Flow, Hand, Hooks,
@@ -29,13 +30,10 @@ use mod_api::{
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-const MAX_BATTERY_CHARGE: u32 = 1200;
-
 thread_local! {
-    /// Stored charge per kinetic battery position `(dimension, pos) -> charge (0..=1200)`.
-    static BATTERIES: RefCell<HashMap<(String, [i32; 3]), u32>> = RefCell::new(HashMap::new());
-    /// Fractional charge remainder per kinetic battery `(dimension, pos) -> [0, 1)`.
-    static BATTERY_FRAC: RefCell<HashMap<(String, [i32; 3]), f32>> = RefCell::new(HashMap::new());
+    /// Stored charge per kinetic battery `(dimension, pos) -> level` in stress-unit ticks, up to
+    /// `BATTERY_MAX_LEVEL` (`KineticBatteryBlockEntity.batteryLevel`).
+    static BATTERIES: RefCell<HashMap<(String, [i32; 3]), f64>> = RefCell::new(HashMap::new());
     /// Active button unpower timers `(dimension, pos) -> ticks remaining`.
     static BUTTON_TIMERS: RefCell<HashMap<(String, [i32; 3]), u32>> = RefCell::new(HashMap::new());
     /// Linked Kinetic Bridge Destination `(dest_dim, dest_pos) -> (src_dim, src_pos)`.
@@ -85,7 +83,6 @@ impl Hooks for CreateConnected {
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         BATTERIES.with_borrow_mut(HashMap::clear);
-        BATTERY_FRAC.with_borrow_mut(HashMap::clear);
         BUTTON_TIMERS.with_borrow_mut(HashMap::clear);
         BRIDGE_LINKS.with_borrow_mut(HashMap::clear);
         PENDING_BRIDGE_LINK.with_borrow_mut(HashMap::clear);
@@ -106,12 +103,9 @@ impl Hooks for CreateConnected {
             BATTERIES.with_borrow_mut(|m| {
                 m.remove(&(dim.clone(), pos));
             });
-            BATTERY_FRAC.with_borrow_mut(|m| {
-                m.remove(&(dim.clone(), pos));
-            });
         } else if !old_bat && new_bat {
             BATTERIES.with_borrow_mut(|m| {
-                m.entry((dim.clone(), pos)).or_insert(0);
+                m.entry((dim.clone(), pos)).or_insert(0.0);
             });
         }
         if old_id.is_some_and(is_linked_button) && old_id != new_id {
@@ -185,74 +179,8 @@ impl Hooks for CreateConnected {
             }
         }
 
-        // 3. Kinetic Battery charging / discharging.
-        let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
-            m.keys()
-                .filter(|(d, _)| d == &dim)
-                .map(|(_, p)| *p)
-                .collect()
-        });
-        for pos in positions {
-            let redstone_on = level.has_neighbor_signal(&*host, pos);
-            let cur_charge =
-                BATTERIES.with_borrow(|m| m.get(&(dim.clone(), pos)).copied().unwrap_or(0));
-            let next_charge = if redstone_on && cur_charge > 0 {
-                // Discharge mode: drives Create shafts at 32 RPM / 512 SU while draining charge.
-                kinetics::set_battery_mode(host, level, pos, true, false);
-                let next = cur_charge.saturating_sub(2);
-                BATTERIES.with_borrow_mut(|m| {
-                    m.insert((dim.clone(), pos), next);
-                });
-                BATTERY_FRAC.with_borrow_mut(|m| {
-                    m.remove(&(dim.clone(), pos));
-                });
-                if next == 0 {
-                    kinetics::set_battery_mode(host, level, pos, false, false);
-                }
-                next
-            } else {
-                let is_full = cur_charge >= MAX_BATTERY_CHARGE;
-                kinetics::set_battery_mode(host, level, pos, false, is_full);
-                let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
-                if is_full || rpm <= 0.0 {
-                    cur_charge
-                } else {
-                    let frac = BATTERY_FRAC
-                        .with_borrow(|m| m.get(&(dim.clone(), pos)).copied().unwrap_or(0.0));
-                    let (next, next_frac) =
-                        battery_charge_step(cur_charge, MAX_BATTERY_CHARGE, rpm, frac);
-                    BATTERIES.with_borrow_mut(|m| {
-                        m.insert((dim.clone(), pos), next);
-                    });
-                    BATTERY_FRAC.with_borrow_mut(|m| {
-                        m.insert((dim.clone(), pos), next_frac);
-                    });
-                    if next >= MAX_BATTERY_CHARGE {
-                        kinetics::set_battery_mode(host, level, pos, false, true);
-                    }
-                    next
-                }
-            };
-            let (lvl_str, pow_str) = battery_levels(next_charge, MAX_BATTERY_CHARGE);
-            if let Some(state) = level.block_state(&*host, pos) {
-                let updated = {
-                    let facts = host.block_states();
-                    let cur_lvl = state.property(&facts, "level").ok().flatten();
-                    let cur_pow = state.property(&facts, "power").ok().flatten();
-                    if cur_lvl != Some(lvl_str) || cur_pow != Some(pow_str) {
-                        state
-                            .with(&facts, "level", lvl_str)
-                            .and_then(|s| s.with(&facts, "power", pow_str))
-                            .ok()
-                    } else {
-                        None
-                    }
-                };
-                if let Some(next_state) = updated {
-                    let _ = level.set_block(host, pos, next_state, flags);
-                }
-            }
-        }
+        // 3. Kinetic Battery power, charging and discharging.
+        tick_batteries(host, level, &dim);
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -497,7 +425,7 @@ impl Hooks for CreateConnected {
                 block_id.as_str(),
                 "create_connected:crank_wheel" | "create_connected:large_crank_wheel"
             )
-            && kinetics::crank_wheel_click(host, level, click.pos)
+            && kinetics::crank_wheel_click(host, level, click.pos, sneaking)
         {
             level.play_sound(
                 host,
@@ -673,9 +601,8 @@ impl Hooks for CreateConnected {
                             let _ = level.set_block(host, target_pos, next_state, flags);
                             if item_id == "create_connected:charged_kinetic_battery" {
                                 BATTERIES.with_borrow_mut(|m| {
-                                    m.insert((dim.clone(), target_pos), MAX_BATTERY_CHARGE);
+                                    m.insert((dim.clone(), target_pos), BATTERY_MAX_LEVEL);
                                 });
-                                kinetics::set_battery_mode(host, level, target_pos, false, true);
                             }
                             level.play_sound(
                                 host,
@@ -762,54 +689,82 @@ impl Hooks for CreateConnected {
                 }
             }
 
-            if block_id == "create_connected:centrifugal_clutch" && sneaking {
-                if let Some(be) = host.block_entity(level, click.pos) {
-                    let cur = be
-                        .data(&*host)
-                        .and_then(|d| match d.get(&"Threshold".into()) {
-                            Some(Tag::Int(n)) if *n > 0 => Some(*n),
-                            _ => None,
-                        })
-                        .unwrap_or(64);
-                    let next = cycle_centrifugal_threshold(cur);
-                    let _ = be.merge_data(host, Compound::from([("Threshold".into(), Tag::Int(next))]));
-                    let cur_uncoupled = {
-                        let facts = host.block_states();
-                        state.property(&facts, "uncoupled").ok().flatten() == Some("true")
-                    };
-                    let speed = create_kinetics::speed(&*host, level, click.pos).unwrap_or(0.0);
-                    let want_u = centrifugal_uncoupled(speed, next as f32);
-                    if want_u != cur_uncoupled {
-                        let ns = {
-                            let facts = host.block_states();
-                            state
-                                .with(&facts, "uncoupled", if want_u { "true" } else { "false" })
-                                .ok()
-                        };
-                        if let Some(ns) = ns {
-                            let _ = level.set_block(host, click.pos, ns, flags);
-                        }
-                    }
-                    let _ = player.action_bar(
-                        host,
+            // Upstream's scroll value boxes, as a sneaking wrench: a Centrifugal Clutch's speed
+            // threshold, a Freewheel Clutch's or Kinetic Battery's rotation direction.
+            if sneaking
+                && matches!(
+                    block_id.as_str(),
+                    "create_connected:centrifugal_clutch"
+                        | "create_connected:freewheel_clutch"
+                        | "create_connected:kinetic_battery"
+                )
+                && let Some(be) = host.block_entity(level, click.pos)
+            {
+                let cur = be.data(&*host).and_then(|d| match d.get(&"ScrollValue".into()) {
+                    Some(Tag::Int(n)) => Some(*n),
+                    _ => None,
+                });
+                let (next, text) = if block_id == "create_connected:centrifugal_clutch" {
+                    let next = cycle_centrifugal_threshold(
+                        cur.unwrap_or(kinetics::CENTRIFUGAL_DEFAULT_THRESHOLD),
+                    );
+                    (
+                        next,
                         Text::translate(
                             "create_connected.sunrise.centrifugal_clutch.threshold",
                             vec![Text::literal(next.to_string())],
                         ),
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
+                    )
+                } else {
+                    let next = i32::from(cur.unwrap_or(0) == 0);
+                    let name = if next == 0 { "clockwise" } else { "counterclockwise" };
+                    let key = if block_id == "create_connected:freewheel_clutch" {
+                        "create_connected.sunrise.freewheel_clutch.direction"
+                    } else {
+                        "create_connected.sunrise.kinetic_battery.direction"
+                    };
+                    (next, Text::translate(key, vec![Text::literal(name)]))
+                };
+                let _ = be.merge_data(host, Compound::from([("ScrollValue".into(), Tag::Int(next))]));
+                // The clutches read the setting on their next tick; the battery's part reads it now.
+                let _ = create_kinetics::refresh(host, level, click.pos);
+                let _ = player.action_bar(host, text);
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+
+            // `OverstressClutchBlock.onWrenched`: a wrench resets an uncoupled clutch once its
+            // network is no longer overstressed.
+            if block_id == "create_connected:overstress_clutch" && !sneaking {
+                let cur = {
+                    let facts = host.block_states();
+                    ClutchState::parse(state.property(&facts, "state").ok().flatten().unwrap_or("coupled"))
+                };
+                let overstressed =
+                    create_kinetics::stress(level, click.pos).is_some_and(|s| s.overstressed);
+                let next = overstress_clutch_reset(cur, overstressed);
+                if next != cur {
+                    let ns = {
+                        let facts = host.block_states();
+                        state.with(&facts, "state", next.name()).ok()
+                    };
+                    if let Some(ns) = ns {
+                        let _ = level.set_block(host, click.pos, ns, flags);
+                    }
                 }
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
             }
 
             let next_state = {
                 let facts = host.block_states();
                 if block_id == "create_connected:brass_gearbox" && sneaking {
                     let axis = state.property(&facts, "axis").ok().flatten().unwrap_or("y");
-                    let prop = brass_gearbox_hit_prop(axis, click.hit.face);
-                    let cur = state.property(&facts, prop).ok().flatten().unwrap_or("false");
-                    let next = if cur == "true" { "false" } else { "true" };
-                    state.with(&facts, prop, next).ok()
+                    brass_gearbox_hit_prop(axis, click.hit.face).and_then(|prop| {
+                        let cur = state.property(&facts, prop).ok().flatten().unwrap_or("false");
+                        let next = if cur == "true" { "false" } else { "true" };
+                        state.with(&facts, prop, next).ok()
+                    })
                 } else if matches!(
                     block_id.as_str(),
                     "create_connected:crank_wheel" | "create_connected:large_crank_wheel"
@@ -855,18 +810,6 @@ impl Hooks for CreateConnected {
                         .unwrap_or("plain");
                     let next = if cur == "plain" { "window" } else { "plain" };
                     state.with(&facts, "shape", next).ok()
-                } else if block_id == "create_connected:overstress_clutch" && sneaking {
-                    let cur = state
-                        .property(&facts, "state")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("coupled");
-                    let next = if cur == "coupled" {
-                        "uncoupled"
-                    } else {
-                        "coupled"
-                    };
-                    state.with(&facts, "state", next).ok()
                 } else if let Ok(Some(axis)) = state.property(&facts, "axis") {
                     if matches!(axis, "x" | "y" | "z") {
                         state.with(&facts, "axis", cycle_axis(axis)).ok()
@@ -945,6 +888,179 @@ fn notify_linked_input_neighbors(
     let _ = level.update_neighbors(host, attached_pos, state, NeighbourUpdate::Neighbours);
 }
 
+/// `KineticBatteryBlock.updatePower` and `KineticBatteryBlockEntity.tick` for the batteries of
+/// `dim`: each takes its power from a redstone signal or a battery beside it along its facing,
+/// then charges from or discharges into its network and shows its crude level.
+fn tick_batteries(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    const LEVELS: [&str; 6] = ["0", "1", "2", "3", "4", "5"];
+    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+    let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
+        m.keys()
+            .filter(|(d, _)| d == dim)
+            .map(|(_, p)| *p)
+            .collect()
+    });
+    let is_battery = |host: &dyn ServerHost, pos: [i32; 3]| -> bool {
+        level
+            .block_state(host, pos)
+            .and_then(|s| s.block().id(host))
+            == Some("create_connected:kinetic_battery")
+    };
+
+    // 1. Power, from a redstone signal or one less than a battery beside it along its facing.
+    for &pos in &positions {
+        if !is_battery(&*host, pos) {
+            continue;
+        }
+        let Some(state) = level.block_state(&*host, pos) else {
+            continue;
+        };
+        let (facing, power) = {
+            let facts = host.block_states();
+            (
+                state
+                    .property(&facts, "facing")
+                    .ok()
+                    .flatten()
+                    .unwrap_or("north")
+                    .to_owned(),
+                state
+                    .property(&facts, "power")
+                    .ok()
+                    .flatten()
+                    .and_then(|p| p.parse::<u8>().ok())
+                    .unwrap_or(0),
+            )
+        };
+        let mut neighbours = Vec::new();
+        let front = create_kinetics::parse_direction(&facing).unwrap_or(Direction::North);
+        for face in [front, engine::opposite_direction(front)] {
+            let off = direction_offset(face);
+            let npos = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+            if !is_battery(&*host, npos) {
+                continue;
+            }
+            if let Some(ns) = level.block_state(&*host, npos) {
+                let facts = host.block_states();
+                if ns.property(&facts, "facing").ok().flatten() == Some(facing.as_str()) {
+                    neighbours.push(
+                        ns.property(&facts, "power")
+                            .ok()
+                            .flatten()
+                            .and_then(|p| p.parse::<u8>().ok())
+                            .unwrap_or(0),
+                    );
+                }
+            }
+        }
+        let want = battery_power(level.has_neighbor_signal(&*host, pos), &neighbours);
+        if want != power {
+            let next = {
+                let facts = host.block_states();
+                state.with(&facts, "power", &want.to_string()).ok()
+            };
+            if let Some(next) = next {
+                let _ = level.set_block(host, pos, next, flags);
+            }
+        }
+    }
+
+    // 2. Read each battery's mode, then the networks the discharging ones drive.
+    struct Cell {
+        pos: [i32; 3],
+        charge: f64,
+        discharging: bool,
+        speed: f32,
+    }
+    let mut cells = Vec::new();
+    for &pos in &positions {
+        if !is_battery(&*host, pos) {
+            continue;
+        }
+        let Some(state) = level.block_state(&*host, pos) else {
+            continue;
+        };
+        let power = {
+            let facts = host.block_states();
+            state
+                .property(&facts, "power")
+                .ok()
+                .flatten()
+                .and_then(|p| p.parse::<u8>().ok())
+                .unwrap_or(0)
+        };
+        let charge = BATTERIES.with_borrow(|m| m.get(&(dim.to_owned(), pos)).copied().unwrap_or(0.0));
+        let speed = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
+        cells.push(Cell {
+            pos,
+            charge,
+            discharging: power > 0,
+            speed,
+        });
+    }
+    // Batteries on one network split what its other sources cannot cover. `create::api` does not
+    // name a network, so batteries whose network reports the same load are taken as one.
+    let loads: Vec<Option<(f32, f32)>> = cells
+        .iter()
+        .map(|c| {
+            if c.discharging && c.charge > 0.0 {
+                create_kinetics::stress(level, c.pos).map(|s| (s.impact, s.capacity))
+            } else {
+                None
+            }
+        })
+        .collect();
+    for (i, cell) in cells.iter_mut().enumerate() {
+        if cell.speed == 0.0 {
+            continue;
+        }
+        let next = if cell.discharging {
+            match loads[i] {
+                Some((applied, capacity)) => {
+                    let sharing = loads
+                        .iter()
+                        .flatten()
+                        .filter(|(a, c)| a.to_bits() == applied.to_bits() && c.to_bits() == capacity.to_bits())
+                        .count();
+                    battery_discharge_tick(
+                        cell.charge,
+                        cell.speed,
+                        battery_consumed_stress(applied, capacity, sharing),
+                    )
+                }
+                None => cell.charge,
+            }
+        } else {
+            let theoretical = create_kinetics::theoretical_speed(level, cell.pos).unwrap_or(0.0);
+            let capacity = create_kinetics::stress(level, cell.pos).map_or(0.0, |s| s.capacity);
+            battery_charge_tick(cell.charge, cell.speed, theoretical, capacity)
+        };
+        cell.charge = next;
+    }
+
+    // 3. Store the levels and show the crude one.
+    for cell in &cells {
+        BATTERIES.with_borrow_mut(|m| {
+            m.insert((dim.to_owned(), cell.pos), cell.charge.clamp(0.0, BATTERY_MAX_LEVEL));
+        });
+        let Some(state) = level.block_state(&*host, cell.pos) else {
+            continue;
+        };
+        let crude = LEVELS[battery_crude_level(cell.charge, 5).min(5) as usize];
+        let next = {
+            let facts = host.block_states();
+            if state.property(&facts, "level").ok().flatten() == Some(crude) {
+                None
+            } else {
+                state.with(&facts, "level", crude).ok()
+            }
+        };
+        if let Some(next) = next {
+            let _ = level.set_block(host, cell.pos, next, flags);
+        }
+    }
+}
+
 fn dir_name(face: [i32; 3]) -> &'static str {
     match face {
         [0, -1, 0] => "down",
@@ -960,7 +1076,7 @@ fn write_state() -> mod_api::Compound {
     let batteries = BATTERIES.with_borrow(|m| {
         saved::list(m.iter().map(|((dim, pos), charge)| {
             let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Charge", Tag::Int(*charge as i32));
+            saved::put(&mut c, "Level", Tag::Double(charge.to_bits()));
             c
         }))
     });
@@ -986,7 +1102,11 @@ fn read_state(data: &mod_api::Compound) {
     BATTERIES.with_borrow_mut(|m| {
         for c in saved::entries(data, "Batteries") {
             if let Some(place) = saved::place(c) {
-                m.insert(place, saved::int(c, "Charge").max(0) as u32);
+                m.insert(place, match c.get(&"Level".into()) {
+                    Some(Tag::Double(bits)) => f64::from_bits(*bits),
+                    _ => 0.0,
+                }
+                .clamp(0.0, BATTERY_MAX_LEVEL));
             }
         }
     });

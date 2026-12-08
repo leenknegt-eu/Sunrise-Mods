@@ -11,12 +11,12 @@
 ## What works
 
 - 46 blocks, with the port's own loot tables and in-memory jar recipe loading (`src/jar_recipes.rs`).
-- Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction and axis/facing rotation, break refund, world persistence, directional placement (`placement.rs`), multi-face `copycat_board` / `copycat_box` / `copycat_catwalk`, non-cube VoxelShapes, per-dimension client/server dynamic light & ice/slime friction, material place sounds, and client-side material rendering cut to block outline with biome tinting.
+- Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction and axis/facing rotation, break refund, world persistence, directional placement (`placement.rs`), multi-face `copycat_board` / `copycat_box` / `copycat_catwalk`, per-part multi-material support (`copycat_slab` `bottom`/`top`, `copycat_board`/`copycat_box`/`copycat_catwalk` 6 faces, `copycat_byte` 8 sub-voxels) with independent per-part wrench extraction & break-all refunds, non-cube VoxelShapes, per-dimension client/server aggregate dynamic light & ice/slime friction, material place sounds, and per-part client-side material rendering cut to each part's bounds with biome tinting.
 - **PR2 kinetics:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` place and wrench-rotate across all three axes (`x`, `y`, `z`) and participate directly in Create's kinetic network.
 
 ## What doesn't
 
-- Connected textures and per-part multi-material copycats are not ported yet; copycat fluid pipe segments wait on `create::api` behaviour aliases (PR4); spinning partial rendering waits on PR3.
+- Connected textures are not ported yet; copycat fluid pipe segments wait on `create::api` behaviour aliases (PR4); spinning partial rendering waits on PR3.
 
 ## Licence
 

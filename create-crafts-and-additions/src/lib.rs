@@ -15,17 +15,21 @@ mod saved;
 
 use engine::{
     ConnectorMode, EnergyGrid, NodeKind, WireKind, WireSpec, alternator_fe_from_rpm,
-    liquid_burner_fuel, next_connector_mode, rotate_horizontal, sync_external_delta,
+    beam_segment_quads, catenary_segments, liquid_burner_fuel, next_connector_mode,
+    rotate_facing_around_face, rotate_horizontal, rotate_servo_orientation, should_draw_wire_link,
+    sync_external_delta,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockState,
-    BlockUpdateFlags, Compound, Direction, ENERGY, EnergyHandler, EntityInsideEvent, FLUIDS, Flow,
-    FluidKey, Hand, Hooks, HostBlockStates, HostSide, HostTransaction, Identifier,
-    InteractionResult, ItemPart, ItemStack, LevelHost, LevelRandomHost, LevelRef,
-    LevelTickPostEvent, LevelWriteHost, ModEnergyBuffer, ModFluidTanks, NeighborChangedEvent,
-    OnPlaceEvent, Registrar, RegistrationContext, ReloadContext, ResourceHandler,
-    RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag, TagMembers,
-    TagsUpdateCause, TagsUpdatedEvent, Text, UseItemEvent, UseItemOnEvent, UseOnEvent, fluid_util,
+    self, BlockChangedEvent, BlockEntityDrawContext, BlockEntityPart,
+    BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent, BlockEntityTickEvent,
+    BlockEntityUpdateTagEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound,
+    Direction, ENERGY, EnergyHandler, EntityInsideEvent, FLUIDS, Flow, FluidKey, Hand, Hooks,
+    HostBlockStates, HostSide, HostTransaction, Identifier, InteractionResult, ItemPart, ItemStack,
+    LevelHost, LevelRandomHost, LevelRef, LevelTickPostEvent, LevelWriteHost, ModEnergyBuffer,
+    ModFluidTanks, NeighborChangedEvent, OnPlaceEvent, Registrar, RegistrationContext,
+    ReloadContext, ResourceHandler, RightClickBlockEvent, ServerHost, ServerStoppedEvent,
+    SoundSource, Tag, TagMembers, TagsUpdateCause, TagsUpdatedEvent, Text, UseItemEvent,
+    UseItemOnEvent, UseOnEvent, fluid_util,
 };
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -63,7 +67,195 @@ thread_local! {
     static DROPPED_WIRES: RefCell<Vec<(String, [i32; 3], WireKind)>> = const { RefCell::new(Vec::new()) };
     static BARBED_HITS: RefCell<Vec<(String, u32)>> = const { RefCell::new(Vec::new()) };
     static ACC_SHAPE_UPDATES: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
+    static WIRE_SYNC_DIRTY: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
     static RECIPES: RefCell<LoadedRecipes> = RefCell::new(LoadedRecipes::default());
+}
+
+const WIRE_LINKS_TAG: &str = "WireLinks";
+
+const WIRE_ENDPOINT_BLOCKS: [&str; 5] = [
+    "createaddition:connector",
+    "createaddition:connector_old",
+    "createaddition:large_connector",
+    "createaddition:small_light_connector",
+    "createaddition:redstone_relay",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ConnectorWireLink {
+    delta: [i32; 3],
+    kind: WireKind,
+    color: u32,
+}
+
+impl ConnectorWireLink {
+    fn color_for_segment(self, segment_idx: usize) -> u32 {
+        match self.kind {
+            WireKind::Festive => self.kind.segment_color(segment_idx),
+            _ => self.color,
+        }
+    }
+}
+
+fn encode_wire_links_tag(pos: [i32; 3], links: &[([i32; 3], WireKind)]) -> Tag {
+    let entries = links
+        .iter()
+        .map(|&(other, kind)| {
+            Tag::Compound(Compound::from([
+                ("dx".into(), Tag::Int(other[0] - pos[0])),
+                ("dy".into(), Tag::Int(other[1] - pos[1])),
+                ("dz".into(), Tag::Int(other[2] - pos[2])),
+                ("kind".into(), Tag::String(kind.as_str().into())),
+                ("color".into(), Tag::Int((kind.color() & 0xFF_FFFF) as i32)),
+            ]))
+        })
+        .collect();
+    Tag::List(entries)
+}
+
+fn decode_wire_links(nbt: &Compound) -> Vec<ConnectorWireLink> {
+    let Some(Tag::List(list)) = nbt.get(&WIRE_LINKS_TAG.into()) else {
+        return Vec::new();
+    };
+    let mut seen: HashSet<[i32; 3]> = HashSet::new();
+    let mut out = Vec::new();
+    for entry in list {
+        let Tag::Compound(c) = entry else {
+            continue;
+        };
+        let (Some(Tag::Int(dx)), Some(Tag::Int(dy)), Some(Tag::Int(dz))) = (
+            c.get(&"dx".into()),
+            c.get(&"dy".into()),
+            c.get(&"dz".into()),
+        ) else {
+            continue;
+        };
+        let delta = [*dx, *dy, *dz];
+        if delta == [0, 0, 0] || !seen.insert(delta) {
+            continue;
+        }
+        let kind = match c.get(&"kind".into()) {
+            Some(Tag::String(s)) => WireKind::parse(&s.to_string_lossy()).unwrap_or(WireKind::Copper),
+            _ => WireKind::Copper,
+        };
+        let color = match c.get(&"color".into()) {
+            Some(Tag::Int(v)) => (*v as u32) & 0xFF_FFFF,
+            _ => kind.color(),
+        };
+        out.push(ConnectorWireLink { delta, kind, color });
+    }
+    out
+}
+
+fn decode_drawable_wire_links(nbt: &Compound) -> Vec<ConnectorWireLink> {
+    decode_wire_links(nbt)
+        .into_iter()
+        .filter(|link| should_draw_wire_link([0, 0, 0], link.delta))
+        .collect()
+}
+
+fn draw_double_sided_quad(
+    draw: &mut dyn BlockEntityDrawContext,
+    sprite: &str,
+    corners: [[f32; 3]; 4],
+    uv: [f32; 4],
+    tint: u32,
+) {
+    draw.quad(sprite, corners, uv, tint);
+    draw.quad(
+        sprite,
+        [corners[0], corners[3], corners[2], corners[1]],
+        uv,
+        tint,
+    );
+}
+
+struct WireConnectorPart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for WireConnectorPart {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for WireConnectorPart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let links = event.entity.nbt().get(&WIRE_LINKS_TAG.into())?.clone();
+        Some(Compound::from([(WIRE_LINKS_TAG.into(), links)]))
+    }
+
+    fn block_entity_render_bounding_box(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut BlockEntityRenderBoundingBoxEvent<'_>,
+    ) {
+        let links = decode_drawable_wire_links(event.entity.nbt());
+        if links.is_empty() {
+            return;
+        }
+        let [mut min_x, mut min_y, mut min_z, mut max_x, mut max_y, mut max_z] = *event.bounds;
+        for link in links {
+            let dx = link.delta[0] as f32;
+            let dy = link.delta[1] as f32;
+            let dz = link.delta[2] as f32;
+            min_x = min_x.min(dx - 1.0);
+            min_y = min_y.min(dy - 2.0);
+            min_z = min_z.min(dz - 1.0);
+            max_x = max_x.max(dx + 2.0);
+            max_y = max_y.max(dy + 2.0);
+            max_z = max_z.max(dz + 2.0);
+        }
+        *event.bounds = [min_x, min_y, min_z, max_x, max_y, max_z];
+    }
+
+    fn block_entity_submit(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut BlockEntitySubmitEvent<'_>,
+    ) {
+        if !WIRE_ENDPOINT_BLOCKS.contains(&event.block) {
+            return;
+        }
+        let links = decode_drawable_wire_links(event.entity.nbt());
+        if links.is_empty() {
+            return;
+        }
+        let tex = host
+            .block_state_id("minecraft:white_concrete")
+            .and_then(|sid| host.block_sprites(&[sid]).pop().flatten())
+            .and_then(|sp| {
+                sp.sides
+                    .iter()
+                    .flat_map(|faces| faces.iter())
+                    .next()
+                    .map(|f| f.texture.clone())
+            })
+            .unwrap_or_else(|| "minecraft:block/white_concrete".to_owned());
+
+        let draw = &mut *event.draw;
+        draw.level_light();
+        let half = 0.035_f32;
+        let uv = [0.0, 0.0, 16.0, 16.0];
+        let mut drew = false;
+        for link in links {
+            let target_rel = [
+                link.delta[0] as f32,
+                link.delta[1] as f32,
+                link.delta[2] as f32,
+            ];
+            for (seg_idx, (p0, p1)) in catenary_segments(target_rel, 12).into_iter().enumerate() {
+                let tint = link.color_for_segment(seg_idx);
+                let (q1, q2) = beam_segment_quads(p0, p1, half);
+                draw_double_sided_quad(draw, &tex, q1, uv, tint);
+                draw_double_sided_quad(draw, &tex, q2, uv, tint);
+                drew = true;
+            }
+        }
+        if drew {
+            draw.keep();
+        }
+    }
 }
 
 const ENERGY_BLOCKS: [(&str, i32, i32, i32); 8] = [
@@ -362,48 +554,64 @@ impl Hooks for CraftsAndAdditions {
         #[cfg(not(test))]
         {
             use create::api::kinetics::{KineticPart, PartQuery, register_part};
+            use engine::{ELECTRIC_STRESS_PER_RPM, motor_generated_rpm};
 
-            fn motor_part(q: &PartQuery<'_>) -> Option<KineticPart> {
-                let face = q
-                    .property("facing")
+            fn facing_of(q: &PartQuery<'_>) -> mod_api::Direction {
+                q.property("facing")
                     .and_then(create_kinetics::parse_direction)
-                    .unwrap_or(mod_api::Direction::North);
-                let powered = matches!(q.data.get(&"Powered".into()), Some(Tag::Byte(b)) if *b != 0);
+                    .unwrap_or(mod_api::Direction::North)
+            }
+
+            /// The motor's saved state: whether it runs (`active`) and its target RPM.
+            fn generated_of(q: &PartQuery<'_>) -> f32 {
+                let running =
+                    matches!(q.data.get(&"Powered".into()), Some(Tag::Byte(b)) if *b != 0);
                 let rpm = match q.data.get(&"TargetRpm".into()) {
-                    Some(Tag::Int(v)) => *v as f32,
-                    _ => 32.0,
+                    Some(Tag::Int(v)) => *v,
+                    _ => 32,
                 };
-                let part = KineticPart::half(face);
-                if powered && rpm.abs() >= 1.0 {
-                    let signed = if matches!(
-                        face,
-                        mod_api::Direction::Up | mod_api::Direction::South | mod_api::Direction::East
-                    ) {
-                        rpm
-                    } else {
-                        -rpm
-                    };
-                    Some(part.generating(signed, 8.0))
-                } else {
-                    Some(part)
-                }
+                motor_generated_rpm(q.property("facing").unwrap_or("north"), running, rpm)
             }
 
-            if let Err(e) = register_part(r, "createaddition:alternator", &energy_be, |q| {
-                let face = q
-                    .property("facing")
-                    .and_then(create_kinetics::parse_direction)
-                    .unwrap_or(mod_api::Direction::North);
-                Some(KineticPart::half(face).with_impact(8.0))
-            }) {
-                log::error!("alternator kinetic part refused: {e:?}");
+            // `AlternatorBlock`: shaft ends at both ends of its facing's axis
+            // (`hasShaftTowards`), applying `max_stress / 256` (64) SU per RPM.
+            fn alternator_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                let axis = create_kinetics::axis_of_direction(facing_of(q));
+                Some(KineticPart::shaft(axis).with_impact(ELECTRIC_STRESS_PER_RPM))
             }
-            if let Err(e) = register_part(r, "createaddition:electric_motor", &energy_be, motor_part)
-            {
-                log::error!("electric_motor kinetic part refused: {e:?}");
+
+            // `ElectricMotorBlock`: one shaft end, on its facing. While `active` it drives its
+            // target RPM, signed along its axis, with `max_stress / 256` (64) SU per RPM.
+            fn electric_motor_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                let face = facing_of(q);
+                Some(
+                    KineticPart::half(face)
+                        .generating(generated_of(q), ELECTRIC_STRESS_PER_RPM),
+                )
             }
-            if let Err(e) = register_part(r, "createaddition:servo_motor", &energy_be, motor_part) {
-                log::error!("servo_motor kinetic part refused: {e:?}");
+
+            // `ServoMotorBlock.hasShaftTowards` is false on every face: it drives no shaft, only
+            // its own bearing (not ported), but it is still Create's generator on its facing's
+            // axis at the same 64 SU per RPM.
+            fn servo_motor_part(q: &PartQuery<'_>) -> Option<KineticPart> {
+                let face = facing_of(q);
+                let mut part = KineticPart::shaft(create_kinetics::axis_of_direction(face))
+                    .generating(generated_of(q), ELECTRIC_STRESS_PER_RPM);
+                part.shafts = [false; 6];
+                Some(part)
+            }
+
+            for (block, part) in [
+                (
+                    "createaddition:alternator",
+                    alternator_part as fn(&PartQuery<'_>) -> Option<KineticPart>,
+                ),
+                ("createaddition:electric_motor", electric_motor_part),
+                ("createaddition:servo_motor", servo_motor_part),
+            ] {
+                if let Err(e) = register_part(r, block, &energy_be, part) {
+                    log::error!("{block} kinetic part refused: {e:?}");
+                }
             }
         }
         let lbb_key = r.block_key("createaddition:liquid_blaze_burner");
@@ -424,6 +632,11 @@ impl Hooks for CraftsAndAdditions {
         r.block_part(barbed, BarbedWirePart);
         let relay = r.block_key("createaddition:redstone_relay");
         r.block_part(relay, RedstoneRelayPart);
+        let wire_be = r
+            .block_entity_type("wire_connector")
+            .blocks(&WIRE_ENDPOINT_BLOCKS)
+            .build();
+        let _ = r.block_entity_part(&wire_be, WireConnectorPart);
         let sandpaper = r.item_key("createaddition:diamond_grit_sandpaper");
         r.item_part(sandpaper, DiamondGritSandpaperPart);
     }
@@ -451,6 +664,7 @@ impl Hooks for CraftsAndAdditions {
         DROPPED_WIRES.with_borrow_mut(Vec::clear);
         BARBED_HITS.with_borrow_mut(Vec::clear);
         ACC_SHAPE_UPDATES.with_borrow_mut(Vec::clear);
+        WIRE_SYNC_DIRTY.with_borrow_mut(Vec::clear);
     }
 
     fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
@@ -579,7 +793,11 @@ impl Hooks for CraftsAndAdditions {
         GRIDS.with_borrow_mut(|grids| {
             let grid = grids.entry(dim.clone()).or_default();
             if old_kind.is_some() {
-                for wire in grid.remove_node(pos) {
+                let dropped = grid.remove_node(pos);
+                if !dropped.is_empty() {
+                    WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.clone(), pos)));
+                }
+                for wire in dropped {
                     DROPPED_WIRES.with_borrow_mut(|d| d.push((dim.clone(), pos, wire)));
                 }
             }
@@ -605,6 +823,13 @@ impl Hooks for CraftsAndAdditions {
             .with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
         for (_, pos, wire) in drops {
             held::drop_at(host, level, pos, wire.spool_item(), 1);
+        }
+
+        // Sync catenary wire targets onto connector/relay BEs when links change.
+        let wire_dirty = WIRE_SYNC_DIRTY
+            .with_borrow_mut(|d| d.extract_if(.., |(at, _)| *at == dim).collect::<Vec<_>>());
+        if !wire_dirty.is_empty() {
+            sync_all_connector_wire_tags(host, level, &dim);
         }
 
         // Update modular accumulator multiblock top/bottom blockstate properties.
@@ -645,7 +870,7 @@ impl Hooks for CraftsAndAdditions {
 
         let mut external_buffers: Vec<([i32; 3], u64)> = Vec::new();
         let mut alt_gen: Vec<([i32; 3], u64)> = Vec::new();
-        let mut motor_overstress: Vec<([i32; 3], bool)> = Vec::new();
+        let mut motor_powered: Vec<([i32; 3], bool)> = Vec::new();
         let mut relay_states: Vec<([i32; 3], bool)> = Vec::new();
         let mut conn_modes: Vec<([i32; 3], ConnectorMode)> = Vec::new();
 
@@ -656,14 +881,12 @@ impl Hooks for CraftsAndAdditions {
                 external_buffers.push((*pos, cap.amount(host) as u64));
             }
             if *kind == NodeKind::Alternator {
-                let rpm = create_kinetics::own_or_adjacent_rpm(host, level, *pos);
+                // The alternator's own speed (`getSpeed`: 0 while its network is overstressed).
+                let rpm = create_kinetics::speed(host, level, *pos).unwrap_or(0.0);
                 alt_gen.push((*pos, alternator_fe_from_rpm(rpm)));
-            } else if kind.is_motor() {
-                let over = create_kinetics::stress(level, *pos).is_some_and(|s| s.overstressed)
-                    || (create_kinetics::speed(host, level, *pos).is_some_and(|s| s.abs() < 0.01)
-                        && create_kinetics::theoretical_speed(level, *pos)
-                            .is_some_and(|t| t.abs() >= 0.01));
-                motor_overstress.push((*pos, over));
+            } else if *kind == NodeKind::ElectricMotor {
+                // `ElectricMotorBlock.POWERED`: a redstone signal at the motor stops it.
+                motor_powered.push((*pos, level.has_neighbor_signal(host, *pos)));
             } else if *kind == NodeKind::RedstoneRelay {
                 let powered = level.has_neighbor_signal(host, *pos);
                 relay_states.push((*pos, powered));
@@ -693,9 +916,9 @@ impl Hooks for CraftsAndAdditions {
                     node.generation_fe_per_tick = fe;
                 }
             }
-            for (pos, over) in motor_overstress {
+            for (pos, powered) in motor_powered {
                 if let Some(node) = grid.nodes.get_mut(&pos) {
-                    node.motor_overstressed = over;
+                    node.motor_powered = powered;
                 }
             }
             for (pos, powered) in relay_states {
@@ -878,6 +1101,7 @@ impl Hooks for CraftsAndAdditions {
                     });
                     match res {
                         Ok(()) => {
+                            WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.clone(), prev_pos)));
                             let item = item_id.clone();
                             if held::use_one(host, player, click.hand)
                                 && player.is_creative(&*host) != Some(true)
@@ -1120,15 +1344,36 @@ impl Hooks for CraftsAndAdditions {
                         };
                         (state.with(&facts, "mode", next).ok(), Some(key))
                     }
-                } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
-                    if matches!(facing, "north" | "south" | "east" | "west") {
-                        (
-                            state.with(&facts, "facing", rotate_horizontal(facing)).ok(),
-                            None,
-                        )
+                } else if !sneaking && block_id == "createaddition:servo_motor" {
+                    if let (Ok(Some(facing)), Ok(Some(roll))) = (
+                        state.property(&facts, "facing"),
+                        state.property(&facts, "roll"),
+                    ) && let Some((next_facing, next_roll)) =
+                        rotate_servo_orientation(facing, roll, click.hit.face)
+                    {
+                        let next = state
+                            .with(&facts, "facing", next_facing)
+                            .ok()
+                            .and_then(|s| s.with(&facts, "roll", next_roll).ok());
+                        (next, None)
                     } else {
                         (None, None)
                     }
+                } else if !sneaking
+                    && block_id == "createaddition:rolling_mill"
+                    && matches!(click.hit.face, [0, 1, 0] | [0, -1, 0])
+                    && let Ok(Some(facing)) = state.property(&facts, "facing")
+                {
+                    (
+                        state.with(&facts, "facing", rotate_horizontal(facing)).ok(),
+                        None,
+                    )
+                } else if !sneaking
+                    && block_id != "createaddition:rolling_mill"
+                    && let Ok(Some(facing)) = state.property(&facts, "facing")
+                    && let Some(next_facing) = rotate_facing_around_face(facing, click.hit.face)
+                {
+                    (state.with(&facts, "facing", next_facing).ok(), None)
                 } else {
                     (None, None)
                 }
@@ -1255,6 +1500,11 @@ fn write_state() -> Compound {
                 saved::put(&mut c, "Energy", Tag::Long(n.stored_fe as i64));
                 if n.kind.is_motor() {
                     saved::put(&mut c, "MotorRpm", Tag::Int(n.motor_target_rpm));
+                    saved::put(
+                        &mut c,
+                        "MotorRunning",
+                        Tag::Byte(if n.motor_running { 1 } else { 0 }),
+                    );
                 }
                 c
             })
@@ -1292,6 +1542,9 @@ fn read_state(data: &Compound) {
                     if let Some(Tag::Int(rpm)) = c.get(&"MotorRpm".into()) {
                         node.motor_target_rpm = (*rpm).clamp(-256, 256);
                     }
+                    if let Some(Tag::Byte(running)) = c.get(&"MotorRunning".into()) {
+                        node.motor_running = *running != 0;
+                    }
                     node.motor_sync_pending = true;
                 }
             }
@@ -1301,8 +1554,9 @@ fn read_state(data: &Compound) {
                 saved::place(c),
                 saved::position(c, "To"),
                 saved::text(c, "Spool").and_then(|s| WireSpec::from_spool_item(&s)),
-            ) {
-                let _ = grids.entry(dim).or_default().connect(a, b, spec);
+            ) && grids.entry(dim.clone()).or_default().connect(a, b, spec).is_ok()
+            {
+                WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim, a)));
             }
         }
     });
@@ -1352,4 +1606,144 @@ fn lookup_liquid_fuel(fluid_key: Option<FluidKey>, fluid_id: Option<&str>) -> Op
         return Some(hit);
     }
     fluid_id.and_then(liquid_burner_fuel)
+}
+
+fn sync_all_connector_wire_tags(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    let by_conn = GRIDS.with_borrow(|grids| {
+        grids
+            .get(dim)
+            .map(EnergyGrid::endpoint_wire_links)
+            .unwrap_or_default()
+    });
+    for (pos, links) in by_conn {
+        let new_tag = encode_wire_links_tag(pos, &links);
+        if let Some(be) = host.block_entity(level, pos) {
+            let already_matches = be
+                .data(&*host)
+                .and_then(|d| d.get(&WIRE_LINKS_TAG.into()).cloned())
+                == Some(new_tag.clone());
+            if !already_matches {
+                let _ = be.merge_data(host, Compound::from([(WIRE_LINKS_TAG.into(), new_tag)]));
+                let _ = level.send_block_updated(host, pos);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_links_nbt_round_trip_and_deduplication() {
+        let origin = [10, 64, 20];
+        let encoded = encode_wire_links_tag(
+            origin,
+            &[
+                ([5, 64, 20], WireKind::Copper),
+                ([15, 64, 20], WireKind::Gold),
+                ([10, 68, 20], WireKind::Electrum),
+                ([10, 64, 28], WireKind::Festive),
+            ],
+        );
+        let nbt = Compound::from([(WIRE_LINKS_TAG.into(), encoded)]);
+        let all = decode_wire_links(&nbt);
+        assert_eq!(all.len(), 4);
+        assert_eq!(
+            all[0],
+            ConnectorWireLink {
+                delta: [-5, 0, 0],
+                kind: WireKind::Copper,
+                color: WireKind::Copper.color(),
+            }
+        );
+        assert_eq!(
+            all[1],
+            ConnectorWireLink {
+                delta: [5, 0, 0],
+                kind: WireKind::Gold,
+                color: WireKind::Gold.color(),
+            }
+        );
+        assert_eq!(
+            all[2],
+            ConnectorWireLink {
+                delta: [0, 4, 0],
+                kind: WireKind::Electrum,
+                color: WireKind::Electrum.color(),
+            }
+        );
+        assert_eq!(
+            all[3],
+            ConnectorWireLink {
+                delta: [0, 0, 8],
+                kind: WireKind::Festive,
+                color: WireKind::Festive.color(),
+            }
+        );
+
+        // Only positive lexicographical deltas are drawn from `origin`.
+        let drawable = decode_drawable_wire_links(&nbt);
+        assert_eq!(drawable.len(), 3);
+        assert!(drawable.iter().all(|l| l.delta != [-5, 0, 0]));
+
+        // Duplicate entries and zero-delta self-links are filtered out safely.
+        let dup = Compound::from([(
+            WIRE_LINKS_TAG.into(),
+            Tag::List(vec![
+                Tag::Compound(Compound::from([
+                    ("dx".into(), Tag::Int(0)),
+                    ("dy".into(), Tag::Int(0)),
+                    ("dz".into(), Tag::Int(0)),
+                    ("kind".into(), Tag::String("copper".into())),
+                ])),
+                Tag::Compound(Compound::from([
+                    ("dx".into(), Tag::Int(4)),
+                    ("dy".into(), Tag::Int(0)),
+                    ("dz".into(), Tag::Int(0)),
+                    ("kind".into(), Tag::String("electrum".into())),
+                    ("color".into(), Tag::Int(WireKind::Electrum.color() as i32)),
+                ])),
+                Tag::Compound(Compound::from([
+                    ("dx".into(), Tag::Int(4)),
+                    ("dy".into(), Tag::Int(0)),
+                    ("dz".into(), Tag::Int(0)),
+                    ("kind".into(), Tag::String("copper".into())),
+                ])),
+                Tag::Int(42),
+            ]),
+        )]);
+        let deduped = decode_drawable_wire_links(&dup);
+        assert_eq!(deduped.len(), 1);
+        assert_eq!(deduped[0].kind, WireKind::Electrum);
+        assert_eq!(deduped[0].color, WireKind::Electrum.color());
+
+        assert!(decode_wire_links(&Compound::new()).is_empty());
+    }
+
+    #[test]
+    fn motor_running_and_rpm_survive_saved_state_round_trip() {
+        GRIDS.with_borrow_mut(HashMap::clear);
+        let dim = "minecraft:overworld";
+        let pos = [4, 64, -8];
+        GRIDS.with_borrow_mut(|grids| {
+            let grid = grids.entry(dim.to_owned()).or_default();
+            let motor = grid.ensure_node(pos, NodeKind::ElectricMotor);
+            motor.stored_fe = 90;
+            motor.motor_target_rpm = -128;
+            motor.motor_running = true;
+        });
+
+        let saved = write_state();
+        GRIDS.with_borrow_mut(HashMap::clear);
+        read_state(&saved);
+
+        GRIDS.with_borrow(|grids| {
+            let motor = &grids[dim].nodes[&pos];
+            assert_eq!(motor.stored_fe, 90);
+            assert_eq!(motor.motor_target_rpm, -128);
+            assert!(motor.motor_running);
+            assert!(motor.motor_sync_pending);
+        });
+    }
 }

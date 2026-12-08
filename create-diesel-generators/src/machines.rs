@@ -2,6 +2,8 @@
 //! for Create: Diesel Generators.
 
 use crate::create_kinetics;
+use crate::engines;
+use crate::fuel;
 use crate::engine::{
     HeatLevel, OilDeposit, match_distillation, parse_distillation_recipe, parse_fermenting_recipe,
     resolve_heat_level,
@@ -29,20 +31,7 @@ pub const PUMPJACK_BEARING: &str = "createdieselgenerators:pumpjack_bearing";
 pub const PUMPJACK_BEARING_B: &str = "createdieselgenerators:pumpjack_bearing_b";
 pub const GIRDER_SHAFT: &str = "createdieselgenerators:andesite_girder_encased_shaft";
 pub const POWERED_SHAFT: &str = "createdieselgenerators:powered_engine_shaft";
-
-/// Fuel spec for diesel engines: `(rpm, stress_capacity_per_rpm, mb_per_20_ticks)`.
-pub fn engine_fuel_spec(fluid_id: &str) -> Option<(f32, f32, i32)> {
-    match fluid_id {
-        "createdieselgenerators:diesel" => Some((96.0, 21.333, 20)),
-        "createdieselgenerators:biodiesel" => Some((96.0, 21.333, 25)),
-        "createdieselgenerators:gasoline" => Some((128.0, 24.0, 30)),
-        "createdieselgenerators:ethanol" => Some((64.0, 16.0, 25)),
-        "createdieselgenerators:plant_oil" | "createaddition:seed_oil" => Some((48.0, 16.0, 20)),
-        "createaddition:bioethanol" => Some((64.0, 16.0, 25)),
-        "createdieselgenerators:crude_oil" => Some((32.0, 16.0, 30)),
-        _ => None,
-    }
-}
+pub const CHEMICAL_TURRET: &str = "createdieselgenerators:chemical_turret";
 
 pub fn read_tank(nbt: &Compound, idx: usize) -> (Option<String>, i32) {
     let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
@@ -107,107 +96,6 @@ impl BlockPart for CanisterPart {
     }
 }
 
-struct EngineTickPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for EngineTickPart {}
-
-#[mod_api::sunrise_part]
-impl BlockEntityPart for EngineTickPart {
-    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level, mut tick_counter, prev_rpm, prev_cap, (mut fid, mut amount))) =
-            event.subject.with_view(|v| {
-                let nbt = v.nbt();
-                let tc = match nbt.get(&"FuelTick".into()) {
-                    Some(Tag::Int(n)) => *n,
-                    _ => 0,
-                };
-                let prev_rpm = match nbt.get(&"GenRpm".into()) {
-                    Some(Tag::Float(bits)) => f32::from_bits(*bits),
-                    _ => 0.0,
-                };
-                let prev_cap = match nbt.get(&"GenCap".into()) {
-                    Some(Tag::Float(bits)) => f32::from_bits(*bits),
-                    _ => 0.0,
-                };
-                (v.position(), v.level(), tc, prev_rpm, prev_cap, read_tank(nbt, 0))
-            })
-        else {
-            return;
-        };
-        let (state, block_id, redstone_off) = {
-            let host = event.subject.host();
-            let Some(state) = level.block_state(&*host, pos) else {
-                return;
-            };
-            let Some(block_id) = state.block().id(&*host).map(str::to_owned) else {
-                return;
-            };
-            (state, block_id, level.has_neighbor_signal(&*host, pos))
-        };
-        let mult = if block_id == HUGE_DIESEL_ENGINE {
-            1.5_f32
-        } else {
-            1.0_f32
-        };
-
-        let (want_rpm, want_cap, consumed) = if !redstone_off
-            && amount > 0
-            && let Some(ref f) = fid
-            && let Some((rpm, cap, mb_per_sec)) = engine_fuel_spec(f)
-        {
-            tick_counter += 1;
-            let mut drank = false;
-            if tick_counter >= 20 {
-                tick_counter = 0;
-                amount = (amount - mb_per_sec).max(0);
-                if amount == 0 {
-                    fid = None;
-                }
-                drank = true;
-            }
-            (rpm * mult, cap * mult, drank)
-        } else {
-            (0.0, 0.0, false)
-        };
-
-        let changed_kinetics =
-            (want_rpm - prev_rpm).abs() > 0.25 || (want_cap - prev_cap).abs() > 0.05;
-        if consumed || changed_kinetics || want_rpm > 0.0 {
-            event.subject.with_view(|mut v| {
-                v.set_nbt("FuelTick".into(), Some(Tag::Int(tick_counter)));
-                if changed_kinetics {
-                    v.set_nbt("GenRpm".into(), Some(Tag::Float(want_rpm.to_bits())));
-                    v.set_nbt("GenCap".into(), Some(Tag::Float(want_cap.to_bits())));
-                }
-                if consumed {
-                    v.set_nbt(
-                        "fluids".into(),
-                        Some(make_tank_list(&[(fid.as_deref(), amount)])),
-                    );
-                }
-            });
-        }
-        let host = event.subject.host();
-        let want_pow = if want_rpm.abs() >= 1.0 { "true" } else { "false" };
-        let next_pow = {
-            let facts = host.block_states();
-            if state.property(&facts, "powered").ok().flatten() != Some(want_pow) {
-                state.with(&facts, "powered", want_pow).ok()
-            } else {
-                None
-            }
-        };
-        if let Some(ns) = next_pow {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, pos, ns, flags);
-        }
-        if changed_kinetics {
-            let _ = create_kinetics::refresh(host, level, pos);
-        }
-    }
-}
-
 struct FluidMachinePart;
 
 #[mod_api::sunrise_part]
@@ -246,16 +134,33 @@ impl BlockEntityPart for FluidMachinePart {
 
         match block_id.as_str() {
             BURNER => {
+                // `BurnerBlockEntity.tick`: the valve opens with the Burner's own speed (not a
+                // neighbour's), redstone opens it from a signal of 1, and the fuel sets the heat.
                 let (mut fid, mut amt) = t0;
-                let lit = amt > 0
-                    && fid
+                let saved_valve = event.subject.with_view(|v| {
+                    match v.nbt().get(&"Valve".into()) {
+                        Some(Tag::Float(bits)) => Some(f32::from_bits(*bits)),
+                        _ => None,
+                    }
+                });
+                let valve0 = saved_valve.flatten().unwrap_or(fuel::BURNER_DEFAULT_VALVE);
+                let (rpm, signal, fuel) = {
+                    let host = event.subject.host();
+                    let rpm = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
+                    let signal = level.best_neighbor_signal(&*host, pos).unwrap_or(0).clamp(0, 15);
+                    let fuel = fid
                         .as_deref()
-                        .is_some_and(|f| engine_fuel_spec(f).is_some() || f == "minecraft:lava");
+                        .filter(|_| amt > 0)
+                        .and_then(|f| engines::fuel_for(&*host, f));
+                    (rpm, signal, fuel)
+                };
+                let valve = fuel::valve_step(valve0, rpm);
+                let heat = fuel::burner_heat(valve, signal, fuel.map_or(0.0, |f| f.burner));
+                let lit = heat > 0.0;
                 if lit {
-                    timer += 1;
-                    if timer >= 20 {
-                        timer = 0;
-                        amt = (amt - 10).max(0);
+                    timer = (timer + 1) & 0xFFFF;
+                    if fuel::burner_drains(timer as u32, valve, signal) {
+                        amt = (amt - 1).max(0);
                         if amt == 0 {
                             fid = None;
                         }
@@ -270,14 +175,22 @@ impl BlockEntityPart for FluidMachinePart {
                         .subject
                         .with_view(|mut v| v.set_nbt("Tick".into(), Some(Tag::Int(timer))));
                 }
+                if valve != valve0 || saved_valve.flatten().is_none() {
+                    event.subject.with_view(|mut v| {
+                        v.set_nbt("Valve".into(), Some(Tag::Float(valve.to_bits())));
+                    });
+                }
                 let host = event.subject.host();
                 let want_lit = if lit { "true" } else { "false" };
+                let want_blaze = fuel::burner_level(heat);
                 let next = {
                     let facts = host.block_states();
-                    if state.property(&facts, "lit").ok().flatten() != Some(want_lit) {
+                    if state.property(&facts, "lit").ok().flatten() != Some(want_lit)
+                        || state.property(&facts, "blaze").ok().flatten() != Some(want_blaze)
+                    {
                         state
                             .with(&facts, "lit", want_lit)
-                            .and_then(|s| s.with(&facts, "blaze", if lit { "kindled" } else { "none" }))
+                            .and_then(|s| s.with(&facts, "blaze", want_blaze))
                             .ok()
                     } else {
                         None
@@ -695,7 +608,7 @@ fn tick_basin_lid(
     }
 }
 
-fn fluid_in_tag(host: &dyn ServerHost, fluid_id: &str, tag_id: &str) -> bool {
+pub(crate) fn fluid_in_tag(host: &dyn ServerHost, fluid_id: &str, tag_id: &str) -> bool {
     if let (Some(fk), Ok(ident)) = (host.fluid_key(fluid_id), Identifier::parse(tag_id)) {
         let tags = host.tags();
         if let Some(tk) = tags.key(&ident)
@@ -759,9 +672,8 @@ pub fn register(r: &mut dyn Registrar) {
         .block_entity_type("diesel_engine")
         .blocks(&[DIESEL_ENGINE, LARGE_DIESEL_ENGINE, HUGE_DIESEL_ENGINE])
         .build();
-    let _ = r.block_entity_part(&engine_be, EngineTickPart);
 
-    // 2. Passive kinetic blocks (pumpjack crank/bearings, girder shaft, powered engine shaft).
+    // 2. Passive kinetic blocks (pumpjack crank/bearing, girder shaft, powered engine shaft, turret).
     let kin_be = r
         .block_entity_type("diesel_kinetic")
         .blocks(&[
@@ -770,9 +682,10 @@ pub fn register(r: &mut dyn Registrar) {
             PUMPJACK_BEARING_B,
             GIRDER_SHAFT,
             POWERED_SHAFT,
+            CHEMICAL_TURRET,
         ])
         .build();
-    let _ = &kin_be;
+    engines::register_parts(r, &engine_be, &kin_be);
 
     // 3. Fluid storage & refining machines (`FLUIDS` + `ITEMS`).
     let burner_k = r.block_key(BURNER);
@@ -827,83 +740,60 @@ pub fn register(r: &mut dyn Registrar) {
     let _ = r.block_entity_part(&fluid_be, FluidMachinePart);
 
     #[cfg(not(test))]
-    register_kinetic_parts(r, &engine_be, &kin_be);
+    {
+        register_kinetic_parts(r, &kin_be, &fluid_be);
+        engines::register_kinetic_parts(r, &engine_be, &kin_be);
+    }
 }
 
 #[cfg(not(test))]
 fn register_kinetic_parts(
     r: &mut dyn Registrar,
-    engine_be: &mod_api::BlockEntityTypeKey,
     kin_be: &mod_api::BlockEntityTypeKey,
+    fluid_be: &mod_api::BlockEntityTypeKey,
 ) {
-    use create::api::kinetics::{Axis, KineticPart, register_part};
+    use create::api::kinetics::{Axis, Cog, KineticPart, register_part};
 
-    for id in [DIESEL_ENGINE, HUGE_DIESEL_ENGINE] {
-        let _ = register_part(r, id, engine_be, |q| {
-            let face = q
-                .property("facing")
-                .and_then(create_kinetics::parse_direction)
-                .unwrap_or(mod_api::Direction::North);
-            let rpm = match q.data.get(&"GenRpm".into()) {
-                Some(Tag::Float(bits)) => f32::from_bits(*bits),
-                _ => 0.0,
-            };
-            let cap = match q.data.get(&"GenCap".into()) {
-                Some(Tag::Float(bits)) => f32::from_bits(*bits),
-                _ => 0.0,
-            };
-            let part = KineticPart::half(face);
-            if rpm.abs() >= 1.0 && cap > 0.0 {
-                Some(part.generating(rpm, cap))
-            } else {
-                Some(part)
-            }
-        });
-    }
-
-    let _ = register_part(r, LARGE_DIESEL_ENGINE, engine_be, |q| {
-        let face = q
+    let _ = register_part(r, PUMPJACK_CRANK, kin_be, |q| {
+        let facing = q
             .property("facing")
             .and_then(create_kinetics::parse_direction)
             .unwrap_or(mod_api::Direction::North);
-        let rpm = match q.data.get(&"GenRpm".into()) {
-            Some(Tag::Float(bits)) => f32::from_bits(*bits),
-            _ => 0.0,
-        };
-        let cap = match q.data.get(&"GenCap".into()) {
-            Some(Tag::Float(bits)) => f32::from_bits(*bits),
-            _ => 0.0,
-        };
-        // Modular Diesel Engine has two-ended chaining shaft along its axis.
-        let part = KineticPart::shaft(create_kinetics::axis_of_direction(face));
-        if rpm.abs() >= 1.0 && cap > 0.0 {
-            Some(part.generating(rpm, cap))
-        } else {
-            Some(part)
-        }
-    });
-
-    let _ = register_part(r, PUMPJACK_CRANK, kin_be, |q| {
-        let facing = q.property("facing").unwrap_or("north");
-        let axis = create_kinetics::horizontal_perpendicular_axis(facing);
+        let axis = create_kinetics::axis_of_direction(facing);
         Some(KineticPart::shaft(axis).with_impact(16.0))
     });
 
-    for id in [PUMPJACK_BEARING, PUMPJACK_BEARING_B] {
-        let _ = register_part(r, id, kin_be, |q| {
-            let facing = q.property("facing").unwrap_or("north");
-            let axis = create_kinetics::horizontal_perpendicular_axis(facing);
-            Some(KineticPart::shaft(axis))
-        });
-    }
+    let _ = register_part(r, PUMPJACK_BEARING, kin_be, |q| {
+        let facing = q
+            .property("facing")
+            .and_then(create_kinetics::parse_direction)
+            .unwrap_or(mod_api::Direction::North);
+        let mut part = KineticPart::shaft(create_kinetics::axis_of_direction(facing));
+        part.shafts = [false; 6];
+        Some(part)
+    });
 
-    for id in [GIRDER_SHAFT, POWERED_SHAFT] {
-        let _ = register_part(r, id, kin_be, |q| {
-            let axis = q
-                .property("axis")
-                .and_then(create_kinetics::parse_axis)
-                .unwrap_or(Axis::X);
-            Some(KineticPart::shaft(axis))
-        });
-    }
+    let _ = register_part(r, GIRDER_SHAFT, kin_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::X);
+        Some(KineticPart::shaft(axis))
+    });
+
+    let _ = register_part(r, BURNER, fluid_be, |q| {
+        let axis = q
+            .property("axis")
+            .and_then(create_kinetics::parse_axis)
+            .unwrap_or(Axis::X);
+        Some(KineticPart::shaft(axis))
+    });
+
+    let _ = register_part(r, CHEMICAL_TURRET, kin_be, |_| {
+        let mut part = KineticPart::shaft(Axis::Y)
+            .with_cog(Cog::Small)
+            .with_impact(4.0);
+        part.shafts = [false; 6];
+        Some(part)
+    });
 }

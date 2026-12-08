@@ -9,7 +9,8 @@ mod saved;
 use engine::{
     CNA_RECIPE_TYPE, MachineKind, NUCLEAR_FUEL_TICKS, NewAgeWorld, WireTier, builtin_energising,
     catenary_segments, coil_magnet_ring_offsets, cycle_axis, dir_offset, energiser_tier_name,
-    generator_fe_per_tick, is_reactor_containment, magnet_strength, rotate_horizontal,
+    generator_fe_per_tick, generator_total_impact, is_reactor_containment, magnet_strength,
+    motor_capacity_per_rpm, rotate_horizontal,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockEntityPart, BlockEntityRenderBoundingBoxEvent,
@@ -31,7 +32,7 @@ const ENERGY_BLOCKS: [(&str, i32, i32, i32); 9] = [
     ("create_new_age:reinforced_energiser", 320_000, 32_768, 0),
     ("create_new_age:basic_motor", 16_000, 4_096, 0),
     ("create_new_age:advanced_motor", 64_000, 16_384, 0),
-    ("create_new_age:reinforced_motor", 256_000, 32_768, 0),
+    ("create_new_age:reinforced_motor", 128_000, 32_768, 0),
     ("create_new_age:street_light", 256, 256, 0),
 ];
 
@@ -240,7 +241,7 @@ impl Hooks for CreateNewAge {
         #[cfg(not(test))]
         {
             use create::api::kinetics::{Axis, KineticPart, PartQuery, register_part};
-            fn motor_part(q: &PartQuery<'_>, base_cap: f32) -> Option<KineticPart> {
+            fn motor_part(q: &PartQuery<'_>, total_su: f32) -> Option<KineticPart> {
                 let face = q
                     .property("facing")
                     .and_then(create_kinetics::parse_direction)
@@ -248,14 +249,15 @@ impl Hooks for CreateNewAge {
                 let powered = matches!(q.data.get(&"Powered".into()), Some(Tag::Byte(b)) if *b != 0);
                 let rpm = match q.data.get(&"TargetRpm".into()) {
                     Some(Tag::Int(v)) => *v as f32,
-                    _ => 32.0,
+                    _ => 16.0,
                 };
                 let cap = match q.data.get(&"Cap".into()) {
-                    Some(Tag::Float(bits)) => f32::from_bits(*bits).max(base_cap),
-                    _ => base_cap,
+                    Some(Tag::Float(bits)) => f32::from_bits(*bits).max(0.0),
+                    _ if rpm.abs() >= 1.0 => total_su / rpm.abs(),
+                    _ => 0.0,
                 };
                 let part = KineticPart::half(face);
-                if powered && rpm.abs() >= 1.0 {
+                if powered && rpm.abs() >= 1.0 && cap > 0.0 {
                     let signed = if matches!(
                         face,
                         mod_api::Direction::Up | mod_api::Direction::South | mod_api::Direction::East
@@ -269,14 +271,21 @@ impl Hooks for CreateNewAge {
                     Some(part)
                 }
             }
+            fn horiz_facing_shaft(q: &PartQuery<'_>) -> KineticPart {
+                let face = q
+                    .property("facing")
+                    .and_then(create_kinetics::parse_direction)
+                    .unwrap_or(mod_api::Direction::North);
+                KineticPart::shaft(create_kinetics::axis_of_direction(face))
+            }
             let _ = register_part(r, "create_new_age:basic_motor", &energy_be, |q| {
-                motor_part(q, 4.0)
+                motor_part(q, 512.0)
             });
             let _ = register_part(r, "create_new_age:advanced_motor", &energy_be, |q| {
-                motor_part(q, 8.0)
+                motor_part(q, 2_048.0)
             });
             let _ = register_part(r, "create_new_age:reinforced_motor", &energy_be, |q| {
-                motor_part(q, 32.0)
+                motor_part(q, 8_192.0)
             });
             let _ = register_part(r, "create_new_age:stirling_engine", &kinetic_be, |q| {
                 let axis = q
@@ -284,9 +293,13 @@ impl Hooks for CreateNewAge {
                     .and_then(create_kinetics::parse_axis)
                     .unwrap_or(Axis::X);
                 let powered = matches!(q.data.get(&"Powered".into()), Some(Tag::Byte(b)) if *b != 0);
+                let rpm = match q.data.get(&"TargetRpm".into()) {
+                    Some(Tag::Int(v)) if *v > 0 => *v as f32,
+                    _ => 16.0,
+                };
                 let part = KineticPart::shaft(axis);
                 Some(if powered {
-                    part.generating(16.0, 32.0)
+                    part.generating(rpm, 32.0)
                 } else {
                     part
                 })
@@ -297,10 +310,22 @@ impl Hooks for CreateNewAge {
                     .and_then(create_kinetics::parse_axis)
                     .unwrap_or(Axis::X);
                 let impact = match q.data.get(&"MagImpact".into()) {
-                    Some(Tag::Float(bits)) => f32::from_bits(*bits).max(0.0),
-                    _ => 0.0,
+                    Some(Tag::Float(bits)) => f32::from_bits(*bits).max(engine::GENERATOR_PLAIN_IMPACT),
+                    _ => engine::GENERATOR_PLAIN_IMPACT,
                 };
                 Some(KineticPart::shaft(axis).with_impact(impact))
+            });
+            let _ = register_part(r, "create_new_age:carbon_brushes", &energy_be, |q| {
+                Some(horiz_facing_shaft(q))
+            });
+            let _ = register_part(r, "create_new_age:basic_energiser", &energy_be, |q| {
+                Some(horiz_facing_shaft(q).with_impact(4.0))
+            });
+            let _ = register_part(r, "create_new_age:advanced_energiser", &energy_be, |q| {
+                Some(horiz_facing_shaft(q).with_impact(8.0))
+            });
+            let _ = register_part(r, "create_new_age:reinforced_energiser", &energy_be, |q| {
+                Some(horiz_facing_shaft(q).with_impact(32.0))
             });
         }
     }
@@ -369,16 +394,19 @@ impl Hooks for CreateNewAge {
         let old_id = level.state_block(event.old);
         let new_id = level.state_block(event.new);
 
-        let is_ext = |id: Option<&str>| {
+        let is_ext_or_motor = |id: Option<&str>| {
             matches!(
                 id,
                 Some(
                     "create_new_age:basic_motor_extension"
                         | "create_new_age:advanced_motor_extension"
+                        | "create_new_age:basic_motor"
+                        | "create_new_age:advanced_motor"
+                        | "create_new_age:reinforced_motor"
                 )
             )
         };
-        if old_id != new_id && (is_ext(old_id) || is_ext(new_id)) {
+        if old_id != new_id && (is_ext_or_motor(old_id) || is_ext_or_motor(new_id)) {
             EXT_CHANGES.with_borrow_mut(|v| v.push((dim.clone(), pos)));
         }
 
@@ -437,32 +465,40 @@ impl Hooks for CreateNewAge {
             held::drop_at(host, level, pos, tier.item_id(), 1);
         }
 
-        // 0b. Update adjacent motor capacity & kinetics when motor extensions are placed/broken.
+        // 0b. Update adjacent motor capacity & kinetics when motor extensions or motors change.
         let ext_events = EXT_CHANGES
             .with_borrow_mut(|d| d.extract_if(.., |(at, _)| *at == dim).collect::<Vec<_>>());
-        for (_, ext_pos) in ext_events {
-            for [dx, dy, dz] in [
-                [1, 0, 0],
-                [-1, 0, 0],
-                [0, 1, 0],
-                [0, -1, 0],
-                [0, 0, 1],
-                [0, 0, -1],
-            ] {
-                let nb = [ext_pos[0] + dx, ext_pos[1] + dy, ext_pos[2] + dz];
+        for (_, changed_pos) in ext_events {
+            let candidates = [
+                changed_pos,
+                [changed_pos[0] + 1, changed_pos[1], changed_pos[2]],
+                [changed_pos[0] - 1, changed_pos[1], changed_pos[2]],
+                [changed_pos[0], changed_pos[1] + 1, changed_pos[2]],
+                [changed_pos[0], changed_pos[1] - 1, changed_pos[2]],
+                [changed_pos[0], changed_pos[1], changed_pos[2] + 1],
+                [changed_pos[0], changed_pos[1], changed_pos[2] - 1],
+            ];
+            for nb in candidates {
                 let motor_kind = level
                     .block_state(&*host, nb)
                     .and_then(|s| s.block().id(&*host))
                     .and_then(MachineKind::from_block_id)
                     .filter(|k| k.is_motor());
                 if let Some(kind) = motor_kind
-                    && let Some((_, base_cap, _)) = kind.motor_spec()
+                    && let Some((_, total_su)) = kind.motor_spec()
                     && let Some(be) = host.block_entity(level, nb)
                 {
-                    let mult = motor_extension_multiplier(&*host, level, nb);
+                    let (ext_mult, extra_cap) = motor_extension_spec(&*host, level, nb);
+                    let rpm = WORLDS.with_borrow_mut(|worlds| {
+                        let node = worlds.entry(dim.clone()).or_default().ensure(nb, kind);
+                        node.ext_mult = ext_mult;
+                        node.extra_energy_cap = extra_cap;
+                        node.target_rpm
+                    });
+                    let cap = motor_capacity_per_rpm(total_su, ext_mult, rpm);
                     let _ = be.merge_data(
                         host,
-                        Compound::from([("Cap".into(), Tag::Float((base_cap * mult).to_bits()))]),
+                        Compound::from([("Cap".into(), Tag::Float(cap.to_bits()))]),
                     );
                     let _ = create_kinetics::refresh(host, level, nb);
                 }
@@ -572,8 +608,10 @@ impl Hooks for CreateNewAge {
                 })
                 .unwrap_or_else(|| "y".to_owned());
             let mag = scan_magnet_strength(&*host, level, pos, &axis);
-            let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
-            let impact = if mag > 0 { (mag as f32 * 0.5).max(1.0) } else { 0.0 };
+            let rpm = create_kinetics::speed(&*host, level, pos)
+                .unwrap_or(0.0)
+                .abs();
+            let impact = generator_total_impact(mag);
             if (impact - prev_impact).abs() > 0.01
                 && let Some(be) = host.block_entity(level, pos)
             {
@@ -667,7 +705,7 @@ impl Hooks for CreateNewAge {
                 };
                 for (pos, delta) in ext_deltas {
                     if let Some(n) = w.nodes.get_mut(&pos) {
-                        let cap = n.kind.energy_capacity();
+                        let cap = n.kind.energy_capacity() + n.extra_energy_cap;
                         if delta >= 0 {
                             n.stored_fe = n.stored_fe.saturating_add(delta as u64).min(cap);
                         } else {
@@ -771,12 +809,21 @@ impl Hooks for CreateNewAge {
             }
         }
 
-        // Energiser ITEMS automation: craft slot 0 -> slot 1 over FE progress ticks.
+        // Energiser ITEMS automation: craft slot 0 -> slot 1 at speed-scaled FE/t (`4^tier * floor(|rpm| * 0.1)`).
         for &(pos, kind) in &node_list {
-            let Some(rate) = kind.energiser_rate() else {
+            if !matches!(
+                kind,
+                MachineKind::BasicEnergiser
+                    | MachineKind::AdvancedEnergiser
+                    | MachineKind::ReinforcedEnergiser
+            ) {
                 continue;
-            };
-            tick_energiser_container(host, level, &dim, pos, rate);
+            }
+            let rpm = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
+            let rate = kind.energiser_rate_at(rpm);
+            if rate > 0 {
+                tick_energiser_container(host, level, &dim, pos, rate);
+            }
         }
 
         // Push updated FE back to stock Sunrise ENERGY buffers.
@@ -812,18 +859,22 @@ impl Hooks for CreateNewAge {
         // Refresh Motors and Stirling Engines in Create's kinetic network whenever power state changes.
         for (pos, running, rpm) in kinetic_updates {
             if let Some(be) = host.block_entity(level, pos) {
-                let ext_mult = motor_extension_multiplier(&*host, level, pos);
-                let base_cap = WORLDS.with_borrow(|worlds| {
-                    worlds
-                        .get(&dim)
-                        .and_then(|w| w.nodes.get(&pos))
-                        .and_then(|n| n.kind.motor_spec())
-                        .map_or(32.0, |(_, cap, _)| cap)
+                let (ext_mult, extra_cap) = motor_extension_spec(&*host, level, pos);
+                let motor_su = WORLDS.with_borrow_mut(|worlds| {
+                    let w = worlds.get_mut(&dim)?;
+                    let n = w.nodes.get_mut(&pos)?;
+                    n.ext_mult = ext_mult;
+                    n.extra_energy_cap = extra_cap;
+                    n.kind.motor_spec().map(|(_, su)| su)
                 });
+                let cap = match motor_su {
+                    Some(total_su) => motor_capacity_per_rpm(total_su, ext_mult, rpm),
+                    None => 32.0,
+                };
                 let data = Compound::from([
                     ("Powered".into(), Tag::Byte(if running { 1 } else { 0 })),
                     ("TargetRpm".into(), Tag::Int(rpm)),
-                    ("Cap".into(), Tag::Float((base_cap * ext_mult).to_bits())),
+                    ("Cap".into(), Tag::Float(cap.to_bits())),
                 ]);
                 let _ = be.merge_data(host, data);
                 let _ = create_kinetics::refresh(host, level, pos);
@@ -1115,21 +1166,24 @@ impl Hooks for CreateNewAge {
         // 4. Bare-hand inspection / speed adjustment on Generator Coil, Motors, Carbon Brushes, Heat nodes.
         if held_id.is_none() {
             if let Some(kind) = MachineKind::from_block_id(&block_id)
-                && let Some((max_rpm, base_cap, _)) = kind.motor_spec()
+                && let Some((max_rpm, total_su)) = kind.motor_spec()
             {
                 let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+                let (ext_mult, extra_cap) = motor_extension_spec(&*host, level, click.pos);
                 let (rpm, running, stored) = WORLDS.with_borrow_mut(|worlds| {
                     let node = worlds.entry(dim.clone()).or_default().ensure(click.pos, kind);
+                    node.ext_mult = ext_mult;
+                    node.extra_energy_cap = extra_cap;
                     let delta = if sneaking { -16 } else { 16 };
                     node.target_rpm = (node.target_rpm + delta).clamp(-max_rpm, max_rpm);
                     (node.target_rpm, node.running, node.stored_fe)
                 });
-                let ext_mult = motor_extension_multiplier(&*host, level, click.pos);
+                let cap = motor_capacity_per_rpm(total_su, ext_mult, rpm);
                 if let Some(be) = host.block_entity(level, click.pos) {
                     let data = Compound::from([
                         ("Powered".into(), Tag::Byte(if running { 1 } else { 0 })),
                         ("TargetRpm".into(), Tag::Int(rpm)),
-                        ("Cap".into(), Tag::Float((base_cap * ext_mult).to_bits())),
+                        ("Cap".into(), Tag::Float(cap.to_bits())),
                     ]);
                     let _ = be.merge_data(host, data);
                     let _ = create_kinetics::refresh(host, level, click.pos);
@@ -1155,15 +1209,23 @@ impl Hooks for CreateNewAge {
             ) {
                 let axis = {
                     let facts = host.block_states();
-                    state
-                        .property(&facts, "axis")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("y")
+                    if let Ok(Some(ax)) = state.property(&facts, "axis") {
+                        ax.to_owned()
+                    } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
+                        match facing {
+                            "east" | "west" => "x",
+                            "up" | "down" => "y",
+                            _ => "z",
+                        }
                         .to_owned()
+                    } else {
+                        "y".to_owned()
+                    }
                 };
                 let mag = scan_magnet_strength(&*host, level, click.pos, &axis);
-                let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, click.pos);
+                let rpm = create_kinetics::speed(&*host, level, click.pos)
+                    .unwrap_or(0.0)
+                    .abs();
                 let fe = generator_fe_per_tick(mag, rpm);
                 let stored = WORLDS.with_borrow(|worlds| {
                     worlds
@@ -1560,8 +1622,11 @@ fn read_state(data: &Compound) {
                 node.last_synced_fe = node.stored_fe;
                 node.heat = saved::int(c, "Heat").max(0) as u32;
                 node.fuel_ticks = saved::int(c, "Fuel").max(0) as u32;
-                if kind.is_motor() && c.contains_key(&"TargetRpm".into()) {
-                    node.target_rpm = saved::int(c, "TargetRpm");
+                if kind.is_motor() {
+                    if c.contains_key(&"TargetRpm".into()) {
+                        node.target_rpm = saved::int(c, "TargetRpm");
+                    }
+                    EXT_CHANGES.with_borrow_mut(|v| v.push((dim.clone(), pos)));
                 }
                 if kind == MachineKind::StreetLight && c.contains_key(&"DesiredLight".into()) {
                     node.desired_light = saved::int(c, "DesiredLight").clamp(0, 15) as u8;
@@ -1605,24 +1670,33 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     ItemStack::new(key, count)
 }
 
-fn motor_extension_multiplier(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
-    let mut mult = 1.0_f32;
-    for [dx, dy, dz] in [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ] {
-        let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-        if let Some(id) = level.block_state(host, nb).and_then(|s| s.block().id(host)) {
-            match id {
-                "create_new_age:basic_motor_extension" => mult += 0.5,
-                "create_new_age:advanced_motor_extension" => mult += 1.0,
-                _ => {}
-            }
-        }
+/// `(stress_multiplier, extra_energy_capacity)` from a motor extension directly behind `pos`
+/// facing the same direction (`MotorBlockEntity.tick`).
+fn motor_extension_spec(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> (f32, u64) {
+    let facts = host.block_states();
+    let Some(motor_dir) = level
+        .block_state(host, pos)
+        .and_then(|s| s.property(&facts, "facing").ok().flatten())
+        .and_then(create_kinetics::parse_direction)
+    else {
+        return (1.0, 0);
+    };
+    let off = dir_offset(engine_opposite(motor_dir));
+    let nb = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+    let Some(ext_state) = level.block_state(host, nb) else {
+        return (1.0, 0);
+    };
+    let ext_dir = ext_state
+        .property(&facts, "facing")
+        .ok()
+        .flatten()
+        .and_then(create_kinetics::parse_direction);
+    if ext_dir != Some(motor_dir) {
+        return (1.0, 0);
     }
-    mult
+    match ext_state.block().id(host) {
+        Some("create_new_age:basic_motor_extension") => (2.0, 64_000),
+        Some("create_new_age:advanced_motor_extension") => (8.0, 256_000),
+        _ => (1.0, 0),
+    }
 }
