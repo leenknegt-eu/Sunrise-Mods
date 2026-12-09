@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": "create:electron_tube",
+    "D": "create:depot"
+  },
+  "pattern": [
+    "TDT"
+  ],
+  "result": {
+    "count": 1,
+    "id": "trading_floor:trading_depot"
+  },
+  "show_notification": true
+}

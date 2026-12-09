@@ -1,7 +1,7 @@
 id = "extendedgears"
 name = "Create: Extended Cogwheels"
 version = "2.1.1-sunrise.1"
-description = "A small mod to add more cog types to create"
+description = "Create: Extended Cogwheels for Sunrise: half-shaft and shaftless cogwheels in small and large sizes, turning on Create's kinetic network"
 authors = ["Rabbitminers", "Sunrise-Mods Contributors"]
 license = "MIT"
 homepage = "https://modrinth.com/mod/extended-cogwheels"
@@ -10,11 +10,11 @@ issues = "https://github.com/Rabbitminers/Extended-Cogs/issues"
 side = "both"
 
 [dependencies]
-create = "=6.0.11-0.1.0"
+create = "=6.0.11-0.2.0"
 
 [native]
 game = "26.3"
-sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
 
 [[jar]]
 id = "extendedgears"

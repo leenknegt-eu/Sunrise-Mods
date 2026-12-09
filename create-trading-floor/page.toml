@@ -1,10 +1,10 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Automate villager trading with a Create-style trading depot"
+description = "Create: Trading Floor for Sunrise adds the trading depot: a Create depot that holds a villager's payments and results, trades automatically for the villager working at the workstation behind it, and feeds its results to funnels, chutes, arms and hoppers. Includes the crafting recipe, loot, three advancements and Create creative-tab integration."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["utility"]
 
 # [[screenshots]]
 # path = "page/screenshot.png"

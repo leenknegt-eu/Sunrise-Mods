@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 100,
+  "experience": 0.1,
+  "ingredient": "create_factory:uncooked_waffle",
+  "result": {
+    "id": "create_factory:waffle"
+  }
+}

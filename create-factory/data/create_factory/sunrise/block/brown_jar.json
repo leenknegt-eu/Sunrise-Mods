@@ -1,0 +1,47 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.3,
+    "sounds": "minecraft:glass",
+    "occludes": false,
+    "dynamic_light": true,
+    "skip_rendering": []
+  },
+  "item": true,
+  "shapes": {
+    "default": [
+      [
+        0.21875,
+        0.0,
+        0.21875,
+        0.78125,
+        0.6875,
+        0.78125
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.21875,
+        0.0,
+        0.21875,
+        0.78125,
+        0.6875,
+        0.78125
+      ]
+    ]
+  },
+  "interaction_shapes": {
+    "default": [
+      [
+        0.21875,
+        0.0,
+        0.21875,
+        0.78125,
+        0.6875,
+        0.78125
+      ]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "create:filling",
+  "ingredients": [
+    "create_factory:waffle",
+    {
+      "type": "neoforge:single",
+      "amount": 250,
+      "fluid": "create_factory:sweet_berries_jam"
+    }
+  ],
+  "results": [
+    {
+      "id": "create_factory:sweet_berries_jam_waffle"
+    }
+  ]
+}

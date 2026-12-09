@@ -1,31 +1,70 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Trading Floor native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! One block, `trading_depot`: a depot holding a villager's payments and results that
+//! trades for a villager working at the workstation behind it, and whose item slots
+//! Create's logistics reach as the block's item handler.
+
+mod depot;
+mod engine;
+mod placement;
+
+use mod_api::{
+    self, BuildCreativeModeTabContentsEvent, CreativeTabPlacement, CreativeTabVisibility, Flow,
+    Hooks, Host, HostSide, Identifier, ItemStack,
+};
+
+/// Create's base tab, where the depot sits.
+const CREATE_TAB: &str = "create:base";
+const DEPOT: &str = "trading_floor:trading_depot";
+const ANCHOR: &str = "create:depot";
 
 #[derive(Default)]
-struct Mod;
+struct TradingFloor;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+impl Hooks for TradingFloor {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        depot::register(r);
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("trading_floor says hello, {player}!")
-}
+    /// `TradingDepotBlock.updateEntityAfterFallOn`: a dropped item on the depot goes into it.
+    fn entity_tick_pre(&self, host: HostSide, event: &mut mod_api::EntityTickPreEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else {
+            return Flow::Continue;
+        };
+        if event.kind != "minecraft:item" {
+            return Flow::Continue;
+        }
+        if let Some(entity) = host.entity(event.entity) {
+            depot::take_landed_item(host, event.dimension, entity);
+        }
+        Flow::Continue
+    }
 
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "trading_floor says hello, Alex!");
+    /// `CreateCreativeModeTabMixin` / `TFTabInsertions`: the depot right after Create's.
+    fn build_creative_mode_tab_contents(
+        &self,
+        host: HostSide,
+        event: &mut BuildCreativeModeTabContentsEvent<'_>,
+    ) {
+        if event.tab != CREATE_TAB {
+            return;
+        }
+        let host: &dyn Host = match &host {
+            HostSide::Server(host) => &**host,
+            HostSide::Client(host) => &**host,
+        };
+        let stack = |id: &str| -> Option<ItemStack> {
+            let id = Identifier::parse(id).ok()?;
+            ItemStack::new(host.item_key(&id)?, 1)
+        };
+        let (Some(stack), Some(anchor)) = (stack(DEPOT), stack(ANCHOR)) else {
+            return;
+        };
+        let _ = event.output.insert(
+            CreativeTabPlacement::After(anchor),
+            stack,
+            CreativeTabVisibility::Both,
+        );
     }
 }

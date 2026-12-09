@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#create_factory:jars",
+    "minecraft:orange_dye"
+  ],
+  "result": {
+    "id": "create_factory:orange_jar",
+    "count": 1
+  }
+}

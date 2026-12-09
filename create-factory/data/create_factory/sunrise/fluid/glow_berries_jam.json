@@ -1,0 +1,13 @@
+{
+  "sprite": "create_factory:fluid/glow_berries_jam_still",
+  "tint": 4294967295,
+  "viscosity": 2000,
+  "density": 1400,
+  "world": {
+    "tick_delay": 25,
+    "drop_off": 2,
+    "slope_find_distance": 3,
+    "bucket": true
+  },
+  "light_level": 7
+}

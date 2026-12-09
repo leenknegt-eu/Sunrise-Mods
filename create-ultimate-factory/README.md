@@ -5,19 +5,28 @@
 - **Modrinth:** https://modrinth.com/mod/create-ultimate-factory
 - **Upstream Source:** See Modrinth page
 - **Upstream Jar:** `2.2.4` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Scaffolded (ready for content & native porting)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
+- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## Overview
+## What works
 
-An addon for the Create mod developed to increase automation possibilities, adding 30 (reasonably) balanced recipes to the game.
+- The jar's 37 recipes, converted in memory and registered at world load (`src/jar_recipes.rs`): extra crushing, mixing, compacting, haunting, splashing and filling outputs for Create's machines.
+- Load conditions are kept, so the compat recipes (for Aeronautics, The Factory Must Grow and Wands & Staffs) only load when that mod is installed.
+- The conversion writes 26.3's ingredients (`"id"`, `"#tag"`) and flattens nested 1.21.1 results (`{"item": {"id": ...}}` to `{"id": ...}`).
 
-Original jar textures, models, sounds, and localization files are referenced externally via `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml) and are never committed to this repository.
+## What doesn't
+
+- Nothing beyond the recipes: the upstream has no blocks or items of its own.
+- No recipes are shipped in this repository, so the mod does nothing without the player's own copy of the jar.
+
+## Licence
+
+Manifest: All Rights Reserved. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream is All Rights Reserved: none of its files are here, converted or not. Its recipes are read from the player's own copy of the jar at runtime. Textures, models, sounds and translations are read from that jar too.
 
 ## Validation
 
 ```sh
-cargo sunrise-mod check --with /path/to/create-sunrise/create
 cargo test
+cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

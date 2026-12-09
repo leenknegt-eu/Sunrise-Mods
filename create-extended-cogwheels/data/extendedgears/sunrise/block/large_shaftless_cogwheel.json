@@ -1,0 +1,47 @@
+{
+  "template": "minecraft:iron_chain",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false,
+    "render_shape": "ENTITYBLOCK_ANIMATED"
+  },
+  "item": true,
+  "default_state": {
+    "axis": "y"
+  },
+  "shapes": {
+    "properties": [
+      "axis"
+    ],
+    "values": {
+      "x": [
+        [0.375, 0.0, 0.0, 0.625, 1.0, 1.0]
+      ],
+      "y": [
+        [0.0, 0.375, 0.0, 1.0, 0.625, 1.0]
+      ],
+      "z": [
+        [0.0, 0.0, 0.375, 1.0, 1.0, 0.625]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "properties": [
+      "axis"
+    ],
+    "values": {
+      "x": [
+        [0.375, 0.0, 0.0, 0.625, 1.0, 1.0]
+      ],
+      "y": [
+        [0.0, 0.375, 0.0, 1.0, 0.625, 1.0]
+      ],
+      "z": [
+        [0.0, 0.0, 0.375, 1.0, 1.0, 0.625]
+      ]
+    }
+  }
+}

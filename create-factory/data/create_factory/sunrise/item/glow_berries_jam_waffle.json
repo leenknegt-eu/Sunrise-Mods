@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:apple",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 11,
+      "saturation": 19.8
+    },
+    "minecraft:consumable": {
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:glowing",
+              "duration": 300,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": false,
+              "show_icon": false
+            }
+          ],
+          "probability": 1.0
+        }
+      ]
+    }
+  }
+}

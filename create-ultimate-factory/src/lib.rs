@@ -1,31 +1,34 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Ultimate Factory native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! The upstream's 45 processing recipes: extra crushing, milling, mixing, compacting,
+//! haunting, splashing and filling outputs for Create's machines, plus a few compat recipes
+//! that only load when the mod they name is installed. The jar is All Rights Reserved, so its
+//! recipes are converted in memory from the player's own copy of it (`jar_recipes`) rather
+//! than shipped.
+
+mod jar_recipes;
+
+use mod_api::{self, Hooks};
 
 #[derive(Default)]
-struct Mod;
+struct UltimateFactory;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+impl Hooks for UltimateFactory {
+    /// The jar's recipes are read here and added, converted, by `data_pack_files`.
+    fn add_server_reload_listeners(
+        &self,
+        _cx: &dyn mod_api::ReloadContext,
+        event: &mut mod_api::AddServerReloadListenersEvent<'_>,
+    ) {
+        jar_recipes::listen("create_ultimate_factory", event);
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("create_ultimate_factory says hello, {player}!")
-}
-
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "create_ultimate_factory says hello, Alex!");
+    fn data_pack_files(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
+    ) {
+        jar_recipes::contribute(event);
     }
 }

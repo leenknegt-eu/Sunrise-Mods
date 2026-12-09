@@ -1,0 +1,15 @@
+{
+  "type": "create:mixing",
+  "heat_requirement": "superheated",
+  "ingredients": [
+    "minecraft:sugar",
+    "minecraft:sugar",
+    "minecraft:sweet_berries"
+  ],
+  "results": [
+    {
+      "amount": 250,
+      "id": "create_factory:sweet_berries_jam"
+    }
+  ]
+}

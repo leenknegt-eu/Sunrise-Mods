@@ -1,0 +1,10 @@
+{
+  "filters": [
+    { "id": "create_copper_and_zinc:crushing_asurine", "remove": true },
+    { "id": "create_copper_and_zinc:crushing_veridium", "remove": true },
+    { "id": "create_copper_and_zinc:milling_asurine", "remove": true },
+    { "id": "create_copper_and_zinc:milling_veridium", "remove": true },
+    { "id": "create_copper_and_zinc:mixing_asurine", "remove": true },
+    { "id": "create_copper_and_zinc:mixing_veridium", "remove": true }
+  ]
+}

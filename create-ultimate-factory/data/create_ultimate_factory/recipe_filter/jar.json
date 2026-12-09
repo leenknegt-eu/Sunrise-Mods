@@ -1,0 +1,152 @@
+{
+  "filters": [
+    {
+      "id": "create_ultimate_factory:compacting_asurine",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_blazepowder",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_calcite",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_coalblock",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_crimsite",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_deepslate",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_ochrum",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_tuff",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compacting_veridium",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compat/aeronautics_crushing_endstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compat/aeronautics_mixing_endstonepowder",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compat/tfmg_crushing_limestone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:compat/wst_crushing_blackstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_blackstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_brownmushroom",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_coral",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_cryingobsidian",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_deadcorals",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_endstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_limestone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_netherite",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_redmushroom",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_redsandstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_scoria",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:crushing_soulsand",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_apple",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_charcoal",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_netherrack",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_obsidian",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_spidereye",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:haunting_witherrose",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:mixing_dripstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:mixing_gunpowder",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:mixing_redstone",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:splashing_magma_cream",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:splashing_packed_ice",
+      "remove": true
+    },
+    {
+      "id": "create_ultimate_factory:splashing_terracotta",
+      "remove": true
+    }
+  ]
+}

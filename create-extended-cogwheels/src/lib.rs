@@ -1,31 +1,44 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Extended Cogwheels native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! Four cogwheels beside Create's own: half-shaft cogwheels with a single shaft end, and
+//! shaftless ones with none, in small and large sizes. They are kinetic parts of Create's
+//! network, turning with it and meshing like Create's cogs, and a shaft used on a shaftless
+//! cogwheel puts Create's cogwheel in its place.
+//!
+//! The upstream is a 1.20.1 Fabric build; its code is older-era and its data files use the
+//! legacy paths, so the recipes are converted in memory from the player's own copy of the jar
+//! (`jar_recipes`), whose licence statements disagree (GPLv3 in the jar, MIT on Modrinth).
+
+mod cogwheel;
+mod create_kinetics;
+mod held;
+mod jar_recipes;
+
+use mod_api::{self, Hooks};
 
 #[derive(Default)]
-struct Mod;
+struct ExtendedCogwheels;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+impl Hooks for ExtendedCogwheels {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        cogwheel::register(r);
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("extendedgears says hello, {player}!")
-}
+    /// The jar's recipes are read here and added, converted, by `data_pack_files`.
+    fn add_server_reload_listeners(
+        &self,
+        _cx: &dyn mod_api::ReloadContext,
+        event: &mut mod_api::AddServerReloadListenersEvent<'_>,
+    ) {
+        jar_recipes::listen("extendedgears", event);
+    }
 
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "extendedgears says hello, Alex!");
+    fn data_pack_files(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
+    ) {
+        jar_recipes::contribute(event);
     }
 }

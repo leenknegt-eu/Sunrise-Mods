@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Sweet treats, four spreadable fluids, and sixteen dyed fluid-holding jars"
+description = "Create: Factory for Sunrise adds 15 food items with their effects, four fluids with world blocks and buckets (sweet berries jam, glow berries jam, chocolate walnut spread and nectar), and sixteen dyed glass jars that hold 4,000 mB of fluid with dyeing, wrenching, bucket and jar-to-jar transfer. Recipes use Create's mixing, filling and pressing. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

@@ -5,19 +5,27 @@
 - **Modrinth:** https://modrinth.com/mod/create-copper-zinc
 - **Upstream Source:** See Modrinth page
 - **Upstream Jar:** `2.0.0` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.1.0"`)
-- **Pinned Sunrise SDK:** `ba1f24e4ad41246b558230aa665539dc768b1287`
-- **Status:** Scaffolded (ready for content & native porting)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
+- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
-## Overview
+## What works
 
-An addon for the Create mod providing recipes for Veridium and Asurine, to give the player renewable sources of Copper and Zinc.
+- The jar's six recipes, converted in memory and registered at world load (`src/jar_recipes.rs`): crushing and milling veridium give crushed copper and copper nuggets, asurine gives crushed zinc and zinc nuggets, and mixing 3 clay balls, flint and 250 mB water makes asurine, or 50 mB lava veridium.
+- The conversion writes 26.3's ingredients (`"id"`, `"#tag"`) and flattens the nested 1.21.1 results (`{"item": {"id": ...}}` to `{"id": ...}`).
 
-Original jar textures, models, sounds, and localization files are referenced externally via `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml) and are never committed to this repository.
+## What doesn't
+
+- Nothing beyond the recipes: the upstream has no blocks or items of its own.
+- No recipes are shipped in this repository, so the mod does nothing without the player's own copy of the jar.
+
+## Licence
+
+Manifest: All Rights Reserved. The port's own code is GPL-3.0-or-later ([the text](../LICENSE)). Upstream is All Rights Reserved: none of its files are here, converted or not. Its recipes are read from the player's own copy of the jar at runtime. Textures, models, sounds and translations are read from that jar too.
 
 ## Validation
 
 ```sh
-cargo sunrise-mod check --with /path/to/create-sunrise/create
 cargo test
+cargo sunrise-mod check --with /path/to/create-sunrise/create
 ```

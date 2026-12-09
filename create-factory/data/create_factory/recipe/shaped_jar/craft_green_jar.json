@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " D ",
+    "GIG",
+    "GGG"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "D": "minecraft:green_dye",
+    "I": "create:iron_sheet"
+  },
+  "result": {
+    "id": "create_factory:green_jar",
+    "count": 1
+  }
+}

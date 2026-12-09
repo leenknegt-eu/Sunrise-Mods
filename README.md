@@ -61,16 +61,16 @@ feature. *Decorative*: building blocks that work as blocks. *Not working*: don't
 | 27 | Create: Pattern Schematics | `create_pattern_schematics` | 2.22M | Not started |
 | 28 | Create: The Factory Must Grow | `tfmg` | 2.00M | Not porting: licence |
 | 29 | Create: Misc and Things | `create_things_and_misc` | 1.91M | Not porting: licence |
-| 30 | Create: Trading Floor | `trading_floor` | 1.83M | Not started |
-| 31 | Create: Liquid Fuel | `createliquidfuel` | 1.83M | Not started |
+| 30 | Create: Trading Floor | `trading_floor` | 1.83M | Partial |
+| 31 | Create: Liquid Fuel | `createliquidfuel` | 1.83M | Partial |
 | 32 | Create: Radars | `create_radar` | 1.82M | Not porting: licence |
-| 33 | Create: Structures Arise | `create_structures_arise` | 1.71M | Not started |
-| 34 | Create: Extended Cogwheels | `extendedgears` | 1.67M | Not started |
+| 33 | Create: Structures Arise | `create_structures_arise` | 1.71M | Partial |
+| 34 | Create: Extended Cogwheels | `extendedgears` | 1.67M | Partial |
 | 35 | Create: Numismatics | `numismatics` | 1.56M | Not started |
-| 36 | Create: Factory | `create_factory` | 1.46M | Not started |
-| 37 | Create: Copper & Zinc | `create_copper_and_zinc` | 1.45M | Not started |
+| 36 | Create: Factory | `create_factory` | 1.46M | Partial |
+| 37 | Create: Copper & Zinc | `create_copper_and_zinc` | 1.45M | Partial |
 | 38 | Create: Tweaked Controllers | `create_tweaked_controllers` | 1.44M | Not started |
-| 39 | Create: Ultimate Factory | `create_ultimate_factory` | 1.44M | Not started |
+| 39 | Create: Ultimate Factory | `create_ultimate_factory` | 1.44M | Partial |
 | 40 | Create: Let The Adventure Begin | `create_ltab` | 1.43M | Not started |
 | 41 | Create: Power Grid | `powergrid` | 1.36M | Not started |
 | 42 | Create: Hypertubes | `create_hypertube` | 1.34M | Not started |
