@@ -1,6 +1,6 @@
 # Sunrise Mods — Create Addon Ports
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` with `create::api` #815–#818, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The API landed after the `6.0.11-0.2.0` release, so the ports need create-sunrise's `main` until a release carries it.
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (32 so far, out of the top 50) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` with `create::api` #815–#818, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The API landed after the `6.0.11-0.2.0` release, so the ports need create-sunrise's `main` until a release carries it.
 
 ## Asset Policy
 
@@ -53,7 +53,7 @@ feature. *Decorative*: building blocks that work as blocks. *Not working*: don't
 - **Blocks acting as Create's (`create::api::blocks::acts_as`, #818):** Addon shafts, cogwheels, encased forms, gearboxes, clutches and gearshifts whose upstream classes extend Create's take Create's own rules, drawing and contraption handling: 95 blocks in Encased (#22) and the 132 cogwheels of Design n' Decor (#11). Copycats+'s kinetic copycats and Connected's inverted clutch and gearshift can't use it yet (see their READMEs).
 - **`create::api` progress:** kinetic reads (#815), addon kinetic parts (#816), their client drawing (#817) and blocks acting as Create's transmission blocks (#818) are merged and used by the ports. Still to come, in order: railway reads (PR10a), `acts_as` for Create's machines (PR4b), per-face kinetic ratios and propagation links (PR2b), fan processing types (PR6), addon blocks on contraptions (PR9a/PR9b), display link targets (PR8), boiler heaters (PR7) and the later train APIs (PR10). See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md). Each port's README lists what works and what doesn't.
 
-## Next 25 (planned)
+## Next 25 (#26-#50)
 
 | Rank | Addon | Mod ID | Modrinth Downloads | Status |
 |---:|---|---|---:|---|
@@ -83,8 +83,10 @@ feature. *Decorative*: building blocks that work as blocks. *Not working*: don't
 | 49 | Create: Escalated | `escalated` | 1.10M | Not started |
 | 50 | Create: Extended Wrenches | `extendedwrenches` | 1.09M | Not started |
 
+The seven ported so far (#30, #31, #33, #34, #36, #37, #39) pass their unit tests and `cargo sunrise-mod check`, but none has been run in a game client yet, so none is Functional. Each port's README lists what works and what waits on `create::api`.
+
 *Not porting: licence*: #28's licence binds forks to its no-AI contribution policy, #29 is CC BY-ND (no derivatives), and #32's licence forbids
-ports. Extended Cogwheels (#34) and Crystal Clear (#45) have no NeoForge 1.21.1 build, only Fabric 1.20.1 ones. Bits 'n' Bobs (#26),
+ports. Extended Cogwheels (#34) was ported from its Fabric 1.20.1 build, the only one it has; Crystal Clear (#45) has the same problem and is not ported yet. Bits 'n' Bobs (#26),
 Power Grid (#41) and Radars (#32) also require mods outside Create (`azimuth` and `struts`, `architectury`, Create Big Cannons).
 
 ## Checking & Building an Addon
