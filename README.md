@@ -1,6 +1,6 @@
 # Sunrise Mods — Create Addon Ports
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` + `create::api::kinetics` PR1/PR2, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`).
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (25 so far, 25 more planned) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` with `create::api` #815–#818, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The API landed after the `6.0.11-0.2.0` release, so the ports need create-sunrise's `main` until a release carries it.
 
 ## Asset Policy
 
@@ -42,11 +42,16 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 
 **Status.** No port has been run in game yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
 feature. *Decorative*: building blocks that work as blocks. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
+
+## What works across ports
+
 - **Items (`ITEMS`):** Create's funnels, chutes and arms interoperate with the rolling mill (#2), autocannon ammo container (#4), shipping containers (#5), item silos (#6), bulk fermenter (#7), mechanical grindstone (#8), item energisers & reactor fuel acceptor (#9), storage containers (#11), smart hopper & hydraulic press (#16), drilling machine & fluid extractor (#17), and void chest (#24).
 - **Fluids (`FLUIDS`):** With `create-sunrise` `6.0.11-0.2.0`, Create's pumps and pipes reach addon `ModFluidTanks` on fuel tanks (#1), liquid blaze burner (#2), fluid vessels (#6), diesel engines / burners / oil barrels / canisters / distillation tanks / pumpjack heads (#7), all Enchantment Industry XP machines (#8), Dragons Plus fluid hatch & fragile tanks (#15), fluid hatch (#16), fluid extractor (#17), encased fluid tanks (#22), and cross-dimension void tanks (#24).
 - **Energy (`ENERGY`):** Stock Sunrise energy buffers are exposed by Crafts & Additions (#2), New Age (#9), and Create Utilities' void battery (#24).
-- **Kinetics (`create::api::kinetics` PR1 + PR2):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #1, #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
-- **`create::api` progress:** kinetic reads (#815), addon kinetic parts (#816) and their client drawing, goggles and effects (#817) are merged. Every port with kinetic blocks uses them, except that Big Cannons and Jetpack don't draw turning parts yet. Blocks acting as Create's transmission blocks (#818) are merged; Encased and Design n' Decor use them. Still to come, in order: railway reads (PR10a), `acts_as` for Create's machines (PR4b), per-face kinetic ratios and propagation links (PR2b), fan processing types (PR6), addon blocks on contraptions (PR9a/PR9b), display link targets (PR8), boiler heaters (PR7) and the later train APIs (PR10). See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md). Each port's README lists what works and what doesn't.
+- **Kinetics (`create::api::kinetics`, #815 and #816):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #1, #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
+- **Kinetics on the client (#817):** Goggles and stressometers read addon kinetic blocks, overstressed ones smoke, and their turning parts are drawn as upstream draws them in every port above except Big Cannons (#4) and Jetpack (#13).
+- **Blocks acting as Create's (`create::api::blocks::acts_as`, #818):** Addon shafts, cogwheels, encased forms, gearboxes, clutches and gearshifts whose upstream classes extend Create's take Create's own rules, drawing and contraption handling: 95 blocks in Encased (#22) and the 132 cogwheels of Design n' Decor (#11). Copycats+'s kinetic copycats and Connected's inverted clutch and gearshift can't use it yet (see their READMEs).
+- **`create::api` progress:** kinetic reads (#815), addon kinetic parts (#816), their client drawing (#817) and blocks acting as Create's transmission blocks (#818) are merged and used by the ports. Still to come, in order: railway reads (PR10a), `acts_as` for Create's machines (PR4b), per-face kinetic ratios and propagation links (PR2b), fan processing types (PR6), addon blocks on contraptions (PR9a/PR9b), display link targets (PR8), boiler heaters (PR7) and the later train APIs (PR10). See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md). Each port's README lists what works and what doesn't.
 
 ## Next 25 (planned)
 
@@ -84,12 +89,13 @@ Power Grid (#41) and Radars (#32) also require mods outside Create (`azimuth` an
 
 ## Checking & Building an Addon
 
-Each ported addon can be verified with `cargo sunrise-mod`:
+Each ported addon can be verified with `cargo sunrise-mod`, against a create-sunrise checkout of `main` (Encased and
+Design n' Decor don't build against one without #818):
 
 ```sh
 cd <addon-dir>
 cargo sunrise-mod check --with /path/to/create-sunrise/create
-cargo test --lib
+cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 ```
 
 ## Shared code and data
