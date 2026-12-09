@@ -21,7 +21,7 @@
 
 ## What doesn't
 
-- Chairs on moving contraptions (Create's `BigSeatMovementBehaviour` / seat interaction) wait on a `create::api` for contraption seats, which does not exist in PR1 or PR2.
+- Chairs on moving contraptions (Create's `BigSeatMovementBehaviour` / seat interaction) wait on `create::api` PR9, other mods' blocks on contraptions, which is not written yet.
 - No kinetics: this mod has none, so PR1/PR2 do not apply.
 
 ## Licence

@@ -21,7 +21,7 @@ use engine::{
 use mod_api::{
     self, AnalogOutputEvent, BlockDropsEvent, BlockEntityDrawContext, BlockEntityPart,
     BlockEntityTickEvent, BlockPart, BlockUpdateFlags, BreakBlockEvent, ClientHost,
-    ClientTickPostEvent, CloneItemStackEvent, Compound, DrawContext, EntityRenderLayer,
+    ClientTickPostEvent, CloneItemStackEvent, Compound, Direction, DrawContext, EntityRenderLayer,
     EntityRenderState, EquipmentSlot, Flow, FrameModel, GuiLayerPlacement, HasAnalogOutputEvent,
     Hooks, Host, HostBlockStates, HostSide, Identifier, InteractionResult, ItemBarEvent,
     ItemDisplayContext, ItemKey, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
@@ -386,8 +386,73 @@ impl BlockPart for JetpackPart {
     }
 }
 
+/// The backtank shaft input partial the placed jetpack draws on top: upstream's visual picks
+/// the netherite backtank shaft for the netherite jetpack block, the copper one otherwise.
+fn backtank_shaft_partial(block: &str) -> &'static str {
+    if block == JETPACKS_BLOCKS[1] {
+        "part_netherite_backtank_shaft"
+    } else {
+        "part_copper_backtank_shaft"
+    }
+}
+
+/// The spin axis and pivot of a backtank's cogs as `BacktankRenderer` draws them: the model
+/// faces north with its axle at x/z 11/16 and y 6.5/16, quarter-turned clockwise (seen from
+/// above) to the block's facing.
+fn backtank_cog_pose(facing: Direction) -> ([f32; 3], [f32; 3]) {
+    let turns = match facing {
+        Direction::East => 1,
+        Direction::South => 2,
+        Direction::West => 3,
+        _ => 0,
+    };
+    let turn = |v: [f32; 2]| (0..turns).fold(v, |[x, z], _| [-z, x]);
+    let [ax, az] = turn([1.0, 0.0]);
+    let [px, pz] = turn([0.0, 11.0 / 16.0 - 0.5]);
+    ([ax, 0.0, az], [px + 0.5, 6.5 / 16.0, pz + 0.5])
+}
+
+/// The cogs blockstate on a backtank's back, turned to the block's `facing`.
+fn backtank_cogs_state(facing: Direction) -> String {
+    format!(
+        "create:part_copper_backtank_cogs[facing={}]",
+        create_kinetics::direction_name(facing)
+    )
+}
+
 #[mod_api::sunrise_part]
 impl BlockEntityPart for JetpackPart {
+    /// `BacktankRenderer`: the shaft input on top turns at the block's speed (the registered
+    /// `half(Up)` kinetic part), and the cogs on the back at a quarter of it, turned to the
+    /// block's facing.
+    fn block_entity_submit(
+        &self,
+        host: &dyn ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        let pos = event.pos;
+        let facing = create_kinetics::state_facing(host, event.state).unwrap_or(Direction::North);
+        let rpm = create_kinetics::client_rpm(host, pos);
+        let draw = &mut *event.draw;
+        let mut drew = create_kinetics::draw_create_partial(
+            host,
+            draw,
+            pos,
+            backtank_shaft_partial(event.block),
+            Direction::Up,
+            create_kinetics::TurnAxis::Y,
+            false,
+            rpm,
+        );
+        let (axis, pivot) = backtank_cog_pose(facing);
+        draw.spin(axis, pivot, rpm / 4.0, 0.0);
+        drew |= create_kinetics::draw_state(host, draw, &backtank_cogs_state(facing), pos);
+        draw.still();
+        if drew {
+            create_kinetics::keep_unless_flashing(draw, pos);
+        }
+    }
+
     /// `BacktankBlockEntity.tick`: a turning, dry jetpack takes in air, a little at a time.
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, state, air, cap, timer)) = event.subject.with_view(|v| {
@@ -569,7 +634,7 @@ impl Hooks for CreateJetpack {
             use create::api::kinetics::{KineticPart, register_part};
             for block_id in JETPACKS_BLOCKS {
                 let _ = register_part(r, block_id, &be_type, |_| {
-                    Some(KineticPart::half(mod_api::Direction::Up).with_impact(4.0))
+                    Some(KineticPart::half(Direction::Up).with_impact(4.0))
                 });
             }
         }
@@ -1023,5 +1088,58 @@ impl Hooks for CreateJetpack {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: [f32; 3], b: [f32; 3]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6)
+    }
+
+    #[test]
+    fn the_netherite_jetpack_draws_the_netherite_backtank_shaft() {
+        assert_eq!(
+            backtank_shaft_partial("create_jetpack:jetpack"),
+            "part_copper_backtank_shaft"
+        );
+        assert_eq!(
+            backtank_shaft_partial("create_jetpack:netherite_jetpack"),
+            "part_netherite_backtank_shaft"
+        );
+    }
+
+    #[test]
+    fn backtank_cogs_quarter_turn_clockwise_from_north() {
+        // North: axle along x at the back (z 11/16), as modelled.
+        let (axis, pivot) = backtank_cog_pose(Direction::North);
+        assert!(close(axis, [1.0, 0.0, 0.0]));
+        assert!(close(pivot, [0.5, 0.40625, 0.6875]));
+        // East: a quarter turn puts the axle along z and the cogs on the west side.
+        let (axis, pivot) = backtank_cog_pose(Direction::East);
+        assert!(close(axis, [0.0, 0.0, 1.0]));
+        assert!(close(pivot, [0.3125, 0.40625, 0.5]));
+        // South: half a turn, the cogs on the north side.
+        let (axis, pivot) = backtank_cog_pose(Direction::South);
+        assert!(close(axis, [-1.0, 0.0, 0.0]));
+        assert!(close(pivot, [0.5, 0.40625, 0.3125]));
+        // West: three quarters, the cogs on the east side.
+        let (axis, pivot) = backtank_cog_pose(Direction::West);
+        assert!(close(axis, [0.0, 0.0, -1.0]));
+        assert!(close(pivot, [0.6875, 0.40625, 0.5]));
+    }
+
+    #[test]
+    fn backtank_cogs_state_names_the_facing() {
+        assert_eq!(
+            backtank_cogs_state(Direction::North),
+            "create:part_copper_backtank_cogs[facing=north]"
+        );
+        assert_eq!(
+            backtank_cogs_state(Direction::West),
+            "create:part_copper_backtank_cogs[facing=west]"
+        );
     }
 }

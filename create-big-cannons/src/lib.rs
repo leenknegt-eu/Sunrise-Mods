@@ -65,8 +65,101 @@ struct CbcMachinePart;
 #[mod_api::sunrise_part]
 impl BlockPart for CbcMachinePart {}
 
+/// The turning part a CBC kinetic block draws: the kinetic part `register` attaches to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TurningPart {
+    /// A shaft through the block along the axis (`KineticPart::shaft`).
+    Shaft(create_kinetics::TurnAxis),
+    /// A half shaft reaching out of the face (`KineticPart::half`).
+    HalfShaft(mod_api::Direction),
+}
+
+/// The axis of the cannon mount's pitch shaft: across its horizontal `facing`
+/// (`CannonMountBlock.getRotationAxis`).
+fn mount_shaft_axis(facing: &str) -> create_kinetics::TurnAxis {
+    match facing {
+        "north" | "south" => create_kinetics::TurnAxis::X,
+        _ => create_kinetics::TurnAxis::Z,
+    }
+}
+
+/// The turning part `block_id` draws, from its `facing` and (breeches, drills, loaders)
+/// `axis_along_first`, matching the kinetic part `register` attaches to it.
+fn turning_part(
+    block_id: &str,
+    facing: Option<&str>,
+    axis_along_first: bool,
+) -> Option<TurningPart> {
+    use create_kinetics::TurnAxis;
+    let face = || {
+        facing
+            .and_then(create_kinetics::parse_direction)
+            .unwrap_or(mod_api::Direction::North)
+    };
+    match block_id {
+        // `CannonMountBlock.getRotationAxis`: across `facing`.
+        "createbigcannons:cannon_mount" => Some(TurningPart::Shaft(mount_shaft_axis(
+            facing.unwrap_or("north"),
+        ))),
+        // `DirectionalKineticBlock` along `facing`.
+        "createbigcannons:cannon_mount_extension" => Some(TurningPart::Shaft(TurnAxis::of(face()))),
+        // `YawControllerBlock.getRotationAxis`: always vertical.
+        "createbigcannons:yaw_controller" => Some(TurningPart::Shaft(TurnAxis::Y)),
+        // `DirectionalAxisKineticBlock` (drills, builders, loaders, sliding breeches).
+        "createbigcannons:cannon_drill"
+        | "createbigcannons:cannon_builder"
+        | "createbigcannons:cannon_loader"
+        | "createbigcannons:cast_iron_sliding_breech"
+        | "createbigcannons:bronze_sliding_breech"
+        | "createbigcannons:steel_sliding_breech" => Some(TurningPart::Shaft(TurnAxis::parse(
+            engine::directional_axis_kinetic_axis(facing.unwrap_or("north"), axis_along_first),
+        )?)),
+        // `ScrewBreechBlock`: one shaft end on `facing`.
+        "createbigcannons:steel_screw_breech" | "createbigcannons:nethersteel_screw_breech" => {
+            Some(TurningPart::HalfShaft(face()))
+        }
+        _ => None,
+    }
+}
+
+/// Draws the block's [`TurningPart`] shaft at the block's speed: the same shaft end or
+/// through shaft its kinetic part has. True when something was drawn.
+fn draw_turning_part(
+    host: &dyn mod_api::ClientHost,
+    event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+) -> bool {
+    use create_kinetics::{client_rpm, draw_half_shaft, draw_shaft};
+    let facts = host.block_states();
+    let facing = event.state.property(&facts, "facing").ok().flatten();
+    let axis_along_first = event
+        .state
+        .property(&facts, "axis_along_first")
+        .ok()
+        .flatten()
+        == Some("true");
+    let Some(part) = turning_part(event.block, facing, axis_along_first) else {
+        return false;
+    };
+    let rpm = client_rpm(host, event.pos);
+    let draw = &mut *event.draw;
+    match part {
+        TurningPart::Shaft(axis) => draw_shaft(host, draw, event.pos, axis, rpm),
+        TurningPart::HalfShaft(face) => draw_half_shaft(host, draw, event.pos, face, rpm),
+    }
+}
+
 #[mod_api::sunrise_part]
 impl BlockEntityPart for CbcMachinePart {
+    fn block_entity_submit(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::BlockEntitySubmitEvent<'_>,
+    ) {
+        if draw_turning_part(host, event) {
+            create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
+        }
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, state, mut progress)) = event.subject.with_view(|v| {
             let progress = match v.nbt().get(&"WorkProgress".into()) {
@@ -1906,6 +1999,134 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     let ident = Identifier::parse(id).ok()?;
     let key = host.item_key(&ident)?;
     ItemStack::new(key, count)
+}
+
+#[cfg(test)]
+mod turning_part_tests {
+    use super::{TurningPart, mount_shaft_axis, turning_part};
+    use crate::create_kinetics::TurnAxis;
+    use mod_api::Direction;
+
+    #[test]
+    fn the_cannon_mount_turns_across_its_facing() {
+        assert_eq!(mount_shaft_axis("north"), TurnAxis::X);
+        assert_eq!(mount_shaft_axis("south"), TurnAxis::X);
+        assert_eq!(mount_shaft_axis("east"), TurnAxis::Z);
+        assert_eq!(mount_shaft_axis("west"), TurnAxis::Z);
+        assert_eq!(mount_shaft_axis("up"), TurnAxis::Z);
+        assert_eq!(
+            turning_part("createbigcannons:cannon_mount", Some("north"), false),
+            Some(TurningPart::Shaft(TurnAxis::X))
+        );
+    }
+
+    #[test]
+    fn the_extension_and_yaw_controller_turn_on_their_shafts() {
+        assert_eq!(
+            turning_part("createbigcannons:cannon_mount_extension", Some("up"), false),
+            Some(TurningPart::Shaft(TurnAxis::Y))
+        );
+        assert_eq!(
+            turning_part(
+                "createbigcannons:cannon_mount_extension",
+                Some("east"),
+                false
+            ),
+            Some(TurningPart::Shaft(TurnAxis::X))
+        );
+        assert_eq!(
+            turning_part(
+                "createbigcannons:cannon_mount_extension",
+                Some("north"),
+                false
+            ),
+            Some(TurningPart::Shaft(TurnAxis::Z))
+        );
+        assert_eq!(
+            turning_part("createbigcannons:yaw_controller", None, false),
+            Some(TurningPart::Shaft(TurnAxis::Y))
+        );
+    }
+
+    #[test]
+    fn drills_builders_loaders_and_sliding_breeches_follow_axis_along_first() {
+        for id in [
+            "createbigcannons:cannon_drill",
+            "createbigcannons:cannon_builder",
+            "createbigcannons:cannon_loader",
+            "createbigcannons:cast_iron_sliding_breech",
+            "createbigcannons:bronze_sliding_breech",
+            "createbigcannons:steel_sliding_breech",
+        ] {
+            assert_eq!(
+                turning_part(id, Some("north"), true),
+                Some(TurningPart::Shaft(TurnAxis::X)),
+                "{id} north along first"
+            );
+            assert_eq!(
+                turning_part(id, Some("north"), false),
+                Some(TurningPart::Shaft(TurnAxis::Y)),
+                "{id} north across"
+            );
+            assert_eq!(
+                turning_part(id, Some("up"), true),
+                Some(TurningPart::Shaft(TurnAxis::X)),
+                "{id} up along first"
+            );
+            assert_eq!(
+                turning_part(id, Some("up"), false),
+                Some(TurningPart::Shaft(TurnAxis::Z)),
+                "{id} up across"
+            );
+            assert_eq!(
+                turning_part(id, Some("east"), true),
+                Some(TurningPart::Shaft(TurnAxis::Y)),
+                "{id} east along first"
+            );
+            assert_eq!(
+                turning_part(id, Some("east"), false),
+                Some(TurningPart::Shaft(TurnAxis::Z)),
+                "{id} east across"
+            );
+        }
+    }
+
+    #[test]
+    fn screw_breeches_have_a_half_shaft_on_their_facing() {
+        for id in [
+            "createbigcannons:steel_screw_breech",
+            "createbigcannons:nethersteel_screw_breech",
+        ] {
+            assert_eq!(
+                turning_part(id, Some("east"), false),
+                Some(TurningPart::HalfShaft(Direction::East)),
+                "{id} east"
+            );
+            assert_eq!(
+                turning_part(id, Some("down"), false),
+                Some(TurningPart::HalfShaft(Direction::Down)),
+                "{id} down"
+            );
+            assert_eq!(
+                turning_part(id, None, false),
+                Some(TurningPart::HalfShaft(Direction::North)),
+                "{id} without a facing"
+            );
+        }
+    }
+
+    #[test]
+    fn blocks_without_a_turning_part_draw_nothing() {
+        assert_eq!(
+            turning_part("createbigcannons:fixed_cannon_mount", None, false),
+            None
+        );
+        assert_eq!(
+            turning_part("createbigcannons:cannon_end", Some("north"), false),
+            None
+        );
+        assert_eq!(turning_part("minecraft:air", None, false), None);
+    }
 }
 
 #[cfg(test)]
