@@ -661,7 +661,6 @@ impl Hooks for CraftsAndAdditions {
         lbb_tanks.inputs = vec![0];
         lbb_tanks.outputs = vec![0];
         r.block_fluids(&lbb_key, lbb_tanks);
-        r.block_part(lbb_key, LiquidBurnerPart);
         let lbb_be = r
             .block_entity_type("liquid_blaze_burner")
             .blocks(&["createaddition:liquid_blaze_burner"])

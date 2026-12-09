@@ -116,10 +116,6 @@ impl Hooks for SteamNRails {
             "railways:copycat_headstock",
             "railways:copycat_headstock_bars",
         ];
-        for id in copycat_blocks {
-            let key = r.block_key(id);
-            r.block_part(key, CopycatHeadstockPart);
-        }
         let copycat_be = r
             .block_entity_type("copycat_headstock")
             .blocks(&copycat_blocks)

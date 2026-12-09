@@ -48,8 +48,6 @@ pub fn register(r: &mut dyn Registrar) {
         .block_entity_type("text_plate")
         .blocks(&[TEXT_PLATE_ID])
         .build();
-    let key = r.block_key(TEXT_PLATE_ID);
-    r.block_part(key, TextPlatePart);
     let _ = r.block_entity_part(&be, TextPlatePart);
 
     let mut payloads = r.payload_handlers();

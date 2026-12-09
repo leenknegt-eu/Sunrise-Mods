@@ -200,8 +200,6 @@ impl Hooks for CopycatsPlus {
         r.register_load_condition("copycats:feature_enabled", FeatureEnabled);
         saved::register(r, "copycats:machines");
         for block_id in COPYCAT_BLOCKS {
-            let key = r.block_key(block_id);
-            r.block_part(key, CopycatBlockPart);
             let ik = r.item_key(block_id);
             r.item_part(ik, CopycatItemPart);
         }

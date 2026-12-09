@@ -733,8 +733,6 @@ impl Hooks for CreateGoggles {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         for block_id in BACKTANK_IDS {
-            let bk = r.block_key(block_id);
-            r.block_part(bk, BacktankPart);
             let ik = r.item_key(block_id);
             r.item_part(ik, BacktankPart);
         }

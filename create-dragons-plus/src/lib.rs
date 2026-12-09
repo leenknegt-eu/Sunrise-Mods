@@ -107,8 +107,6 @@ impl Hooks for DragonsPlus {
         let _ = WATER.set(r.fluid_key("minecraft:water"));
         let _ = CAULDRON_BLOCK.set(r.block_key(CAULDRON_ID));
         let _ = DRAGON_BREATH_KEY.set(r.fluid_key(DRAGON_BREATH_FLUID));
-        let hatch_key = r.block_key(FLUID_HATCH_ID);
-        r.block_part(hatch_key, FluidHatchPart);
 
         for id in CDP_RECIPE_TYPES {
             r.register_recipe_type(id);

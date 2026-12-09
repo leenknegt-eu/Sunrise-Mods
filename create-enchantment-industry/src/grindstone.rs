@@ -53,7 +53,6 @@ pub fn register(r: &mut dyn Registrar) {
     ft.inputs = vec![0];
     ft.outputs = vec![0];
     r.block_fluids(&key, ft);
-    r.block_part(key, Grindstone);
     let be = r
         .block_entity_type("mechanical_grindstone")
         .blocks(&[BLOCK])

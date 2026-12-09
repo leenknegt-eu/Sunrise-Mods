@@ -556,8 +556,6 @@ impl Hooks for CreateJetpack {
         ]);
 
         for block_id in JETPACKS_BLOCKS {
-            let bk = r.block_key(block_id);
-            r.block_part(bk, JetpackPart);
             let ik = r.item_key(block_id);
             r.item_part(ik, JetpackPart);
         }

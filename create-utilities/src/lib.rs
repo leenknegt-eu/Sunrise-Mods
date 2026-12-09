@@ -58,7 +58,27 @@ impl BlockEntityPart for KineticDraw {
             create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
         }
     }
+
+    /// The Void Motor's part reads `OutRpm`, `OutCap` and `SenderImpact`, and Create's goggles ask
+    /// it on the client with the data the client was sent: without them there, a receiver shows no
+    /// capacity and a sender no impact. This tag goes in place of Create's, so it carries Create's
+    /// keys too (attached before `register_part`).
+    fn block_entity_update_tag(
+        &self,
+        event: &mut mod_api::BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let nbt = event.entity.nbt();
+        let own: Compound = MOTOR_KEYS
+            .iter()
+            .filter_map(|k| nbt.get(&(*k).into()).map(|v| ((*k).into(), v.clone())))
+            .collect();
+        let tag = create_kinetics::with_synced_keys(nbt, own);
+        (!tag.is_empty()).then_some(tag)
+    }
 }
+
+/// The Void Motor's own block entity keys, which its kinetic part reads.
+const MOTOR_KEYS: [&str; 3] = ["OutRpm", "OutCap", "SenderImpact"];
 
 struct ScaffoldingPart;
 
@@ -782,10 +802,11 @@ fn sync_tank_live(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i
 }
 
 fn motor_nbt(out_rpm: f32, out_cap: f32, sender_impact: f32) -> Compound {
+    let [rpm, cap, impact] = MOTOR_KEYS;
     Compound::from([
-        ("OutRpm".into(), Tag::Float(out_rpm.to_bits())),
-        ("OutCap".into(), Tag::Float(out_cap.to_bits())),
-        ("SenderImpact".into(), Tag::Float(sender_impact.to_bits())),
+        (rpm.into(), Tag::Float(out_rpm.to_bits())),
+        (cap.into(), Tag::Float(out_cap.to_bits())),
+        (impact.into(), Tag::Float(sender_impact.to_bits())),
     ])
 }
 

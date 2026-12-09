@@ -7,14 +7,6 @@
     "occludes": false
   },
   "item": true,
-  "state_properties": {
-    "bottom": {
-      "type": "boolean"
-    }
-  },
-  "default_state": {
-    "bottom": "false"
-  },
   "context_collision": "scaffolding",
   "shapes": {
     "properties": [

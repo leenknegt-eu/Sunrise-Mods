@@ -40,7 +40,7 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 | 24 | [`create-utilities/`](create-utilities/) | Create Utilities | `createutilities` | 2.34M | Partial |
 | 25 | [`create-railways-navigator/`](create-railways-navigator/) | Create Railways Navigator | `createrailwaysnavigator` | 2.33M | Partial |
 
-**Status.** No port has been run in game yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
+**Status.** Create Utilities, Create Encased and Design n' Decor have been run in a client (2026-12-09); the others haven't. *Partial*: some of its features work. *Simplified*: a small stand-in for the
 feature. *Decorative*: building blocks that work as blocks. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
 
 ## What works across ports
@@ -103,6 +103,10 @@ cargo test --lib  # plain `cargo test` also builds doctests, which need the `cre
 A mod's crate can't depend on a path outside its folder, so the ports hold copies of `shared/*.rs`. Edit them there, then run
 `python3 tools/sync_shared.py` (`--check` only compares). `tools/upgrade-jar-data` converts an older jar's recipes and loot
 tables to 26.3; rerunning it overwrites them.
+
+`tools/run-in-client.sh WORLD PORT_DIR...` builds create-sunrise (`CREATE_DIR`) and the ports into a launcher profile and starts
+a real client on a private display for `sunrise-ctl` to drive (`tools/run-in-client.sh ctl ...`); its header has the setup.
+Some failures only show there: a block JSON declaring its template's property, or a part attached twice, stops the game loading.
 
 ## Licence
 

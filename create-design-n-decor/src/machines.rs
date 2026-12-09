@@ -691,6 +691,31 @@ mod draw_tests {
         assert!(!acts_as_create("dndecor:amber_flywheel"));
         assert!(!PLACED.lines().any(acts_as_create), "Create places the cogwheels");
     }
+
+    /// Create draws a block acting as its cogwheel with the block's own model, and the jar's
+    /// blockstates name an empty one (`minecraft:block/air`: upstream's `DnDCogwheelRenderer`
+    /// draws the shaftless cog and `AllPartialModels.COGWHEEL_SHAFT` itself). So the port's
+    /// blockstates draw those two.
+    #[test]
+    fn every_cogwheel_has_a_blockstate_of_its_shaftless_cog_and_creates_shaft() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/dndecor/blockstates");
+        for id in MANIFEST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .map(|(_, id)| id)
+            .filter(|id| acts_as_create(id))
+        {
+            let path = id.strip_prefix("dndecor:").unwrap();
+            let text = std::fs::read_to_string(format!("{dir}/{path}.json"))
+                .unwrap_or_else(|e| panic!("{id}: no blockstate ({e})"));
+            assert!(text.contains("\"multipart\""), "{id}");
+            for axis in ["x", "y", "z"] {
+                assert!(text.contains(&format!("\"axis\": \"{axis}\"")), "{id}: axis {axis}");
+            }
+            assert_eq!(text.matches(&format!("\"dndecor:block/{path}/block_shaftless\"")).count(), 3, "{id}");
+            assert_eq!(text.matches("\"create:block/cogwheel_shaft\"").count(), 3, "{id}");
+        }
+    }
 }
 
 #[cfg(test)]

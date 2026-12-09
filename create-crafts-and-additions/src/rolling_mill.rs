@@ -51,7 +51,6 @@ pub fn register(r: &mut dyn Registrar) {
             menu: None,
         },
     );
-    r.block_part(key, Mill);
     let kind = r.block_entity_type("rolling_mill").blocks(&[BLOCK]).build();
     if let Err(e) = r.block_entity_part(&kind, Mill) {
         log::error!("the rolling mill's block entity was refused: {e:?}");

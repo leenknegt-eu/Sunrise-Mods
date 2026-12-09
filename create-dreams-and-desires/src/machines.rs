@@ -244,7 +244,6 @@ pub fn register(r: &mut dyn Registrar) {
             menu: None,
         },
     );
-    r.block_part(hop_key, SmartHopperPart);
     let hop_be = r
         .block_entity_type("smart_hopper")
         .blocks(&[SMART_HOPPER])
@@ -271,7 +270,6 @@ pub fn register(r: &mut dyn Registrar) {
     press_ft.inputs = vec![0, 1];
     press_ft.outputs = vec![];
     r.block_fluids(&press_key, press_ft);
-    r.block_part(press_key, HydraulicPressPart);
     let press_be = r
         .block_entity_type("hydraulic_press")
         .blocks(&[HYDRAULIC_PRESS])
@@ -286,7 +284,6 @@ pub fn register(r: &mut dyn Registrar) {
     fh_cfg.inputs = vec![0];
     fh_cfg.outputs = vec![0];
     r.block_fluids(&fh_key, fh_cfg);
-    r.block_part(fh_key, FluidHatchPart);
     let fh_be = r
         .block_entity_type("fluid_hatch")
         .blocks(&[FLUID_HATCH])
@@ -336,7 +333,6 @@ pub fn register(r: &mut dyn Registrar) {
             menu: None,
         },
     );
-    r.block_part(ss_key, SpudSentryPart);
     let ss_be = r
         .block_entity_type("spud_sentry")
         .blocks(&[SPUD_SENTRY])

@@ -6,7 +6,7 @@
 - **Upstream Source:** https://github.com/Duqueeee/create-utilities
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): the void motor carried 16 RPM to a receiver and its fan's stress back, the void chests shared a hopper's items, the void tanks a bucket of water, the wrench moved a receiver to channel #1 (it stopped), and the gearcube and L-shaped gearbox turned their shafts. That run found and fixed two bugs: the bars and scaffolding declared their template's properties, which stopped the game loading, and the goggles showed nothing on a void motor.
 
 ## What works
 
@@ -16,13 +16,13 @@
 - **Void Battery & Void Tank:** 200,000 FE/channel via Sunrise `ENERGY`; 32,000 mB/channel via Sunrise `FLUIDS` with bucket fill/drain.
 - **PR1+PR2 kinetics:** Void Motor transmits rotational speed wirelessly with matching stress impact applied on the sender and available capacity propagated to receivers, resetting `OutRpm` cleanly on channel switch, sender break, and reload; Gearcube (6-way gearbox) and L-Shaped Gearbox (relative `facing` + `facing_2` with wrench rotation) join Create's kinetic network.
 - **Graviton Tube & Void Steel Scaffolding:** Graviton Tube pulls nearby dropped items (or repels entities while sneaking); Void Steel Scaffolding supports climbing via `is_scaffolding`.
-- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Void Motor, Gearcube and L-Shaped Gearbox draw a turning half shaft on each shaft end. Not yet seen in game.
+- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Void Motor, Gearcube and L-Shaped Gearbox draw a turning half shaft on each shaft end. The Void Motor sends its own figures to clients, so the goggles show a sender's stress impact and a receiver's capacity.
 
 ## What doesn't
 
 - **Blocked on `create::api` (create-sunrise):**
   - Void blocks on moving contraptions need PR9 (other mods' blocks on contraptions).
-- **Not blocked, but unproven:** nothing here has been run in game. The wireless pools (FE, mB, RPM) are keyed `(owner, channel)` and saved in `createutilities/void_chests.nbt`; a freshly placed Void Battery or Void Tank joins the channel's pool without draining it (fixed in this pass, with a test).
+- **Not yet tried in game:** the void battery (no FE source in the run), the graviton tube, climbing the scaffolding, the frequency GUI and private channels. The wireless pools (FE, mB, RPM) are keyed `(owner, channel)` and saved in `createutilities/void_chests.nbt`; a freshly placed Void Battery or Void Tank joins the channel's pool without draining it (fixed in this pass, with a test).
 - Messages are translatable keys (`createutilities.sunrise.*`) in `assets/createutilities/lang/en_us.json`.
 
 ## Licence

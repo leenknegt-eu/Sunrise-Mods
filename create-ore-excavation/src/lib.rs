@@ -1092,7 +1092,6 @@ impl Hooks for OreExcavation {
         drill_ft.inputs = vec![0];
         drill_ft.outputs = vec![];
         r.block_fluids(&key, drill_ft);
-        r.block_part(key, DrillPart);
 
         let ext_key = r.block_key(EXTRACTOR);
         r.block_container(
@@ -1112,13 +1111,9 @@ impl Hooks for OreExcavation {
         ext_ft.inputs = vec![];
         ext_ft.outputs = vec![0];
         r.block_fluids(&ext_key, ext_ft);
-        r.block_part(ext_key, DrillPart);
 
         let io_key = r.block_key(multiblock::IO_BLOCK);
         r.block_part(io_key, IoPart);
-
-        let sample_key = r.block_key(SAMPLE_DRILL);
-        r.block_part(sample_key, SampleDrillPart);
 
         let be = r
             .block_entity_type("drilling_machine")

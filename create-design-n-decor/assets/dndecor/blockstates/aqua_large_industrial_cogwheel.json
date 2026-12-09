@@ -1,0 +1,60 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "dndecor:block/aqua_large_industrial_cogwheel/block_shaftless",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "create:block/cogwheel_shaft",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "dndecor:block/aqua_large_industrial_cogwheel/block_shaftless"
+      }
+    },
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "create:block/cogwheel_shaft"
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "dndecor:block/aqua_large_industrial_cogwheel/block_shaftless",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "create:block/cogwheel_shaft",
+        "x": 90,
+        "y": 180
+      }
+    }
+  ]
+}
