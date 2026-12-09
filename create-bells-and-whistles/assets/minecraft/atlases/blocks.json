@@ -1,0 +1,29 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "bellsandwhistles:block/metro/door/folding_metro_door_top",
+      "sprite": "bellsandwhistles:block/metro/folding_metro_door_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "bellsandwhistles:block/metro/door/folding_metro_door_bottom",
+      "sprite": "bellsandwhistles:block/metro/folding_metro_door_bottom"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "bellsandwhistles:block/metro/door/metro_door_side",
+      "sprite": "bellsandwhistles:block/metro/metro_door_side"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "bellsandwhistles:block/metro/door/sliding_metro_door_top",
+      "sprite": "bellsandwhistles:block/metro/sliding_metro_door_top"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "bellsandwhistles:block/metro/door/sliding_metro_door_bottom",
+      "sprite": "bellsandwhistles:block/metro/sliding_metro_door_bottom"
+    }
+  ]
+}

@@ -13,6 +13,8 @@
 - 489 decorative blocks: colored framed glass blocks, panes, hand-openable framed doors (oak-door template: thin, vanilla door collision and selection shapes, default `visible=true`) and trapdoors (oak-trapdoor template, so they open by hand), light-blocking tinted framed glass blocks, glowing radon lamps (`light = 15`), and colored cardboard blocks, with recipes and loot tables.
 - Create wrench rotation works on doors (rotating both `lower` and `upper` halves cleanly together), trapdoors, and all 66 cardboard blocks (`facing` and horizontal `axis`).
 
+- Its 47 Create recipes (deploying and the like) wrote each result as `{"item": {"id": ...}}`, which Create's recipe loader does not read; they now use the flat `{"id": ...}`. Found when Create: Oxidized, which had the same shape, was run in a client on 2026-12-09; this port has not been run itself.
+
 ## What doesn't
 
 - Connected textures (the jar's glass-border connection models) need Sunrise engine support for connected-texture block models, which does not exist yet; blocks render with their unconnected textures.

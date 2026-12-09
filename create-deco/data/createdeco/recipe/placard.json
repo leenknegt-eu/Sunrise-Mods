@@ -4,9 +4,7 @@
   "group": "dye_placard",
   "ingredients": [
     "#createdeco:placards",
-    {
-      "id": "minecraft:white_dye"
-    }
+    "minecraft:white_dye"
   ],
   "result": {
     "count": 1,

@@ -18,14 +18,14 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 | 2 | [`create-crafts-and-additions/`](create-crafts-and-additions/) | Create Crafts & Additions | `createaddition` | 11.70M | Partial |
 | 3 | [`create-copycats-plus/`](create-copycats-plus/) | Create: Copycats+ | `copycats` | 11.46M | Partial |
 | 4 | [`create-big-cannons/`](create-big-cannons/) | Create Big Cannons | `createbigcannons` | 8.42M | Partial |
-| 5 | [`create-deco/`](create-deco/) | Create Deco | `createdeco` | 8.23M | Decorative |
+| 5 | [`create-deco/`](create-deco/) | Create Deco | `createdeco` | 8.23M | **Functional** |
 | 6 | [`create-connected/`](create-connected/) | Create: Connected | `create_connected` | 7.70M | Partial |
 | 7 | [`create-diesel-generators/`](create-diesel-generators/) | Create: Diesel Generators | `createdieselgenerators` | 6.54M | Partial |
 | 8 | [`create-enchantment-industry/`](create-enchantment-industry/) | Create: Enchantment Industry | `create_enchantment_industry` | 6.49M | Partial |
 | 9 | [`create-new-age/`](create-new-age/) | Create: New Age | `create_new_age` | 5.90M | Partial |
-| 10 | [`create-bells-and-whistles/`](create-bells-and-whistles/) | Create: Bells & Whistles | `bellsandwhistles` | 5.27M | Decorative |
+| 10 | [`create-bells-and-whistles/`](create-bells-and-whistles/) | Create: Bells & Whistles | `bellsandwhistles` | 5.27M | **Functional** |
 | 11 | [`create-design-n-decor/`](create-design-n-decor/) | Create: Design n' Decor | `dndecor` | 5.08M | Partial |
-| 12 | [`create-interiors/`](create-interiors/) | Create: Interiors | `interiors` | 5.05M | Partial |
+| 12 | [`create-interiors/`](create-interiors/) | Create: Interiors | `interiors` | 5.05M | **Functional** |
 | 13 | [`create-jetpack/`](create-jetpack/) | Create Jetpack | `create_jetpack` | 4.38M | Partial |
 | 14 | [`create-structures/`](create-structures/) | Create: Structures | `create_structures` | 3.80M | Not working |
 | 15 | [`create-dragons-plus/`](create-dragons-plus/) | Create: Dragons Plus | `create_dragons_plus` | 3.78M | Partial |
@@ -36,12 +36,12 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 | 20 | [`create-stuff-n-additions/`](create-stuff-n-additions/) | Create Stuff 'N Additions | `create_sa` | 2.87M | Partial |
 | 21 | [`create-power-loader/`](create-power-loader/) | Create: Power Loader | `create_power_loader` | 2.81M | Partial |
 | 22 | [`create-encased/`](create-encased/) | Create Encased | `createcasing` | 2.65M | Partial |
-| 23 | [`create-oxidized/`](create-oxidized/) | Create: Oxidized | `create_oxidized` | 2.48M | Recipes only |
+| 23 | [`create-oxidized/`](create-oxidized/) | Create: Oxidized | `create_oxidized` | 2.48M | **Functional** |
 | 24 | [`create-utilities/`](create-utilities/) | Create Utilities | `createutilities` | 2.34M | Partial |
 | 25 | [`create-railways-navigator/`](create-railways-navigator/) | Create Railways Navigator | `createrailwaysnavigator` | 2.33M | Partial |
 
-**Status.** Create Utilities, Create Encased and Design n' Decor have been run in a client (2026-12-09); the others haven't. *Partial*: some of its features work. *Simplified*: a small stand-in for the
-feature. *Decorative*: building blocks that work as blocks. *Recipes only*: data for Create's own machines. *Not working*: don't install it.
+**Status.** *Functional*: run in a client, and what a player does with it in a world works as upstream's does. What is left is in its README, and is only cosmetic (connected textures, advancements), optional compat with other mods, or behaviour on moving contraptions, which waits on `create::api` PR9a. Create Deco, Bells & Whistles, Interiors and Oxidized are Functional (2026-12-09). Create Utilities, Create Encased, Design n' Decor and New Age have also been run in a client, and Enchantment Industry and Crafts & Additions loaded in one; they are Partial. The others haven't been run yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
+feature. *Decorative*: building blocks that work as blocks. *Not working*: don't install it.
 
 ## What works across ports
 

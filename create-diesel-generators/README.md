@@ -17,6 +17,8 @@
 - **Tools, Shafts & Storage:** Canister fluid retention on break/place, Andesite Girder Encased Shaft & Powered Engine Shaft in-world conversion on `create:shaft`, Hammer & Wire Cutters offhand recipe processing, Lighter & Chemical Sprayer fueling/ignition, Oil Barrel dyeing, and Asphalt speed boost.
 - **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Diesel and Modular Diesel Engines draw their turning shaft and pistons (the piston frame follows the shaft's angle), the Powered Engine Shaft turns as a whole block, the pumpjack bearings draw their bearing top, the burner and other shafts a turning shaft. Not yet seen in game.
 
+- 4 block files named a sound type (`minecraft:wood`, `minecraft:metal`) where Sunrise wants a block whose sounds to use; they now name one (`minecraft:oak_planks`, `minecraft:iron_block`). A client run of other ports on 2026-12-09 showed that this stops the game loading; this port has not been run itself.
+
 ## What doesn't
 
 - Compression molding & casting via `create:mechanical_press` on a basin (`mold` pressing hook) waits on a later `create::api` PR.

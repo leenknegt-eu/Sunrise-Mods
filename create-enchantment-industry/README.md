@@ -6,7 +6,7 @@
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateEnchantmentIndustry
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-09; its machines were not tried.
 
 ## What works
 
@@ -18,6 +18,8 @@
 
 ## What doesn't
 
+- **The printer on a belt or depot.** Upstream's printer prints onto the item on the belt or depot under it (`BeltProcessingBehaviour`). Here a player clicks it with the book or name tag to copy. It needs a `create::api` hook for addon belt processing, which no plan has yet.
+- Found in that client run: the experience fluids and the blaze enchanter's book drew as the missing texture, because no atlas took them. `assets/minecraft/atlases/blocks.json` adds them. Two block files named a sound type where Sunrise wants a block, which stopped the game loading.
 - Gem Cutter & Affix Augmentor depend on Apotheosis integration (optional compat). The jar's 32 advancements are left out.
 
 ## Licence

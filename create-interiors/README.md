@@ -6,7 +6,7 @@
 - **Upstream Source:** https://github.com/sudolev/CreateInteriorsMod
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Functional (no contraption seats). Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Functional (no seats on moving contraptions). Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): blue dye turned a red chair blue in place, a click sat the player on it (walking then did nothing), sneaking got them off, the wrench took off an armrest, and chairs, floor chairs, kelp seats, cushions and wall-mounted tables drew with their models. Unit tests and `cargo sunrise-mod check` pass.
 
 ## What works
 
@@ -16,6 +16,8 @@
 - Real sitting on chairs, floor chairs, and kelp seats via `interiors:seat` and `interiors:big_seat` entities, with any item in hand (not while sneaking). A click on a seat a player sits on does nothing; a mob's seat is taken over. Leashed mobs sit in the clicking player's place, and mobs that land or walk onto a free seat sit. Clean dismount and seat cleanup.
 - Accurate non-cube VoxelShapes for chairs, floor chairs, kelp seats, and wall-mounted tables.
 - Fall damage is halved on chairs and cushions; cushions bounce (0.66 of the fall speed) and chairs bounce what will not sit on them or lands on a taken seat, as Create's seats do.
+
+- Found in that run: 52 block files named a sound type (`minecraft:wool`, `minecraft:wood`) where Sunrise wants a block whose sounds to use, and the game would not load. They now name `minecraft:white_wool` and `minecraft:oak_planks`.
 
 ## What doesn't
 

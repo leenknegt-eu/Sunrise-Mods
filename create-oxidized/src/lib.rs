@@ -292,9 +292,11 @@ mod tests {
                 .and_then(Json::as_array)
                 .expect("results array");
             assert_eq!(results.len(), 1, "{}", path.display());
+            // Create reads a result as a flat item stack (`{"id": ...}`); the upstream's
+            // nested `{"item": {"id": ...}}` loads as a recipe the spout never matches.
+            assert!(results[0].get("item").is_none(), "{}", path.display());
             let output_item = results[0]
-                .get("item")
-                .and_then(|item| item.get("id"))
+                .get("id")
                 .and_then(Json::as_str)
                 .expect("result item id");
             assert!(

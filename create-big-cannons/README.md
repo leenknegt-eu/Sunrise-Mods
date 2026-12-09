@@ -16,6 +16,8 @@
 - Molten casting in sand-packed moulds, `ITEMS` storage on `autocannon_ammo_container`, and non-cube VoxelShapes.
 - **PR2 kinetics:** Cannon Mount, Cannon Drill (actively bores `unbored_*` blocks via `create::api::kinetics::speed`), Cannon Builder (completes `incomplete_*` blocks), Cannon Loader (automatically rams loaded chambers), Yaw Controller, and all 5 kinetic breeches (`cast_iron_sliding_breech`, `bronze_sliding_breech`, `steel_sliding_breech`, `steel_screw_breech`, `nethersteel_screw_breech`). `fixed_cannon_mount` is non-kinetic.
 
+- 15 block files named a sound type (`minecraft:wood`, `minecraft:metal`) where Sunrise wants a block whose sounds to use; they now name one (`minecraft:oak_planks`, `minecraft:iron_block`). A client run of other ports on 2026-12-09 showed that this stops the game loading; this port has not been run itself.
+
 ## What doesn't
 
 - Contraption-mounted aiming/pitching (including `cannon_mount`'s dual pitch + yaw interfaces on one block, and assembled contraption weight stress) and autocannon rapid fire wait on `create::api` contraption and multi-interface kinetic APIs (PR9).

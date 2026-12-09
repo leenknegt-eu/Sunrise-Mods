@@ -6,7 +6,7 @@
 - **Upstream Source:** https://gitlab.com/antarcticgardens/create-new-age
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): a generator coil inside a ring of 24 magnetite blocks turned with a creative motor (48 SU/RPM), carbon brushes passed its FE to a basic electric motor, which turned while the coil did and stopped with it, and at 256 RPM the motor's buffer filled at about 180 FE/t up to its 16,000 FE. Magnetite and thorium ore generate.
 
 ## What works
 
@@ -24,7 +24,9 @@
 
 ## What doesn't
 
-- Nothing known yet: the port has not been run in game.
+- **Energisers on a belt or depot.** Upstream's energiser works on the item on the belt or depot under it, as Create's press does (`BeltProcessingBehaviour`). Here an item is energised by a click, or through the block's own 2-slot inventory. It needs a `create::api` hook for addon belt processing, which no plan has yet.
+- Found in that run: the ore features were in `worldgen/configured_feature/` in the old format; 26.3 reads `worldgen/feature/`, and a placed feature naming an unread one shut the world down. `data/create_new_age/worldgen/` now has both ores in 26.3's format, without upstream's `create:config_filter` placement.
+- Not yet tried in game: the Stirling engine, heat, solar plates, the reactor, street lights, connectors and wires, motor extensions.
 
 ## Licence
 
