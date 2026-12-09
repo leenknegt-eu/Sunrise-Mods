@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:iron_block",
+  "template": "minecraft:quartz_pillar",
   "properties": {
     "hardness": 2.5,
     "explosion_resistance": 6.0,
@@ -9,20 +9,11 @@
   },
   "item": true,
   "state_properties": {
-    "axis": {
-      "type": "enum",
-      "values": [
-        "x",
-        "y",
-        "z"
-      ]
-    },
     "powered": {
       "type": "boolean"
     }
   },
   "default_state": {
-    "axis": "y",
     "powered": "false"
   }
 }

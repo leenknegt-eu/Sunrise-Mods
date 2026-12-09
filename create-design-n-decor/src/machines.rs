@@ -115,6 +115,22 @@ pub fn can_mill_item(host: &dyn ServerHost, item_id: &str) -> bool {
 }
 
 /// The kind `functional_blocks.txt` gives block `id`.
+/// The Create block a Design n' Decor block acts as (`create::api::blocks::acts_as`, PR4): the
+/// cogwheels and large cogwheels, upstream's `DnDCogWheelBlock`s, extend Create's
+/// `CogWheelBlock`, so they take Create's rules, drawing and contraption handling.
+pub fn create_block_for(kind: &str) -> Option<&'static str> {
+    match kind {
+        "cog" => Some("create:cogwheel"),
+        "large_cog" => Some("create:large_cogwheel"),
+        _ => None,
+    }
+}
+
+/// Whether `id` acts as one of Create's blocks (see [`create_block_for`]).
+pub fn acts_as_create(id: &str) -> bool {
+    kind_of(id).and_then(create_block_for).is_some()
+}
+
 fn kind_of(id: &str) -> Option<&'static str> {
     MANIFEST
         .lines()
@@ -138,10 +154,10 @@ pub fn partial_models() -> &'static [&'static str] {
     })
 }
 
-/// The turning parts of the flywheels, large fans, cogwheels and crushing wheels (their own
-/// models, which the chunk doesn't draw: `FlywheelRenderer`, `DnDCogwheelRenderer`,
-/// `KineticBlockEntityRenderer`), the display boards' cog (`SHAFTLESS_COGWHEEL`) and the
-/// millstones' insides.
+/// The turning parts of the flywheels, large fans and crushing wheels (their own models, which
+/// the chunk doesn't draw: `FlywheelRenderer`, `KineticBlockEntityRenderer`), the display boards'
+/// cog (`SHAFTLESS_COGWHEEL`) and the millstones' insides. Create draws the cogwheels, which act
+/// as its own.
 fn draw_kinetic(
     host: &dyn mod_api::ClientHost,
     event: &mut mod_api::BlockEntitySubmitEvent<'_>,
@@ -151,10 +167,9 @@ fn draw_kinetic(
     let rpm = create_kinetics::client_rpm(host, pos);
     let draw = &mut *event.draw;
     match kind_of(event.block) {
-        Some(kind @ ("shaft" | "cog" | "large_cog" | "crushing_wheel")) => {
+        Some("shaft" | "crushing_wheel") => {
             let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
-            let large = kind == "large_cog";
-            create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, large, rpm)
+            create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, false, rpm)
         }
         Some("display_board") => {
             let facing = create_kinetics::state_facing(host, event.state)
@@ -204,10 +219,16 @@ pub fn register(r: &mut dyn Registrar) {
         .filter(|(k, _)| {
             matches!(
                 *k,
-                "shaft" | "cog" | "large_cog" | "crushing_wheel" | "display_board" | "belt"
+                "shaft" | "crushing_wheel" | "display_board" | "belt"
             )
         })
         .collect();
+    let cogwheel_entries: Vec<(&str, &str)> = entries
+        .iter()
+        .copied()
+        .filter(|(k, _)| create_block_for(k).is_some())
+        .collect();
+    let cogwheel_ids: Vec<&str> = cogwheel_entries.iter().map(|(_, id)| *id).collect();
     let kinetic_ids: Vec<&str> = kinetic_entries.iter().map(|(_, id)| *id).collect();
     let millstone_ids: Vec<&str> = entries
         .iter()
@@ -289,8 +310,26 @@ pub fn register(r: &mut dyn Registrar) {
         }
     }
 
-    // 4. Remaining PR2 Kinetic blocks (shafts, cogwheels, large cogs, crushing wheels,
-    // display boards, and belt).
+    // 4. Cogwheels and large cogwheels act as Create's (PR4): Create gives their type its
+    // kinetic parts and drawing.
+    if !cogwheel_ids.is_empty() {
+        let cog_be = r
+            .block_entity_type("dndecor_cogwheel")
+            .blocks(&cogwheel_ids)
+            .build();
+        #[cfg(not(test))]
+        for &(kind, id) in &cogwheel_entries {
+            // A refusal leaves the block a plain block; the tests check both mappings are ones
+            // `acts_as` takes, and the game's log says why a block fails its state check.
+            if let Some(create_block) = create_block_for(kind) {
+                let _ = create::api::blocks::acts_as(r, id, &cog_be, create_block);
+            }
+        }
+        #[cfg(test)]
+        let _ = &cog_be;
+    }
+
+    // 5. Remaining PR2 Kinetic blocks (shafts, crushing wheels, display boards, and belt).
     if !kinetic_ids.is_empty() {
         let kin_be = r
             .block_entity_type("dndecor_kinetic")
@@ -308,20 +347,6 @@ pub fn register(r: &mut dyn Registrar) {
                             .and_then(create_kinetics::parse_axis)
                             .unwrap_or(Axis::Y);
                         Some(KineticPart::shaft(axis))
-                    }),
-                    "cog" => register_part(r, id, &kin_be, |q| {
-                        let axis = q
-                            .property("axis")
-                            .and_then(create_kinetics::parse_axis)
-                            .unwrap_or(Axis::Y);
-                        Some(KineticPart::shaft(axis).with_cog(Cog::Small))
-                    }),
-                    "large_cog" => register_part(r, id, &kin_be, |q| {
-                        let axis = q
-                            .property("axis")
-                            .and_then(create_kinetics::parse_axis)
-                            .unwrap_or(Axis::Y);
-                        Some(KineticPart::shaft(axis).with_cog(Cog::Large))
                     }),
                     "crushing_wheel" => register_part(r, id, &kin_be, |q| {
                         let axis = q
@@ -639,6 +664,8 @@ impl BlockEntityPart for MillstoneBePart {
 mod draw_tests {
     use super::*;
 
+    const PLACED: &str = include_str!("placed_blocks.txt");
+
     #[test]
     fn every_millstone_has_its_inside_model() {
         let models = partial_models();
@@ -646,6 +673,23 @@ mod draw_tests {
         assert!(models.contains(&"dndecor:block/amethyst_millstone/inner"));
         assert_eq!(kind_of("dndecor:amber_large_cogwheel"), Some("large_cog"));
         assert_eq!(kind_of("dndecor:amber_flywheel"), Some("shaft"));
+    }
+
+    #[test]
+    fn the_cogwheels_act_as_creates_and_nothing_else_does() {
+        let cogs: Vec<&str> = MANIFEST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter(|(_, id)| acts_as_create(id))
+            .map(|(_, id)| id)
+            .collect();
+        assert_eq!(cogs.len(), 132);
+        assert!(cogs.iter().all(|id| id.ends_with("cogwheel")));
+        assert_eq!(create_block_for("cog"), Some("create:cogwheel"));
+        assert_eq!(create_block_for("large_cog"), Some("create:large_cogwheel"));
+        assert!(acts_as_create("dndecor:large_dark_metal_cogwheel"));
+        assert!(!acts_as_create("dndecor:amber_flywheel"));
+        assert!(!PLACED.lines().any(acts_as_create), "Create places the cogwheels");
     }
 }
 

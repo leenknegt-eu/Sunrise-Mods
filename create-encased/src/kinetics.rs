@@ -42,6 +42,48 @@ pub fn partial_models() -> &'static [&'static str] {
     })
 }
 
+/// The Create block a Create Encased block acts as (`create::api::blocks::acts_as`, PR4): the
+/// blocks whose upstream classes extend Create's (`CustomShaftBlock`, `WoodenCogwheelBlock`,
+/// `PublicEncasedShaftBlock`, `PublicEncasedCogwheelBlock`, `CustomGearboxBlock`,
+/// `CustomClutchBlock`, `CustomGearshiftBlock`, ...) get Create's own rules, drawing and
+/// contraption handling.
+///
+/// The wooden encased shafts and cogwheels (`EncasedCustomShaftBlock`,
+/// `EncasedCustomCogwheelBlock`) stay this port's own kinetic parts: as Create's, they would draw
+/// Create's shaft and cog instead of their wood's, and the wrench would take their casing off to
+/// `create:shaft` instead of their wood's shaft (`getShaft`). The creative cogwheel is not a
+/// Create class.
+pub fn create_block_for(kind: &str, id: &str) -> Option<&'static str> {
+    let brass = id.starts_with("createcasing:brass_");
+    let encased = |andesite: &'static str, brass_form: &'static str| {
+        Some(if brass { brass_form } else { andesite })
+    };
+    match kind {
+        "shaft" if !id.contains("_encased") => Some("create:shaft"),
+        "shaft" if encased_wood(id, "_shaft").is_none() => {
+            encased("create:andesite_encased_shaft", "create:brass_encased_shaft")
+        }
+        "cog" if id != "createcasing:creative_cogwheel" => Some("create:cogwheel"),
+        "large_cog" => Some("create:large_cogwheel"),
+        "encased_cog" if encased_wood(id, "_cogwheel").is_none() => {
+            encased("create:andesite_encased_cogwheel", "create:brass_encased_cogwheel")
+        }
+        "encased_large_cog" if encased_wood(id, "_large_cogwheel").is_none() => encased(
+            "create:andesite_encased_large_cogwheel",
+            "create:brass_encased_large_cogwheel",
+        ),
+        "gearbox" => Some("create:gearbox"),
+        "clutch" => Some("create:clutch"),
+        "gearshift" => Some("create:gearshift"),
+        _ => None,
+    }
+}
+
+/// Whether `id` acts as one of Create's blocks (see [`create_block_for`]).
+pub fn acts_as_create(id: &str) -> bool {
+    kind_of(id).is_some_and(|kind| create_block_for(kind, id).is_some())
+}
+
 fn kind_of(id: &str) -> Option<&'static str> {
     KINETIC_LIST
         .lines()
@@ -57,17 +99,15 @@ fn encased_wood<'a>(id: &'a str, suffix: &str) -> Option<&'a str> {
     name.split_once("_encased_").map(|(_, wood)| wood)
 }
 
-/// Draws what upstream's block entity renderers draw for `event.block`; true when anything drew.
+/// Draws what upstream's block entity renderers draw for `event.block`, for the blocks that don't
+/// act as Create's (Create draws those); true when anything drew.
 ///
-/// - Bare shafts and cogwheels (`ShaftRenderer`, `WoodenCogwheelBlockEntityRenderer`): the
-///   block's own state turning (`ENTITYBLOCK_ANIMATED`, as Create's).
-/// - The glass shaft (`GlassShaftRenderer`): its own state turning over its static model.
-/// - Encased shafts (`CustomEncasedShaftRenderer`): the wood's bare shaft, or Create's.
-/// - Encased cogwheels (`EncasedCustomCogRenderer`): the wood's shaftless cogwheel (or Create's)
-///   and a half shaft toward each open end.
+/// - Wooden encased shafts (`CustomEncasedShaftRenderer`): the wood's bare shaft turning.
+/// - Wooden encased cogwheels (`EncasedCustomCogRenderer`): the wood's shaftless cogwheel and a
+///   half shaft toward each open end.
 /// - The creative cogwheel (`CreativeCogwheelRenderer`): Create's shaftless cogwheel.
 /// - Valve handles (`HandCrankRenderer`): their own state turning about `facing`.
-/// - Gearboxes, clutches, gearshifts, chain drives: a half shaft per shaft end.
+/// - Automatic clutches, configurable gearboxes, chain drives: a half shaft per shaft end.
 fn draw_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) -> bool {
     use create_kinetics::{ALL_DIRECTIONS, TurnAxis, client_rpm, draw_half_shafts};
     let pos = event.pos;
@@ -77,21 +117,14 @@ fn draw_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) -
     let rpm = client_rpm(host, pos);
     let axis = create_kinetics::state_axis(host, state).unwrap_or(TurnAxis::Y);
     match kind_of(id).unwrap_or("") {
-        "shaft" => {
-            if let Some(wood) = encased_wood(id, "_shaft") {
+        "shaft" => match encased_wood(id, "_shaft") {
+            Some(wood) => {
                 let shaft = format!("createcasing:{wood}_shaft[axis={}]", axis.name());
                 create_kinetics::draw_state_turning(host, draw, pos, &shaft, axis, false, rpm)
-            } else if id.ends_with("_encased_shaft") {
-                create_kinetics::draw_shaft(host, draw, pos, axis, rpm)
-            } else {
-                create_kinetics::draw_own_turning(host, draw, pos, state, axis, false, rpm)
             }
-        }
-        "cog" if id == "createcasing:creative_cogwheel" => {
-            create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm)
-        }
-        "cog" => create_kinetics::draw_own_turning(host, draw, pos, state, axis, false, rpm),
-        "large_cog" => create_kinetics::draw_own_turning(host, draw, pos, state, axis, true, rpm),
+            None => false,
+        },
+        "cog" => create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm),
         kind @ ("encased_cog" | "encased_large_cog") => {
             let large = kind == "encased_large_cog";
             let suffix = if large { "_large_cogwheel" } else { "_cogwheel" };
@@ -114,7 +147,7 @@ fn draw_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) -
                     draw.still();
                     drew
                 }
-                None => create_kinetics::draw_shaftless_cog(host, draw, pos, axis, large, rpm),
+                None => false,
             };
             draw_half_shafts(host, draw, pos, &ALL_DIRECTIONS) | cog
         }
@@ -133,7 +166,8 @@ fn submit_kinetic(host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>)
     }
 }
 
-/// Draws the passive encased blocks (shafts, cogwheels, gearboxes, chain drives).
+/// Draws the passive encased blocks that don't act as Create's (wooden encased shafts and
+/// cogwheels, configurable gearboxes, chain drives, the creative cogwheel).
 struct KineticDraw;
 
 #[mod_api::sunrise_part]
@@ -240,39 +274,22 @@ impl BlockEntityPart for RedstoneKineticPart {
             return;
         }
 
-        // 4. Standard clutches & gearshifts: powered when receiving a redstone signal.
-        if id.ends_with("_clutch") || id.ends_with("_gearshift") {
-            let sig = level.has_neighbor_signal(&*host, pos);
-            let want = if sig { "true" } else { "false" };
-            let next = {
-                let facts = host.block_states();
-                if state.property(&facts, "powered").ok().flatten() != Some(want) {
-                    state.with(&facts, "powered", want).ok()
-                } else {
-                    None
-                }
-            };
-            if let Some(u) = next {
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let _ = level.set_block(host, pos, u, flags);
-                let _ = create_kinetics::refresh(host, level, pos);
-            }
-        }
     }
 }
 
 fn is_ticked_kinetic(kind: &str) -> bool {
     matches!(
         kind,
-        "clutch" | "gearshift" | "auto_clutch" | "chain_gearshift" | "valve_handle"
+        "auto_clutch" | "chain_gearshift" | "valve_handle"
     )
 }
 
 pub fn register(r: &mut dyn Registrar) {
-    let entries: Vec<(&str, &str)> = KINETIC_LIST
+    let (aliases, entries): (Vec<(&str, &str)>, Vec<(&str, &str)>) = KINETIC_LIST
         .lines()
         .filter_map(|l| l.split_once(' '))
-        .collect();
+        .partition(|(kind, id)| create_block_for(kind, id).is_some());
+    let alias_blocks: Vec<&str> = aliases.iter().map(|(_, id)| *id).collect();
     let redstone_blocks: Vec<&str> = entries
         .iter()
         .filter(|(kind, _)| is_ticked_kinetic(kind))
@@ -294,6 +311,21 @@ pub fn register(r: &mut dyn Registrar) {
         .build();
     let _ = r.block_entity_part(&redstone_be, RedstoneKineticPart);
     let _ = r.block_entity_part(&passive_be, KineticDraw);
+    // Blocks acting as Create's: Create gives this type its kinetic parts and drawing.
+    let alias_be = r
+        .block_entity_type("encased_create_kinetic")
+        .blocks(&alias_blocks)
+        .build();
+    #[cfg(not(test))]
+    for &(kind, id) in &aliases {
+        // A refusal leaves the block a plain block; the tests check every mapping is one
+        // `acts_as` takes, and the game's log says why a block fails its state check.
+        if let Some(create_block) = create_block_for(kind, id) {
+            let _ = create::api::blocks::acts_as(r, id, &alias_be, create_block);
+        }
+    }
+    #[cfg(test)]
+    let _ = (&alias_be, &aliases);
 
     for id in FLUID_TANKS {
         let key = r.block_key(id);
@@ -382,26 +414,12 @@ fn register_parts(
                     .unwrap_or(Axis::Y);
                 Some(KineticPart::shaft(axis).with_cog(Cog::Small))
             }),
-            "large_cog" => register_part(r, block_id, be, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y);
-                Some(KineticPart::shaft(axis).with_cog(Cog::Large))
-            }),
             "encased_cog" => {
                 register_part(r, block_id, be, |q| encased_cog_part(q, Cog::Small))
             }
             "encased_large_cog" => {
                 register_part(r, block_id, be, |q| encased_cog_part(q, Cog::Large))
             }
-            "gearbox" => register_part(r, block_id, be, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y);
-                Some(KineticPart::gearbox(axis))
-            }),
             "configurable_gearbox" => register_part(r, block_id, be, |q| {
                 let mut p = KineticPart::gearbox(Axis::Y);
                 p.shafts = [
@@ -414,19 +432,6 @@ fn register_parts(
                 ];
                 Some(p)
             }),
-            "clutch" => register_part(r, block_id, be, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::X);
-                let powered = q.property("powered") == Some("true");
-                let rot = if powered {
-                    Rotation::Split(0.0)
-                } else {
-                    Rotation::Straight
-                };
-                Some(KineticPart::shaft(axis).with_rotation(rot))
-            }),
             "auto_clutch" => register_part(r, block_id, be, |q| {
                 let axis = q
                     .property("axis")
@@ -437,19 +442,6 @@ fn register_parts(
                     Rotation::Straight
                 } else {
                     Rotation::Split(0.0)
-                };
-                Some(KineticPart::shaft(axis).with_rotation(rot))
-            }),
-            "gearshift" => register_part(r, block_id, be, |q| {
-                let axis = q
-                    .property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::X);
-                let powered = q.property("powered") == Some("true");
-                let rot = if powered {
-                    Rotation::Split(-1.0)
-                } else {
-                    Rotation::Straight
                 };
                 Some(KineticPart::shaft(axis).with_rotation(rot))
             }),
@@ -490,6 +482,50 @@ fn register_parts(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn create_classes_act_as_create_and_wooden_encased_blocks_do_not() {
+        // `create::api::blocks::acts_as` takes these (its `SUPPORTED`).
+        const SUPPORTED: [&str; 12] = [
+            "create:shaft",
+            "create:cogwheel",
+            "create:large_cogwheel",
+            "create:andesite_encased_shaft",
+            "create:brass_encased_shaft",
+            "create:andesite_encased_cogwheel",
+            "create:brass_encased_cogwheel",
+            "create:andesite_encased_large_cogwheel",
+            "create:brass_encased_large_cogwheel",
+            "create:gearbox",
+            "create:clutch",
+            "create:gearshift",
+        ];
+        let mut aliases = 0;
+        for (kind, id) in KINETIC_LIST.lines().filter_map(|l| l.split_once(' ')) {
+            if let Some(create_block) = create_block_for(kind, id) {
+                assert!(SUPPORTED.contains(&create_block), "{id}: {create_block}");
+                aliases += 1;
+            }
+        }
+        assert_eq!(aliases, 95);
+        assert_eq!(create_block_for("shaft", "createcasing:acacia_shaft"), Some("create:shaft"));
+        assert_eq!(
+            create_block_for("shaft", "createcasing:copper_encased_shaft"),
+            Some("create:andesite_encased_shaft")
+        );
+        assert_eq!(create_block_for("shaft", "createcasing:andesite_encased_acacia_shaft"), None);
+        assert_eq!(
+            create_block_for("encased_large_cog", "createcasing:zinc_encased_large_cogwheel"),
+            Some("create:andesite_encased_large_cogwheel")
+        );
+        assert_eq!(
+            create_block_for("encased_large_cog", "createcasing:brass_encased_oak_large_cogwheel"),
+            None
+        );
+        assert_eq!(create_block_for("cog", "createcasing:creative_cogwheel"), None);
+        assert!(!acts_as_create("createcasing:brass_configurable_gearbox"));
+        assert!(acts_as_create("createcasing:brass_clutch"));
+    }
 
     #[test]
     fn every_wooden_encased_cog_has_a_shaftless_model() {

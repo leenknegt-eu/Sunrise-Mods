@@ -21,6 +21,7 @@
 - Linked buttons/levers do not transmit Create Redstone Link wireless signals yet (waits on Create Redstone Link API).
 - Cross Connectors (`cross_connector`, `andesite_encased_cross_connector`, `brass_encased_cross_connector`) lack a block entity and connection-forwarding hook (`IConnectionForwardingBlock`) in `create::api::kinetics` (planned as PR2b).
 - Encased Chain Cogwheel lateral chain-drive links wait on a chain-drive API in `create::api::kinetics` (planned as PR2b).
+- The Inverted Clutch and Inverted Gearshift stay this port's own kinetic parts and don't act as Create's (PR4, `acts_as`): they invert Create's redstone rule (the clutch passes rotation only while powered), which acting as Create's would undo.
 - Brass Gearbox per-face inversion patterns, Parallel Gearbox (`face.AxisDirection == source.AxisDirection`), Six-Way Gearbox `0.5x`/`2x` axis speed ratio, and `FACING`-only output uncoupling on Freewheel/Centrifugal Clutch (when driven from the output face while uncoupled) wait on per-face `Rotation` support in `create::api::kinetics` (PR2 only offers `Straight`, `Gearbox`, `Split(f32)`; planned as PR2b).
 
 ## Licence

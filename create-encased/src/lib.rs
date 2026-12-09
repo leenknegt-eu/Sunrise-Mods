@@ -450,8 +450,12 @@ impl Hooks for CreateEncased {
             }
         }
 
-        // 4. Wrench interactions on Create Encased blocks.
-        if held_id.as_deref() != Some("create:wrench") || sneaking {
+        // 4. Wrench interactions on Create Encased blocks. Those acting as Create's take Create's
+        // wrench rules.
+        if held_id.as_deref() != Some("create:wrench")
+            || sneaking
+            || kinetics::acts_as_create(&block_id)
+        {
             return Flow::Continue;
         }
 

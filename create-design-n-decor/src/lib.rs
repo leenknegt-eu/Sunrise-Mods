@@ -110,6 +110,10 @@ impl Hooks for DesignNDecor {
                 *event.cancellation_result = result;
                 return Flow::Cancel;
             }
+            // The cogwheels act as Create's and take Create's wrench rules.
+            if crate::machines::acts_as_create(&block_id) {
+                return Flow::Continue;
+            }
             let next_state = {
                 let facts = host.block_states();
                 wrench_dndecor(&block_id, sneaking, |p| {
