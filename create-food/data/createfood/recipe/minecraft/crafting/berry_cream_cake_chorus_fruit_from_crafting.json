@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:berry_cream_cake",
+    "#c:chorus_fruit"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_cake_chorus_fruit"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

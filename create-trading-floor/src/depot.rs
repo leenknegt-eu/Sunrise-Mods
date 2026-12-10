@@ -73,6 +73,33 @@ pub fn register(r: &mut dyn Registrar) {
 
 struct DepotPart;
 
+/// The first answer to a depot click, before any block entity work: the face away from
+/// the depot's front is left to the block behind it, the client predicts the swing, and
+/// the server handles the rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ClickAnswer {
+    /// Leave the click to the block behind the depot.
+    Pass,
+    /// The client's predicted swing (`InteractionResult::Success`).
+    Swing,
+    /// The server changes the depot's slots.
+    Handle,
+}
+
+/// `TradingDepotBlock.useItemOn`'s front check and client branch. The client host allows
+/// reads and local effects, not authoritative writes, and upstream's client branch changes
+/// no slots either: it answers `SUCCESS` for the predicted swing, and the server's block
+/// entity update brings the slots.
+fn click_answer(host: &HostSide<'_>, facing: &str, face: [i32; 3]) -> ClickAnswer {
+    if face == engine::offset_of(engine::opposite(facing)) {
+        return ClickAnswer::Pass;
+    }
+    match host {
+        HostSide::Server(_) => ClickAnswer::Handle,
+        HostSide::Client(_) => ClickAnswer::Swing,
+    }
+}
+
 #[mod_api::sunrise_part]
 impl BlockPart for DepotPart {
     fn use_item_on(
@@ -82,13 +109,13 @@ impl BlockPart for DepotPart {
     ) -> Option<InteractionResult> {
         let click = event.click;
         let facing = facing(event.state, host_of(&host))?;
-        // `TradingDepotBlock.useItemOn`: the face away from the depot's front is left to
-        // the block behind it.
-        if click.hit.face == engine::offset_of(engine::opposite(&facing)) {
-            return None;
+        match click_answer(&host, &facing, click.hit.face) {
+            ClickAnswer::Pass => return None,
+            ClickAnswer::Swing => return Some(InteractionResult::Success),
+            ClickAnswer::Handle => {}
         }
         let HostSide::Server(host) = host else {
-            return Some(InteractionResult::Success);
+            return None;
         };
         let level = host.level(click.dimension.key().id())?;
         let depot = host.block_entity(level, click.pos)?;
@@ -111,7 +138,7 @@ impl BlockPart for DepotPart {
                     )
                     .is_ok()
             } else {
-                turn(host, level, click.pos, event.state, &facing)
+                turn(host, level, click.pos, event.state, &facing, click.hit.face)
             };
             return done.then_some(InteractionResult::Success);
         }
@@ -133,11 +160,13 @@ impl BlockPart for DepotPart {
     ) -> Option<InteractionResult> {
         let click = event.click;
         let facing = facing(event.state, host_of(&host))?;
-        if click.hit.face == engine::offset_of(engine::opposite(&facing)) {
-            return None;
+        match click_answer(&host, &facing, click.hit.face) {
+            ClickAnswer::Pass => return None,
+            ClickAnswer::Swing => return Some(InteractionResult::Success),
+            ClickAnswer::Handle => {}
         }
         let HostSide::Server(host) = host else {
-            return Some(InteractionResult::Success);
+            return None;
         };
         let level = host.level(click.dimension.key().id())?;
         let depot = host.block_entity(level, click.pos)?;
@@ -166,33 +195,46 @@ impl BlockPart for DepotPart {
         let Some(depot) = host.block_entity(event.level, event.pos) else {
             return;
         };
-        let _ = depot.merge_data_quiet(host, Saved::with_owner(uuid).to_data());
+        let data = Saved::with_owner(uuid).to_data(&*host);
+        let _ = depot.merge_data_quiet(host, data);
     }
 }
 
-/// The depot's saved counters, as upstream's block entity keeps them.
+/// The depot's saved counters, as upstream's block entity keeps them:
+/// `TFAdvancementBehaviour` saves `Owner` as a UUID, and `TradingDepotBlockEntity` saves
+/// `LastTrade` as a `MerchantOfferInfo` compound beside its counters.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Saved {
     owner: Option<u128>,
-    last_trade: Option<String>,
+    last_trade: Option<Offer>,
+    /// The port's old signature string for `LastTrade`, read from worlds it saved
+    /// before writing upstream's compound. Never written.
+    legacy_last_trade: Option<String>,
     last_trades: i32,
     output_total: i32,
     traded: i32,
 }
 
 impl Saved {
-    fn read(nbt: &Compound) -> Self {
-        let text = |key: &str| match nbt.get(&key.into()) {
-            Some(Tag::String(s)) => Some(s.to_string_lossy()),
-            _ => None,
-        };
+    fn read(nbt: &Compound, host: &dyn Host) -> Self {
         let int = |key: &str| match nbt.get(&key.into()) {
             Some(Tag::Int(v)) => *v,
             _ => 0,
         };
+        let (last_trade, legacy_last_trade) = match nbt.get(&LAST_TRADE.into()) {
+            Some(Tag::Compound(tag)) => (offer_from_nbt(tag, host), None),
+            Some(Tag::String(s)) => (None, Some(s.to_string_lossy())),
+            _ => (None, None),
+        };
         Self {
-            owner: text(OWNER).and_then(|s| u128::from_str_radix(&s, 16).ok()),
-            last_trade: text(LAST_TRADE),
+            // Upstream's UUID int-array, or the port's old hex string.
+            owner: nbt.get(&OWNER.into()).and_then(|tag| match tag {
+                Tag::IntArray(_) => uuid_from_tag(tag),
+                Tag::String(s) => u128::from_str_radix(&s.to_string_lossy(), 16).ok(),
+                _ => None,
+            }),
+            last_trade,
+            legacy_last_trade,
             last_trades: int(LAST_TRADES),
             output_total: int(OUTPUT_TOTAL),
             traded: int(TRADED),
@@ -206,56 +248,115 @@ impl Saved {
         }
     }
 
-    fn to_data(&self) -> Compound {
+    /// The saved fields as upstream writes them: `Owner` as a UUID int-array,
+    /// `LastTrade` as a `MerchantOfferInfo` compound, and the counters.
+    fn to_data(&self, host: &dyn Host) -> Compound {
         let mut data = Compound::new();
         if let Some(owner) = self.owner {
-            data.insert(
-                OWNER.into(),
-                Tag::String(format!("{owner:032x}").as_str().into()),
-            );
+            data.insert(OWNER.into(), uuid_tag(owner));
         }
+        if let Some(last_trade) = &self.last_trade
+            && let Some(tag) = offer_to_nbt(last_trade, host)
+        {
+            data.insert(LAST_TRADE.into(), Tag::Compound(tag));
+        }
+        data.insert(LAST_TRADES.into(), Tag::Int(self.last_trades));
+        data.insert(OUTPUT_TOTAL.into(), Tag::Int(self.output_total));
+        data.insert(TRADED.into(), Tag::Int(self.traded));
         data
     }
+}
 
-    fn write(&self, view: &mut mod_api::BlockEntityView<'_>) {
-        view.set_nbt(
-            OWNER.into(),
-            self.owner
-                .map(|owner| Tag::String(format!("{owner:032x}").as_str().into())),
-        );
-        view.set_nbt(
-            LAST_TRADE.into(),
-            self.last_trade
-                .clone()
-                .map(|s| Tag::String(s.as_str().into())),
-        );
-        view.set_nbt(LAST_TRADES.into(), Some(Tag::Int(self.last_trades)));
-        view.set_nbt(OUTPUT_TOTAL.into(), Some(Tag::Int(self.output_total)));
-        view.set_nbt(TRADED.into(), Some(Tag::Int(self.traded)));
+/// A UUID as vanilla's `NbtUtils.createUUID` saves it: four ints, the high and low
+/// words of each half.
+fn uuid_tag(uuid: u128) -> Tag {
+    Tag::IntArray(vec![
+        (uuid >> 96) as u32 as i32,
+        (uuid >> 64) as u32 as i32,
+        (uuid >> 32) as u32 as i32,
+        uuid as u32 as i32,
+    ])
+}
+
+fn uuid_from_tag(tag: &Tag) -> Option<u128> {
+    let Tag::IntArray(words) = tag else {
+        return None;
+    };
+    let [a, b, c, d] = words.as_slice() else {
+        return None;
+    };
+    Some(
+        (u128::from(*a as u32) << 96)
+            | (u128::from(*b as u32) << 64)
+            | (u128::from(*c as u32) << 32)
+            | u128::from(*d as u32),
+    )
+}
+
+/// A traded offer as upstream's `MerchantOfferInfo` saves it: the three stacks under
+/// `CostA`, `CostB` and `Result`. An empty `CostB` is an empty compound, as
+/// `ItemStack.saveOptional` writes it.
+fn offer_to_nbt(offer: &Offer, host: &dyn Host) -> Option<Compound> {
+    let cost_a = offer.cost_a.to_nbt(host)?;
+    let cost_b = offer
+        .cost_b
+        .as_ref()
+        .and_then(|stack| stack.to_nbt(host))
+        .unwrap_or_default();
+    let result = offer.result.to_nbt(host)?;
+    Some(Compound::from([
+        ("CostA".into(), Tag::Compound(cost_a)),
+        ("CostB".into(), Tag::Compound(cost_b)),
+        ("Result".into(), Tag::Compound(result)),
+    ]))
+}
+
+fn offer_from_nbt(tag: &Compound, host: &dyn Host) -> Option<Offer> {
+    let stack = |key: &str| match tag.get(&key.into()) {
+        Some(Tag::Compound(compound)) if !compound.is_empty() => {
+            ItemStack::from_nbt(host, compound)
+        }
+        _ => None,
+    };
+    Some(Offer {
+        cost_a: stack("CostA")?,
+        cost_b: stack("CostB"),
+        result: stack("Result")?,
+    })
+}
+
+/// `MerchantOfferInfo.equals`: the same items with the same components, counts aside.
+fn same_trade(a: &Offer, b: &Offer) -> bool {
+    fn same(a: &Option<ItemStack>, b: &Option<ItemStack>) -> bool {
+        match (a, b) {
+            (Some(a), Some(b)) => a.same_item(b) && a.same_components(b),
+            (None, None) => true,
+            _ => false,
+        }
     }
+    a.cost_a.same_item(&b.cost_a)
+        && a.cost_a.same_components(&b.cost_a)
+        && same(&a.cost_b, &b.cost_b)
+        && a.result.same_item(&b.result)
+        && a.result.same_components(&b.result)
 }
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for DepotPart {
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((me, pos, level, state, saved)) = event.subject.with_view(|v| {
-            (
-                v.handle(),
-                v.position(),
-                v.level(),
-                v.state(),
-                Saved::read(v.nbt()),
-            )
-        }) else {
+        let Some((me, pos, level, state)) = event
+            .subject
+            .with_view(|v| (v.handle(), v.position(), v.level(), v.state()))
+        else {
             return;
         };
-        let outcome = {
+        // Cheap gates first: one work cycle per depot every `WORK_INTERVAL` ticks, and
+        // only during villagers' work hours.
+        {
             let host = event.subject.host();
             let Some(game_time) = level.game_time(&*host) else {
                 return;
             };
-            // Cheap gates first: one work cycle per depot every `WORK_INTERVAL` ticks, and
-            // only during villagers' work hours.
             if !engine::cycle_due(game_time, pos) {
                 return;
             }
@@ -265,6 +366,16 @@ impl BlockEntityPart for DepotPart {
             if !engine::work_time(day_time) {
                 return;
             }
+        }
+        let Some(nbt) = event.subject.with_view(|v| v.nbt().clone()) else {
+            return;
+        };
+        let saved = {
+            let host = event.subject.host();
+            Saved::read(&nbt, &*host)
+        };
+        let outcome = {
+            let host = event.subject.host();
             let Some(facing) = facing(state, &*host) else {
                 return;
             };
@@ -347,10 +458,10 @@ impl BlockEntityPart for DepotPart {
             }
             traded(saved, &plan, host)
         };
-        event.subject.with_view(|mut v| outcome.write(&mut v));
         {
             let host = event.subject.host();
-            let _ = me.set_changed(host);
+            let data = outcome.to_data(&*host);
+            let _ = me.merge_data_quiet(host, data);
             celebrate(host, level, pos);
         }
     }
@@ -358,16 +469,10 @@ impl BlockEntityPart for DepotPart {
     /// `TradingDepotRenderer`: the input stack on the depot's tray, and its results.
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let facing = facing(event.state, host).unwrap_or_else(|| "north".into());
-        let turn = match facing.as_str() {
-            "east" => 90.0,
-            "south" => 180.0,
-            "west" => 270.0,
-            _ => 0.0,
-        };
         let draw = &mut *event.draw;
         draw.push();
         draw.translate([0.5, 0.5625, 0.5]);
-        draw.rotate_about([0.0, 1.0, 0.0], turn, [0.0, 0.0, 0.0]);
+        draw.rotate_about([0.0, 1.0, 0.0], tray_rotation(&facing), [0.0, 0.0, 0.0]);
         if let Some(input) = event.entity.copy_item_slot(INPUT) {
             let _ = draw.item(&input, ItemDisplayContext::Fixed, None, 0);
         }
@@ -397,15 +502,21 @@ fn traded(saved: Saved, plan: &Plan, host: &mut dyn ServerHost) -> Saved {
     let Some(last) = &plan.last else {
         return saved;
     };
-    let signature = signature(last, &*host);
-    let same = saved.last_trade.as_deref() == Some(signature.as_str());
+    // Upstream compares `MerchantOfferInfo`s; a world the port saved earlier holds the
+    // old signature string instead.
+    let same = match (&saved.last_trade, &saved.legacy_last_trade) {
+        (Some(previous), _) => same_trade(previous, last),
+        (None, Some(legacy)) => *legacy == signature(last, &*host),
+        (None, None) => false,
+    };
     let mut traded = if same { saved.traded } else { 0 };
     let mut output_total = if same { saved.output_total } else { 0 };
     let trades = plan.trades as i32;
     traded += trades;
     output_total += trades * last.result.count() as i32;
     let saved = Saved {
-        last_trade: Some(signature),
+        last_trade: Some(last.clone()),
+        legacy_last_trade: None,
         last_trades: trades,
         output_total,
         traded,
@@ -519,23 +630,50 @@ fn working_merchant(
         // A readable job site must be this workstation; unreadable NBT keeps the
         // profession-and-distance answer.
         match entity.nbt(host).as_ref().and_then(job_site_of) {
-            Some(claimed) if claimed != poi => continue,
-            _ => return Some(merchant),
+            Some(site) => {
+                if !site.matches(level.dimension().id(&*host), poi) {
+                    continue;
+                }
+                return Some(merchant);
+            }
+            None => return Some(merchant),
         }
     }
     None
 }
 
-/// A villager's claimed job site, from its saved `Brain` memories
-/// (`Brain.memories.minecraft:job_site.value.pos`).
-fn job_site_of(nbt: &Compound) -> Option<[i32; 3]> {
+/// A villager's claimed job site, from its saved `Brain` memories: the `GlobalPos` under
+/// `Brain.memories.minecraft:job_site.value`, its dimension and block position.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct JobSite {
+    dimension: String,
+    pos: [i32; 3],
+}
+
+impl JobSite {
+    /// Whether this site is `poi` in `dimension`. An unknown dimension keeps the
+    /// position-only answer.
+    fn matches(&self, dimension: Option<&str>, poi: [i32; 3]) -> bool {
+        self.pos == poi && dimension.is_none_or(|dimension| dimension == self.dimension)
+    }
+}
+
+fn job_site_of(nbt: &Compound) -> Option<JobSite> {
     let Tag::Compound(brain) = nbt.get(&"Brain".into())? else {
         return None;
     };
     let memories = brain.get(&"memories".into())?;
     let site = memories.get("minecraft:job_site")?;
-    match site.get("value")?.get("pos")? {
-        Tag::IntArray(pos) if pos.len() == 3 => Some([pos[0], pos[1], pos[2]]),
+    let value = site.get("value")?;
+    let dimension = match value.get("dimension")? {
+        Tag::String(dimension) => dimension.to_string_lossy(),
+        _ => return None,
+    };
+    match value.get("pos")? {
+        Tag::IntArray(pos) if pos.len() == 3 => Some(JobSite {
+            dimension,
+            pos: [pos[0], pos[1], pos[2]],
+        }),
         _ => None,
     }
 }
@@ -661,19 +799,32 @@ fn host_of<'a>(side: &'a HostSide<'_>) -> &'a dyn Host {
     }
 }
 
-/// Turns the depot's front a quarter, as Create's wrench does on a facing block.
+/// The facing a wrench click gives a horizontal-facing block: a quarter turn only when
+/// the clicked face is vertical (`IWrenchable.getRotatedBlockState`).
+pub fn turned_facing(facing: &str, face: [i32; 3]) -> Option<&'static str> {
+    if face[1] == 0 {
+        return None;
+    }
+    Some(match facing {
+        "north" => "east",
+        "east" => "south",
+        "south" => "west",
+        _ => "north",
+    })
+}
+
+/// Turns the depot's front a quarter, as Create's wrench does on a facing block: only a
+/// click on the top or bottom turns a horizontal facing (`IWrenchable.getRotatedBlockState`).
 fn turn(
     host: &mut dyn ServerHost,
     level: LevelRef,
     pos: [i32; 3],
     state: BlockState,
     facing: &str,
+    face: [i32; 3],
 ) -> bool {
-    let next = match facing {
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        _ => "north",
+    let Some(next) = turned_facing(facing, face) else {
+        return false;
     };
     let next_state = {
         let facts = host.block_states();
@@ -696,6 +847,18 @@ fn turn(
         None,
     );
     true
+}
+
+/// The tray items' turn for a depot facing: `90 - 90 * facing.get2DDataValue()`, as
+/// `TradingDepotRenderer` rotates them (south 0, west 1, north 2, east 3).
+pub fn tray_rotation(facing: &str) -> f32 {
+    let data = match facing {
+        "south" => 0,
+        "west" => 1,
+        "east" => 3,
+        _ => 2, // north
+    };
+    (90 - 90 * data) as f32
 }
 
 /// Sets (or clears) the filter slot. False when nothing was written.
@@ -815,37 +978,181 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mod_api::prelude::ItemsHost;
+    use mod_api::testing::FakeHost;
+
+    fn host() -> FakeHost {
+        let mut host = FakeHost::new();
+        let ids: Vec<Identifier> = [
+            "minecraft:emerald",
+            "minecraft:book",
+            "minecraft:bread",
+            "minecraft:wheat",
+        ]
+        .iter()
+        .map(|id| Identifier::parse(id).unwrap())
+        .collect();
+        host.registries.resolve_items(ids).unwrap();
+        host
+    }
+
+    fn stack(host: &FakeHost, id: &str, count: u32) -> ItemStack {
+        let key = host.item_key(&Identifier::parse(id).unwrap()).unwrap();
+        ItemStack::new(key, count).unwrap()
+    }
 
     #[test]
-    fn the_owner_and_counters_read_back() {
-        let data = Saved::with_owner(0x1234_abcd_ef01).to_data();
-        assert_eq!(Saved::read(&data).owner, Some(0x1234_abcd_ef01));
+    fn the_owner_saves_as_upstreams_uuid_int_array() {
+        let host = host();
+        let uuid = 0x1234_abcd_ef01_2345_6789_abcd_ef01_2345u128;
+        // `TFAdvancementBehaviour.write`: `tag.putUUID("Owner", uuid)`.
+        let data = Saved::with_owner(uuid).to_data(&host);
+        let Tag::IntArray(words) = data.get(&OWNER.into()).unwrap() else {
+            panic!("Owner is not an int array");
+        };
+        assert_eq!(words.len(), 4);
+        assert_eq!(Saved::read(&data, &host).owner, Some(uuid));
 
-        let mut nbt = Compound::new();
-        nbt.insert(
+        // A world the port saved with its hex string still reads.
+        let mut legacy = Compound::new();
+        legacy.insert(
+            OWNER.into(),
+            Tag::String(format!("{uuid:032x}").as_str().into()),
+        );
+        assert_eq!(Saved::read(&legacy, &host).owner, Some(uuid));
+        assert_eq!(Saved::read(&Compound::new(), &host).owner, None);
+    }
+
+    #[test]
+    fn the_last_trade_saves_as_upstreams_merchant_offer_info() {
+        let host = host();
+        let offer = Offer {
+            cost_a: stack(&host, "minecraft:emerald", 2),
+            cost_b: Some(stack(&host, "minecraft:book", 1)),
+            result: stack(&host, "minecraft:bread", 6),
+        };
+        let saved = Saved {
+            last_trade: Some(offer.clone()),
+            last_trades: 3,
+            output_total: 18,
+            traded: 5,
+            ..Saved::default()
+        };
+        let data = saved.to_data(&host);
+        let Some(Tag::Compound(last)) = data.get(&LAST_TRADE.into()) else {
+            panic!("LastTrade is not a compound");
+        };
+        // `MerchantOfferInfo.write`: the three stacks under these keys.
+        assert!(matches!(last.get(&"CostA".into()), Some(Tag::Compound(_))));
+        assert!(matches!(last.get(&"CostB".into()), Some(Tag::Compound(_))));
+        assert!(matches!(last.get(&"Result".into()), Some(Tag::Compound(_))));
+        let read = Saved::read(&data, &host);
+        assert_eq!(read.last_trade, Some(offer));
+        assert_eq!(
+            (read.last_trades, read.output_total, read.traded),
+            (3, 18, 5)
+        );
+
+        // The port's old signature string still reads, as a legacy value.
+        let mut legacy = Compound::new();
+        legacy.insert(
             LAST_TRADE.into(),
-            Tag::String("minecraft:wheat -> minecraft:bread".into()),
+            Tag::String("minecraft:emerald x2 + minecraft:book x1 -> minecraft:bread x6".into()),
         );
-        nbt.insert(LAST_TRADES.into(), Tag::Int(3));
-        nbt.insert(OUTPUT_TOTAL.into(), Tag::Int(64));
-        nbt.insert(TRADED.into(), Tag::Int(5));
-        let saved = Saved::read(&nbt);
+        let read = Saved::read(&legacy, &host);
+        assert_eq!(read.last_trade, None);
+        assert!(read.legacy_last_trade.is_some());
+    }
+
+    #[test]
+    fn an_empty_second_cost_saves_as_an_empty_compound() {
+        let host = host();
+        let offer = Offer {
+            cost_a: stack(&host, "minecraft:wheat", 20),
+            cost_b: None,
+            result: stack(&host, "minecraft:bread", 6),
+        };
+        let data = Saved {
+            last_trade: Some(offer.clone()),
+            ..Saved::default()
+        }
+        .to_data(&host);
+        let Some(Tag::Compound(last)) = data.get(&LAST_TRADE.into()) else {
+            panic!("LastTrade is not a compound");
+        };
         assert_eq!(
-            (saved.last_trades, saved.output_total, saved.traded),
-            (3, 64, 5)
+            last.get(&"CostB".into()),
+            Some(&Tag::Compound(Compound::new()))
         );
+        assert_eq!(Saved::read(&data, &host).last_trade, Some(offer));
+    }
+
+    #[test]
+    fn a_trade_is_the_same_without_its_counts() {
+        // `MerchantOfferInfo.equals` compares items and components, not counts.
+        let host = host();
+        let a = Offer {
+            cost_a: stack(&host, "minecraft:emerald", 1),
+            cost_b: None,
+            result: stack(&host, "minecraft:bread", 2),
+        };
+        let b = Offer {
+            cost_a: stack(&host, "minecraft:emerald", 9),
+            cost_b: None,
+            result: stack(&host, "minecraft:bread", 7),
+        };
+        assert!(same_trade(&a, &b));
+        let c = Offer {
+            result: stack(&host, "minecraft:wheat", 2),
+            ..a.clone()
+        };
+        assert!(!same_trade(&a, &c));
+    }
+
+    #[test]
+    fn a_client_click_predicts_the_swing_exactly_as_upstream() {
+        let mut host = FakeHost::new();
+        let client = HostSide::Client(&mut host);
+        // `TradingDepotBlock.useItemOn` returns SUCCESS on the client for every face but
+        // the one behind the depot: the predicted swing, with no slot changes.
+        for face in [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, -1]] {
+            assert_eq!(
+                click_answer(&client, "north", face),
+                ClickAnswer::Swing,
+                "{face:?}"
+            );
+        }
+        // The back face is left to the block behind it.
+        assert_eq!(click_answer(&client, "north", [0, 0, 1]), ClickAnswer::Pass);
+
+        // The server changes the depot instead.
+        let server = HostSide::Server(&mut host);
         assert_eq!(
-            saved.last_trade.as_deref(),
-            Some("minecraft:wheat -> minecraft:bread")
-        );
-        assert_eq!(
-            (saved.owner, Saved::read(&Compound::new()).owner),
-            (None, None)
+            click_answer(&server, "north", [0, 1, 0]),
+            ClickAnswer::Handle
         );
     }
 
     #[test]
-    fn a_villagers_job_site_reads_from_its_brain_memories() {
+    fn a_wrench_turns_the_depot_only_from_the_top_or_bottom() {
+        // `IWrenchable.getRotatedBlockState`: a horizontal facing turns about y only.
+        assert_eq!(turned_facing("north", [0, 1, 0]), Some("east"));
+        assert_eq!(turned_facing("west", [0, -1, 0]), Some("north"));
+        assert_eq!(turned_facing("north", [1, 0, 0]), None);
+        assert_eq!(turned_facing("north", [0, 0, -1]), None);
+    }
+
+    #[test]
+    fn the_tray_turns_as_upstream_renders_it() {
+        // `90 - 90 * get2DDataValue` (south 0, west 1, north 2, east 3).
+        assert_eq!(tray_rotation("south"), 90.0);
+        assert_eq!(tray_rotation("west"), 0.0);
+        assert_eq!(tray_rotation("north"), -90.0);
+        assert_eq!(tray_rotation("east"), -180.0);
+    }
+
+    #[test]
+    fn a_villagers_job_site_reads_dimension_and_position() {
         let site = Tag::compound([
             ("dimension", Tag::String("minecraft:overworld".into())),
             ("pos", Tag::IntArray(vec![10, 64, -3])),
@@ -853,7 +1160,17 @@ mod tests {
         let memory = Tag::compound([("value", site)]);
         let brain = Tag::compound([("memories", Tag::compound([("minecraft:job_site", memory)]))]);
         let nbt = Compound::from([("Brain".into(), brain)]);
-        assert_eq!(job_site_of(&nbt), Some([10, 64, -3]));
+        let site = job_site_of(&nbt).unwrap();
+        assert_eq!(
+            (site.dimension.as_str(), site.pos),
+            ("minecraft:overworld", [10, 64, -3])
+        );
+        assert!(site.matches(Some("minecraft:overworld"), [10, 64, -3]));
+        // The same position in another dimension is another workstation.
+        assert!(!site.matches(Some("minecraft:the_nether"), [10, 64, -3]));
+        // An unknown dimension keeps the position-only answer.
+        assert!(site.matches(None, [10, 64, -3]));
+        assert!(!site.matches(Some("minecraft:overworld"), [10, 64, -2]));
 
         // No brain, no job site.
         assert_eq!(job_site_of(&Compound::new()), None);

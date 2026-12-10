@@ -1,0 +1,13 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "minecraft:lapis_lazuli",
+  "material": "extendedwrenches:lapis_lazuli",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

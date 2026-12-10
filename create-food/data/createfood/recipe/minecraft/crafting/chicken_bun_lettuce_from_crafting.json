@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chicken_bun",
+    "#c:foods/leafy_green"
+  ],
+  "result": {
+    "id": "createfood:chicken_bun_lettuce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

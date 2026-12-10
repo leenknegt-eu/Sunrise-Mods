@@ -1,10 +1,10 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Customize your Create wrench with per-part materials"
+description = "Create: Extended Wrenches for Sunrise adds the extended wrench: a dyeable wrench with a per-part material component for its head, handle, cog and axis, a synced datapack registry of materials, smithing-table material swaps, four augment items, and a layered item model that draws each part's chosen material."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["equipment"]
 
 # [[screenshots]]
 # path = "page/screenshot.png"

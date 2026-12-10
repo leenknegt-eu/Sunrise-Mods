@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:egg_whites_bottle",
+    "#c:egg_whites_bottle",
+    "#c:egg_whites_bottle",
+    "#c:egg_whites_bottle"
+  ],
+  "result": {
+    "id": "createfood:egg_whites_bucket"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:honey_bottle",
+  "max_stack_size": 16,
+  "crafting_remainder": "minecraft:glass_bottle",
+  "components": {
+    "!minecraft:food": {},
+    "!minecraft:consumable": {},
+    "!minecraft:use_remainder": {}
+  }
+}

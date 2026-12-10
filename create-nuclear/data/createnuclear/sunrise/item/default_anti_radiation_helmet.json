@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:diamond_helmet",
+  "components": {
+    "minecraft:max_damage": 165,
+    "minecraft:attribute_modifiers": {
+      "modifiers": [
+        {
+          "type": "minecraft:armor",
+          "id": "createnuclear:armor.helmet",
+          "amount": 2,
+          "operation": "add_value",
+          "slot": "head"
+        },
+        {
+          "type": "createnuclear:generic.irradiated_resistance",
+          "id": "createnuclear:armor_resistance_irradiation_helmet",
+          "amount": 0.25,
+          "operation": "add_value",
+          "slot": "head"
+        }
+      ]
+    }
+  }
+}

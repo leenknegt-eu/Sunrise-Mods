@@ -1,31 +1,21 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Blocks & Bogies native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! The mod's 31 train bogie blocks, their shared block entity and its `BogeyData`,
+//! and the rotation of the rotatable variants. What makes a bogie a bogie - style
+//! selection, assembly onto a track, rendering - needs Create's bogey API
+//! (`create::api` PR10) and is not ported; see the README.
+
+pub mod bogie;
+pub mod data;
+
+use mod_api::{Hooks, Registrar, RegistrationContext};
 
 #[derive(Default)]
-struct Mod;
+struct BlocksAndBogies;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
-    }
-}
-
-fn greeting(player: &str) -> String {
-    format!("create_bb says hello, {player}!")
-}
-
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "create_bb says hello, Alex!");
+impl Hooks for BlocksAndBogies {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        bogie::register(r);
     }
 }

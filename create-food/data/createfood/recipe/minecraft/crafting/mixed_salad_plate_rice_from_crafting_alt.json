@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:rice_plate",
+    "#c:mixed_salad_beetroot_carrot"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mixed_salad_plate_rice"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

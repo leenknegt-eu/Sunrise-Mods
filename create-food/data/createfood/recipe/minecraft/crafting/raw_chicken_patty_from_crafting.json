@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:unbreaded_chicken_patty",
+    "#c:egg_wash",
+    "#c:bread_crumbs"
+  ],
+  "result": {
+    "id": "createfood:raw_chicken_patty"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

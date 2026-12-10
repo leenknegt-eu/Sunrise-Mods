@@ -7,7 +7,7 @@
 - **Upstream Jar:** `0.7b-1.21.1` (neoforge)
 - **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; smoke-tested in a game client (see below), not every feature exercised.
 
 ## What works
 
@@ -24,10 +24,10 @@
   item's tooltip lists its contents while Shift is held.
 - **Four fluids** with world blocks, flowing forms, buckets and tags: sweet
   berries jam, glow berries jam, chocolate walnut spread and nectar.
-- Glow berries jam gives Glowing I for 40 ticks to entities inside and draws
+- Glow berries jam gives Glowing II (amplifier 1, as upstream) for 40 ticks to entities inside and draws
   `minecraft:wax_on` sparkles; jars holding it glisten too. The fluid declares
-  `light_level` 7, upstream's block light (unverified whether Sunrise's world
-  block emits it).
+  `light_level` 7 as upstream's `GlowJam` does, but checked in game, Sunrise's
+  liquid block does not emit it (the API has no liquid-block light).
 - **15 food items** with upstream nutrition, saturation and effects as
   `minecraft:consumable` components, plus tooltip lines for the effect foods.
   The six effect foods are sweet berries jam roll/waffle, glow berries jam
@@ -53,7 +53,13 @@
 - The jar item draws the jar's block model, not the fluid inside it
   (upstream's item model is `builtin/entity`), and there is no JEI jar-dipping
   category.
-- No game client was run, so in-world behaviour is unverified.
+- Relighting when only the jar's tank changes (no block-state edit): the port
+  calls `LevelRef::check_light`, but in the pinned build the light stayed as
+  before after a tank change (checked in game), so the jar's light follows its
+  tank only on chunk load and block-state changes.
+- Not a full gameplay test: a game client was run on 2026-12-10 (content loads,
+  jars place, a dye recolours a jar keeping its fluid, block light follows the
+  tank on load and state changes), but not every feature was exercised.
 
 ## Licence
 

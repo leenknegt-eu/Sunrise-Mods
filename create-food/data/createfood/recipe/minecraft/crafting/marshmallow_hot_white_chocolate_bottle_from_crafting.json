@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createfood:hot_white_chocolate_bottle",
+    "#c:marshmallow"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:marshmallow_hot_white_chocolate_bottle"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

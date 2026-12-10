@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_graham_cracker",
+    "#c:chocolate_ice_cream_stick",
+    "#c:ice_cream_stick",
+    "#c:berry_ice_cream_stick",
+    "#c:chocolate_graham_cracker"
+  ],
+  "result": {
+    "id": "createfood:ice_cream_sandwich_neapolitan"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

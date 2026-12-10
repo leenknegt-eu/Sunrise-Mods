@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bun",
+    "#c:foods/leafy_green",
+    "#c:vegetable_patty"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:vegetable_bun_lettuce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

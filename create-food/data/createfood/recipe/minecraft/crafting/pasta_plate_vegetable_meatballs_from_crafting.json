@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pasta_plate",
+    "#c:small_vegetable_meatballs"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:pasta_plate_vegetable_meatballs"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

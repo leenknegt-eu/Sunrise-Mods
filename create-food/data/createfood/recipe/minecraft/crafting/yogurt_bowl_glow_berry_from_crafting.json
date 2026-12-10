@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:yogurt_bowl",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:yogurt_bowl_glow_berry"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

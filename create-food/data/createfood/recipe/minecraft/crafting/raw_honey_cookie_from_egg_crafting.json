@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:wheat",
+    "#c:eggs",
+    "#c:sugar",
+    "minecraft:honey_bottle"
+  ],
+  "result": {
+    "count": 8,
+    "id": "createfood:raw_honey_cookie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

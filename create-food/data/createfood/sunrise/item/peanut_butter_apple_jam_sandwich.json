@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:apple",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 8,
+      "saturation": 8.0
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "eat",
+      "sound": "minecraft:entity.generic.eat",
+      "has_consume_particles": true
+    }
+  }
+}

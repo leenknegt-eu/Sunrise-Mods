@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:campfire",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:wood"
+  }
+}

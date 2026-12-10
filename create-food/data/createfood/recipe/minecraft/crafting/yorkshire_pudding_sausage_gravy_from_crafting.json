@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:yorkshire_pudding_sausage",
+    "#c:gravy_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:yorkshire_pudding_sausage_gravy"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

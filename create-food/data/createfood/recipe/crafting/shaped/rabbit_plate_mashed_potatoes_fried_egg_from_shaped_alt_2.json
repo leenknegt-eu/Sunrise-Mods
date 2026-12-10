@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "key": {
+    "1": "#c:cooked_rabbit",
+    "2": "#c:mashed_potatoes_plate_fried_egg"
+  },
+  "pattern": [
+    "1",
+    "2"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:rabbit_plate_mashed_potatoes_fried_egg"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:apple_custard",
+    "#c:apple_custard",
+    "#c:apple_custard",
+    "#c:apple_custard"
+  ],
+  "result": {
+    "id": "createfood:apple_custard_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

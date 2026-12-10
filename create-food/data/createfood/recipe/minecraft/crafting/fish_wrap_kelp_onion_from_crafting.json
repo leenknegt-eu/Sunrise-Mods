@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:cooked_fishes",
+    "minecraft:dried_kelp",
+    "#c:onion"
+  ],
+  "result": {
+    "id": "createfood:fish_wrap_kelp_onion"
+  }
+}

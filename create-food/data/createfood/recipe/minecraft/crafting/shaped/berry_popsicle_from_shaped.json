@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "-": "minecraft:stick",
+    "i": "minecraft:ice",
+    "b": "minecraft:sweet_berries"
+  },
+  "pattern": [
+    "   ",
+    "ib ",
+    "-i "
+  ],
+  "result": {
+    "id": "createfood:berry_popsicle"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

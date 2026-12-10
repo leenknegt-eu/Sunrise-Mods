@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cream_chocolate_sweet_roll",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "id": "createfood:cream_chocolate_sweet_roll_glow_berry"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:fish_chowder_bowl",
+    "#c:croutons",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_chowder_bowl_croutons"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

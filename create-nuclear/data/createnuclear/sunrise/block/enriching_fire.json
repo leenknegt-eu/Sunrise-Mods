@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:fire",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "requires_tool": false,
+    "sounds": "minecraft:wool",
+    "light": 15,
+    "occludes": false
+  },
+  "item": false
+}

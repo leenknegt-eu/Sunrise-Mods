@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:splashing",
+  "ingredients": [
+    "create:metal_girder"
+  ],
+  "results": [
+    {
+      "id": "bits_n_bobs:weathered_metal_girder"
+    }
+  ]
+}

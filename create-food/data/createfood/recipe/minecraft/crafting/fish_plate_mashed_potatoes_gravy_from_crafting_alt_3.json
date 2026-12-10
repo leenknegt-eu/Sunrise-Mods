@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bowl",
+    "#c:cooked_fishes",
+    "#c:mashed_potatoes_bowl_gravy"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_plate_mashed_potatoes_gravy"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

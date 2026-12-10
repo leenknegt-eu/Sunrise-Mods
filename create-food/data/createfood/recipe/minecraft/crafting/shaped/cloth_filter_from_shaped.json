@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "STS"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "T": "#minecraft:wool"
+  },
+  "result": {
+    "id": "createfood:cloth_filter"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

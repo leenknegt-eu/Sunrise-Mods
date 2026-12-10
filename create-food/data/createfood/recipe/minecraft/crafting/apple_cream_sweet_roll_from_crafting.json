@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:sweet_roll_base",
+    "#c:apple_cream_frosting"
+  ],
+  "result": {
+    "id": "createfood:apple_cream_sweet_roll"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

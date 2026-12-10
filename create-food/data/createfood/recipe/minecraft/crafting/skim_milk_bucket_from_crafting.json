@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:skim_milk_bottle",
+    "#c:skim_milk_bottle",
+    "#c:skim_milk_bottle",
+    "#c:skim_milk_bottle"
+  ],
+  "result": {
+    "id": "createfood:skim_milk_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

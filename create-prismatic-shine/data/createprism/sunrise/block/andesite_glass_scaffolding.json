@@ -1,0 +1,135 @@
+{
+  "template": "minecraft:scaffolding",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:copper_block",
+    "hides_neighbor_face": [
+      {
+        "neighbor": {
+          "tag": "createprism:metal_scaffolding",
+          "state": {
+            "bottom": "true"
+          }
+        },
+        "faces": "horizontal"
+      },
+      {
+        "neighbor": {
+          "tag": "createprism:metal_scaffolding",
+          "state": {
+            "bottom": "false"
+          }
+        },
+        "state": {
+          "bottom": "false"
+        },
+        "faces": "horizontal"
+      }
+    ]
+  },
+  "item": true,
+  "shapes": {
+    "properties": [
+      "bottom"
+    ],
+    "values": {
+      "true": [
+        [
+          0.0,
+          0.875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.125,
+          1.0,
+          0.125
+        ],
+        [
+          0.875,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ],
+        [
+          0.0,
+          0.0,
+          0.875,
+          0.125,
+          1.0,
+          1.0
+        ],
+        [
+          0.875,
+          0.0,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.125,
+          1.0
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.0,
+        0.875,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.125,
+        1.0,
+        0.125
+      ],
+      [
+        0.875,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.125
+      ],
+      [
+        0.0,
+        0.0,
+        0.875,
+        0.125,
+        1.0,
+        1.0
+      ],
+      [
+        0.875,
+        0.0,
+        0.875,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
+  },
+  "context_collision": "scaffolding",
+  "components": {
+    "!minecraft:cooking_fuel": {}
+  }
+}

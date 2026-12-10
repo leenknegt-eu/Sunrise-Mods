@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:milkshake",
+    "#c:butterscotch_chips",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "createfood:butterscotch_chip_milkshake_bottle"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

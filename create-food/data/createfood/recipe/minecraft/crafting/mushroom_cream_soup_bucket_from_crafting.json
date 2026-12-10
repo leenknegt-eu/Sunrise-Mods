@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:mushroom_cream_soup_bowl",
+    "#c:mushroom_cream_soup_bowl",
+    "#c:mushroom_cream_soup_bowl",
+    "#c:mushroom_cream_soup_bowl"
+  ],
+  "result": {
+    "id": "createfood:mushroom_cream_soup_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

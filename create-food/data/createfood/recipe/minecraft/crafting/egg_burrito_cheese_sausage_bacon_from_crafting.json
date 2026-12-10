@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:egg_burrito_ingredients",
+    "#c:egg_burrito_ingredients",
+    "#c:cheeses",
+    "#c:sausages",
+    "#c:cooked_pork"
+  ],
+  "result": {
+    "id": "createfood:egg_burrito_cheese_sausage_bacon"
+  }
+}

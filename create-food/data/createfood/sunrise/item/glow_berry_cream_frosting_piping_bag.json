@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:stick",
+  "max_stack_size": 2,
+  "crafting_remainder": "createfood:piping_bag"
+}

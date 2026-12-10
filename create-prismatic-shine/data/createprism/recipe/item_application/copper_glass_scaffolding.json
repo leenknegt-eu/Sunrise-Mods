@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:copper_scaffolding",
+    "#c:glass_panes"
+  ],
+  "results": [
+    {
+      "id": "createprism:copper_glass_scaffolding"
+    }
+  ]
+}

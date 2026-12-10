@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cream_mini_waffle",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "id": "createfood:cream_mini_waffle_glow_berry"
+  }
+}

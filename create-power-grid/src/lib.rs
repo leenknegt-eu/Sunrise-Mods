@@ -1,31 +1,53 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Power Grid native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! This port carries the electric simulation engine ([`sim`]), the in-world
+//! electric grid and the mod's content declarations. See the README for what
+//! is and is not ported.
+
+pub mod battery;
+mod create_kinetics;
+mod device;
+pub mod generator;
+mod menu;
+mod settings;
+mod string_light_cord;
+pub mod curve;
+pub mod grid;
+pub mod sim;
+pub mod terminals;
+pub mod units;
+pub mod wire_model;
+
+use mod_api::{self, Hooks, HostSide, LevelTickPreEvent, ServerHost, ServerStoppedEvent};
 
 #[derive(Default)]
-struct Mod;
+struct PowerGrid;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
+impl Hooks for PowerGrid {
+    fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        device::register(r);
+        // The string light cord patterning recipe (upstream
+        // `StringLightCordRecipe`), with the item keys resolved here.
+        let cord = r.item_key("powergrid:string_light_cord");
+        let dyes = string_light_cord::DYE_ITEMS
+            .iter()
+            .map(|id| r.item_key(id))
+            .collect();
+        r.register_crafting_recipe_serializer(
+            "powergrid:crafting_special_string_light_cord",
+            string_light_cord::StringLightCordRecipe { cord, dyes },
+        );
+    }
+
+    /// One grid tick per level tick, then wire heat.
+    fn level_tick_pre(&self, host: HostSide, event: &mut LevelTickPreEvent) {
+        if let HostSide::Server(host) = host {
+            device::level_tick(host, event);
         }
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("powergrid says hello, {player}!")
-}
-
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "powergrid says hello, Alex!");
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        device::server_stopped();
     }
 }

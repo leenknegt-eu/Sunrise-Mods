@@ -1,0 +1,19 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "sounds": "minecraft:glass",
+    "occludes": false,
+    "light": 15,
+    "skip_rendering": [
+      {
+        "neighbor": {
+          "tag": "createprism:illumination_casings",
+          "state": {}
+        }
+      }
+    ]
+  },
+  "item": true
+}

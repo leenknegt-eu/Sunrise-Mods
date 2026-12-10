@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_graham_cracker",
+    "#c:chocolate_ice_cream_bowl"
+  ],
+  "result": {
+    "id": "createfood:chocolate_graham_cracker_chocolate_ice_cream"
+  }
+}

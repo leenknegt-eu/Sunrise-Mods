@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "create:copycat_panel",
+    "create:cardboard"
+  ],
+  "results": [
+    {
+      "id": "powergrid:ceiling_tile"
+    }
+  ]
+}

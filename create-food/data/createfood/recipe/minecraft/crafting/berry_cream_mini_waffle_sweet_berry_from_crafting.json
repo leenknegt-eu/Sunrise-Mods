@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:berry_cream_mini_waffle",
+    "minecraft:sweet_berries"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_mini_waffle_sweet_berry"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

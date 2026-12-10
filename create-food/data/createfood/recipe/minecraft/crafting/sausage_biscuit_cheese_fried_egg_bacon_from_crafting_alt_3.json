@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:biscuit",
+    "#c:cooked_pork",
+    "#c:cooked_eggs",
+    "#c:cheeses",
+    "#c:sausage_patty"
+  ],
+  "result": {
+    "id": "createfood:sausage_biscuit_cheese_fried_egg_bacon"
+  }
+}

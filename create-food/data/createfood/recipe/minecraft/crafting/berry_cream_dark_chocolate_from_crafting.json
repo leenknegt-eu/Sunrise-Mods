@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:hollow_dark_chocolate",
+    "#c:berry_cream_frosting"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_dark_chocolate"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

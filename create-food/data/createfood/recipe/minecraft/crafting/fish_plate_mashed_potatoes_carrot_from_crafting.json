@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:fish_plate_mashed_potatoes",
+    "#c:carrot"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_plate_mashed_potatoes_carrot"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

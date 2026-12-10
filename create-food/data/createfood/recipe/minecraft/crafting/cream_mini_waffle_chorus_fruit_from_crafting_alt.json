@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mini_waffle",
+    "#c:cream_frosting",
+    "#c:chorus_fruit"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:cream_mini_waffle_chorus_fruit"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

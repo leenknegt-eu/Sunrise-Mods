@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bran_flakes",
+    "#c:any_milk_bottle",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:bran_flakes_bowl_milk"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

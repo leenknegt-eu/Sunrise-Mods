@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createfood:french_toast_slice",
+    "#c:powdered_sugar"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:french_toast_slice_sugar"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

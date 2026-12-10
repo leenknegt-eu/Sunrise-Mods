@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cheese_pizza_slice",
+    "#c:cheese_pizza_slice",
+    "#c:cheese_pizza_slice",
+    "#c:cheese_pizza_slice"
+  ],
+  "result": {
+    "id": "createfood:cheese_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

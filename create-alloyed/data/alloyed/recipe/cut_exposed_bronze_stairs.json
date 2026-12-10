@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "C  ",
+    "CC ",
+    "CCC"
+  ],
+  "key": {
+    "C": "alloyed:cut_exposed_bronze"
+  },
+  "result": {
+    "id": "alloyed:cut_exposed_bronze_stairs",
+    "count": 4
+  }
+}

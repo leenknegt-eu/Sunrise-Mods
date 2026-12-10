@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:cooked_pork",
+    "#c:onion",
+    "#c:foods/leafy_green"
+  ],
+  "result": {
+    "id": "createfood:pork_wrap_onion_lettuce"
+  }
+}

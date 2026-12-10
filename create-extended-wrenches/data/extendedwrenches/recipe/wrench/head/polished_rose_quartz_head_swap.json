@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "create:polished_rose_quartz",
+  "material": "extendedwrenches:polished_rose_quartz_head",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment"
+}

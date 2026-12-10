@@ -1,0 +1,13 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "minecraft:diorite",
+  "material": "extendedwrenches:diorite_axis",
+  "part": "axis",
+  "template": "extendedwrenches:wrench_axis_augment",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

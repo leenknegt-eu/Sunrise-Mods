@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:vegetable_bun_cheese_tomato",
+    "#c:bun"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:vegetable_cheeseburger_tomato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

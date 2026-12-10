@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell",
+    "#c:mushrooms",
+    "#c:foods/leafy_green"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mushroom_taco_lettuce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

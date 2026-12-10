@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:gelatin_mix_bucket",
+    "#c:dyes/orange",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:orange_gelatin_mix_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

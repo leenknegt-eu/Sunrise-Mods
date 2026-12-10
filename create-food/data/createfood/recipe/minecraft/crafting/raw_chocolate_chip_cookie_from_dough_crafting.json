@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:sweet_dough",
+    "#c:chocolate_chips"
+  ],
+  "result": {
+    "count": 8,
+    "id": "createfood:raw_chocolate_chip_cookie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

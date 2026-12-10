@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:baked_potato_butter",
+    "#c:cooked_fishes"
+  ],
+  "result": {
+    "id": "createfood:baked_potato_butter_fish"
+  }
+}

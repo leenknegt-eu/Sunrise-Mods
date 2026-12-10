@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:batter_bowl",
+    "#c:batter_bowl",
+    "#c:batter_bowl",
+    "#c:batter_bowl"
+  ],
+  "result": {
+    "id": "createfood:batter_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

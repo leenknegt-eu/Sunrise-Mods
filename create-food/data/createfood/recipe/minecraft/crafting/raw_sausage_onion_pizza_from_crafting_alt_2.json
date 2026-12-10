@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_onion_pizza",
+    "#c:sausages"
+  ],
+  "result": {
+    "id": "createfood:raw_sausage_onion_pizza"
+  }
+}

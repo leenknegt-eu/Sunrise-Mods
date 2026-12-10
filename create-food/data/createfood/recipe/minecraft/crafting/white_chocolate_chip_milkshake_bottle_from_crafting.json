@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:milkshake",
+    "#c:white_chocolate_chips",
+    "minecraft:glass_bottle"
+  ],
+  "result": {
+    "id": "createfood:white_chocolate_chip_milkshake_bottle"
+  }
+}

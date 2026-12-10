@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chorus_fruit_pie_slice",
+    "#c:chorus_fruit_pie_slice",
+    "#c:chorus_fruit_pie_slice",
+    "#c:chorus_fruit_pie_slice"
+  ],
+  "result": {
+    "id": "createfood:chorus_fruit_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

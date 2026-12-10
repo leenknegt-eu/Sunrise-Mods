@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "-": "minecraft:stick",
+    "i": "minecraft:ice",
+    "a": "#c:apple"
+  },
+  "pattern": [
+    "   ",
+    "ia ",
+    "-i "
+  ],
+  "result": {
+    "id": "createfood:apple_popsicle"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

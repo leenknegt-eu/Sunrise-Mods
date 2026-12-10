@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:vegetable_bun_tomato",
+    "#c:foods/leafy_green"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:vegetable_bun_lettuce_tomato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

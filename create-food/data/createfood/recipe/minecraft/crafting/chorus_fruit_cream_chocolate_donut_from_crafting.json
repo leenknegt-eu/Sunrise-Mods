@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_donut_base",
+    "#c:chorus_fruit_cream_frosting"
+  ],
+  "result": {
+    "id": "createfood:chorus_fruit_cream_chocolate_donut"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

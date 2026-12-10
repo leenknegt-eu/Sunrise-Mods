@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:oak_fence",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:iron_chain",
+    "occludes": false
+  },
+  "item": true,
+  "components": {
+    "!minecraft:cooking_fuel": {}
+  }
+}

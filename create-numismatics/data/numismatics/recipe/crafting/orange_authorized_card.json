@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "/": "#c:dyes/orange",
+    "@": "create:precision_mechanism",
+    "_": "#c:plates/gold"
+  },
+  "pattern": [
+    "@_/"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:orange_authorized_card"
+  }
+}

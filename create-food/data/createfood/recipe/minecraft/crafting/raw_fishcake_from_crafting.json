@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bread_crumbs",
+    "#c:bread_crumbs",
+    "minecraft:dried_kelp",
+    "minecraft:dried_kelp",
+    "#c:foods/raw_fish",
+    "#c:foods/raw_fish"
+  ],
+  "result": {
+    "id": "createfood:raw_fishcake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

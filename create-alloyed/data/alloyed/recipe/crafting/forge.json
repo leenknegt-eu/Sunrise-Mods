@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "F": "minecraft:furnace",
+    "D": "minecraft:deepslate"
+  },
+  "pattern": [
+    "III",
+    "IFI",
+    "DDD"
+  ],
+  "result": {
+    "id": "alloyed:forge",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "minecraft:copper_block",
+    "#c:plates/copper"
+  ],
+  "results": [
+    {
+      "id": "powergrid:copper_plating"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:yellow_gelatin_mix_bucket",
+    "minecraft:ice",
+    "minecraft:ice"
+  ],
+  "result": {
+    "id": "createfood:yellow_gelatin_dessert_block"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

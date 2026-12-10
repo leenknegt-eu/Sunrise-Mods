@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#create:stone_types/crimsite",
+  "material": "extendedwrenches:crimsite_head",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment"
+}

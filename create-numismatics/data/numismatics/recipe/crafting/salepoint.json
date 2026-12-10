@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "@": "create:precision_mechanism",
+    "I": "create:electron_tube",
+    "p": "create:placard",
+    "v": "numismatics:vendor"
+  },
+  "pattern": [
+    " p ",
+    "IvI",
+    " @ "
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:salepoint"
+  }
+}

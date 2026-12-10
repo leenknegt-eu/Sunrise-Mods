@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:tortilla_chip_bowl",
+    "#c:cheeses",
+    "#c:cooked_beef",
+    "#c:sour_cream_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:nacho_bowl_beef_sour_cream"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

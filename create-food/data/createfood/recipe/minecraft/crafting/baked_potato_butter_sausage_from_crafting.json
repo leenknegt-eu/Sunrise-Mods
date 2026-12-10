@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:baked_potato_butter",
+    "#c:sausages"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:baked_potato_butter_sausage"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

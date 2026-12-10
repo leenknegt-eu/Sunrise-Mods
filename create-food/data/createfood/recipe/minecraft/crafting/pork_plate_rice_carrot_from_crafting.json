@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pork_plate_rice",
+    "#c:carrot"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:pork_plate_rice_carrot"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

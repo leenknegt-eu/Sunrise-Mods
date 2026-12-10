@@ -1,0 +1,12 @@
+{
+  "sprite": "createfood:fluid/cane_syrup_still",
+  "tint": 4294967295,
+  "viscosity": 1500,
+  "density": 1400,
+  "world": {
+    "tick_delay": 25,
+    "drop_off": 3,
+    "slope_find_distance": 4,
+    "bucket": true
+  }
+}

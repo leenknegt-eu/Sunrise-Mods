@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:wheat",
+    "#c:eggs",
+    "#c:sugar",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "count": 8,
+    "id": "createfood:raw_glow_berry_cookie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

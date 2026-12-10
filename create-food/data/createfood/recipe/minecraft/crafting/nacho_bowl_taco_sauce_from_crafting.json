@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:nacho_bowl",
+    "#c:taco_sauce_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:nacho_bowl_taco_sauce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:buttermilk_bottle",
+    "#c:buttermilk_bottle",
+    "#c:buttermilk_bottle",
+    "#c:buttermilk_bottle"
+  ],
+  "result": {
+    "id": "createfood:buttermilk_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

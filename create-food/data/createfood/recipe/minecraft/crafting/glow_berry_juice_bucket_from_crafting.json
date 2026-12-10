@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:glow_berry_juice_bottle",
+    "#c:glow_berry_juice_bottle",
+    "#c:glow_berry_juice_bottle",
+    "#c:glow_berry_juice_bottle"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_juice_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

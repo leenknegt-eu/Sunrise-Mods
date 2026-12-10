@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 375,
+  "experience": 0.25,
+  "ingredient": "#c:raw_fishcake",
+  "result": {
+    "count": 1,
+    "id": "createfood:fishcake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

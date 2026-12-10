@@ -80,8 +80,11 @@ impl Settings {
         match section {
             "global" => match key {
                 "enabled" => self.global_enabled = value.boolean().unwrap_or(self.global_enabled),
+                // Upstream's defineInRange defaults: 1.0 in 0.0..=1000.0.
                 "spawn_multiplier" => {
-                    self.spawn_multiplier = value.number().unwrap_or(self.spawn_multiplier)
+                    if let Some(n) = value.number() {
+                        self.spawn_multiplier = n.clamp(0.0, 1000.0);
+                    }
                 }
                 _ => {}
             },
@@ -89,7 +92,7 @@ impl Settings {
                 if key == "global_structure_multiplier"
                     && let Some(n) = value.number()
                 {
-                    self.structure_multiplier = n;
+                    self.structure_multiplier = n.clamp(0.0, 1000.0);
                 }
             }
             _ => {
@@ -105,19 +108,21 @@ impl Settings {
                             structure.enabled = b;
                         }
                     }
+                    // Upstream's defineInRange: weight 0..=i32::MAX (a negative is 0, which
+                    // blocks), spacing 1..=i32::MAX, separation 0..=i32::MAX.
                     "weight" => {
                         if let Some(n) = value.integer() {
-                            structure.weight = n;
+                            structure.weight = n.clamp(0, i32::MAX as i64);
                         }
                     }
                     "spacing" => {
                         if let Some(n) = value.integer() {
-                            structure.spacing = n;
+                            structure.spacing = n.clamp(1, i32::MAX as i64);
                         }
                     }
                     "separation" => {
                         if let Some(n) = value.integer() {
-                            structure.separation = n;
+                            structure.separation = n.clamp(0, i32::MAX as i64);
                         }
                     }
                     _ => {}
@@ -287,6 +292,24 @@ mod tests {
         // Other structures keep their defaults.
         assert_eq!(settings.structures["honey_pit"].spacing, 130);
         assert!(settings.structures["honey_pit"].enabled);
+    }
+
+    #[test]
+    fn out_of_range_values_are_clamped_as_upstream_reads_them() {
+        let settings = Settings::from_text(
+            "[global]\nspawn_multiplier = 2000.0\n\
+             [spawn_rates]\nglobal_structure_multiplier = -5.0\n\
+             [structures.windmill]\nweight = -3\nspacing = 0\nseparation = -2\n",
+        );
+        // defineInRange(1.0, 0.0, 1000.0) for the multipliers.
+        assert_eq!(settings.spawn_multiplier, 1000.0);
+        assert_eq!(settings.structure_multiplier, 0.0);
+        // weight 0..=MAX, spacing 1..=MAX, separation 0..=MAX.
+        let windmill = &settings.structures["windmill"];
+        assert_eq!(
+            (windmill.weight, windmill.spacing, windmill.separation),
+            (0, 1, 0)
+        );
     }
 
     #[test]

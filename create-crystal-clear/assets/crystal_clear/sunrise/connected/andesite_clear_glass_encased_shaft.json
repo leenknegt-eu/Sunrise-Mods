@@ -1,0 +1,15 @@
+{
+  "method": "table",
+  "blocks": [
+    "crystal_clear:andesite_clear_glass_encased_shaft"
+  ],
+  "sprites": [
+    "crystal_clear:block/andesite_clear_glass_casing"
+  ],
+  "faces": [
+    "all"
+  ],
+  "connect": "block",
+  "sheet": "crystal_clear:block/andesite_clear_glass_casing_connected",
+  "table": "create:omni"
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bread_slice",
+    "#c:tomato",
+    "#c:foods/leafy_green"
+  ],
+  "result": {
+    "id": "createfood:bread_slice_lettuce_tomato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

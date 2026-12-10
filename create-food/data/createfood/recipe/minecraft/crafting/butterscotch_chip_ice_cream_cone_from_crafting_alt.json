@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:waffle_cone",
+    "#c:ice_cream_stick",
+    "#c:butterscotch_chips"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:butterscotch_chip_ice_cream_cone"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

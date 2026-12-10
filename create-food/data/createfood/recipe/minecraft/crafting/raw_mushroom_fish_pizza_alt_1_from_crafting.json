@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pizza_dough",
+    "#c:tomato_sauce",
+    "#c:cheeses",
+    "#c:mushrooms",
+    "#c:foods/raw_fish"
+  ],
+  "result": {
+    "id": "createfood:raw_mushroom_fish_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

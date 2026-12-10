@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:baked_potato_butter",
+    "#c:sour_cream_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:baked_potato_butter_sour_cream"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

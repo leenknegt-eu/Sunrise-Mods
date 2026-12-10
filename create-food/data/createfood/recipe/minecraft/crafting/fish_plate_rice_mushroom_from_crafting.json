@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:fish_plate_rice",
+    "#c:mushrooms"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_plate_rice_mushroom"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

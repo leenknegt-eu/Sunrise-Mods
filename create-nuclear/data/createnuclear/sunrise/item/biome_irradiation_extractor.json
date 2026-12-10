@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:glass_bottle",
+  "max_stack_size": 16,
+  "components": {
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "alloyed:cut_exposed_bronze_slab",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "alloyed:waxed_cut_exposed_bronze_slab",
+    "count": 1
+  }
+}

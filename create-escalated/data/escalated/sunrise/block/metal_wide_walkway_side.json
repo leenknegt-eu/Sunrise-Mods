@@ -1,0 +1,191 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "item": false,
+  "block_item": "escalated:metal_walkway_steps",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "caps": {
+      "type": "enum",
+      "values": [
+        "none",
+        "both",
+        "no_shaft"
+      ]
+    },
+    "left": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "caps": "no_shaft",
+    "left": "false"
+  },
+  "shapes": {
+    "properties": [
+      "facing",
+      "left"
+    ],
+    "values": {
+      "north,false": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.875,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "north,true": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          0.125,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,false": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east,true": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ]
+      ],
+      "south,false": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          0.125,
+          1.0,
+          1.0
+        ]
+      ],
+      "south,true": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.875,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "west,false": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ]
+      ],
+      "west,true": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

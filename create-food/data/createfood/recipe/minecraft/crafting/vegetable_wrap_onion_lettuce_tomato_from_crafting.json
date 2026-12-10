@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:foods/leafy_green",
+    "#c:onion",
+    "#c:tomato"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:vegetable_wrap_onion_lettuce_tomato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

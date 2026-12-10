@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#create:stone_types/scorchia",
+  "material": "extendedwrenches:scorchia_handle",
+  "part": "handle",
+  "template": "extendedwrenches:wrench_handle_augment"
+}

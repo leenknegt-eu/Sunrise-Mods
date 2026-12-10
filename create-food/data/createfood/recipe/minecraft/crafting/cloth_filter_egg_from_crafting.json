@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cloth_filter",
+    "#c:cloth_filter",
+    "#c:cloth_filter",
+    "#c:cloth_filter",
+    "#c:egg_bucket"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createfood:cloth_filter_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

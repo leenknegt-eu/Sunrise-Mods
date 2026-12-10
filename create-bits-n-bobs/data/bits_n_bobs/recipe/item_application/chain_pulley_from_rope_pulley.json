@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:item_application",
+  "ingredients": [
+    "create:rope_pulley",
+    "minecraft:iron_chain"
+  ],
+  "keep_held_item": true,
+  "results": [
+    {
+      "id": "bits_n_bobs:chain_pulley"
+    }
+  ]
+}

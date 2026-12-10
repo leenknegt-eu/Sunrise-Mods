@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 150,
+  "experience": 0.15,
+  "ingredient": "#c:muffin_batter_bucket",
+  "result": {
+    "count": 4,
+    "id": "createfood:muffin_base"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

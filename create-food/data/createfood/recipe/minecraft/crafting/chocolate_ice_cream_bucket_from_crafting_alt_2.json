@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ice_cream_bucket",
+    "#c:cocoa_powder",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:chocolate_ice_cream_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

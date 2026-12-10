@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:condensed_milk_bottle",
+    "#c:condensed_milk_bottle",
+    "#c:condensed_milk_bottle",
+    "#c:condensed_milk_bottle"
+  ],
+  "result": {
+    "id": "createfood:condensed_milk_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

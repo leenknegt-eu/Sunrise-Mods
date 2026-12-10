@@ -1,0 +1,12 @@
+{
+  "values": [
+    "createprism:andesite_glass_casing",
+    "createprism:brass_glass_casing",
+    "createprism:copper_glass_casing",
+    "createprism:train_glass_casing",
+    "createprism:andesite_clear_glass_casing",
+    "createprism:brass_clear_glass_casing",
+    "createprism:copper_clear_glass_casing",
+    "createprism:train_clear_glass_casing"
+  ]
+}

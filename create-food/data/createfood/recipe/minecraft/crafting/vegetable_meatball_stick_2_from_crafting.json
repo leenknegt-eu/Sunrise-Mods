@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:vegetable_meatball_stick_1",
+    "#c:vegetable_meatball"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:vegetable_meatball_stick_2"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

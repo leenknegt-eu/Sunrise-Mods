@@ -10,9 +10,10 @@
 use crate::create_kinetics::{self, TurnAxis};
 use crate::held;
 use mod_api::{
-    BlockEntityPart, BlockEntitySubmitEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost,
-    Direction, FluidKey, Hand, HostBlockStates, HostSide, InteractionResult, LevelSide,
-    PlacementSource, Registrar, StateForPlacementEvent, UseItemOnEvent,
+    BlockEntityPart, BlockEntitySubmitEvent, BlockMetadata, BlockPart, BlockState,
+    BlockUpdateFlags, ClientHost, Direction, FluidKey, Hand, HostBlockStates, HostSide,
+    InteractionResult, LevelSide, PlacementSource, Registrar, SoundSource, StateForPlacementEvent,
+    UseItemOnEvent,
 };
 use std::sync::OnceLock;
 
@@ -105,6 +106,69 @@ pub fn placement(face: Direction, sneaking: Option<bool>) -> (&'static str, bool
     (axis, direction)
 }
 
+/// The axis across `axis` (Create's `axis == X ? Z : X`).
+pub fn across(axis: TurnAxis) -> TurnAxis {
+    if axis == TurnAxis::X {
+        TurnAxis::Z
+    } else {
+        TurnAxis::X
+    }
+}
+
+/// The axis Create's `CogWheelBlock.getAxisForPlacement` gives a shaftless cogwheel: sneaking,
+/// the clicked face's; a large cog on a speed controller, across it; on a small cog, that cog's
+/// axis; else the shafts' preferred axis, else the clicked face's.
+///
+/// `preferred` is never `Some` in the port: the API cannot say which neighbours have a shaft
+/// toward the placed block (see the README).
+pub fn shaftless_axis(
+    face: Direction,
+    sneaking: bool,
+    large: bool,
+    controller_below: Option<TurnAxis>,
+    small_cog_clicked: Option<TurnAxis>,
+    preferred: Option<TurnAxis>,
+) -> TurnAxis {
+    if sneaking {
+        return TurnAxis::of(face);
+    }
+    if large && let Some(axis) = controller_below {
+        return across(axis);
+    }
+    if let Some(axis) = small_cog_clicked {
+        return axis;
+    }
+    preferred.unwrap_or_else(|| TurnAxis::of(face))
+}
+
+/// The axis of the rotation speed controller `state`, if it is one.
+fn controller_axis(facts: &dyn mod_api::BlockMetadata, state: BlockState) -> Option<TurnAxis> {
+    if facts.name(state.block()).ok()? != "create:rotation_speed_controller" {
+        return None;
+    }
+    TurnAxis::parse(state.property(facts, "axis").ok().flatten()?)
+}
+
+/// The axis of `state` when it is a small cogwheel (`ICogWheel.isSmallCog`). Create's plain and
+/// encased cogwheels and this port's own are recognised; the API cannot ask another mod's.
+fn small_cog_axis(facts: &dyn mod_api::BlockMetadata, state: BlockState) -> Option<TurnAxis> {
+    let id = facts.name(state.block()).ok()?;
+    let small = match id {
+        "create:cogwheel"
+        | "create:andesite_encased_cogwheel"
+        | "create:brass_encased_cogwheel" => true,
+        "create:large_cogwheel"
+        | "create:andesite_encased_large_cogwheel"
+        | "create:brass_encased_large_cogwheel" => false,
+        id if BLOCKS.contains(&id) => !is_large(id),
+        _ => return None,
+    };
+    if !small {
+        return None;
+    }
+    TurnAxis::parse(state.property(facts, "axis").ok().flatten()?)
+}
+
 /// A quarter turn of `d` about `about`'s axis, clockwise looking from its positive end
 /// (Create's `Direction.getClockWise`).
 pub fn clockwise(d: Direction, about: Direction) -> Direction {
@@ -149,12 +213,57 @@ fn turn_state(
     state.with(facts, "axis", turn_axis(axis, face)).ok()
 }
 
+/// What a click on a cogwheel does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// The wrench picks the cogwheel up (sneaking).
+    WrenchPickup,
+    /// The wrench turns the cogwheel about the clicked face's axis.
+    WrenchTurn,
+    /// A shaft in a shaftless cogwheel puts Create's cogwheel in its place.
+    ShaftConvert,
+}
+
+/// A click and the hand that made it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Click {
+    pub hand: Hand,
+    pub action: Action,
+}
+
+/// Whether a shaft used on a shaftless cogwheel converts it: upstream does only in creative
+/// (which keeps the shaft) and not while sneaking; survival leaves the click to the shaft.
+pub fn converts_shaft(creative: bool, sneaking: bool) -> bool {
+    creative && !sneaking
+}
+
+/// The click `held`, the used hand's item, makes on a cogwheel: either hand acts, as upstream
+/// reads the stack of the hand the click used.
+pub fn click_action(
+    hand: Hand,
+    held: Option<&str>,
+    shaftless: bool,
+    sneaking: bool,
+    creative: bool,
+) -> Option<Click> {
+    let action = match held {
+        Some("create:wrench") if sneaking => Action::WrenchPickup,
+        Some("create:wrench") => Action::WrenchTurn,
+        Some("create:shaft") if shaftless && converts_shaft(creative, sneaking) => {
+            Action::ShaftConvert
+        }
+        _ => return None,
+    };
+    Some(Click { hand, action })
+}
+
 struct CogwheelPart;
 
 #[mod_api::sunrise_part]
 impl BlockPart for CogwheelPart {
     /// Placed as Create's cogwheel is: along the clicked face's axis, with the half shaft
-    /// pointing at the clicked block unless the player sneaks, and waterlogged in water.
+    /// pointing at the clicked block unless the player sneaks, and waterlogged in water. A
+    /// shaftless cogwheel follows Create's `getAxisForPlacement` as far as the API sees it.
     fn state_for_placement(
         &self,
         level: LevelSide,
@@ -166,9 +275,35 @@ impl BlockPart for CogwheelPart {
             PlacementSource::Player { sneaking, .. } => Some(sneaking),
             _ => None,
         };
-        let (axis, direction) = placement(face, sneaking);
+        let facts = level.block_states();
+        let block = facts.name(event.state.block()).unwrap_or_default();
+        let (default_axis, direction) = placement(face, sneaking);
         let mut placed = event.state;
-        if let Some(s) = level.state_with_property(placed, "axis", axis) {
+        if is_shaftless(block) {
+            let pos = event.context.pos;
+            let controller_below = level
+                .block_state([pos.x, pos.y - 1, pos.z])
+                .and_then(|s| controller_axis(&facts, s));
+            // Create reads the block behind the clicked face, not the clicked block itself:
+            // the two differ when the click replaces the block.
+            let normal = face.normal();
+            let small_cog_clicked = level
+                .block_state([pos.x - normal[0], pos.y - normal[1], pos.z - normal[2]])
+                .and_then(|s| small_cog_axis(&facts, s));
+            // The shafts' preferred axis is not ported: the API has no `IRotate.hasShaftTowards`
+            // query for an arbitrary block (see the README).
+            let axis = shaftless_axis(
+                face,
+                sneaking.unwrap_or(false),
+                is_large(block),
+                controller_below,
+                small_cog_clicked,
+                None,
+            );
+            if let Some(s) = level.state_with_property(placed, "axis", axis_name(axis)) {
+                placed = s;
+            }
+        } else if let Some(s) = level.state_with_property(placed, "axis", default_axis) {
             placed = s;
         }
         if let Some(s) = level.state_with_property(
@@ -187,8 +322,9 @@ impl BlockPart for CogwheelPart {
         Some(Some(placed))
     }
 
-    /// The wrench turns a cogwheel about the clicked face's axis and picks it up when sneaking;
-    /// a shaft used on a shaftless cogwheel puts Create's cogwheel in its place.
+    /// The wrench, in either hand, turns a cogwheel about the clicked face's axis and picks it
+    /// up when sneaking; a shaft used on a shaftless cogwheel in creative puts Create's
+    /// cogwheel in its place, keeping the shaft.
     fn use_item_on(
         &self,
         host: HostSide,
@@ -198,9 +334,6 @@ impl BlockPart for CogwheelPart {
             return None;
         };
         let click = event.click;
-        if click.hand != Hand::Main {
-            return None;
-        }
         let dimension = click.dimension.key().id().to_owned();
         let level = host.level(&dimension)?;
         let player = host.player(click.player)?;
@@ -209,53 +342,81 @@ impl BlockPart for CogwheelPart {
             .stack
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+        let creative = player.is_creative(&*host) == Some(true);
 
-        if held_id.as_deref() == Some("create:wrench") {
-            if sneaking {
-                return player
-                    .destroy_block(host, click.pos, true)
-                    .then_some(InteractionResult::Success);
-            }
-            let face = direction_from_normal(click.hit.face)?;
-            let facts = host.block_states();
-            let next = turn_state(&facts, event.state, face)?;
-            if next == event.state {
-                return None;
-            }
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, click.pos, next, flags);
-            return Some(InteractionResult::Success);
-        }
-
-        if is_shaftless(&block_id) && !sneaking && held_id.as_deref() == Some("create:shaft") {
-            let target = if is_large(&block_id) {
-                "create:large_cogwheel"
-            } else {
-                "create:cogwheel"
-            };
-            let key = host.block_key(target)?;
-            let next = {
+        let clicked = click_action(
+            click.hand,
+            held_id.as_deref(),
+            is_shaftless(&block_id),
+            sneaking,
+            creative,
+        )?;
+        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+        match clicked.action {
+            Action::WrenchPickup => player
+                .destroy_block(host, click.pos, true)
+                .then_some(InteractionResult::Success),
+            Action::WrenchTurn => {
+                let face = direction_from_normal(click.hit.face)?;
                 let facts = host.block_states();
-                let axis = event.state.property(&facts, "axis").ok().flatten()?;
-                let waterlogged = event.state.property(&facts, "waterlogged").ok().flatten();
-                let mut s = facts.states_of(key)?.iter().next()?;
-                if let Ok(turned) = s.with(&facts, "axis", axis) {
-                    s = turned;
+                let next = turn_state(&facts, event.state, face)?;
+                if next == event.state {
+                    return None;
                 }
-                if let Some(waterlogged) = waterlogged
-                    && let Ok(logged) = s.with(&facts, "waterlogged", waterlogged)
-                {
-                    s = logged;
+                // IWrenchable.updateAfterWrenched fits the turned state to its neighbours
+                // before the switch.
+                let Ok(next) = level.update_from_neighbour_shapes(host, click.pos, next) else {
+                    return Some(InteractionResult::Pass);
+                };
+                if !matches!(level.set_block(host, click.pos, next, flags), Ok(true)) {
+                    return Some(InteractionResult::Pass);
                 }
-                s
-            };
-            if held::use_one(host, player, click.hand) {
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let _ = level.set_block(host, click.pos, next, flags);
-                return Some(InteractionResult::Success);
+                // IWrenchable.playRotateSound after the switch: WRENCH_ROTATE at .25 and 1.25
+                // times, pitch nextFloat() + .5.
+                let pitch = level.with_random(host, |r| r.next_float()).unwrap_or(0.5) + 0.5;
+                let at = click.pos.map(|v| f64::from(v) + 0.5);
+                let _ = level.play_sound(
+                    host,
+                    "create:wrench_rotate",
+                    at,
+                    SoundSource::Blocks,
+                    0.25,
+                    1.25 * pitch,
+                    None,
+                );
+                Some(InteractionResult::Success)
+            }
+            Action::ShaftConvert => {
+                let target = if is_large(&block_id) {
+                    "create:large_cogwheel"
+                } else {
+                    "create:cogwheel"
+                };
+                let key = host.block_key(target)?;
+                let next = {
+                    let facts = host.block_states();
+                    let axis = event.state.property(&facts, "axis").ok().flatten()?;
+                    let waterlogged = event.state.property(&facts, "waterlogged").ok().flatten();
+                    let mut s = facts.states_of(key)?.iter().next()?;
+                    if let Ok(turned) = s.with(&facts, "axis", axis) {
+                        s = turned;
+                    }
+                    if let Some(waterlogged) = waterlogged
+                        && let Ok(logged) = s.with(&facts, "waterlogged", waterlogged)
+                    {
+                        s = logged;
+                    }
+                    s
+                };
+                // The write comes first: a refused one takes nothing. Upstream converts only
+                // in creative, where the shaft is kept, so `use_one` takes none there.
+                if !matches!(level.set_block(host, click.pos, next, flags), Ok(true)) {
+                    return None;
+                }
+                let _ = held::use_one(host, player, clicked.hand);
+                Some(InteractionResult::Success)
             }
         }
-        None
     }
 }
 
@@ -390,6 +551,96 @@ mod tests {
             axis = turn_axis(axis, Direction::Up);
         }
         assert_eq!(axis, "x");
+    }
+
+    #[test]
+    fn a_shaft_converts_a_shaftless_cogwheel_only_in_creative() {
+        // Creative converts, keeping the shaft; sneaking leaves the click to the shaft.
+        assert!(converts_shaft(true, false));
+        assert!(!converts_shaft(true, true));
+        // Survival never converts, whatever the face.
+        assert!(!converts_shaft(false, false));
+        assert!(!converts_shaft(false, true));
+    }
+
+    #[test]
+    fn either_hand_can_wrench_or_convert() {
+        for hand in Hand::BOTH {
+            assert_eq!(
+                click_action(hand, Some("create:wrench"), false, false, false),
+                Some(Click {
+                    hand,
+                    action: Action::WrenchTurn
+                })
+            );
+            assert_eq!(
+                click_action(hand, Some("create:wrench"), false, true, false),
+                Some(Click {
+                    hand,
+                    action: Action::WrenchPickup
+                })
+            );
+            assert_eq!(
+                click_action(hand, Some("create:shaft"), true, false, true),
+                Some(Click {
+                    hand,
+                    action: Action::ShaftConvert
+                })
+            );
+            // Survival leaves a shaft click to the shaft's own placement.
+            assert_eq!(
+                click_action(hand, Some("create:shaft"), true, false, false),
+                None
+            );
+            // A half-shaft cogwheel already has its shaft.
+            assert_eq!(
+                click_action(hand, Some("create:shaft"), false, false, true),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn a_shaftless_cogwheel_is_placed_as_create_places_its_cogwheel() {
+        use TurnAxis::{X, Y, Z};
+        // Sneaking: the clicked face's axis, whatever is around.
+        assert_eq!(
+            shaftless_axis(Direction::Up, true, true, Some(X), Some(Z), Some(Y)),
+            Y
+        );
+        // A large cog above a speed controller turns across it.
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, true, Some(X), None, None),
+            Z
+        );
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, true, Some(Z), None, None),
+            X
+        );
+        // The controller rule is for large cogs only.
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, false, Some(X), None, None),
+            Y
+        );
+        // On a small cog: its axis (after the controller rule, for a large cog).
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, false, None, Some(Z), None),
+            Z
+        );
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, true, Some(Z), Some(Y), None),
+            X
+        );
+        // The preferred axis of the shafts beside it, when there is one.
+        assert_eq!(
+            shaftless_axis(Direction::Up, false, false, None, None, Some(X)),
+            X
+        );
+        // Else the clicked face's axis.
+        assert_eq!(
+            shaftless_axis(Direction::North, false, false, None, None, None),
+            Z
+        );
     }
 
     #[test]

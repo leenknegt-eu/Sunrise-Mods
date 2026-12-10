@@ -1,0 +1,30 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": true,
+  "key": {
+    "#": "#c:ingots/steel",
+    "I": "minecraft:string"
+  },
+  "pattern": [
+    "  #",
+    " #I",
+    "# I"
+  ],
+  "result": {
+    "id": "alloyed:steel_fishing_rod"
+  },
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": [
+        "create"
+      ]
+    }
+  ],
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ]
+}

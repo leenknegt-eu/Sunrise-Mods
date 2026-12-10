@@ -1,0 +1,97 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "minecraft:glass_pane",
+  "results": [
+    {
+      "chance": 100.0,
+      "id": "powergrid:solar_panel"
+    },
+    {
+      "chance": 3.0,
+      "id": "create:polished_rose_quartz"
+    },
+    {
+      "chance": 3.0,
+      "id": "powergrid:zinc_sheet"
+    },
+    {
+      "chance": 3.0,
+      "id": "minecraft:slime_ball"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel",
+        "minecraft:slime_ball"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel",
+        "create:polished_rose_quartz"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel",
+        "#c:ingots/copper"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "powergrid:incomplete_solar_panel",
+        "#c:plates/copper"
+      ],
+      "results": [
+        {
+          "id": "powergrid:incomplete_solar_panel"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "powergrid:incomplete_solar_panel"
+  }
+}

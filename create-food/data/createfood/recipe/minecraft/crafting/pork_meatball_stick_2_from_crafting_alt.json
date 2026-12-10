@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:stick",
+    "#c:pork_meatball",
+    "#c:pork_meatball"
+  ],
+  "result": {
+    "id": "createfood:pork_meatball_stick_2"
+  }
+}

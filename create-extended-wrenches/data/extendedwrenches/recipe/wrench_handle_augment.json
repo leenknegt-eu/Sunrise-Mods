@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " a ",
+    "ata",
+    " a "
+  ],
+  "key": {
+    "a": "create:andesite_alloy",
+    "t": "#minecraft:trim_templates"
+  },
+  "result": {
+    "id": "extendedwrenches:wrench_handle_augment"
+  }
+}

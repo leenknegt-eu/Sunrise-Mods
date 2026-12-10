@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:heavy_cream_bucket",
+    "#c:sugar",
+    "#c:sugar",
+    "#c:frosting_ingredients",
+    "#c:frosting_ingredients",
+    "minecraft:sweet_berries",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_frosting_bucket"
+  }
+}

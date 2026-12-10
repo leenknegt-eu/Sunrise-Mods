@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:macaroni_bowl_cheese",
+    "#c:tomato"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:macaroni_bowl_cheese_tomato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:rice_pudding_bowl",
+    "#c:rice_pudding_bowl",
+    "#c:rice_pudding_bowl",
+    "#c:rice_pudding_bowl"
+  ],
+  "result": {
+    "id": "createfood:rice_pudding_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

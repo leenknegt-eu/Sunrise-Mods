@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:panna_cotta_bowl",
+    "#c:bar_of_chocolate",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:panna_cotta_bowl_chocolate"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

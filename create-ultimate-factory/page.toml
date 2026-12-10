@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Extra crushing, mixing, compacting, haunting and splashing recipes for Create"
+description = "Create: Ultimate Factory for Sunrise adds 37 extra processing recipes for Create's machines: more crushing, mixing, compacting, haunting and splashing outputs, plus compat recipes that load only when Aeronautics, The Factory Must Grow or Wands & Staffs is installed. Recipes are converted from the player's own copy of the upstream jar at world load. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

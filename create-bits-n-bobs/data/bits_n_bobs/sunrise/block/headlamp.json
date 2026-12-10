@@ -1,0 +1,149 @@
+{
+  "template": "minecraft:end_rod",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:copper_block",
+    "occludes": false,
+    "light": 0
+  },
+  "state_light": {
+    "properties": [
+      "power",
+      "forced_on"
+    ],
+    "values": {
+      "0,false": 0,
+      "0,true": 15,
+      "1,false": 1,
+      "1,true": 15,
+      "2,false": 2,
+      "2,true": 15,
+      "3,false": 3,
+      "3,true": 15,
+      "4,false": 4,
+      "4,true": 15,
+      "5,false": 5,
+      "5,true": 15,
+      "6,false": 6,
+      "6,true": 15,
+      "7,false": 7,
+      "7,true": 15,
+      "8,false": 8,
+      "8,true": 15,
+      "9,false": 9,
+      "9,true": 15,
+      "10,false": 10,
+      "10,true": 15,
+      "11,false": 11,
+      "11,true": 15,
+      "12,false": 12,
+      "12,true": 15,
+      "13,false": 13,
+      "13,true": 15,
+      "14,false": 14,
+      "14,true": 15,
+      "15,false": 15,
+      "15,true": 15
+    }
+  },
+  "state_properties": {
+    "power": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15"
+      ]
+    },
+    "forced_on": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "up",
+    "power": "0",
+    "forced_on": "false"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "up": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.375,
+          1.0
+        ]
+      ],
+      "down": [
+        [
+          0.0,
+          0.625,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.625,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.375
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.375,
+          1.0,
+          1.0
+        ]
+      ],
+      "west": [
+        [
+          0.625,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

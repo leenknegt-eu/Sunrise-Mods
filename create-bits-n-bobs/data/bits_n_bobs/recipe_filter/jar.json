@@ -1,0 +1,60 @@
+{
+  "filters": [
+    {
+      "id": "create:andesite_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:asurine_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:calcite_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:crimsite_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:deepslate_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:diorite_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:dripstone_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:granite_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:limestone_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:ochrum_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:scorchia_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:scoria_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:tuff_tile_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "create:veridium_tile_slab_recycling",
+      "remove": true
+    }
+  ]
+}

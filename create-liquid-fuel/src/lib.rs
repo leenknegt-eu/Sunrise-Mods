@@ -18,7 +18,7 @@ use mod_api::{
     Hooks, Host, HostSide, InteractionResult, Overanswered, Registrar, RegistrationContext,
     ResourceHandler, ServerHost, TransactionContext, TransactionError, UseItemOnEvent, fluid_util,
 };
-use tank::{CAPACITY, Tank};
+use tank::Tank;
 
 #[derive(Default)]
 struct LiquidFuel;
@@ -148,10 +148,10 @@ impl ResourceHandler<FluidResource> for BurnerTank {
         let tank = self.read(&*host);
         match resource {
             Some(resource) => match Self::fluid_id(&*host, resource) {
-                Some(id) => tank.space(&id),
+                Some(id) => tank.capacity_for(Some(&id)),
                 None => 0,
             },
-            None => CAPACITY - tank.fluid().map_or(0, |(_, amount)| amount),
+            None => tank.capacity_for(None),
         }
     }
 

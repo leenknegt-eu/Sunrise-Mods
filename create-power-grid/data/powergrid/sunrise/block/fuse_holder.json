@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:iron_block",
+  "state_properties": {
+    "axis_along_first": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west",
+        "up",
+        "down"
+      ]
+    },
+    "state": {
+      "type": "enum",
+      "values": [
+        "open",
+        "closed",
+        "blown"
+      ]
+    }
+  },
+  "default_state": {
+    "axis_along_first": "false",
+    "facing": "north",
+    "state": "closed"
+  }
+}

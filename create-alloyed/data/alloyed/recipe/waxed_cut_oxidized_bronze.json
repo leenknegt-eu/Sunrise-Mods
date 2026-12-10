@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "alloyed:cut_oxidized_bronze",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "alloyed:waxed_cut_oxidized_bronze",
+    "count": 1
+  }
+}

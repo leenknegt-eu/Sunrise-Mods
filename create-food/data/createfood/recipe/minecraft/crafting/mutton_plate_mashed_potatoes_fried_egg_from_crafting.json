@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mutton_plate_mashed_potatoes",
+    "#c:cooked_eggs"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mutton_plate_mashed_potatoes_fried_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

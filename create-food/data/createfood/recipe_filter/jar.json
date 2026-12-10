@@ -1,0 +1,1120 @@
+{
+  "filters": [
+    {
+      "id": "create:campfire_cooking/bread",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/andesite_from_flint",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/blaze_cake",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/chocolate",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/diorite_from_flint",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/granite_from_flint",
+      "remove": true
+    },
+    {
+      "id": "create:compacting/honey",
+      "remove": true
+    },
+    {
+      "id": "create:crafting/appliances/slime_ball",
+      "remove": true
+    },
+    {
+      "id": "create:crafting/curiosities/cake",
+      "remove": true
+    },
+    {
+      "id": "create:crushing/compat/neapolitan/ice",
+      "remove": true
+    },
+    {
+      "id": "create:emptying/builders_tea",
+      "remove": true
+    },
+    {
+      "id": "create:emptying/compat/farmersdelight/milk_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:emptying/compat/neapolitan/milk_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:filling/blaze_cake",
+      "remove": true
+    },
+    {
+      "id": "create:filling/builders_tea",
+      "remove": true
+    },
+    {
+      "id": "create:filling/chocolate_glazed_berries",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/aether/aether_grass_block",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/alexsmobs/lava_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/biomeswevegone/lush_grass_block",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/farmersdelight/milk_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/neapolitan/milk_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/regions_unexplored/peat_grass_block",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/regions_unexplored/silt_grass_block",
+      "remove": true
+    },
+    {
+      "id": "create:filling/compat/vampirism/cursed_grass",
+      "remove": true
+    },
+    {
+      "id": "create:filling/glowstone",
+      "remove": true
+    },
+    {
+      "id": "create:filling/grass_block",
+      "remove": true
+    },
+    {
+      "id": "create:filling/gunpowder",
+      "remove": true
+    },
+    {
+      "id": "create:filling/honey_bottle",
+      "remove": true
+    },
+    {
+      "id": "create:filling/honeyed_apple",
+      "remove": true
+    },
+    {
+      "id": "create:filling/redstone",
+      "remove": true
+    },
+    {
+      "id": "create:filling/sweet_roll",
+      "remove": true
+    },
+    {
+      "id": "create:milling/beetroot",
+      "remove": true
+    },
+    {
+      "id": "create:milling/wheat",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/apple_cider",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/black_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/cardboard_pulp",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/chocolate",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/chocolate_melting",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/coffee",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/compat/ae2/fluix_crystal",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/compat/regions_unexplored/peat_mud",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/compat/regions_unexplored/silt_mud",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/dandelion_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/dough_by_mixing",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/gamblers_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/green_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/hot_cocoa",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/melon_juice",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/mud_by_mixing",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/purulent_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/rose_hip_tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/tea",
+      "remove": true
+    },
+    {
+      "id": "create:mixing/yellow_tea",
+      "remove": true
+    },
+    {
+      "id": "create:sequenced_assembly/sturdy_sheet",
+      "remove": true
+    },
+    {
+      "id": "create:smelting/bread",
+      "remove": true
+    },
+    {
+      "id": "create:smoking/bread",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:avocado_crate",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:avocado_pit",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:avocado_toast",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:beef_burrito",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:calamari_roll",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:chicken_roll",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:chicken_taco",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:compacting/avocado_toast",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:compacting/tortilla_chips",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cooking/creamed_corn",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cooking/eggplant_parmesan_block",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cooking/elote",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cooking/poached_eggplants",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cooking/spicy_curry",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:corn_cob_crate",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:corn_dough",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cucumber_crate",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cutting/corn_kernels",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:cutting/tortilla_chips",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:egg_roll",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:eggplant_burger",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:eggplant_crate",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:empanada",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:filling/creamed_corn",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:fish_taco",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:hearty_salad",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:midori_roll",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:mixing/corn_dough",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:mixing/creamed_corn",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:mutton_sandwich",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:pork_wrap",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:pufferfish_roll",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:rice_ball",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/beef_burrito",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/chicken_taco",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/eggplant_burger",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/elote",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/exotic_roll_medley",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/fish_taco",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/fried_eggplant_pasta",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/hearty_salad",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/mutton_sandwich",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/pork_wrap",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:sequenced_assembly/spicy_curry",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/popcorn",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/popcorn_from_campfire",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/popcorn_from_smoking",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/smoked_eggplant",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/smoked_tomato",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/tortilla",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/tortilla_from_campfire",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:smelting/tortilla_from_smoking",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:tortilla_chips",
+      "remove": true
+    },
+    {
+      "id": "culturaldelights:tropical_roll",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:compacting/cake",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:compacting/cookie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:compacting/honey_cookie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:compacting/sweet_berry_cookie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:crafting/pumpkin_pie_from_cutting",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:cutting/pumpkin_pie_slice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:cutting/raw_pasta",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:deploying/cabbage_rolls",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:deploying/incomplete_pasta_dish",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:emptying/apple_cider",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:emptying/glow_berry_custard",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:emptying/hot_cocoa",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:emptying/melon_juice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:emptying/tomato_sauce",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/apple_cider",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/baked_cod_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/beef_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/beetroot_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/bone_broth",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/chicken_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/chocolate_pie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/cooked_rice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/dog_food",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/fish_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/glow_berry_custard",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/hot_cocoa",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/melon_juice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/mushroom_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/noodle_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/pumpkin_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/rabbit_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/ratatouille",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/tomato_sauce_bowl",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:filling/vegetable_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/apple_cider",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/baked_cod_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/beef_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/beetroot_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/bone_broth",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/chicken_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/cooked_rice_fluid",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/dog_food",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/fish_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/glow_berry_custard",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/hot_cocoa",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/melon_juice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/mushroom_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/noodle_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/pumpkin_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/rabbit_stew",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/ratatouille",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/tomato_sauce_fluid",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:mixing/vegetable_soup",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/apple_pie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/bacon_and_eggs",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/bacon_sandwich",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/chicken_sandwich",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/dumplings",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/egg_sandwich",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/fried_rice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/fruit_salad",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/grilled_salmon",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/hamburger",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/honey_glazed_ham",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/horse_feed",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/mixed_salad",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/mushroom_rice",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/mutton_wrap",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/nether_salad",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/pasta_with_meatballs",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/pasta_with_mutton_chop",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/pumpkin_pie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/rice_roll_medley",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/roast_chicken",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/roasted_mutton_chops",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/shepherds_pie",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/squid_ink_pasta",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/steak_and_potatoes",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/stuffed_potato",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/stuffed_pumpkin",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/sweet_berry_cheesecake",
+      "remove": true
+    },
+    {
+      "id": "delightfulcreators:sequenced_assembly/vegetable_noodles",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:apple_pie",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:bacon_sandwich",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:barbecue_stick",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:beef_patty",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:beef_patty_from_campfire_cooking",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:beef_patty_from_smoking",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:bread_from_smelting",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:bread_from_smoking",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cake_from_milk_bottle",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:chicken_sandwich",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:chocolate_pie",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cod_roll",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/apple_cider",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/baked_cod_stew",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/beef_stew",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/beetroot_soup",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/cabbage_rolls",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/chicken_soup",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/dumplings",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/fish_stew",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/fried_rice",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/glow_berry_custard",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/hot_cocoa",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/mushroom_rice",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/mushroom_stew",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/onion_soup",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/pasta_with_meatballs",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/pasta_with_mutton_chop",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/pumpkin_soup",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/rabbit_stew",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/ratatouille",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/squid_ink_pasta",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/stuffed_pumpkin_block",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/tomato_sauce",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/vegetable_noodles",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cooking/vegetable_soup",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cutting/beef",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cutting/melon",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cutting/pumpkin",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cutting/rice_panicle",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:cutting/tag_dough",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:fruit_salad",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:gleaming_salad_block",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:grilled_salmon",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:hamburger",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:honey_cookie",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:honey_glazed_ham_block",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:horse_feed",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:horse_feed_from_bran",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/create/filling/chocolate_pie",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/create/milling/rice_panicle",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/create/mixing/pie_crust_from_mixing",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/create/mixing/tomato_sauce_from_mixing",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/immersiveengineering/crusher/rice_panicle",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:integration/immersiveengineering/metalpress/pumpkin",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:kelp_roll",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:melon_juice",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:melon_popsicle",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:milk_bucket_from_bottles",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:mixed_salad",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:mutton_wrap",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:nether_salad",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:pie_crust",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:pumpkin_pie_from_pie_crust",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:rice",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:rice_bale",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:roast_chicken_block",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:roasted_mutton_chops",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:salmon_roll",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:shepherds_pie_block",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:steak_and_potatoes",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:stuffed_potato",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:sweet_berry_cheesecake",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:sweet_berry_cookie",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:tomato_seeds",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:wheat_dough_from_egg",
+      "remove": true
+    },
+    {
+      "id": "farmersdelight:wheat_dough_from_eggs",
+      "remove": true
+    },
+    {
+      "id": "minecraft:beetroot_soup",
+      "remove": true
+    },
+    {
+      "id": "minecraft:cake",
+      "remove": true
+    },
+    {
+      "id": "minecraft:glistering_melon_slice",
+      "remove": true
+    },
+    {
+      "id": "minecraft:golden_apple",
+      "remove": true
+    },
+    {
+      "id": "minecraft:golden_carrot",
+      "remove": true
+    },
+    {
+      "id": "minecraft:mushroom_stew",
+      "remove": true
+    },
+    {
+      "id": "minecraft:pumpkin_pie",
+      "remove": true
+    },
+    {
+      "id": "minecraft:rabbit_stew_from_brown_mushroom",
+      "remove": true
+    },
+    {
+      "id": "minecraft:rabbit_stew_from_red_mushroom",
+      "remove": true
+    },
+    {
+      "id": "mynethersdelight:crafting/hotdog",
+      "remove": true
+    }
+  ]
+}

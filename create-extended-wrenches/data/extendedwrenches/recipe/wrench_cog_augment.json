@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "c",
+    "t",
+    "c"
+  ],
+  "key": {
+    "c": "#c:plates/copper",
+    "t": "#minecraft:trim_templates"
+  },
+  "result": {
+    "id": "extendedwrenches:wrench_cog_augment"
+  }
+}

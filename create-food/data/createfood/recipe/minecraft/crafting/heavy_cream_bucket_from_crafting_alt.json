@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:heavy_cream",
+    "#c:heavy_cream",
+    "#c:heavy_cream",
+    "#c:heavy_cream"
+  ],
+  "result": {
+    "id": "createfood:heavy_cream_bucket"
+  }
+}

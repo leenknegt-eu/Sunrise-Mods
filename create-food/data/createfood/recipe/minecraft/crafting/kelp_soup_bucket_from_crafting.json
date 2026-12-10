@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:kelp_soup_bowl",
+    "#c:kelp_soup_bowl",
+    "#c:kelp_soup_bowl",
+    "#c:kelp_soup_bowl"
+  ],
+  "result": {
+    "id": "createfood:kelp_soup_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

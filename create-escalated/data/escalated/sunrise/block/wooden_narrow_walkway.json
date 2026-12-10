@@ -1,0 +1,148 @@
+{
+  "template": "minecraft:oak_planks",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "requires_tool": false,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  },
+  "item": false,
+  "block_item": "escalated:wooden_walkway_steps",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "caps": {
+      "type": "enum",
+      "values": [
+        "none",
+        "left",
+        "right",
+        "both",
+        "no_shaft"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "caps": "no_shaft"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          0.125,
+          1.0,
+          1.0
+        ],
+        [
+          0.875,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ],
+        [
+          0.0,
+          0.96875,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.875,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          0.125,
+          1.0,
+          1.0
+        ]
+      ],
+      "west": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.96875,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.96875,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ]
+      ]
+    }
+  }
+}

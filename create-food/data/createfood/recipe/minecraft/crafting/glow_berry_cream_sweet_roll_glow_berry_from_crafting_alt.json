@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:sweet_roll_base",
+    "#c:glow_berry_cream_frosting",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:glow_berry_cream_sweet_roll_glow_berry"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

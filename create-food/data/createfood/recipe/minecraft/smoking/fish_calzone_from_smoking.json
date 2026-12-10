@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 250,
+  "experience": 0.15,
+  "ingredient": "#c:raw_fish_calzone",
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_calzone"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

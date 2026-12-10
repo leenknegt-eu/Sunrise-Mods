@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:cogwheel",
+    "F": "create_hypertube:hypertube_funnel",
+    "P": "create:precision_mechanism"
+  },
+  "pattern": [
+    " F ",
+    "CPC",
+    " F "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_hypertube:hypertube_accelerator"
+  }
+}

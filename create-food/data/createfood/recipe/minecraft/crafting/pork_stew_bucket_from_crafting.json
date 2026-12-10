@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:pork_stew_bowl",
+    "#c:pork_stew_bowl",
+    "#c:pork_stew_bowl",
+    "#c:pork_stew_bowl"
+  ],
+  "result": {
+    "id": "createfood:pork_stew_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cream_cake",
+    "minecraft:sweet_berries"
+  ],
+  "result": {
+    "id": "minecraft:cake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "jmc"
+      }
+    },
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:not",
+      "value": {
+        "condition": "fabric:all_mods_loaded",
+        "values": [
+          "jmc"
+        ]
+      }
+    },
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

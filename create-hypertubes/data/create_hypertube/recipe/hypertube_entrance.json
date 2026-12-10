@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "create:smart_chute",
+    "F": "create_hypertube:hypertube_funnel",
+    "G": "create:cogwheel"
+  },
+  "pattern": [
+    " F ",
+    " G ",
+    " C "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_hypertube:hypertube_entrance"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:chocolate_pie_graham_cracker"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "term": {
+              "predicate": {
+                "items": "#c:tools/knife"
+              },
+              "type": "minecraft:match_tool"
+            },
+            "type": "minecraft:inverted"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createfood:chocolate_pie_graham_cracker",
+            "state": {
+              "bites": "0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 4.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:chocolate_pie_graham_cracker_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "predicate": {
+              "items": "#c:tools/knife"
+            },
+            "type": "minecraft:match_tool"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createfood:chocolate_pie_graham_cracker",
+            "state": {
+              "bites": "0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 3.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:chocolate_pie_graham_cracker_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "predicate": {
+              "items": "#c:tools/knife"
+            },
+            "type": "minecraft:match_tool"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createfood:chocolate_pie_graham_cracker",
+            "state": {
+              "bites": "1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 2.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:chocolate_pie_graham_cracker_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "predicate": {
+              "items": "#c:tools/knife"
+            },
+            "type": "minecraft:match_tool"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createfood:chocolate_pie_graham_cracker",
+            "state": {
+              "bites": "2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:chocolate_pie_graham_cracker_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "createfood:chocolate_pie_graham_cracker",
+            "state": {
+              "bites": "3"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "random_sequence": "createfood:blocks/chocolate_pie_graham_cracker"
+}

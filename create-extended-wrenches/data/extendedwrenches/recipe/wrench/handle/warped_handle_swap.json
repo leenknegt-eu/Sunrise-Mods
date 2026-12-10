@@ -1,0 +1,13 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "minecraft:warped_planks",
+  "material": "extendedwrenches:warped_handle",
+  "part": "handle",
+  "template": "extendedwrenches:wrench_handle_augment",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

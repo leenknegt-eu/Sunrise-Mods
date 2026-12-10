@@ -1,0 +1,36 @@
+{
+  "template": "minecraft:oak_planks",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "requires_tool": false,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false
+  },
+  "item": false,
+  "block_item": "escalated:wooden_walkway_steps",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "caps": {
+      "type": "enum",
+      "values": [
+        "none",
+        "left",
+        "right",
+        "both"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "caps": "none"
+  }
+}

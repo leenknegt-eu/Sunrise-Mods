@@ -1,0 +1,780 @@
+{
+  "filters": [
+    {
+      "id": "createnuclear:autunite_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:autunite_pillar_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:blasting/lead_ingot_for_lead",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:blasting/lead_ingot_for_lead_ore",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:blasting/lead_ingot_for_raw_lead",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:blasting/nitrogen_concentrate_for_nitrogen_concentrate",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:blasting/raw_uranium_for_uranium_ore",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:compacting/thorium_fluid_to_thorium_ingot",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:compacting/uranium_fluid_to_yellowcake",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/biome_irradiation_extractor",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/lead_block_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/lead_ingot_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/lead_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/lead_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/steel_block_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/steel_ingot_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/steel_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/steel_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/thorium_block_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/thorium_ingot_from_compacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/thorium_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/thorium_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/white_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/crafting/white_cloth_wool",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/enriched_soul_soil",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/enriching_campfire",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/items/armors/default_anti_radiation_boots",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/items/armors/default_anti_radiation_chestplate",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/items/armors/default_anti_radiation_helmet",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/items/armors/default_anti_radiation_leggings",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/lead_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/lead_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw/raw_thorium_block",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw_lead_block",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw_lead_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw_thorium_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw_uranium_block",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/raw_uranium_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/reactor/reinforced_glass",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/reactor_blueprint_item",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/reinforced_glass_bottle",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/steel_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/steel_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/thorium_ingot_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crafting/thorium_nugget_from_decompacting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/coal",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/crushed_raw_uranium",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/granite",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/nitrate",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/raw_copper",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/raw_thorium",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/raw_thorium_block",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:crushing/raw_zinc",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_slab",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_slab_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_stairs",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_stairs_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_wall",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_brick_wall_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_bricks_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_slab",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_slab_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_stairs",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_stairs_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_wall",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:cut_autunite_wall_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:deploying/reactor_fluid_input_from_fluid_pipe_and_reactor_casing",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:deploying/reactor_output_from_shaft_and_reactor_casing",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:deploying/reactor_rod_input_from_hopper_and_reactor_casing",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:enriched/enriched_yellowcake",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:enriched/enriching_campfire",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:item_application/reactor_casing_from_steel_and_brass_casing",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:layered_autunite_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/graphite_rod",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/reactor_alarm",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/reactor_controller",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/reactor_cooler",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/reactor_core",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/reactor_frame",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/thorium_rod",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mechanical_crafting/uranium_rod",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mixing/liquid_nitrogen",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mixing/steel",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mixing/thorium_fluid",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:mixing/uranium_fluid",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_slab",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_slab_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_stairs",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_stairs_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_wall",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:polished_cut_autunite_wall_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:pressing/graphene",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/black_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/blue_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/brown_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/cyan_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/gray_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/green_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/light_blue_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/light_gray_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/lime_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/magenta_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/orange_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/pink_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/purple_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/red_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/white_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/cloth/yellow_cloth",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:shapeless/reactor_blueprint_item_clear",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_slab",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_slab_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_slab_recycling",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_stairs",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_stairs_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_wall",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_brick_wall_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:small_autunite_bricks_from_stone_types_autunite_stonecutting",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smelting/lead_ingot_for_lead",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smelting/lead_ingot_for_lead_ore",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smelting/lead_ingot_for_raw_lead",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smelting/nitrogen_concentrate_for_nitrogen_concentrate",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smelting/raw_uranium_for_uranium_ore",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_black",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_brown",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_cyan",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_green",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_light_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_light_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_lime",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_magenta",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_orange",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_pink",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_purple",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_red",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_white",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_boots_yellow",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_black",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_brown",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_cyan",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_green",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_light_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_light_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_lime",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_magenta",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_orange",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_pink",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_purple",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_red",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_white",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_chestplate_yellow",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_black",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_brown",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_cyan",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_green",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_light_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_light_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_lime",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_magenta",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_orange",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_pink",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_purple",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_red",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_white",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_helmet_yellow",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_black",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_brown",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_cyan",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_green",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_light_blue",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_light_gray",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_lime",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_magenta",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_orange",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_pink",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_purple",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_red",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_white",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:smithing/default_anti_radiation_leggings_yellow",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:snow_powder/cooled_nitrogen_concentrate",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:splashing/crushed_raw_lead",
+      "remove": true
+    },
+    {
+      "id": "createnuclear:splashing/nitrate_from_limesand",
+      "remove": true
+    }
+  ]
+}

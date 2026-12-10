@@ -1,10 +1,10 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Bronze and steel, an Alloy Forge, casings and encased kinetics"
+description = "Alloyed for Sunrise adds bronze and steel ingots, nuggets, sheets, tools and armour, the weathering bronze family, steel blocks, doors, bars, ladders and scaffolding, Create casings and encased kinetics, the ringing Bronze Bell, and the Alloy Forge that crafts its shaped and shapeless forging recipes."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["decoration", "equipment", "technology"]
 
 # [[screenshots]]
 # path = "page/screenshot.png"

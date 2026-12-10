@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_calzone",
+    "#c:cheeses",
+    "#c:sausages"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:raw_sausage_calzone"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

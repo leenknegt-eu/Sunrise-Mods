@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "#c:glass_blocks",
+    "#c:ingots/copper"
+  ],
+  "results": [
+    {
+      "id": "createprism:copper_glass_casing"
+    }
+  ]
+}

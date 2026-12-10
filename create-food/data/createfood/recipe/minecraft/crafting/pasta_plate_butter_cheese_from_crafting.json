@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pasta_plate_butter",
+    "#c:cheeses"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:pasta_plate_butter_cheese"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

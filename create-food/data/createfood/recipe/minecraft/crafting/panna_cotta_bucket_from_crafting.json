@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:panna_cotta_bowl",
+    "#c:panna_cotta_bowl",
+    "#c:panna_cotta_bowl",
+    "#c:panna_cotta_bowl"
+  ],
+  "result": {
+    "id": "createfood:panna_cotta_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

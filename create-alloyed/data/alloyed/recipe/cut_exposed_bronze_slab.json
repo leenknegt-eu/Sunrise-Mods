@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CCC"
+  ],
+  "key": {
+    "C": "alloyed:cut_exposed_bronze"
+  },
+  "result": {
+    "id": "alloyed:cut_exposed_bronze_slab",
+    "count": 6
+  }
+}

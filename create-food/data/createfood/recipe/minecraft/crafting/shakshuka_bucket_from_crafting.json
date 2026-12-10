@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:shakshuka_bowl",
+    "#c:shakshuka_bowl",
+    "#c:shakshuka_bowl",
+    "#c:shakshuka_bowl"
+  ],
+  "result": {
+    "id": "createfood:shakshuka_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

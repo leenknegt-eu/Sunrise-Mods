@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "/": "#c:dyes/green",
+    "@": "create:precision_mechanism",
+    "_": "#c:plates/iron"
+  },
+  "pattern": [
+    "@_/"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:green_card"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:waffle_cone",
+    "#c:apple_ice_cream_stick"
+  ],
+  "result": {
+    "id": "createfood:apple_ice_cream_cone"
+  }
+}

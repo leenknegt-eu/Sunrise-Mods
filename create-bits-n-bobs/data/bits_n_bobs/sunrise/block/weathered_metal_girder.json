@@ -1,0 +1,29 @@
+{
+  "template": "minecraft:iron_chain",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:netherite_block"
+  },
+  "state_properties": {
+    "x": {
+      "type": "boolean"
+    },
+    "z": {
+      "type": "boolean"
+    },
+    "top": {
+      "type": "boolean"
+    },
+    "bottom": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "x": "false",
+    "z": "false",
+    "top": "false",
+    "bottom": "false"
+  }
+}

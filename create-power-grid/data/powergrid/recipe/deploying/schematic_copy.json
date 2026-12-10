@@ -1,0 +1,13 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "create:empty_schematic",
+    "powergrid:circuit_schematic"
+  ],
+  "keep_held_item": true,
+  "results": [
+    {
+      "id": "powergrid:circuit_schematic"
+    }
+  ]
+}

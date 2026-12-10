@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cooking_milk_bucket",
+    "#c:sugar",
+    "#c:flours/wheat",
+    "#c:eggs",
+    "#c:butter",
+    "#c:cocoa_powder",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:chocolate_cake_batter_bucket"
+  }
+}

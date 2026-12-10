@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:iron_block",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "down",
+        "east",
+        "north",
+        "south",
+        "up",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.25,
+        0.0,
+        0.25,
+        0.75,
+        0.1875,
+        0.75
+      ]
+    ]
+  }
+}

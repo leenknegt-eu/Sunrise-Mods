@@ -1,0 +1,13 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "minecraft:bamboo_planks",
+  "material": "extendedwrenches:bamboo_cog",
+  "part": "cog",
+  "template": "extendedwrenches:wrench_cog_augment",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

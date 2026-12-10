@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:scone",
+    "#c:glow_berry_jam_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:scone_glow_berry_jam"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

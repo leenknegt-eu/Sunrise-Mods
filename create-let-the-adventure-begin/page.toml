@@ -1,7 +1,7 @@
-# Before releasing, write a summary of at least 25 characters and a description
+# Before releasing: write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Create-themed structures, dungeons, castles and an Evoker King boss, with loot, advancements and enchantments"
+description = "Create: Let The Adventure Begin scatters Create-themed jigsaw structures across the overworld, nether and oceans: plains villages and windmills, birch and spruce settlements, jungle wells, quarries, mines and railroads, desert, snow and mangrove builds, a pillager town, dungeons, ruins, a grot, an oil rig, a king's castle and the Evoker King boss, with loot tables, advancements, functions, enchantments and a Create mixing recipe."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

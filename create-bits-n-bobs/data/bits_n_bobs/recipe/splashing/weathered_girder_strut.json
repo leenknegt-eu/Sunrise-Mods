@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "create:splashing",
+  "ingredients": [
+    "bits_n_bobs:girder_strut"
+  ],
+  "results": [
+    {
+      "id": "bits_n_bobs:weathered_girder_strut"
+    }
+  ]
+}

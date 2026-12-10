@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mushroom_pizza_slice",
+    "#c:mushroom_pizza_slice",
+    "#c:mushroom_pizza_slice",
+    "#c:mushroom_pizza_slice"
+  ],
+  "result": {
+    "id": "createfood:mushroom_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

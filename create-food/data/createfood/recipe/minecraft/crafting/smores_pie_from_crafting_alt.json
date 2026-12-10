@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:smores_pie_slice",
+    "#c:smores_pie_slice",
+    "#c:smores_pie_slice",
+    "#c:smores_pie_slice"
+  ],
+  "result": {
+    "id": "createfood:smores_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

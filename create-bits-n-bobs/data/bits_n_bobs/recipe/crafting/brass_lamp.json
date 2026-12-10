@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "B": "create:brass_sheet",
+    "L": "bits_n_bobs:lightbulb"
+  },
+  "pattern": [
+    "B",
+    "L"
+  ],
+  "result": {
+    "count": 1,
+    "id": "bits_n_bobs:brass_lamp"
+  }
+}

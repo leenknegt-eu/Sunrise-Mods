@@ -1,0 +1,179 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 10.0,
+    "sounds": "minecraft:iron_block",
+    "occludes": false,
+    "requires_tool": false
+  },
+  "item": true,
+  "state_properties": {
+    "connected": {
+      "type": "boolean"
+    },
+    "north_south": {
+      "type": "boolean"
+    },
+    "east_west": {
+      "type": "boolean"
+    },
+    "up_down": {
+      "type": "boolean"
+    },
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "connected": "false",
+    "north_south": "false",
+    "east_west": "false",
+    "up_down": "false",
+    "waterlogged": "false"
+  },
+  "shapes": {
+    "properties": [
+      "east_west",
+      "up_down"
+    ],
+    "values": {
+      "false,false": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.6875
+        ]
+      ],
+      "false,true": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          0.6875,
+          1.0
+        ]
+      ],
+      "true,false": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ],
+      "true,true": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "collision_shapes": {
+    "properties": [
+      "east_west",
+      "up_down"
+    ],
+    "values": {
+      "false,false": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.6875
+        ]
+      ],
+      "false,true": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          0.6875,
+          1.0
+        ]
+      ],
+      "true,false": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ],
+      "true,true": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "interaction_shapes": {
+    "properties": [
+      "east_west",
+      "up_down"
+    ],
+    "values": {
+      "false,false": [
+        [
+          0.0,
+          0.0,
+          0.25,
+          1.0,
+          1.0,
+          0.6875
+        ]
+      ],
+      "false,true": [
+        [
+          0.0,
+          0.25,
+          0.0,
+          1.0,
+          0.6875,
+          1.0
+        ]
+      ],
+      "true,false": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ],
+      "true,true": [
+        [
+          0.3125,
+          0.0,
+          0.0,
+          0.75,
+          1.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ground_sausage",
+    "#c:carrot",
+    "#c:onion",
+    "#c:potato"
+  ],
+  "result": {
+    "id": "createfood:meat_pie_filling"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

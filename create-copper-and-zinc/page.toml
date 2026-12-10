@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Renewable copper and zinc from veridium and asurine for Create"
+description = "Create: Copper & Zinc for Sunrise adds Create processing recipes that give renewable copper and zinc: crushing or milling veridium yields crushed copper and copper nuggets, asurine yields crushed zinc and zinc nuggets, and mixing clay balls, flint and water or lava recreates either ore. Recipes are converted from the player's own copy of the upstream jar at world load. Requires Create for Sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

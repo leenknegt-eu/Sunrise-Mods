@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_graham_cracker",
+    "#c:chocolate_graham_cracker",
+    "#c:chocolate_graham_cracker",
+    "#c:chocolate_ice_cream_bowl"
+  ],
+  "result": {
+    "count": 3,
+    "id": "createfood:chocolate_graham_cracker_neapolitan_scoop_1"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:apple_cheesecake_slice",
+    "#c:apple_cheesecake_slice",
+    "#c:apple_cheesecake_slice",
+    "#c:apple_cheesecake_slice"
+  ],
+  "result": {
+    "id": "createfood:apple_cheesecake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

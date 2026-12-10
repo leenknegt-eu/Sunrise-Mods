@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "alloyed:cut_bronze",
+  "result": {
+    "id": "alloyed:bronze_pillar",
+    "count": 1
+  }
+}

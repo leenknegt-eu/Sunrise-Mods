@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:shortbread_cookie",
+    "#c:shortbread_cookie",
+    "#c:shortbread_cookie",
+    "#c:shortbread_cookie",
+    "#c:any_caramel"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createfood:shortbread_cookie_caramel"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:onion_pizza_slice",
+    "#c:onion_pizza_slice",
+    "#c:onion_pizza_slice",
+    "#c:onion_pizza_slice"
+  ],
+  "result": {
+    "id": "createfood:onion_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

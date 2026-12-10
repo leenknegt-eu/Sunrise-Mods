@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "create_pattern_schematics:item/empty_pattern_schematic"
+  }
+}

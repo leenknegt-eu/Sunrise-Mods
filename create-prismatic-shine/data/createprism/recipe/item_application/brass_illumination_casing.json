@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "createprism:brass_clear_glass_casing",
+    "#c:gems/prismarine"
+  ],
+  "results": [
+    {
+      "id": "createprism:brass_illumination_casing"
+    }
+  ]
+}

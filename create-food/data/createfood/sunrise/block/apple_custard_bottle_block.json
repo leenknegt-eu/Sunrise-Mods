@@ -1,0 +1,69 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    },
+    "stack_size": {
+      "type": "enum",
+      "values": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "stack_size": "1"
+  },
+  "shapes": {
+    "properties": [],
+    "values": {},
+    "default": [
+      [
+        0.34375,
+        0.0,
+        0.34375,
+        0.65625,
+        0.75,
+        0.65625
+      ]
+    ]
+  },
+  "components": {
+    "minecraft:item_name": {
+      "translate": "display.createfood.format",
+      "arguments": [
+        {
+          "translate": "item.createfood.apple_custard_bottle"
+        },
+        {
+          "translate": "display.createfood.suffix.bottle"
+        }
+      ]
+    }
+  }
+}

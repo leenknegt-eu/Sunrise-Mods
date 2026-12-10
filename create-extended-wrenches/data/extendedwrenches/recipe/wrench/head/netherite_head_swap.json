@@ -1,0 +1,13 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "minecraft:netherite_ingot",
+  "material": "extendedwrenches:netherite_head",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

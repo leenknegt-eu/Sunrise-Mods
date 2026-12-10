@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bread_slice",
+    "#c:glow_berry_jam_bottle",
+    "#c:bread_slice"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_jam_sandwich"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

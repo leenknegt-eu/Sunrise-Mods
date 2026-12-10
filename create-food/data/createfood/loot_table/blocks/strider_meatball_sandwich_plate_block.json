@@ -1,0 +1,70 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:block",
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:strider_meatball_sandwich_plate_block"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:strider_meatball_sandwich_plate_block",
+        "state": {
+          "stack_size": "2"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:strider_meatball_sandwich"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:strider_meatball_sandwich_plate_block",
+        "state": {
+          "stack_size": "1"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bowl"
+        }
+      ],
+      "condition": {
+        "term": {
+          "type": "minecraft:match_block",
+          "blocks": "createfood:strider_meatball_sandwich_plate_block",
+          "state": {
+            "stack_size": "2"
+          }
+        },
+        "type": "minecraft:inverted"
+      }
+    }
+  ],
+  "random_sequence": "createfood:blocks/strider_meatball_sandwich_plate_block"
+}

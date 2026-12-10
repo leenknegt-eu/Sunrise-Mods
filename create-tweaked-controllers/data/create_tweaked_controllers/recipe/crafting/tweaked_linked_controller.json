@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BUB",
+    "SUS",
+    "PNP"
+  ],
+  "key": {
+    "B": "#minecraft:wooden_buttons",
+    "S": "create:analog_lever",
+    "P": "create:electron_tube",
+    "U": "create:linked_controller",
+    "N": "create:precision_mechanism"
+  },
+  "result": {
+    "id": "create_tweaked_controllers:tweaked_linked_controller",
+    "count": 1
+  }
+}

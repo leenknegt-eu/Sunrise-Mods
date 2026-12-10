@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:andesite_casing",
+    "#c:ingots/zinc"
+  ],
+  "results": [
+    {
+      "id": "powergrid:conductive_casing"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mashed_potatoes_bowl",
+    "#c:cooked_pork"
+  ],
+  "result": {
+    "id": "createfood:mashed_potatoes_bowl_bacon"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

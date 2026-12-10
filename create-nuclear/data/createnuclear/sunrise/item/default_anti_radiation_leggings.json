@@ -1,0 +1,24 @@
+{
+  "template": "minecraft:diamond_leggings",
+  "components": {
+    "minecraft:max_damage": 225,
+    "minecraft:attribute_modifiers": {
+      "modifiers": [
+        {
+          "type": "minecraft:armor",
+          "id": "createnuclear:armor.leggings",
+          "amount": 3,
+          "operation": "add_value",
+          "slot": "legs"
+        },
+        {
+          "type": "createnuclear:generic.irradiated_resistance",
+          "id": "createnuclear:armor_resistance_irradiation_leggings",
+          "amount": 0.25,
+          "operation": "add_value",
+          "slot": "legs"
+        }
+      ]
+    }
+  }
+}

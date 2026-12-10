@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "Q": "create:polished_rose_quartz",
+    "P": "create:iron_sheet"
+  },
+  "pattern": [
+    "QQ ",
+    "QQ ",
+    "PP "
+  ],
+  "result": {
+    "count": 4,
+    "id": "bits_n_bobs:large_nixie_tube"
+  }
+}

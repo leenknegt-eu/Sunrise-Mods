@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:white_chocolate_chips",
+    "#c:white_chocolate_chips",
+    "#c:white_chocolate_chips",
+    "#c:white_chocolate_chips"
+  ],
+  "result": {
+    "id": "createfood:hollow_white_chocolate"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

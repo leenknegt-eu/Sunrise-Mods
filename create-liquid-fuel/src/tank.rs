@@ -42,6 +42,16 @@ impl Tank {
         }
     }
 
+    /// The tank's capacity for `fluid`, not its free space (`getCapacityAsLong`): the whole
+    /// capacity for `None` and for a fluid it is empty or holds, nothing for another fluid.
+    pub fn capacity_for(&self, fluid: Option<&str>) -> u32 {
+        match fluid {
+            None => CAPACITY,
+            Some(fluid) if self.amount == 0 || self.fluid.as_deref() == Some(fluid) => CAPACITY,
+            Some(_) => 0,
+        }
+    }
+
     /// Puts up to `amount` of `fluid` in, answering how much went in. The caller decides
     /// whether `fluid` is a fuel.
     pub fn insert(&mut self, fluid: &str, amount: u32) -> u32 {
@@ -80,8 +90,13 @@ impl Tank {
             Some(Tag::Int(amount)) => (*amount).clamp(0, CAPACITY as i32) as u32,
             _ => 0,
         };
+        // A nameless amount would wedge the tank: nothing could be inserted into it or
+        // drained from it, since no resource names what it holds.
+        if fluid.is_empty() {
+            return Self::default();
+        }
         Self {
-            fluid: (amount > 0 && !fluid.is_empty()).then_some(fluid),
+            fluid: (amount > 0).then_some(fluid),
             amount,
         }
     }
@@ -162,5 +177,30 @@ mod tests {
             ])),
         )]);
         assert_eq!(Tank::read(&negative), Tank::default());
+        // A nameless amount is dropped rather than kept: no resource names it, so keeping
+        // it would refuse every later insert and extract.
+        let nameless = Compound::from([(
+            TANK_KEY.into(),
+            Tag::Compound(Compound::from([
+                (FLUID_KEY.into(), Tag::String("".into())),
+                (AMOUNT_KEY.into(), Tag::Int(500)),
+            ])),
+        )]);
+        let mut tank = Tank::read(&nameless);
+        assert_eq!(tank, Tank::default());
+        assert_eq!(tank.insert("minecraft:lava", 100), 100);
+    }
+
+    #[test]
+    fn capacity_is_the_tank_limit_not_the_free_space() {
+        let mut tank = Tank::default();
+        assert_eq!(tank.capacity_for(None), CAPACITY);
+        assert_eq!(tank.capacity_for(Some("minecraft:lava")), CAPACITY);
+        tank.insert("minecraft:lava", 400);
+        // Not the 600 mB left: capacity is what the tank holds of the fluid, not free space.
+        assert_eq!(tank.space("minecraft:lava"), 600);
+        assert_eq!(tank.capacity_for(Some("minecraft:lava")), CAPACITY);
+        assert_eq!(tank.capacity_for(None), CAPACITY);
+        assert_eq!(tank.capacity_for(Some("minecraft:water")), 0);
     }
 }

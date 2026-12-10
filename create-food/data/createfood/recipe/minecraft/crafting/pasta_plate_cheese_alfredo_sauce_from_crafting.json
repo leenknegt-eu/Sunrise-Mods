@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pasta_plate_alfredo_sauce",
+    "#c:cheeses"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:pasta_plate_cheese_alfredo_sauce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

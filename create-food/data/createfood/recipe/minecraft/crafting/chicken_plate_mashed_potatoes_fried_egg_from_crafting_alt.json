@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bowl",
+    "#c:cooked_chicken",
+    "#c:mashed_potatoes_bowl",
+    "#c:cooked_eggs"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:chicken_plate_mashed_potatoes_fried_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

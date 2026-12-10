@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:beef_cuts",
+    "#c:beef_cuts",
+    "#c:vinegar_bottle",
+    "#c:salt"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:cured_beef"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createfood:french_toast_slice",
+    "#c:melon_jam_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:french_toast_slice_melon_jam"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:pizza_dough",
+    "#c:tomato_sauce",
+    "#c:cheeses",
+    "#c:sausages",
+    "#c:foods/raw_pork"
+  ],
+  "result": {
+    "id": "createfood:raw_sausage_bacon_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_ganache_bucket",
+    "#c:cocoa_powder",
+    "#c:cocoa_powder",
+    "#c:cocoa_powder",
+    "#c:cocoa_powder"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createfood:chocolate_truffle"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

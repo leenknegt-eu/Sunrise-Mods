@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:cooked_rabbit",
+    "#c:onion",
+    "#c:potato"
+  ],
+  "result": {
+    "id": "createfood:rabbit_wrap_onion_potato"
+  }
+}

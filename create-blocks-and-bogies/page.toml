@@ -1,10 +1,10 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Create-style train bogies in many styles, with a shared block entity"
+description = "Create: Blocks & Bogies for Sunrise adds 31 train bogie blocks in small, large and extra-large sizes with standard, trailing, offset and rotatable variants, each keeping its bogie style and direction in a shared block entity and the rotatable ones turning on right-click. Bogie assembly, the style menu and the bogie renderers wait on Create's bogey API (create::api PR10)."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["decoration", "technology"]
 
 # [[screenshots]]
 # path = "page/screenshot.png"

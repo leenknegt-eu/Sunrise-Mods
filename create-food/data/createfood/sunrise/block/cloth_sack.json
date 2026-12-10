@@ -1,0 +1,58 @@
+{
+  "template": "minecraft:white_wool",
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 2.0,
+    "sounds": "minecraft:white_wool",
+    "occludes": false
+  },
+  "item": true,
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    },
+    "open": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "open": "false"
+  },
+  "shapes": {
+    "properties": [],
+    "values": {},
+    "default": [
+      [
+        0.1875,
+        0.0,
+        0.1875,
+        0.8125,
+        0.625,
+        0.8125
+      ],
+      [
+        0.3125,
+        0.625,
+        0.3125,
+        0.6875,
+        0.75,
+        0.6875
+      ],
+      [
+        0.25,
+        0.75,
+        0.25,
+        0.75,
+        0.8125,
+        0.75
+      ]
+    ]
+  }
+}

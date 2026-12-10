@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice",
+    "#c:whey_cheese_slice"
+  ],
+  "result": {
+    "id": "createfood:whey_cheese_block"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

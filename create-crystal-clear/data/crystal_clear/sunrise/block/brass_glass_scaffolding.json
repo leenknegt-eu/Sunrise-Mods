@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:scaffolding",
+  "properties": {
+    "hardness": 0.0,
+    "explosion_resistance": 0.0,
+    "sounds": "minecraft:copper_block"
+  },
+  "context_collision": "scaffolding",
+  "components": {
+    "!minecraft:cooking_fuel": {}
+  },
+  "item": true
+}

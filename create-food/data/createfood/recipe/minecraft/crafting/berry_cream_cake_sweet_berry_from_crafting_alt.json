@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry",
+    "#c:berry_cream_cake_slice_sweet_berry"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_cake_sweet_berry"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

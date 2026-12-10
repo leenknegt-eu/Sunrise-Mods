@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    ",": "#c:nuggets/brass",
+    "-": "minecraft:paper",
+    "/": "#c:dyes/purple",
+    "_": "#c:plates/iron"
+  },
+  "pattern": [
+    " / ",
+    "_-,"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:purple_id_card"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

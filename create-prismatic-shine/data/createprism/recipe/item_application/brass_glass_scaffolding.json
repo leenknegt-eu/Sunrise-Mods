@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:brass_scaffolding",
+    "#c:glass_panes"
+  ],
+  "results": [
+    {
+      "id": "createprism:brass_glass_scaffolding"
+    }
+  ]
+}

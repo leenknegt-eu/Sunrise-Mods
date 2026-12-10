@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_spicy_sausages",
+    "#c:butter_dough"
+  ],
+  "result": {
+    "id": "createfood:raw_spicy_sausage_roll",
+    "count": 3
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

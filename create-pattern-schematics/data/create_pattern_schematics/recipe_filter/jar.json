@@ -1,0 +1,8 @@
+{
+  "filters": [
+    { "id": "create_pattern_schematics:pattern_schematic", "remove": true },
+    { "id": "create_pattern_schematics:pattern_schematic_and_quill", "remove": true },
+    { "id": "create_pattern_schematics:pattern_schematic_from_substitute", "remove": true },
+    { "id": "create_pattern_schematics:schematic_from_substitute", "remove": true }
+  ]
+}

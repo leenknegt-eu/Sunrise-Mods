@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:gyro_mutton_ingredient",
+    "#c:gyro_mutton_ingredient",
+    "#c:foods/leafy_green",
+    "#c:tomato"
+  ],
+  "result": {
+    "id": "createfood:mutton_wrap_lettuce_tomato"
+  }
+}

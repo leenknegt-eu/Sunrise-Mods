@@ -1,0 +1,15 @@
+{
+  "method": "table",
+  "blocks": [
+    "crystal_clear:copper_clear_glass_casing"
+  ],
+  "sprites": [
+    "crystal_clear:block/copper_clear_glass_casing"
+  ],
+  "faces": [
+    "all"
+  ],
+  "connect": "block",
+  "sheet": "crystal_clear:block/copper_clear_glass_casing_connected",
+  "table": "create:omni"
+}

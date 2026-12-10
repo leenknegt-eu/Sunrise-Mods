@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:graham_cracker_crumbs",
+    "#c:graham_cracker_crumbs",
+    "#c:graham_cracker_crumbs",
+    "#c:butter",
+    "#c:sugar"
+  ],
+  "result": {
+    "id": "createfood:raw_graham_cracker_pie_crust"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

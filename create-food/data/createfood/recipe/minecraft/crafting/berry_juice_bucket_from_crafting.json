@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:berry_juice_bottle",
+    "#c:berry_juice_bottle",
+    "#c:berry_juice_bottle",
+    "#c:berry_juice_bottle"
+  ],
+  "result": {
+    "id": "createfood:berry_juice_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

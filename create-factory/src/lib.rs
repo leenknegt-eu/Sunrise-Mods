@@ -108,6 +108,73 @@ mod tests {
     }
 
     #[test]
+    fn the_fluid_flow_matches_upstreams_slope_find_distance() {
+        use mod_api::serde_json::Value;
+        // CFFluids: sweet berries and glow berries search 3, spread and nectar 4.
+        for (fluid, slope) in [
+            ("sweet_berries_jam", 3),
+            ("glow_berries_jam", 3),
+            ("spread", 4),
+            ("nectar", 4),
+        ] {
+            let text = std::fs::read_to_string(format!(
+                "data/create_factory/sunrise/fluid/{fluid}.json"
+            ))
+            .unwrap();
+            let json: Value = mod_api::serde_json::from_str(&text).unwrap();
+            assert_eq!(json["world"]["slope_find_distance"], slope, "{fluid}");
+        }
+    }
+
+    #[test]
+    fn the_loot_tables_name_valid_random_sequences() {
+        use mod_api::serde_json::Value;
+        for entry in std::fs::read_dir("data/create_factory/loot_table/blocks").unwrap() {
+            let path = entry.unwrap().path();
+            let json: Value =
+                mod_api::serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+            let sequence = json["random_sequence"].as_str().unwrap();
+            // One namespace separator: `create_factory:blocks/<block>`.
+            assert_eq!(sequence.matches(':').count(), 1, "{}", path.display());
+            assert_eq!(
+                sequence,
+                format!(
+                    "create_factory:blocks/{}",
+                    path.file_stem().unwrap().to_str().unwrap()
+                ),
+                "{}",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn the_update_tag_carries_the_tank_list() {
+        use mod_api::Compound;
+        let mut nbt = Compound::new();
+        super::tank::Tank::of("create_factory:glow_berries_jam", 750).write_block(&mut nbt);
+        let tag = super::jar::jar_update_tag(&nbt).expect("a jar with a tank list syncs");
+        assert_eq!(
+            super::tank::Tank::read_block(&tag),
+            super::tank::Tank::of("create_factory:glow_berries_jam", 750)
+        );
+        // A jar with no list syncs an empty one, never a stale tank.
+        let empty = super::jar::jar_update_tag(&Compound::new()).unwrap();
+        assert_eq!(super::tank::Tank::read_block(&empty), super::tank::Tank::default());
+    }
+
+    #[test]
+    fn the_fluid_box_matches_upstreams_jar_renderer() {
+        assert_eq!(
+            super::jar::fluid_bounds(0.0),
+            [0.28125, 0.03125, 0.28125, 0.71875, 0.03125, 0.71875]
+        );
+        let full = super::jar::fluid_bounds(1.0);
+        assert!((full[4] - 0.553125).abs() < 1e-6, "{full:?}");
+        assert_eq!(super::jar::fluid_bounds(2.0), full, "clamped");
+    }
+
+    #[test]
     fn a_tank_change_is_noticed_once() {
         let empty = (None, 0);
         let jam = (Some("create_factory:glow_berries_jam".to_owned()), 500);

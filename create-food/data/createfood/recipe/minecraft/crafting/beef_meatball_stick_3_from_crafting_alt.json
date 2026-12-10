@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:stick",
+    "#c:beef_meatball",
+    "#c:beef_meatball",
+    "#c:beef_meatball"
+  ],
+  "result": {
+    "id": "createfood:beef_meatball_stick_3"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

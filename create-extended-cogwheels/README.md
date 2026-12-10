@@ -13,15 +13,16 @@
 
 - The four blocks `half_shaft_cogwheel`, `large_half_shaft_cogwheel`, `shaftless_cogwheel` and `large_shaftless_cogwheel`, each with its own block definition, non-cube VoxelShape (per `axis`, and per `axis_direction` for the half-shaft ones), matching collision shape, waterlogging from the chain template as Create's own cogwheels have it, a self-drop loot table, mineable tags and a creative tab entry.
 - **Kinetics** (`create::api::kinetics`): all four are cogs of Create's network - small cogs mesh with small ones and large cogs with large ones - with no stress impact, as Create's cogwheels have none. A half-shaft cogwheel has exactly one shaft end, on the face its `axis_direction` property points at; a shaftless cogwheel has none, but still meshes as a cog.
-- Placement: the axis follows the clicked face, and the half shaft points at the block clicked, or away from it while sneaking (upstream's rule).
-- The wrench turns the axis about the clicked face's axis, and picks the cogwheel up when sneaking.
-- A shaft used on a shaftless cogwheel puts Create's `cogwheel` (or `large_cogwheel`) in its place, keeping the axis and the waterlogged state.
+- Placement: the half-shaft cogwheels take the clicked face's axis, and the half shaft points at the block clicked, or away from it while sneaking (upstream's rule). A shaftless cogwheel follows Create's `getAxisForPlacement` as far as the API can see it: sneaking uses the clicked face's axis; a large one above a rotation speed controller turns across it; on a small cogwheel it takes that cogwheel's axis; else the clicked face's axis (the shafts' preferred axis is not ported, see below).
+- The wrench, in either hand, turns the axis about the clicked face's axis - with Create's neighbour-shape update before the write and its rotate sound after - and picks the cogwheel up when sneaking.
+- A shaft used on a shaftless cogwheel in creative (not sneaking) puts Create's `cogwheel` (or `large_cogwheel`) in its place, keeping the axis, the waterlogged state and the shaft; in survival the click is left to the shaft, as upstream.
 - Client drawing: Create's shaftless cog (small or large) and, for a half shaft, Create's half shaft on the shaft end, turning in step with Create's parts and flashing while overstressed.
 - The jar's 15 crafting, cutting and deploying recipes are converted in memory at world load from the player's own copy of the jar (`src/jar_recipes.rs`): the upstream's data sits under 1.20.1's `recipes/` directory, which 26.3 never loads, so the reload listener reads that directory and `data_pack_files` contributes the converted recipes as `extendedgears:jar/<path>`.
 
 ## What doesn't
 
 - The dynamic cogwheel **material system** (using an ingot or plate on an encased cogwheel to change its inner cog's texture, speed limit and stress limit, with materials reloaded from `data/extendedgears/cogwheels/*.json`) is not ported: it acts on Create's encased cogwheel block entities, and `create::api` gives an addon no way to replace their rendering or their kinetic figures.
+- The preferred-axis step of Create's shaftless-cogwheel placement is not ported: `mod_api` reads block states (`LevelHost::block_state`), but it has no query for an arbitrary block's `IRotate.hasShaftTowards` (or `ICogWheel`), so the port cannot tell which neighbours have a shaft end toward the placed block. It falls back to the clicked face's axis, as Create does when no preferred axis is found; the small-cog rule recognises Create's plain and encased cogwheels and this port's own.
 - Behaviour on moving contraptions and assembly waits on Create's movement-behaviour API for addon blocks.
 - The jar's item tags (`c:cogwheel` and its small/large halves) and recipe-book advancements use legacy 1.20.1 data paths that 26.3 doesn't load; none are re-created here.
 - The jar's loot tables are legacy too and ignored; the four in this repository are the port's own self-drop tables.

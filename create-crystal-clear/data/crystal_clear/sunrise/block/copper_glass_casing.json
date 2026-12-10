@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:glass",
+  "properties": {
+    "hardness": 0.3,
+    "explosion_resistance": 0.3,
+    "sounds": "minecraft:glass",
+    "occludes": false,
+    "skip_rendering": [
+      {
+        "neighbor": {
+          "tag": "crystal_clear:glass_casings",
+          "state": {}
+        }
+      }
+    ]
+  },
+  "item": true
+}

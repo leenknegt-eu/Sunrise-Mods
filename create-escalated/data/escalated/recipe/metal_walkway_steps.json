@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": "minecraft:iron_chain",
+    "P": "#c:plates/iron"
+  },
+  "pattern": [
+    "CPC",
+    "CPC",
+    "CPC"
+  ],
+  "result": {
+    "count": 1,
+    "id": "escalated:metal_walkway_steps"
+  }
+}

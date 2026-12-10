@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "alloyed:steel_sheet_metal"
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "id": "alloyed:steel_sheet_stairs",
+    "item": "alloyed:steel_sheet_stairs",
+    "count": 6
+  }
+}

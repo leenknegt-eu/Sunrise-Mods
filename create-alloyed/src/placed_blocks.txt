@@ -1,0 +1,9 @@
+alloyed:forge
+alloyed:bronze_pillar
+alloyed:exposed_bronze_pillar
+alloyed:weathered_bronze_pillar
+alloyed:oxidized_bronze_pillar
+alloyed:waxed_bronze_pillar
+alloyed:waxed_exposed_bronze_pillar
+alloyed:waxed_weathered_bronze_pillar
+alloyed:waxed_oxidized_bronze_pillar

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate",
+    "#c:chocolate_cream_cake_slice_dark_chocolate"
+  ],
+  "result": {
+    "id": "createfood:chocolate_cream_cake_dark_chocolate"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

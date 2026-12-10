@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cake_base",
+    "#c:glow_berry_cream_frosting_piping_bag"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_cream_cake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

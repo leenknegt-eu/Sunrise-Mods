@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bowl",
+    "#c:cooked_mutton",
+    "#c:mashed_potatoes_bowl",
+    "#c:mushrooms"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mutton_plate_mashed_potatoes_mushroom"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

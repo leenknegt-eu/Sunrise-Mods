@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel",
+    "#c:chocolate_cream_cake_slice_caramel"
+  ],
+  "result": {
+    "id": "createfood:chocolate_cream_cake_caramel"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

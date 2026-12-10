@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_graham_cracker_pie_crust",
+    "#c:cheesecake_filling_bucket",
+    "#c:apple"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:raw_apple_cheesecake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

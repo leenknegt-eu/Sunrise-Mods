@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "createprism:copper_glass_scaffolding",
+  "result": {
+    "id": "createprism:copper_clear_glass_scaffolding",
+    "count": 1
+  }
+}

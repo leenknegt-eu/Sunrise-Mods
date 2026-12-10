@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:sugar_cane_juice_bottle",
+    "#c:sugar_cane_juice_bottle",
+    "#c:sugar_cane_juice_bottle",
+    "#c:sugar_cane_juice_bottle"
+  ],
+  "result": {
+    "id": "createfood:sugar_cane_juice_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

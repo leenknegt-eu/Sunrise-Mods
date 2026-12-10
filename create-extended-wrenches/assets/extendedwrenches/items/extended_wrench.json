@@ -1,0 +1,292 @@
+{
+  "model": {
+    "type": "extendedwrenches:wrench",
+    "models": {
+      "base": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/base",
+        "tints": [
+          {
+            "type": "extendedwrenches:grip"
+          }
+        ]
+      },
+      "head/default": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/default"
+      },
+      "head/amethyst_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/amethyst_head"
+      },
+      "head/andesite_alloy_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/andesite_alloy_head"
+      },
+      "head/asurine_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/asurine_head"
+      },
+      "head/brass_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/brass_head"
+      },
+      "head/copper_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/copper_head"
+      },
+      "head/crimsite_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/crimsite_head"
+      },
+      "head/diamond_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/diamond_head"
+      },
+      "head/emerald_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/emerald_head"
+      },
+      "head/gold_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/gold_head"
+      },
+      "head/iron_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/iron_head"
+      },
+      "head/lapis_lazuli": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/lapis_lazuli"
+      },
+      "head/netherite_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/netherite_head"
+      },
+      "head/ochrum_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/ochrum_head"
+      },
+      "head/polished_rose_quartz_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/polished_rose_quartz_head"
+      },
+      "head/quartz": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/quartz"
+      },
+      "head/scorchia_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/scorchia_head"
+      },
+      "head/scoria_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/scoria_head"
+      },
+      "head/spooky_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/spooky_head"
+      },
+      "head/veridium_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/veridium_head"
+      },
+      "head/zinc_head": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/head/zinc_head"
+      },
+      "handle/default": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/default"
+      },
+      "handle/acacia_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/acacia_handle"
+      },
+      "handle/asurine_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/asurine_handle"
+      },
+      "handle/bamboo_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/bamboo_handle"
+      },
+      "handle/birch_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/birch_handle"
+      },
+      "handle/cherry_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/cherry_handle"
+      },
+      "handle/crimsite_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/crimsite_handle"
+      },
+      "handle/crimson_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/crimson_handle"
+      },
+      "handle/dark_oak_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/dark_oak_handle"
+      },
+      "handle/jungle_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/jungle_handle"
+      },
+      "handle/mangrove_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/mangrove_handle"
+      },
+      "handle/oak_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/oak_handle"
+      },
+      "handle/ochrum_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/ochrum_handle"
+      },
+      "handle/scorchia_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/scorchia_handle"
+      },
+      "handle/scoria_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/scoria_handle"
+      },
+      "handle/spruce_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/spruce_handle"
+      },
+      "handle/veridium_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/veridium_handle"
+      },
+      "handle/warped_handle": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/handle/warped_handle"
+      },
+      "cog/default": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/default"
+      },
+      "cog/acacia_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/acacia_cog"
+      },
+      "cog/asurine_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/asurine_cog"
+      },
+      "cog/bamboo_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/bamboo_cog"
+      },
+      "cog/birch_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/birch_cog"
+      },
+      "cog/bone_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/bone_cog"
+      },
+      "cog/cherry_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/cherry_cog"
+      },
+      "cog/crimsite_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/crimsite_cog"
+      },
+      "cog/crimson_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/crimson_cog"
+      },
+      "cog/dark_oak_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/dark_oak_cog"
+      },
+      "cog/jungle_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/jungle_cog"
+      },
+      "cog/mangrove_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/mangrove_cog"
+      },
+      "cog/oak_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/oak_cog"
+      },
+      "cog/ochrum_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/ochrum_cog"
+      },
+      "cog/scorchia_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/scorchia_cog"
+      },
+      "cog/scoria_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/scoria_cog"
+      },
+      "cog/spruce_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/spruce_cog"
+      },
+      "cog/veridium_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/veridium_cog"
+      },
+      "cog/warped_cog": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/cog/warped_cog"
+      },
+      "axis/default": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/default"
+      },
+      "axis/andesite_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/andesite_axis"
+      },
+      "axis/asurine_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/asurine_axis"
+      },
+      "axis/bone_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/bone_axis"
+      },
+      "axis/crimsite_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/crimsite_axis"
+      },
+      "axis/diorite_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/diorite_axis"
+      },
+      "axis/granite_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/granite_axis"
+      },
+      "axis/ochrum_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/ochrum_axis"
+      },
+      "axis/scorchia_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/scorchia_axis"
+      },
+      "axis/scoria_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/scoria_axis"
+      },
+      "axis/veridium_axis": {
+        "type": "minecraft:model",
+        "model": "extendedwrenches:item/extended_wrench/axis/veridium_axis"
+      }
+    }
+  }
+}

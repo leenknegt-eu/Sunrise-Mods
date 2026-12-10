@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:white_chocolate_ganache_bottle",
+    "#c:white_chocolate_ganache_bottle",
+    "#c:white_chocolate_ganache_bottle",
+    "#c:white_chocolate_ganache_bottle"
+  ],
+  "result": {
+    "id": "createfood:white_chocolate_ganache_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

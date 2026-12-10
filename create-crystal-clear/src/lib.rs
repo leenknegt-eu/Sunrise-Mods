@@ -1,31 +1,55 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Crystal Clear native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! Glass casings in four materials and their clear forms, metal glass scaffolding, and
+//! Create's encased shaft and cogwheel forms in glass, acting as Create's own encased forms.
+//! A casing clicked on a Create shaft or cogwheel encases it; the jar's 14 crafting recipes
+//! are converted in memory from the player's own copy of it.
+
+mod content;
+mod encasing;
+mod jar_recipes;
+mod kinetics;
+mod loot;
+mod placement;
+mod scaffolding;
+
+use mod_api::{self, Flow, Hooks, HostSide, Registrar, RegistrationContext, RightClickBlockEvent};
 
 #[derive(Default)]
-struct Mod;
+struct CrystalClear;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+impl Hooks for CrystalClear {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        // The encased blocks act as Create's own, so Create's own placement rule is attached
+        // first and wins; the shared placement helper stays the fallback for a context Create
+        // does not answer.
+        kinetics::register(r);
+        placement::register(r);
+        scaffolding::register(r);
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("crystal_clear says hello, {player}!")
-}
+    /// The jar's recipes are read here and added, converted, by `data_pack_files`.
+    fn add_server_reload_listeners(
+        &self,
+        _cx: &dyn mod_api::ReloadContext,
+        event: &mut mod_api::AddServerReloadListenersEvent<'_>,
+    ) {
+        jar_recipes::listen("crystal_clear", event);
+    }
 
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "crystal_clear says hello, Alex!");
+    fn data_pack_files(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
+    ) {
+        jar_recipes::contribute(event);
+        loot::contribute(event);
+    }
+
+    /// `EncasableBlock.tryEncase` with this mod's casings: Create's own encasing knows only
+    /// its andesite and brass casings, so the mod's variants are added here.
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        encasing::right_click(host, event)
     }
 }

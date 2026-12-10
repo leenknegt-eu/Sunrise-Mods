@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stone_stairs",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 14.0,
+    "sounds": "minecraft:netherite_block",
+    "requires_tool": false
+  },
+  "item": true
+}

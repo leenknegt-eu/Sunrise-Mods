@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:slime_block",
+  "item": true,
+  "properties": {
+    "sounds": "minecraft:slime_block"
+  }
+}

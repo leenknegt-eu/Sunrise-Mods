@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:red_gelatin_mix_bucket",
+    "minecraft:ice",
+    "minecraft:ice"
+  ],
+  "result": {
+    "id": "createfood:red_gelatin_dessert_block"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bread_slice",
+    "#c:cooked_mutton",
+    "#c:beetroot",
+    "#c:bread_slice"
+  ],
+  "result": {
+    "id": "createfood:mutton_sandwich_beetroot"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

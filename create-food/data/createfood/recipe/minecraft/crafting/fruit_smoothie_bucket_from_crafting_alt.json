@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:yogurt_bucket",
+    "#c:fruits",
+    "#c:fruits",
+    "#c:fruits",
+    "#c:fruits",
+    "#c:ice_blocks",
+    "#c:ice_blocks",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:fruit_smoothie_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

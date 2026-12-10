@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:gelatin_mix_bucket",
+    "#c:dyes/light_gray",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:light_gray_gelatin_mix_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cheeses",
+    "#c:egg_wash",
+    "#c:bread_crumbs"
+  ],
+  "result": {
+    "id": "createfood:raw_mozzarella_sticks"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

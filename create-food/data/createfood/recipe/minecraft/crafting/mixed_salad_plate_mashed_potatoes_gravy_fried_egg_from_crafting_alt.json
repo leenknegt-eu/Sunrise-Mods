@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mashed_potatoes_plate_gravy_fried_egg",
+    "#c:mixed_salad_beetroot_carrot"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mixed_salad_plate_mashed_potatoes_gravy_fried_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "filters": [
+    {
+      "id": "create:crafting/light_cord_patterning",
+      "remove": true
+    }
+  ]
+}

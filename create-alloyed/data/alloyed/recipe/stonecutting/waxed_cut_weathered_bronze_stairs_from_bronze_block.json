@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "alloyed:waxed_weathered_bronze_block",
+  "result": {
+    "id": "alloyed:waxed_cut_weathered_bronze_stairs",
+    "count": 4
+  }
+}

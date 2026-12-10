@@ -6,9 +6,10 @@
 //! Sunrise provides the same pieces: a declared block entity with
 //! `Registrar::block_fluids`, block/item Parts, and an `ITEM_FLUIDS` provider.
 
-use crate::tank::{CAPACITY, ITEM_TANK, TRANSFER, Tank};
+use crate::tank::{BLOCK_TANKS, CAPACITY, ITEM_TANK, TRANSFER, Tank};
 use mod_api::{
-    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
+    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityUpdateTagEvent,
+    BlockPart, BlockUpdateFlags,
     ClientHost, Component, Compound, ContentsChangedEvent, Direction, FLUIDS, FluidBoxOptions,
     FluidResource, FluidStack, Hand, HostBlockStates, HostSide, HostTransaction, ITEM_FLUIDS,
     InteractionResult, ItemPart, ItemPlace, ItemStack, ItemStackView, JavaString, LevelRef,
@@ -125,7 +126,8 @@ impl JarPart {
             .stack
             .and_then(|stack| stack.item().id(&*host).map(str::to_owned));
 
-        // 1. A dye turns the jar into that colour's jar, keeping its contents.
+        // 1. A dye turns the jar into that colour's jar, keeping its contents
+        //    (upstream saves the block entity into the new block by hand).
         if let Some(color) = held_id.as_deref().and_then(dye_color)
             && let Some(key) = host.block_key(&jar_item(color))
             && let Some(state) = host
@@ -133,16 +135,31 @@ impl JarPart {
                 .states_of(key)
                 .and_then(|states| states.iter().next())
         {
-            let _ = level.set_block(
+            let tank = host
+                .block_entity(level, click.pos)
+                .and_then(|entity| entity.data(&*host))
+                .map(|data| tank_of_block_entity(&data))
+                .unwrap_or_default();
+            let replaced = level.set_block(
                 host,
                 click.pos,
                 state,
                 BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
             );
-            if player.is_creative(&*host) != Some(true) {
-                shrink_one(host, player, click.hand);
+            if matches!(replaced, Ok(true)) {
+                if !tank.is_empty() {
+                    if let Some(entity) = host.block_entity(level, click.pos) {
+                        let mut data = Compound::new();
+                        tank.write_block(&mut data);
+                        let _ = entity.merge_data(host, data);
+                    }
+                    sync_jar(host, level, click.pos);
+                }
+                if player.is_creative(&*host) != Some(true) {
+                    shrink_one(host, player, click.hand);
+                }
+                return Some(InteractionResult::SuccessServer);
             }
-            return Some(InteractionResult::SuccessServer);
         }
 
         // 2. Sneak-wrenching takes the jar, contents and all, as upstream's
@@ -265,7 +282,7 @@ fn transfer(
     moved
 }
 
-/// Marks a jar's tank changed and sends it to clients (the tank holds no update tag of its own).
+/// Marks a jar's tank changed and sends it to clients (the update tag carries `fluids`).
 fn sync_jar(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
     let Some(entity) = host.block_entity(level, pos) else {
         return;
@@ -444,6 +461,13 @@ impl BlockEntityPart for JarEntityPart {
         }
     }
 
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        jar_update_tag(event.entity.nbt())
+    }
+
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let tank = tank_of_block_entity(event.entity.nbt());
         if tank.is_empty() {
@@ -452,17 +476,39 @@ impl BlockEntityPart for JarEntityPart {
         let Some(fluid) = tank.fluid.as_deref().and_then(|id| host.fluid_key(id)) else {
             return;
         };
-        let fraction = tank.amount as f32 / CAPACITY as f32;
-        // The jar's inner floor is the model's 4..12 px body; the fluid rises to 8 px.
-        let top = 0.0625 + 0.4375 * fraction;
         let stack = FluidStack::new(fluid, tank.amount);
         event.draw.level_light();
         event.draw.fluid_box(
             &stack,
-            [0.25, 0.0625, 0.25, 0.75, top, 0.75],
-            FluidBoxOptions::new(false, 0.1),
+            fluid_bounds(tank.amount as f32 / CAPACITY as f32),
+            FluidBoxOptions::new(true, 0.1),
         );
     }
+}
+
+/// What clients get of a jar: its engine-managed tank list, as upstream's
+/// `getUpdateTag` sends `Tank`. An absent list is sent as an empty one, so a
+/// client never keeps a tank the jar no longer has.
+pub fn jar_update_tag(nbt: &Compound) -> Option<Compound> {
+    let fluids = nbt
+        .get(&JavaString::from(BLOCK_TANKS))
+        .cloned()
+        .unwrap_or_else(|| mod_api::Tag::List(Vec::new()));
+    Some(Compound::from([(JavaString::from(BLOCK_TANKS), fluids)]))
+}
+
+/// The jar's inner tank box (upstream `JarRenderer.render`): 4.5..11.5 px wide and
+/// deep, from 0.5 px up, the fluid column rising to 8.85 px when full.
+pub fn fluid_bounds(fraction: f32) -> [f32; 6] {
+    let fraction = fraction.clamp(0.0, 1.0);
+    [
+        0.28125,
+        0.03125,
+        0.28125,
+        0.71875,
+        0.03125 + 0.521875 * fraction,
+        0.71875,
+    ]
 }
 
 /// The jar item's tooltip: a hold hint and, while shifted, its fluid contents.

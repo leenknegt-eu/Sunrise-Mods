@@ -1,0 +1,13 @@
+{
+  "title": "itemGroup.create_hypertube",
+  "icon": "create_hypertube:hypertube",
+  "items": [
+    "create_hypertube:hypertube",
+    "create_hypertube:hypertube_entrance",
+    "create_hypertube:hypertube_accelerator",
+    "create_hypertube:hypertube_junction",
+    "create_hypertube:hypertube_funnel",
+    "create_hypertube:redstone_detector_tube_attachment",
+    "create_hypertube:tube_scanner_attachment"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "#c:plates/iron"
+  ],
+  "processing_time": 50,
+  "results": [
+    {
+      "count": 4,
+      "id": "powergrid:iron_wire"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "template": "minecraft:apple",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 7,
+      "saturation": 8.4
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "eat",
+      "sound": "minecraft:entity.generic.eat",
+      "has_consume_particles": true,
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:saturation",
+              "duration": 900,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:speed",
+              "duration": 900,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:slow_falling",
+              "duration": 900,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.5
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:jump_boost",
+              "duration": 900,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.35
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "template": "minecraft:apple",
+  "max_stack_size": 16,
+  "crafting_remainder": "minecraft:bowl",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 6,
+      "saturation": 14.4
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "eat",
+      "sound": "minecraft:entity.generic.eat",
+      "has_consume_particles": true,
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:saturation",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:luck",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        }
+      ]
+    },
+    "minecraft:use_remainder": {
+      "id": "minecraft:bowl",
+      "count": 1
+    }
+  }
+}

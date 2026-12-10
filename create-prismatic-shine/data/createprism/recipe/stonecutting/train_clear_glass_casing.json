@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "createprism:train_glass_casing",
+  "result": {
+    "id": "createprism:train_clear_glass_casing",
+    "count": 1
+  }
+}

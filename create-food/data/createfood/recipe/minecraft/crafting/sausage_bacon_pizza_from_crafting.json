@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:sausage_bacon_pizza_slice",
+    "#c:sausage_bacon_pizza_slice",
+    "#c:sausage_bacon_pizza_slice",
+    "#c:sausage_bacon_pizza_slice"
+  ],
+  "result": {
+    "id": "createfood:sausage_bacon_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

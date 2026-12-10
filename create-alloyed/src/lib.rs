@@ -1,31 +1,102 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Alloyed for Sunrise: bronze and steel, a Forge that works them, and the
+//! Create casings and encased kinetics around them.
+//!
+//! The blocks and items are content declarations under `data/`; this crate is
+//! the behaviour: the Forge machine and its menu, the Bronze Bell, the plain
+//! Steel Door's hand opening, and encasing Create's shafts and cogwheels with
+//! the two casings.
+
+mod bell;
+mod door;
+mod encasing;
+mod forge;
+mod held;
+mod metal;
+mod placement;
+mod tools;
+
+use mod_api::{
+    self, Flow, Hooks, HostSide, Registrar, RegistrationContext, ReloadContext,
+    RightClickBlockEvent, ServerHost, ServerStoppedEvent, TagsUpdateCause, TagsUpdatedEvent,
+};
+use std::sync::Arc;
 
 #[derive(Default)]
-struct Mod;
+struct Alloyed;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
+impl Hooks for Alloyed {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        forge::register(r);
+        bell::register(r);
+        door::register(r);
+        encasing::register(r);
+        metal::register(r);
+        tools::register(r);
+        placement::register(r);
+        // The Forge's own recipe kinds, read by its block entity.
+        for id in ["alloyed:forging", "alloyed:forging_shaped"] {
+            r.register_recipe_type(id);
+            r.register_raw_recipe_serializer(id, id);
         }
+        let _ = r.register_menu_screen(forge::MENU, Arc::new(forge::screen));
+    }
+
+    /// The server's recipe table is read again on every data load, so the
+    /// Forge's cached rules follow a `/reload`.
+    fn tags_updated(&self, context: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
+        if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
+            forge::publish(context);
+        }
+    }
+
+    fn server_about_to_start(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerAboutToStartEvent) {
+        forge::clear();
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        forge::clear();
+    }
+
+    /// `BronzeBellBlock.onProjectileHit`: a projectile on a bell's side rings it.
+    fn projectile_impact(
+        &self,
+        host: &mut dyn ServerHost,
+        event: &mut mod_api::ProjectileImpactEvent<'_>,
+    ) -> Flow {
+        if event.entity.is_some() || !bell::proper_hit(event.face) {
+            return Flow::Continue;
+        }
+        let Some(level) = host.level(event.dimension) else {
+            return Flow::Continue;
+        };
+        let Some(state) = level.block_state(&*host, event.block) else {
+            return Flow::Continue;
+        };
+        if state.block().id(&*host) != Some(bell::BLOCK) {
+            return Flow::Continue;
+        }
+        let note = bell::note_of_state(state, &*host);
+        bell::ring(host, level, event.block, note);
+        Flow::Continue
+    }
+
+    /// In-world encasing of Create's shafts and cogwheels.
+    fn right_click_block(
+        &self,
+        host: HostSide,
+        event: &mut RightClickBlockEvent<'_>,
+    ) -> Flow {
+        encasing::right_click(host, event)
     }
 }
 
-fn greeting(player: &str) -> String {
-    format!("alloyed says hello, {player}!")
-}
-
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
 #[cfg(test)]
 mod tests {
     #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "alloyed says hello, Alex!");
+    fn the_manifest_names_the_upstream_jar() {
+        let manifest = include_str!("../sunrise-mod.toml");
+        assert!(manifest.contains("id = \"alloyed\""));
+        assert!(manifest.contains("[[jar]]"));
     }
 }

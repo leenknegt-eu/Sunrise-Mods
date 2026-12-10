@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "alloyed:waxed_cut_oxidized_bronze",
+  "result": {
+    "id": "alloyed:waxed_cut_oxidized_bronze_slab",
+    "count": 2
+  }
+}

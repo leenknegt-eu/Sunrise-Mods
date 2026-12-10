@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#c:ingots/iron",
+  "material": "extendedwrenches:iron_head",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment"
+}

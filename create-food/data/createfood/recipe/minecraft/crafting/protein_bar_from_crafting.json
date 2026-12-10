@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:dough_liquid_bucket",
+    "#c:jerky_powder",
+    "#c:egg_powder",
+    "#c:dairy_powder"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:protein_bar"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

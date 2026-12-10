@@ -1,0 +1,12 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    "powergrid:copper_cord",
+    "powergrid:light_bulb"
+  ],
+  "results": [
+    {
+      "id": "powergrid:string_light_cord"
+    }
+  ]
+}

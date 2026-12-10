@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX",
+    " Y ",
+    " Z "
+  ],
+  "key": {
+    "X": "#c:strings",
+    "Y": "#minecraft:wool",
+    "Z": "#c:leathers"
+  },
+  "result": {
+    "count": 1,
+    "id": "createfood:cloth_sack"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

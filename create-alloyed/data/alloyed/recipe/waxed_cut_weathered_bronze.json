@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "alloyed:cut_weathered_bronze",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "alloyed:waxed_cut_weathered_bronze",
+    "count": 1
+  }
+}

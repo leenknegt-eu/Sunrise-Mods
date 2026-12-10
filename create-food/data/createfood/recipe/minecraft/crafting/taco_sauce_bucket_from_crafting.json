@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:taco_sauce_bottle",
+    "#c:taco_sauce_bottle",
+    "#c:taco_sauce_bottle",
+    "#c:taco_sauce_bottle"
+  ],
+  "result": {
+    "id": "createfood:taco_sauce_bucket"
+  }
+}

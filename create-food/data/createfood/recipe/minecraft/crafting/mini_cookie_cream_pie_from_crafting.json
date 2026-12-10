@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mini_cream_pie_chocolate_graham_cracker",
+    "#c:cookie_crumbs"
+  ],
+  "result": {
+    "id": "createfood:mini_cookie_cream_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

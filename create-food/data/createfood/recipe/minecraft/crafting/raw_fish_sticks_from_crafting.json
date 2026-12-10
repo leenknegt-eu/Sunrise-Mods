@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:foods/raw_fish",
+    "#c:egg_wash",
+    "#c:bread_crumbs"
+  ],
+  "result": {
+    "id": "createfood:raw_fish_sticks"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

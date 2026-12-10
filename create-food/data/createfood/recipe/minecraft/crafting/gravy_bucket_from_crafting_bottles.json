@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:gravy_bottle",
+    "#c:gravy_bottle",
+    "#c:gravy_bottle",
+    "#c:gravy_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:gravy_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

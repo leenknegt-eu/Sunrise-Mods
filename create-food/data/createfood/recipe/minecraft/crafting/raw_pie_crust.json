@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:flours/wheat",
+    "#c:flours/wheat",
+    "#c:flours/wheat",
+    "#c:butter",
+    "#c:milk_powder"
+  ],
+  "result": {
+    "id": "createfood:raw_pie_crust"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

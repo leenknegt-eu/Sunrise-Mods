@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mashed_potatoes_plate_gravy_carrot",
+    "#c:cooked_chicken"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:chicken_plate_mashed_potatoes_gravy_carrot"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

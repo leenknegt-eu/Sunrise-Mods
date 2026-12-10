@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:foods/leafy_green",
+    "#c:carrot",
+    "#c:beetroot",
+    "minecraft:bowl"
+  ],
+  "result": {
+    "id": "createfood:mixed_salad_beetroot_carrot"
+  }
+}

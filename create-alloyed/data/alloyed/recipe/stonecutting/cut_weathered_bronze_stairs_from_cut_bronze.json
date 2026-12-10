@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "alloyed:cut_weathered_bronze",
+  "result": {
+    "id": "alloyed:cut_weathered_bronze_stairs",
+    "count": 1
+  }
+}

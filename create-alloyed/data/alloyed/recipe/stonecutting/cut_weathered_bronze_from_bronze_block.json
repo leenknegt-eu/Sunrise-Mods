@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "alloyed:weathered_bronze_block",
+  "result": {
+    "id": "alloyed:cut_weathered_bronze",
+    "count": 4
+  }
+}

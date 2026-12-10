@@ -1,7 +1,5 @@
-# Before releasing, write a summary of at least 25 characters and a description
-# of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Electric power grids, wires, generators and machines for Create on Sunrise"
+description = "Create: Power Grid adds electricity to Create: generators, motors and batteries, wires you string between connectors, switches, fuses, resistors, gauges and transformers, plus the machines that run on them. This port carries the electric simulation engine and the server-side wire grid, with the mod's blocks, items and fluid declared on Sunrise with create-sunrise."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

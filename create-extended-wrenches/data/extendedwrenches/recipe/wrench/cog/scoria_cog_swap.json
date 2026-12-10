@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#create:stone_types/scoria",
+  "material": "extendedwrenches:scoria_cog",
+  "part": "cog",
+  "template": "extendedwrenches:wrench_cog_augment"
+}

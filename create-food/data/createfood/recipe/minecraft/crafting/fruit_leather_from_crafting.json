@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:fruit_pomace",
+    "#c:fruit_pomace",
+    "#c:sugar"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:fruit_leather"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:waxed_oxidized_copper",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "sounds": "minecraft:copper_block",
+    "requires_tool": false
+  },
+  "item": true,
+  "state_properties": {
+    "axis": {
+      "type": "enum",
+      "values": [
+        "x",
+        "y",
+        "z"
+      ]
+    }
+  },
+  "default_state": {
+    "axis": "y"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "#c:glass_blocks",
+    "#c:ingots/brass"
+  ],
+  "results": [
+    {
+      "id": "createprism:brass_glass_casing"
+    }
+  ]
+}

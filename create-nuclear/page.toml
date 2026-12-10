@@ -1,11 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Nuclear reactors and radiation for Create on Sunrise"
+description = "Build multiblock nuclear reactors from 5x5 to 9x9, feed them fuel rods and coolant, and watch the heat: uranium and thorium rods, graphite coolers, kinetic stress output, radiation, and the meltdown if you push too far."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]
-
-# [[screenshots]]
-# path = "page/screenshot.png"
-# caption = "What the screenshot shows"

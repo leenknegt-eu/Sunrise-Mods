@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit",
+    "#c:cream_cake_slice_chorus_fruit"
+  ],
+  "result": {
+    "id": "createfood:cream_cake_chorus_fruit"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:sweet_roll_base",
+    "#c:chorus_fruit_cream_frosting",
+    "#c:chorus_fruit"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:chorus_fruit_cream_sweet_roll_chorus_fruit"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:beef_plate",
+    "#c:mashed_potatoes_bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:beef_plate_mashed_potatoes"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

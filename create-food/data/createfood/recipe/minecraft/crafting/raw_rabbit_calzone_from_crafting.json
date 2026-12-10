@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_cheese_calzone",
+    "#c:foods/raw_rabbit"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:raw_rabbit_calzone"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

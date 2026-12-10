@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 250,
+  "experience": 0.15,
+  "ingredient": "#c:raw_tater_tots",
+  "result": {
+    "count": 1,
+    "id": "createfood:tater_tots"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

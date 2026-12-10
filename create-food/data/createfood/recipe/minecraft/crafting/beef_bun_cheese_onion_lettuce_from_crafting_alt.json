@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bun",
+    "#c:foods/leafy_green",
+    "#c:cheeses",
+    "#c:onion",
+    "#c:cooked_beef"
+  ],
+  "result": {
+    "id": "createfood:beef_bun_cheese_onion_lettuce"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

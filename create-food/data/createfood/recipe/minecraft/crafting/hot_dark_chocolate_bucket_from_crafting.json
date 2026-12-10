@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:hot_dark_chocolate",
+    "#c:hot_dark_chocolate",
+    "#c:hot_dark_chocolate",
+    "#c:hot_dark_chocolate"
+  ],
+  "result": {
+    "id": "createfood:hot_dark_chocolate_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

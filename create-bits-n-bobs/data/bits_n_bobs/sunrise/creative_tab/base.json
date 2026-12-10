@@ -1,0 +1,27 @@
+{
+  "title": "tab.bits_n_bobs.base",
+  "icon": "bits_n_bobs:small_flanged_cogwheel",
+  "items": [
+    "bits_n_bobs:brass_lamp",
+    "bits_n_bobs:cable_girder_strut",
+    "bits_n_bobs:chain_pulley",
+    "bits_n_bobs:cogwheel_chain_carriage",
+    "bits_n_bobs:flywheel_bearing",
+    "bits_n_bobs:gigantic_cogwheel",
+    "bits_n_bobs:girder_strut",
+    "bits_n_bobs:headlamp",
+    "bits_n_bobs:industrial_grating",
+    "bits_n_bobs:industrial_grating_panel",
+    "bits_n_bobs:industrial_truss",
+    "bits_n_bobs:large_flanged_cogwheel",
+    "bits_n_bobs:large_nixie_tube",
+    "bits_n_bobs:lightbulb",
+    "bits_n_bobs:nixie_board",
+    "bits_n_bobs:red_chair",
+    "bits_n_bobs:small_flanged_cogwheel",
+    "bits_n_bobs:throttle_lever",
+    "bits_n_bobs:weathered_girder_strut",
+    "bits_n_bobs:weathered_metal_bracket",
+    "bits_n_bobs:weathered_metal_girder"
+  ]
+}

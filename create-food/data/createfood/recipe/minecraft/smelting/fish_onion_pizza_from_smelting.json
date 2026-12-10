@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 400,
+  "experience": 0.25,
+  "ingredient": "#c:raw_fish_onion_pizza",
+  "result": {
+    "count": 1,
+    "id": "createfood:fish_onion_pizza"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

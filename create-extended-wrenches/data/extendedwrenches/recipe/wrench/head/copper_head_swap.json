@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#c:ingots/copper",
+  "material": "extendedwrenches:copper_head",
+  "part": "head",
+  "template": "extendedwrenches:wrench_head_augment"
+}

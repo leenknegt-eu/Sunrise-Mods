@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": -1.0,
+    "explosion_resistance": 3600000.0,
+    "sounds": "minecraft:iron_block",
+    "occludes": false,
+    "render_shape": "INVISIBLE",
+    "requires_tool": false
+  },
+  "item": false,
+  "state_properties": {
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "waterlogged": "false"
+  },
+  "shapes_from_block_entity": true,
+  "shapes": {
+    "default": []
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

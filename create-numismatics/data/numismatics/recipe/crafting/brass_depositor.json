@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:brass_casing",
+    "create:sturdy_sheet",
+    "create:electron_tube"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:brass_depositor"
+  }
+}

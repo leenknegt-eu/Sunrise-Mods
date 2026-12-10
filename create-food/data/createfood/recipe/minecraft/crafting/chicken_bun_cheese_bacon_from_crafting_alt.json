@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:bun",
+    "#c:cooked_pork",
+    "#c:cheeses",
+    "#c:chicken_patty"
+  ],
+  "result": {
+    "id": "createfood:chicken_bun_cheese_bacon"
+  }
+}

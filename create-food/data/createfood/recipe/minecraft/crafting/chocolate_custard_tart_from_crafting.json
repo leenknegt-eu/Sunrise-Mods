@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:tart_shell",
+    "#c:chocolate_custard_bottle"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:chocolate_custard_tart"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

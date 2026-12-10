@@ -1,0 +1,42 @@
+{
+  "template": "minecraft:iron_block",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "item": false,
+  "block_item": "escalated:metal_walkway_steps",
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "shaft": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "shaft": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.96875,
+        1.0
+      ]
+    ]
+  }
+}

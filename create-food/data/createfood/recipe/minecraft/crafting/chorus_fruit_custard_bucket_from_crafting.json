@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:chorus_fruit_custard",
+    "#c:chorus_fruit_custard",
+    "#c:chorus_fruit_custard",
+    "#c:chorus_fruit_custard"
+  ],
+  "result": {
+    "id": "createfood:chorus_fruit_custard_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

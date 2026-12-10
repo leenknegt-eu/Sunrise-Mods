@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:wheat_bran",
+    "#c:wheat_bran",
+    "#c:sugar"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:bran_flakes"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

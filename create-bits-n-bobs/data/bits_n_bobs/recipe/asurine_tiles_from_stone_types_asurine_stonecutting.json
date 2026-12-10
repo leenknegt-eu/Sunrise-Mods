@@ -1,0 +1,13 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:stonecutting",
+  "ingredient": "#create:stone_types/asurine",
+  "result": {
+    "count": 1,
+    "id": "bits_n_bobs:asurine_tiles"
+  }
+}

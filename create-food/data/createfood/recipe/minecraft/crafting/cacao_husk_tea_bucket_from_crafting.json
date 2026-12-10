@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:cacao_husk_tea_bottle",
+    "#c:cacao_husk_tea_bottle",
+    "#c:cacao_husk_tea_bottle",
+    "#c:cacao_husk_tea_bottle"
+  ],
+  "result": {
+    "id": "createfood:cacao_husk_tea_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ice_cream_bucket",
+    "minecraft:sweet_berries",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:berry_ice_cream_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

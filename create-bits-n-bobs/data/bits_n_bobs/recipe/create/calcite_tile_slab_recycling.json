@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "bits_n_bobs:calcite_tile_slab",
+    "bits_n_bobs:calcite_tile_slab"
+  ],
+  "result": {
+    "count": 1,
+    "id": "bits_n_bobs:calcite_tiles"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "extendedwrenches:item/extended_wrench/item",
+  "textures": {
+    "3": "extendedwrenches:item/extended_wrench/hidden",
+    "4": "extendedwrenches:item/extended_wrench/hidden",
+    "5": "extendedwrenches:item/extended_wrench/hidden"
+  }
+}

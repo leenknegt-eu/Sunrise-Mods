@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "alloyed:exposed_bronze_pillar",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "alloyed:waxed_exposed_bronze_pillar",
+    "count": 1
+  }
+}

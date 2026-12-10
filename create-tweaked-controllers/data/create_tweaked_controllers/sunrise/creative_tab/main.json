@@ -1,0 +1,7 @@
+{
+  "title": "itemGroup.create_tweaked_controllers.base",
+  "icon": "create_tweaked_controllers:tweaked_linked_controller",
+  "items": [
+    "create_tweaked_controllers:tweaked_linked_controller"
+  ]
+}

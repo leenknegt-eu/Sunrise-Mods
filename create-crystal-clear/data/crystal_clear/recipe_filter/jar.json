@@ -1,0 +1,60 @@
+{
+  "filters": [
+    {
+      "id": "crystal_clear:crafting/glass_casing/andesite_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/brass_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/copper_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/train_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/andesite_clear_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/brass_clear_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/copper_clear_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_casing/train_clear_glass_casing",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/andesite_glass_scaffolding",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/brass_glass_scaffolding",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/copper_glass_scaffolding",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/andesite_clear_glass_scaffolding",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/brass_clear_glass_scaffolding",
+      "remove": true
+    },
+    {
+      "id": "crystal_clear:crafting/glass_scaffolding/copper_clear_glass_scaffolding",
+      "remove": true
+    }
+  ]
+}

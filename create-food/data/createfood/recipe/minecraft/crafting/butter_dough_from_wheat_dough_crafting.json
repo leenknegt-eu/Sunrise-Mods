@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:wheat_dough_small",
+    "#c:butter",
+    "#c:wheat_dough_small"
+  ],
+  "result": {
+    "id": "createfood:butter_dough"
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "template": "minecraft:scaffolding",
+  "item": true,
+  "properties": {
+    "hides_neighbor_face": [
+      {
+        "neighbor": {
+          "block": "alloyed:steel_scaffolding",
+          "state": {
+            "bottom": "true"
+          }
+        },
+        "faces": "horizontal"
+      },
+      {
+        "neighbor": {
+          "block": "alloyed:steel_scaffolding",
+          "state": {
+            "bottom": "false"
+          }
+        },
+        "state": {
+          "bottom": "false"
+        },
+        "faces": "horizontal"
+      }
+    ],
+    "requires_tool": false
+  },
+  "components": {
+    "!minecraft:cooking_fuel": {}
+  },
+  "shapes": {
+    "properties": [
+      "bottom"
+    ],
+    "values": {
+      "true": [
+        [
+          0.0,
+          0.875,
+          0.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.125,
+          1.0,
+          0.125
+        ],
+        [
+          0.875,
+          0.0,
+          0.0,
+          1.0,
+          1.0,
+          0.125
+        ],
+        [
+          0.0,
+          0.0,
+          0.875,
+          0.125,
+          1.0,
+          1.0
+        ],
+        [
+          0.875,
+          0.0,
+          0.875,
+          1.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.125,
+          1.0
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.0,
+        0.875,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        0.125,
+        1.0,
+        0.125
+      ],
+      [
+        0.875,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        0.125
+      ],
+      [
+        0.0,
+        0.0,
+        0.875,
+        0.125,
+        1.0,
+        1.0
+      ],
+      [
+        0.875,
+        0.0,
+        0.875,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
+  },
+  "context_collision": "scaffolding"
+}

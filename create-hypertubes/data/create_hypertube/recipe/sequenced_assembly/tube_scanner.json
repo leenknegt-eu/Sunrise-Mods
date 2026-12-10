@@ -1,0 +1,51 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "create_hypertube:redstone_detector_tube_attachment",
+  "results": [
+    {
+      "chance": 100.0,
+      "id": "create_hypertube:tube_scanner_attachment"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "create_hypertube:tube_scanner_unfinished",
+        "create:brass_sheet"
+      ],
+      "results": [
+        {
+          "id": "create_hypertube:tube_scanner_unfinished"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "create_hypertube:tube_scanner_unfinished",
+        "create:electron_tube"
+      ],
+      "results": [
+        {
+          "id": "create_hypertube:tube_scanner_unfinished"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "create_hypertube:tube_scanner_unfinished",
+        "create:brass_sheet"
+      ],
+      "results": [
+        {
+          "id": "create_hypertube:tube_scanner_unfinished"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "create_hypertube:tube_scanner_unfinished"
+  }
+}

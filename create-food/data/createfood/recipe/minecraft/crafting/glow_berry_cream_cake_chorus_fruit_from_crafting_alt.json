@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit",
+    "#c:glow_berry_cream_cake_slice_chorus_fruit"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_cream_cake_chorus_fruit"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

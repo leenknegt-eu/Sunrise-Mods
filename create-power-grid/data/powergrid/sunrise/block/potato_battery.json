@@ -1,0 +1,49 @@
+{
+  "template": "minecraft:iron_block",
+  "state_properties": {
+    "baked": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "east",
+        "north",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "baked": "false",
+    "facing": "north"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.375,
+        0.0,
+        0.3125,
+        0.625,
+        0.1875,
+        0.6875
+      ],
+      [
+        0.4375,
+        0.15625,
+        0.34375,
+        0.5625,
+        0.34375,
+        0.40625
+      ],
+      [
+        0.4375,
+        0.15625,
+        0.59375,
+        0.5625,
+        0.34375,
+        0.65625
+      ]
+    ]
+  }
+}

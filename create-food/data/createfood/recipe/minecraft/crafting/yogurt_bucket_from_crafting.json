@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:yogurt_bottle",
+    "#c:yogurt_bottle",
+    "#c:yogurt_bottle",
+    "#c:yogurt_bottle"
+  ],
+  "result": {
+    "id": "createfood:yogurt_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

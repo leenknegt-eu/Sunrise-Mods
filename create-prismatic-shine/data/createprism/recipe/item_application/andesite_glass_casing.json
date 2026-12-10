@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "#c:glass_blocks",
+    "create:andesite_alloy"
+  ],
+  "results": [
+    {
+      "id": "createprism:andesite_glass_casing"
+    }
+  ]
+}

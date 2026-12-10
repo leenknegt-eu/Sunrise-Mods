@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chocolate_pie_graham_cracker_slice",
+    "#c:chocolate_pie_graham_cracker_slice",
+    "#c:chocolate_pie_graham_cracker_slice",
+    "#c:chocolate_pie_graham_cracker_slice"
+  ],
+  "result": {
+    "id": "createfood:chocolate_pie_graham_cracker"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

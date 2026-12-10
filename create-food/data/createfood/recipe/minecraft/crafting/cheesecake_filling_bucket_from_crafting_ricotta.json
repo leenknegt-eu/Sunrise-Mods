@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ricotta",
+    "#c:ricotta",
+    "#c:ricotta",
+    "#c:sugar",
+    "#c:eggs",
+    "#c:eggs",
+    "#c:salt",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:cheesecake_filling_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

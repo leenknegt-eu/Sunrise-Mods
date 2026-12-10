@@ -1,0 +1,14 @@
+{
+  "type": "alloyed:forging",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "#minecraft:coals",
+    "minecraft:fire_charge"
+  ],
+  "result": {
+    "count": 3,
+    "id": "alloyed:steel_ingot"
+  }
+}

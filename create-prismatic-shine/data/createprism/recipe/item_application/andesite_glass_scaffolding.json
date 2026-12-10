@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "create:andesite_scaffolding",
+    "#c:glass_panes"
+  ],
+  "results": [
+    {
+      "id": "createprism:andesite_glass_scaffolding"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:chocolate_milk",
+    "#c:chocolate_milk",
+    "#c:chocolate_milk",
+    "#c:chocolate_milk"
+  ],
+  "result": {
+    "id": "createfood:chocolate_milk_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

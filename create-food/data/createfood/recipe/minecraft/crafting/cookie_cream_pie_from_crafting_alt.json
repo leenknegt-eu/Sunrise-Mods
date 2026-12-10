@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cookie_cream_pie_slice",
+    "#c:cookie_cream_pie_slice",
+    "#c:cookie_cream_pie_slice",
+    "#c:cookie_cream_pie_slice"
+  ],
+  "result": {
+    "id": "createfood:cookie_cream_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:meat_pie_slice",
+    "#c:meat_pie_slice",
+    "#c:meat_pie_slice",
+    "#c:meat_pie_slice"
+  ],
+  "result": {
+    "id": "createfood:meat_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

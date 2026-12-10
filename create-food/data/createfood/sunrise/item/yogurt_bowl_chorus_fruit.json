@@ -1,0 +1,78 @@
+{
+  "template": "minecraft:apple",
+  "max_stack_size": 16,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 6,
+      "saturation": 6.0
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "eat",
+      "sound": "minecraft:entity.generic.eat",
+      "has_consume_particles": true,
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:saturation",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:slow_falling",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.5
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:jump_boost",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.35
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:resistance",
+              "duration": 600,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        }
+      ]
+    },
+    "minecraft:use_remainder": {
+      "id": "minecraft:bowl",
+      "count": 1
+    }
+  }
+}

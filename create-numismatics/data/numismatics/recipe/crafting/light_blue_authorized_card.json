@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "/": "#c:dyes/light_blue",
+    "@": "create:precision_mechanism",
+    "_": "#c:plates/gold"
+  },
+  "pattern": [
+    "@_/"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:light_blue_authorized_card"
+  }
+}

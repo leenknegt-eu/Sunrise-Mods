@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:mutton_stew_bowl",
+    "#c:sour_cream_bottle",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mutton_stew_bowl_sour_cream"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

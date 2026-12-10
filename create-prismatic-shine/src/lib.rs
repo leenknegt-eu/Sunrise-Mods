@@ -1,31 +1,31 @@
-//! The native mod: `cargo sunrise-mod build` compiles this crate against the pinned game, which calls `hooks()`.
-//! Each method of `Hooks` is one moment in the game; implement the ones the mod needs
-//! (docs/modding/src/start/writing-hooks.md). Need a moment no hook covers? See
-//! docs/modding/src/concepts/native-route.md.
-use mod_api::{self, Hooks, PlayerLoggedInEvent, ServerHost, Text};
+//! Create: Prismatic Shine native mod for Sunrise, compatible with `create-sunrise`.
+//!
+//! Glass and illumination casings, their encased shafts and cogwheels, and glass metal
+//! scaffolding. The casings are plain decorative blocks; the encased kinetic blocks act as
+//! Create's own encased forms; a casing clicked on a Create shaft or cogwheel encases it.
+
+mod content;
+mod encasing;
+mod kinetics;
+mod placement;
+mod scaffolding;
+
+use mod_api::{self, Flow, Hooks, HostSide, Registrar, RegistrationContext, RightClickBlockEvent};
 
 #[derive(Default)]
-struct Mod;
+struct PrismaticShine;
 
 #[mod_api::sunrise_mod]
-impl Hooks for Mod {
-    /// A player joined the server (NeoForge's `PlayerLoggedInEvent`): greet them.
-    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedInEvent<'_>) {
-        if let Some(player) = host.player(event.player) {
-            let _ = player.tell(host, Text::literal(greeting(event.name)));
-        }
+impl Hooks for PrismaticShine {
+    fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        placement::register(r);
+        kinetics::register(r);
+        scaffolding::register(r);
     }
-}
 
-fn greeting(player: &str) -> String {
-    format!("createprism says hello, {player}!")
-}
-
-// `cargo test` runs this without the game: keep the logic a hook uses in plain functions.
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn greets_the_player_by_name() {
-        assert_eq!(super::greeting("Alex"), "createprism says hello, Alex!");
+    /// `EncasableBlock.tryEncase` with this mod's casings: Create's own encasing knows only
+    /// its andesite and brass casings, so the mod's variants are added here.
+    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        encasing::right_click(host, event)
     }
 }

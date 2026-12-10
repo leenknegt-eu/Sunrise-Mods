@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:hot_dog_cheese_onion",
+    "#c:cooked_pork"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:hot_dog_cheese_onion_bacon"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

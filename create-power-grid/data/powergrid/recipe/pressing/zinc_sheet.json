@@ -1,0 +1,11 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    "#c:ingots/zinc"
+  ],
+  "results": [
+    {
+      "id": "powergrid:zinc_sheet"
+    }
+  ]
+}

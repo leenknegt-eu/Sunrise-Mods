@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XX ",
+    "YY ",
+    "   "
+  ],
+  "key": {
+    "X": "#c:rods/wooden",
+    "Y": "#minecraft:wooden_slabs"
+  },
+  "result": {
+    "count": 1,
+    "id": "createfood:ration_box"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

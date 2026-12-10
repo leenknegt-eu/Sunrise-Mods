@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "#c:storage_blocks/bronze",
+  "result": {
+    "id": "alloyed:bronze_pillar",
+    "count": 4
+  }
+}

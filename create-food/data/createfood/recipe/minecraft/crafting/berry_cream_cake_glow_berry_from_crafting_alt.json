@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry",
+    "#c:berry_cream_cake_slice_glow_berry"
+  ],
+  "result": {
+    "id": "createfood:berry_cream_cake_glow_berry"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

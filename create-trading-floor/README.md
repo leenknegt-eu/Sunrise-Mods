@@ -31,6 +31,7 @@
 - Work detection is by proximity, profession and the claimed job site, not by vanilla's `WorkAtPoi` running: a villager standing near its workstation during work hours trades. The depot also needs offers already rolled (a villager that has neither traded nor restocked has none to read).
 - Filter items' attribute matching (Create's `FilterItem`, such as an enchantment filter) is not read: a filter matches by item. The filter is also set by sneak-clicking, not through Create's value box.
 - The drawn stacks can lag behind live changes, as the client's copy of the block entity is updated when the chunk or block data is sent.
+- True client-side prediction of the depot's slots: the SDK's `ClientHost` allows reads and local effects, not authoritative writes, and upstream's client `useItemOn` also only answers `SUCCESS` (the swing). The port mirrors that answer; the slots arrive with the server's block entity update.
 
 ## Licence
 

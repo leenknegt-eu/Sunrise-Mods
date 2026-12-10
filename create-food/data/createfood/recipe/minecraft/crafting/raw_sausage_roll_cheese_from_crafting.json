@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:raw_sausages",
+    "#c:butter_dough",
+    "#c:cheeses"
+  ],
+  "result": {
+    "id": "createfood:raw_sausage_roll_cheese",
+    "count": 3
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

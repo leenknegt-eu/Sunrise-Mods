@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:carrot",
+    "#c:carrot",
+    "#c:potato",
+    "#c:potato",
+    "#c:vegetables",
+    "#c:vegetables"
+  ],
+  "result": {
+    "id": "createfood:vegetable_oil_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

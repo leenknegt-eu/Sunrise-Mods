@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "#": "create:brass_casing",
+    "I": "create:electron_tube",
+    "o": "create:framed_glass"
+  },
+  "pattern": [
+    "o",
+    "#",
+    "I"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:vendor"
+  }
+}

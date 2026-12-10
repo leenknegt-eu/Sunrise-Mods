@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:glow_berry_ice_cream_bucket",
+    "#c:bowl",
+    "#c:bowl",
+    "#c:bowl",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createfood:glow_berry_ice_cream_bowl"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:honey_bottle",
+  "max_stack_size": 16,
+  "crafting_remainder": "minecraft:glass_bottle",
+  "components": {
+    "minecraft:food": {
+      "nutrition": 4,
+      "saturation": 1.6
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "drink",
+      "sound": "minecraft:entity.generic.drink",
+      "has_consume_particles": true
+    },
+    "minecraft:use_remainder": {
+      "id": "minecraft:glass_bottle",
+      "count": 1
+    }
+  }
+}

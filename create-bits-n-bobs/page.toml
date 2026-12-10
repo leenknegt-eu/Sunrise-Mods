@@ -1,10 +1,8 @@
-# Before releasing, write a summary of at least 25 characters and a description
-# of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "Create: Bits 'n' Bobs decorative and kinetic blocks for Sunrise"
+description = "A Sunrise port of Create: Bits 'n' Bobs: 148 blocks including tile palettes for 14 stone types, dyed chairs you can sit on, redstone lamps, nixie displays, industrial grating and truss, encased cogwheels and shafts acting as Create's own, and the converted recipes, loot and creative tabs."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["decoration", "utility"]
 
 # [[screenshots]]
 # path = "page/screenshot.png"

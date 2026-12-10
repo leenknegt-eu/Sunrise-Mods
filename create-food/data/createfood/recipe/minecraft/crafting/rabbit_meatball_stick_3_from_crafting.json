@@ -1,0 +1,20 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "createfood:rabbit_meatball_stick_2",
+    "#c:rabbit_meatball"
+  ],
+  "result": {
+    "id": "createfood:rabbit_meatball_stick_3"
+  }
+}

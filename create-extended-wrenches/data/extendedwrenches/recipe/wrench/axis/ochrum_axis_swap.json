@@ -1,0 +1,7 @@
+{
+  "type": "extendedwrenches:wrench_material_swap",
+  "addition": "#create:stone_types/ochrum",
+  "material": "extendedwrenches:ochrum_axis",
+  "part": "axis",
+  "template": "extendedwrenches:wrench_axis_augment"
+}

@@ -1,0 +1,12 @@
+{
+  "type": "create:item_application",
+  "ingredients": [
+    "createprism:brass_clear_glass_casing",
+    "#c:plates/obsidian"
+  ],
+  "results": [
+    {
+      "id": "createprism:train_clear_glass_casing"
+    }
+  ]
+}

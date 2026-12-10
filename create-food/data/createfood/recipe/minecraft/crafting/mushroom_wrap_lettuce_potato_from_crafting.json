@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:mushrooms",
+    "#c:foods/leafy_green",
+    "#c:potato"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:mushroom_wrap_lettuce_potato"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

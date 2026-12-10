@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    },
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "bits_n_bobs:lightbulb"
+  ],
+  "result": {
+    "count": 2,
+    "id": "bits_n_bobs:headlamp"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": "#minecraft:trim_templates",
+  "loops": 1,
+  "results": [
+    {
+      "id": "extendedwrenches:wrench_head_augment"
+    }
+  ],
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "extendedwrenches:incomplete_wrench_head_augment",
+        [
+          "#c:plates/brass"
+        ]
+      ],
+      "results": [
+        {
+          "id": "extendedwrenches:incomplete_wrench_head_augment"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        "extendedwrenches:incomplete_wrench_head_augment",
+        [
+          "#c:plates/brass"
+        ]
+      ],
+      "results": [
+        {
+          "id": "extendedwrenches:incomplete_wrench_head_augment"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        "extendedwrenches:incomplete_wrench_head_augment"
+      ],
+      "results": [
+        {
+          "id": "extendedwrenches:incomplete_wrench_head_augment"
+        }
+      ]
+    }
+  ],
+  "transitional_item": {
+    "id": "extendedwrenches:incomplete_wrench_head_augment"
+  }
+}

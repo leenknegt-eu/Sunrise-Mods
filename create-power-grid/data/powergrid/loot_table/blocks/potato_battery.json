@@ -1,0 +1,69 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "powergrid:potato_battery"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "powergrid:potato_battery",
+            "state": {
+              "baked": "false"
+            }
+          }
+        ]
+      },
+      "modifier": [
+        {
+          "source": "block_entity",
+          "ops": [
+            {
+              "op": "replace",
+              "source": "Energy",
+              "target": "Energy"
+            }
+          ],
+          "type": "minecraft:copy_custom_data"
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:baked_potato"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:all_of",
+        "terms": [
+          {
+            "type": "minecraft:survives_explosion"
+          },
+          {
+            "type": "minecraft:match_block",
+            "blocks": "powergrid:potato_battery",
+            "state": {
+              "baked": "true"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "random_sequence": "powergrid:blocks/potato_battery"
+}

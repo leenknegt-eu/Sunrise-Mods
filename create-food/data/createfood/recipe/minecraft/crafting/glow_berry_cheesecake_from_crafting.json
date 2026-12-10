@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:glow_berry_cheesecake_slice",
+    "#c:glow_berry_cheesecake_slice",
+    "#c:glow_berry_cheesecake_slice",
+    "#c:glow_berry_cheesecake_slice"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_cheesecake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

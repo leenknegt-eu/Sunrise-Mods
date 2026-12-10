@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Short summary"
-description = "Long description"
+summary = "A liquid fuel tank for Create's blaze burners, fed by pipes, pumps and buckets"
+description = "Create: Liquid Fuel gives Create's blaze burners a 1000 mB liquid stomach: pipes, pumps, fluid tanks, dispensers and fluid-container items fill or drain it through the fluid capability, and only fluids named by the createliquidfuel:liquid_fuel data map are accepted. Which fluids are fuel, and how long they burn, is read from the player's own copy of the original jar; turning the fuel into burn time and heat is waiting on Create's mod API."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

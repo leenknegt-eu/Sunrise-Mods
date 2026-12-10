@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:pumpkin_puree_bottle",
+    "#c:pumpkin_puree_bottle",
+    "#c:pumpkin_puree_bottle",
+    "#c:pumpkin_puree_bottle"
+  ],
+  "result": {
+    "id": "createfood:pumpkin_puree_bucket"
+  }
+}

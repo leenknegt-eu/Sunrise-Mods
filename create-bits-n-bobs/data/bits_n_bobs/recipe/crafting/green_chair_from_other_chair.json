@@ -1,0 +1,17 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "#c:dyes/green",
+    "#bits_n_bobs:chairs"
+  ],
+  "result": {
+    "count": 1,
+    "id": "bits_n_bobs:green_chair"
+  }
+}

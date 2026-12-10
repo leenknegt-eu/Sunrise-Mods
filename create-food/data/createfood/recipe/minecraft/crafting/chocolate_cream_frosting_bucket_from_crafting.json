@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:heavy_cream_bucket",
+    "#c:sugar",
+    "#c:sugar",
+    "#c:frosting_ingredients",
+    "#c:frosting_ingredients",
+    "#c:cocoa_powder",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:chocolate_cream_frosting_bucket"
+  }
+}

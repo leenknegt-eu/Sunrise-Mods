@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:chorus_fruit_cheesecake_slice",
+    "#c:chorus_fruit_cheesecake_slice",
+    "#c:chorus_fruit_cheesecake_slice",
+    "#c:chorus_fruit_cheesecake_slice"
+  ],
+  "result": {
+    "id": "createfood:chorus_fruit_cheesecake"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

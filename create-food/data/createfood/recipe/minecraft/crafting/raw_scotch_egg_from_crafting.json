@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:boiled_egg_peeled",
+    "#c:ground_sausage",
+    "#c:bread_crumbs",
+    "#c:paprika"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:raw_scotch_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

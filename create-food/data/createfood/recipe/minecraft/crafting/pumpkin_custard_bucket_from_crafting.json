@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:pumpkin_custard",
+    "#c:pumpkin_custard",
+    "#c:pumpkin_custard",
+    "#c:pumpkin_custard"
+  ],
+  "result": {
+    "id": "createfood:pumpkin_custard_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

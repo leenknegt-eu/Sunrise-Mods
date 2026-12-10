@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:scrambled_eggs_plate_cheese",
+    "#c:cooked_bacon"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:scrambled_eggs_plate_cheese_bacon"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "itemGroup.escalated.base",
+  "icon": "escalated:metal_walkway_steps",
+  "items": [
+    "escalated:metal_walkway_steps",
+    "escalated:wooden_walkway_steps"
+  ]
+}

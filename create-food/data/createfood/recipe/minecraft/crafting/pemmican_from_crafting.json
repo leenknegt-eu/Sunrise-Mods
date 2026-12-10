@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:tallow",
+    "#c:jerky_powder",
+    "#c:foods/berries"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:pemmican"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

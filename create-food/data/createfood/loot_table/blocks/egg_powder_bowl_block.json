@@ -1,0 +1,60 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:egg_powder_bowl_block"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:egg_powder_bowl_block",
+        "state": {
+          "stack_size": "2"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:egg_powder"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:egg_powder_bowl_block",
+        "state": {
+          "stack_size": "1"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bowl"
+        }
+      ],
+      "condition": {
+        "term": {
+          "type": "minecraft:match_block",
+          "blocks": "createfood:egg_powder_bowl_block",
+          "state": {
+            "stack_size": "2"
+          }
+        },
+        "type": "minecraft:inverted"
+      }
+    }
+  ],
+  "random_sequence": "createfood:blocks/egg_powder_bowl_block"
+}

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bucket",
+    "#c:dulce_de_leche_bottle",
+    "#c:dulce_de_leche_bottle",
+    "#c:dulce_de_leche_bottle",
+    "#c:dulce_de_leche_bottle"
+  ],
+  "result": {
+    "id": "createfood:dulce_de_leche_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

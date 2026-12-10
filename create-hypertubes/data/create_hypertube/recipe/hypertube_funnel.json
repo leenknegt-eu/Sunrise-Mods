@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "create:brass_sheet",
+    "H": "create_hypertube:hypertube",
+    "K": "minecraft:dried_kelp"
+  },
+  "pattern": [
+    " B ",
+    " H ",
+    " K "
+  ],
+  "result": {
+    "count": 1,
+    "id": "create_hypertube:hypertube_funnel"
+  }
+}

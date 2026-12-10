@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:condensed_milk_bottle",
+    "#c:heavy_cream_bottle",
+    "#c:heavy_cream_bottle",
+    "#c:heavy_cream_bottle",
+    "#c:ice_blocks",
+    "#c:ice_blocks",
+    "#c:ice_blocks",
+    "minecraft:chorus_fruit",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:chorus_fruit_ice_cream_bucket"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

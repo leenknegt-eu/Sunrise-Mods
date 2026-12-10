@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "createprism:andesite_glass_scaffolding",
+    "createprism:brass_glass_scaffolding",
+    "createprism:copper_glass_scaffolding",
+    "createprism:andesite_clear_glass_scaffolding",
+    "createprism:brass_clear_glass_scaffolding",
+    "createprism:copper_clear_glass_scaffolding"
+  ]
+}

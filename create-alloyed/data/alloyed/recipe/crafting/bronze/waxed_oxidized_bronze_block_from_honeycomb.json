@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "alloyed:oxidized_bronze_block",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "alloyed:waxed_oxidized_bronze_block"
+  }
+}

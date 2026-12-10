@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_nautilus_armor",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:enchantable": {
+      "value": 12
+    },
+    "minecraft:repairable": {
+      "items": "#c:ingots/steel"
+    },
+    "minecraft:equippable": {
+      "slot": "body",
+      "equip_sound": "minecraft:item.armor.equip_generic",
+      "asset_id": "alloyed:steel"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "amount": 7,
+        "id": "minecraft:armor.body",
+        "operation": "add_value",
+        "slot": "body"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "amount": 0.0,
+        "id": "minecraft:armor.body",
+        "operation": "add_value",
+        "slot": "body"
+      }
+    ]
+  }
+}

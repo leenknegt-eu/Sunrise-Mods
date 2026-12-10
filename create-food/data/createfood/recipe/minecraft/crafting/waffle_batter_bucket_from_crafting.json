@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cooking_milk_bucket",
+    "#c:sugar",
+    "#c:flours/wheat",
+    "#c:egg_whites",
+    "#c:butter",
+    "minecraft:bucket"
+  ],
+  "result": {
+    "id": "createfood:waffle_batter_bucket"
+  }
+}

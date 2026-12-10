@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:hollow_white_chocolate",
+    "#c:hollow_white_chocolate",
+    "#c:hollow_white_chocolate",
+    "#c:hollow_white_chocolate",
+    "#c:cream_frosting_piping_bag"
+  ],
+  "result": {
+    "count": 4,
+    "id": "createfood:cream_white_chocolate"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

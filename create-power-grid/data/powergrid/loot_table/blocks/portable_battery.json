@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "powergrid:blocks/portable_battery",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "powergrid:portable_battery"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ],
+  "modifier": [
+    {
+      "source": "block_entity",
+      "ops": [
+        {
+          "op": "replace",
+          "source": "Charge",
+          "target": "Charge"
+        }
+      ],
+      "type": "minecraft:copy_custom_data"
+    }
+  ]
+}

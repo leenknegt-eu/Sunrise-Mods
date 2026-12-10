@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:graham_cracker_chocolate",
+    "#c:marshmallow"
+  ],
+  "result": {
+    "id": "createfood:graham_cracker_chocolate_marshmallow"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

@@ -189,6 +189,14 @@ fn take(
             break;
         }
         let Some(stack) = &others[i] else { continue };
+        // Upstream filters the sources to stacks of the cost's item: a depot holding
+        // something else pays nothing.
+        if !offer
+            .cost_b()
+            .is_some_and(|cost| stack.same_item(&cost))
+        {
+            continue;
+        }
         let n = left.min(stack.count());
         let rest = if n >= stack.count() {
             None
@@ -244,9 +252,11 @@ fn put(
     Some(stack)
 }
 
-/// Whether `have` is `need`'s item with at least its count.
+/// Whether `have` is `need`'s item with the same components and at least its count
+/// (`ItemStack.isSameItemSameComponents` plus the count, as upstream's
+/// `satisfiedBaseCostBy`).
 fn fits(need: &ItemStack, have: &ItemStack) -> bool {
-    have.same_item(need) && have.count() >= need.count()
+    have.same_item(need) && have.same_components(need) && have.count() >= need.count()
 }
 
 /// Whether a depot works this tick: one work cycle every `WORK_INTERVAL` ticks,
@@ -289,8 +299,10 @@ pub fn offset(pos: [i32; 3], by: [i32; 3]) -> [i32; 3] {
     [pos[0] + by[0], pos[1] + by[1], pos[2] + by[2]]
 }
 
-/// The horizontal directions, in the order the depot finder checks them.
-pub const HORIZONTAL: [&str; 4] = ["north", "south", "east", "west"];
+/// The horizontal directions, in the order the depot finder checks them: vanilla's
+/// `Direction.values()` order (north, south, west, east), as `AttachedTradingDepotFinder`
+/// streams it.
+pub const HORIZONTAL: [&str; 4] = ["north", "south", "west", "east"];
 
 #[cfg(test)]
 mod tests {
@@ -327,6 +339,8 @@ mod tests {
 
     #[test]
     fn directions_step_and_face_back() {
+        // Direction.values() order for the horizontals, as the depot finder iterates it.
+        assert_eq!(HORIZONTAL, ["north", "south", "west", "east"]);
         assert_eq!(offset_of("north"), [0, 0, -1]);
         assert_eq!(offset([5, 70, -2], offset_of("east")), [6, 70, -2]);
         for direction in HORIZONTAL {
@@ -449,6 +463,60 @@ mod tests {
         assert_eq!(plan.input, None);
         assert_eq!(plan.others, vec![(0, None)]);
         assert_eq!(plan.outputs[0], Some(stack(&host, "minecraft:emerald", 2)));
+    }
+
+    #[test]
+    fn a_second_payment_comes_only_from_depots_holding_it() {
+        let host = host();
+        let me = Depot {
+            input: Some(stack(&host, "minecraft:book", 1)),
+            filter: None,
+        };
+        // The first attached depot holds something else; only the second has the payment.
+        let paper = Depot {
+            input: Some(stack(&host, "minecraft:paper", 5)),
+            filter: None,
+        };
+        let emeralds = Depot {
+            input: Some(stack(&host, "minecraft:emerald", 5)),
+            filter: None,
+        };
+        let offers = [offer(
+            &host,
+            ("minecraft:book", 1),
+            Some(("minecraft:emerald", 5)),
+            ("minecraft:emerald", 2),
+        )];
+        let plan = plan(
+            &offers,
+            &me,
+            &[paper, emeralds],
+            &empty_outputs(),
+            4,
+            &|_| 64,
+        )
+        .unwrap();
+        // Upstream charges the depot holding the cost, never the paper beside it.
+        assert_eq!(plan.others, vec![(1, None)]);
+    }
+
+    #[test]
+    fn the_first_payment_must_match_the_inputs_components() {
+        let host = host();
+        let mut damaged = stack(&host, "minecraft:book", 1);
+        damaged.set_damage(3);
+        let me = Depot {
+            input: Some(damaged),
+            filter: None,
+        };
+        let offers = [offer(
+            &host,
+            ("minecraft:book", 1),
+            None,
+            ("minecraft:paper", 1),
+        )];
+        // Same item, different components: upstream's isSameItemSameComponents refuses it.
+        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64), None);
     }
 
     #[test]

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "numismatics:cog",
+    "create:sturdy_sheet",
+    "minecraft:paper"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:banking_guide"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "minecraft"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "create:precision_mechanism",
+    "create:industrial_iron_block",
+    "create:electron_tube"
+  ],
+  "result": {
+    "count": 1,
+    "id": "numismatics:bank_terminal"
+  }
+}

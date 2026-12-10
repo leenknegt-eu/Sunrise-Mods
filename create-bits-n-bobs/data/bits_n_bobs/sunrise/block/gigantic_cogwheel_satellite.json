@@ -1,0 +1,28 @@
+{
+  "template": "minecraft:end_rod",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "sounds": "minecraft:oak_planks",
+    "occludes": false,
+    "light": 0,
+    "render_shape": "INVISIBLE"
+  },
+  "item": false,
+  "default_state": {
+    "facing": "north"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0,
+        0.3125,
+        0.0,
+        1.0,
+        0.6875,
+        1.0
+      ]
+    ]
+  }
+}

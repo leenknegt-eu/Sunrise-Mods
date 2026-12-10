@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:tomato_cream_soup_bowl",
+    "#c:cheeses",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:tomato_cream_soup_bowl_cheese"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

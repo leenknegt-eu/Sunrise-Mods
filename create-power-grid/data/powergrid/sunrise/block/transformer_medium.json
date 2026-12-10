@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:iron_block",
+  "state_properties": {
+    "axis": {
+      "type": "enum",
+      "values": [
+        "z",
+        "x"
+      ]
+    },
+    "part": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "coils": {
+      "type": "enum",
+      "values": [
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "axis": "z",
+    "part": "0",
+    "coils": "1"
+  }
+}

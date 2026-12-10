@@ -1,0 +1,28 @@
+{
+  "template": "minecraft:ladder",
+  "item": true,
+  "properties": {
+    "skip_rendering": [
+      {
+        "faces": "horizontal",
+        "facts": {
+          "is_air": true
+        }
+      },
+      {
+        "neighbor": "minecraft:ladder",
+        "faces": [
+          "up"
+        ]
+      },
+      {
+        "neighbor": "alloyed:steel_ladder",
+        "faces": [
+          "up"
+        ]
+      }
+    ],
+    "supports_external_face_hiding": false,
+    "requires_tool": false
+  }
+}

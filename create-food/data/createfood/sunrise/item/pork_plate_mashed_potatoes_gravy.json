@@ -1,0 +1,92 @@
+{
+  "template": "minecraft:apple",
+  "max_stack_size": 16,
+  "components": {
+    "minecraft:food": {
+      "nutrition": 11,
+      "saturation": 19.8
+    },
+    "minecraft:consumable": {
+      "consume_seconds": 1.6,
+      "animation": "eat",
+      "sound": "minecraft:entity.generic.eat",
+      "has_consume_particles": true,
+      "on_consume_effects": [
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:saturation",
+              "duration": 2400,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:speed",
+              "duration": 1200,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 1.0
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:resistance",
+              "duration": 1200,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.5
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:health_boost",
+              "duration": 1200,
+              "amplifier": 1,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.35
+        },
+        {
+          "type": "minecraft:apply_effects",
+          "effects": [
+            {
+              "id": "minecraft:strength",
+              "duration": 1200,
+              "amplifier": 0,
+              "ambient": false,
+              "show_particles": true,
+              "show_icon": true
+            }
+          ],
+          "probability": 0.25
+        }
+      ]
+    },
+    "minecraft:use_remainder": {
+      "id": "minecraft:bowl",
+      "count": 1
+    }
+  }
+}

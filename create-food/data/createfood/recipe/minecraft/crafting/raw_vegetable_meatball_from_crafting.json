@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ground_mushroom",
+    "#c:onion",
+    "#c:egg_wash"
+  ],
+  "result": {
+    "count": 2,
+    "id": "createfood:raw_vegetable_meatball"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

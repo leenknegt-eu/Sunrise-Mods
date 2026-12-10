@@ -1,0 +1,128 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice_plate_block"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "6"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "1"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 2.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "2"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 3.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "3"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 4.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "4"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 5.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "createfood:lime_gelatin_dessert_slice"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+        "state": {
+          "stack_size": "5"
+        }
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bowl"
+        }
+      ],
+      "condition": {
+        "term": {
+          "type": "minecraft:match_block",
+          "blocks": "createfood:lime_gelatin_dessert_slice_plate_block",
+          "state": {
+            "stack_size": "6"
+          }
+        },
+        "type": "minecraft:inverted"
+      }
+    }
+  ],
+  "random_sequence": "createfood:blocks/lime_gelatin_dessert_slice_plate_block"
+}

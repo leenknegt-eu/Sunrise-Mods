@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "minecraft:bowl",
+    "#c:cooked_rabbit",
+    "#c:cooked_rice",
+    "#c:cooked_eggs"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:rabbit_plate_rice_fried_egg"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

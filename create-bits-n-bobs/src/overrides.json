@@ -1,0 +1,100 @@
+{
+  "advancement/create:recipes/building_blocks/andesite_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/asurine_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/calcite_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/crimsite_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/deepslate_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/diorite_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/dripstone_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/granite_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/limestone_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/ochrum_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/scorchia_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/scoria_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/tuff_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/create:recipes/building_blocks/veridium_tile_slab_recycling": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  }
+}

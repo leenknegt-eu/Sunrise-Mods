@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": "alloyed:waxed_cut_oxidized_bronze"
+  },
+  "pattern": [
+    "#",
+    "#"
+  ],
+  "result": {
+    "id": "alloyed:waxed_oxidized_bronze_pillar",
+    "count": 2
+  }
+}

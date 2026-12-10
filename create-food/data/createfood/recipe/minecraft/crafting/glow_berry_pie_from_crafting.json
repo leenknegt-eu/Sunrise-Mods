@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:glow_berry_pie_slice",
+    "#c:glow_berry_pie_slice",
+    "#c:glow_berry_pie_slice",
+    "#c:glow_berry_pie_slice"
+  ],
+  "result": {
+    "id": "createfood:glow_berry_pie"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

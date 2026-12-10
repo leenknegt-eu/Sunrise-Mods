@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:cheese_slice",
+    "#c:cheese_slice",
+    "#c:cheese_slice",
+    "#c:cheese_slice",
+    "#c:cheese_slice",
+    "#c:cheese_slice",
+    "#c:cheese_slice"
+  ],
+  "result": {
+    "id": "createfood:cheese_block"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

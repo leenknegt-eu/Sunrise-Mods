@@ -1,7 +1,7 @@
 //! Create: Ultimate Factory native mod for Sunrise, compatible with `create-sunrise`.
 //!
-//! The upstream's 45 processing recipes: extra crushing, milling, mixing, compacting,
-//! haunting, splashing and filling outputs for Create's machines, plus a few compat recipes
+//! The upstream's 37 processing recipes: extra crushing, mixing, compacting, haunting and
+//! splashing outputs for Create's machines, plus a few compat recipes
 //! that only load when the mod they name is installed. The jar is All Rights Reserved, so its
 //! recipes are converted in memory from the player's own copy of it (`jar_recipes`) rather
 //! than shipped.

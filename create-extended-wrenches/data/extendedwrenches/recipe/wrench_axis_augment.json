@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "...",
+    ".t.",
+    "..."
+  ],
+  "key": {
+    ".": "#c:nuggets/zinc",
+    "t": "#minecraft:trim_templates"
+  },
+  "result": {
+    "id": "extendedwrenches:wrench_axis_augment"
+  }
+}

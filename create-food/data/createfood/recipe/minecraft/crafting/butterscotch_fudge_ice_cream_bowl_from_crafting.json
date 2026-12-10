@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:ice_cream_bowl",
+    "#c:butterscotch_fudge",
+    "#c:bowl"
+  ],
+  "result": {
+    "count": 1,
+    "id": "createfood:butterscotch_fudge_ice_cream_bowl"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ]
+}

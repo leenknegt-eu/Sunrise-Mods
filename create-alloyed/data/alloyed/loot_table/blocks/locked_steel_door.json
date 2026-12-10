@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "alloyed:locked_steel_door"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:match_block",
+        "blocks": "alloyed:locked_steel_door",
+        "state": {
+          "half": "lower"
+        }
+      }
+    }
+  ]
+}

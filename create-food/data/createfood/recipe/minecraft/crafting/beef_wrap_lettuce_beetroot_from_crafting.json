@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:always"
+    }
+  ],
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:true"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "#c:taco_shell_ingredient",
+    "#c:cooked_beef",
+    "#c:foods/leafy_green",
+    "#c:beetroot"
+  ],
+  "result": {
+    "id": "createfood:beef_wrap_lettuce_beetroot"
+  }
+}
