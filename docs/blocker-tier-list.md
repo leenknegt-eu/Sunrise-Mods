@@ -13,27 +13,27 @@ Downloads are the figures in the root README's ranking (2026-12-09/10), plus the
 plan doc for Some Assembly Required (0.57M) and Ratatouille (0.48M). PR labels follow the #814 roadmap
 comment as of 2026-12-14 (PR4a/PR2a/PR2b/PR9a/PR9b splits included); the roadmap's queue order differs
 from this ranking where size moves an item down (PR10 last despite blocking the #1 mod; PR4a first
-despite contraptions' larger weight). Arm interaction points are Tier A here but not yet on the #814
-queue at all, and the roadmap's basin/spout entry is framed around Diesel Generators alone.
+despite contraptions' larger weight). Arm interaction points are Tier A here and item 4 on the #814 queue;
+the roadmap's basin/spout entry (item 11) now covers the Farmer's Delight ports too, not Diesel alone.
 
 ## Tier S — systemic, removes core features
 
 | Blocker | Mods | Weighted | What it removes |
 |---|---:|---:|---|
-| Contraptions (PR9/PR9a/PR9b) | 15 | 60.7M | Everything that must work while moving: Utilities' void blocks, Big Cannons' aiming, Power Loader, heated/interacting blocks on contraptions, flywheels and chain carriages in Bits 'n' Bobs, the Servos' bearing in Crafts & Additions, Slice & Dice's moving Sprinkler, seats and displays on trains. The single biggest blocker in the repo. (Roadmap items 5 and 11.) |
+| Contraptions (PR9/PR9a/PR9b) | 15 | 60.7M | Everything that must work while moving: Utilities' void blocks, Big Cannons' aiming, Power Loader, heated/interacting blocks on contraptions, flywheels and chain carriages in Bits 'n' Bobs, the Servos' bearing in Crafts & Additions, Slice & Dice's moving Sprinkler, seats and displays on trains. The single biggest blocker in the repo. (Roadmap items 5 and 12.) |
 | `acts_as` for Create's machines (PR4a, remaining families) | 4 | 21.0M | Blocks that *are* Create machines can't reuse Create's block-entity logic: Encased's ~25 machine casings (deployer, press, mixer, saw, spout, pump, pipes…) are inert, Copycats+' kinetic copycats and fluid pipe, Design n' Decor's crushing wheels and display boards, Trading Floor's depot-belt handling, Connected's inverted clutch/gearshift (minor). (Roadmap item 1; the kinetic-machine family merged as #831, the fluids family is in review as #949, belts/depots/logistics remain.) |
-| Basin/press & spout processing | 7 | 21.3M | Processing in basins and by spout/press: Diesel Generators' molding, Slice & Dice's basin cutting, Delightful Creators' basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout filling and pressing recipes, Factory's spout-click filling. (Roadmap item 10, "Basin/press and spout".) |
-| Trains (PR10) | 3 | 17.2M | Steam 'n' Rails' tracks, bogeys, couplers, buffers, semaphores and conductors do nothing for trains (the #1 mod, 13.8M); Blocks & Bogies' whole purpose (bogey styles, train assembly); Railways Navigator's schedule instructions, penalty anchors and train categories. (Roadmap item 13.) |
+| Basin/press & spout processing | 7 | 21.3M | Processing in basins and by spout/press: Diesel Generators' molding, Slice & Dice's basin cutting, Delightful Creators' basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout filling and pressing recipes, Factory's spout-click filling. (Roadmap item 11, "Basin/press and spout".) |
+| Trains (PR10) | 3 | 17.2M | Steam 'n' Rails' tracks, bogeys, couplers, buffers, semaphores and conductors do nothing for trains (the #1 mod, 13.8M); Blocks & Bogies' whole purpose (bogey styles, train assembly); Railways Navigator's schedule instructions, penalty anchors and train categories. (Roadmap item 18.) |
 
 ## Tier A — broad, mostly secondary features
 
 | Blocker | Mods | Weighted | What it removes |
 |---|---:|---:|---|
-| Display links (PR8) | 6 | 17.2M | Display-link sources/targets: Railways Navigator's advanced displays driven by links, Trading Floor's trade displays, Nuclear's reactor readouts, Bits 'n' Bobs' nixie text (also needs a glyph renderer), Slice & Dice and Power Grid display sources. (Roadmap item 12; bead `k9m` for sources.) |
-| Goggle tooltips & predicate | 8 | 19.7M | Goggle information lines on addon blocks (Slice & Dice is 8.2M of the weight), and Create's own goggle overlay not recognising addon helmets (Create Goggles itself). Severity is low per mod — information lines only. (Roadmap item 8; bead `c7p`.) |
+| Display links (PR8) | 6 | 17.2M | Display-link sources/targets: Railways Navigator's advanced displays driven by links, Trading Floor's trade displays, Nuclear's reactor readouts, Bits 'n' Bobs' nixie text (also needs a glyph renderer), Slice & Dice and Power Grid display sources. (Roadmap item 13; bead `k9m` for sources.) |
+| Goggle tooltips & predicate | 8 | 19.7M | Goggle information lines on addon blocks (Slice & Dice is 8.2M of the weight), and Create's own goggle overlay not recognising addon helmets (Create Goggles itself). Severity is low per mod — information lines only. (Roadmap item 9; bead `c7p`.) |
 | Fan processing (PR6) | 5 | 10.6M | Custom fan types beyond Create's four: Dragons Plus and Dreams & Desires fan processing is core to those mods; Nuclear's enriched/snow-powder recipes; Power Grid's electric fan; Ratatouille's spreader also needs `AirCurrent`, which no PR covers. (Roadmap item 6.) |
-| Arm interaction points | 2 | 14.1M | Create's mechanical arm cannot be taught to use addon blocks: Central Kitchen's arm points for FD machines (its main feature) and Slice & Dice's slicer point. (No roadmap item; part of bead `3m0`'s family, now open-ended.) |
-| Redstone Link participants | 2 | 9.1M | Tweaked Controllers' entire purpose (buttons/axes do not transmit) and Connected's linked transmitters. (Roadmap item 9; bead `yvp`.) |
+| Arm interaction points | 2 | 14.1M | Create's mechanical arm cannot be taught to use addon blocks: Central Kitchen's arm points for FD machines (its main feature) and Slice & Dice's slicer point. (Roadmap item 4; part of bead `3m0`'s family, now open-ended.) |
+| Redstone Link participants | 2 | 9.1M | Tweaked Controllers' entire purpose (buttons/axes do not transmit) and Connected's linked transmitters. (Roadmap item 10; bead `yvp`.) |
 
 ## Tier B — a core feature of one or two mods, or broad but minor
 
@@ -52,8 +52,8 @@ queue at all, and the roadmap's basin/spout entry is framed around Diesel Genera
 | Scroll-value / value-box UI | 2 | 3.4M | Create's `ScrollValueBehaviour`/`ValueBoxTransform` are internal: Numismatics' price sliders and Power Grid's value boards are replaced by buttons/bars. Bead `0gz`. |
 | Schematic system internals | 1 | 2.2M | Pattern Schematics' whole point: repeating prints, table slot, clone tool, quill behaviour. Also needs component-type registration (next row). Bead `i49`. |
 | Data component type registration | 1 | 2.2M | Pattern Schematics' three clone components. (Sunrise SDK.) Bead `trn`. |
-| Wrench behaviour for addon items | 1 | 1.1M | Extended Wrenches' entire point: turn/dismantle/pickup, radial menu, minecart kill. Bead `4ng`. Roadmap item 15 (also Hypertubes). |
-| PR3a + alias write-back | 2 | 14.1M | Copycats+'s large cog can start a few degrees off (no exact `client::spin` phase), an alias can't keep its own renderer, and Encased's wooden encased blocks uncase into `create:shaft` instead of their wooden shaft. Severity is minor per mod. Roadmap item 6; beads `b51` (phase/renderer) and `4fr` (write-back). |
+| Wrench behaviour for addon items | 1 | 1.1M | Extended Wrenches' entire point: turn/dismantle/pickup, radial menu, minecart kill. Bead `4ng`. Roadmap item 16 (also Hypertubes). |
+| PR3a + alias write-back | 2 | 14.1M | Copycats+'s large cog can start a few degrees off (no exact `client::spin` phase), an alias can't keep its own renderer, and Encased's wooden encased blocks uncase into `create:shaft` instead of their wooden shaft. Severity is minor per mod. Roadmap item 7; beads `b51` (phase/renderer) and `4fr` (write-back). |
 
 ## Tier C — long tail (single-mod SDK gaps and minor features)
 

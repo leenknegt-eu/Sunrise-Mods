@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-14 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #837, and the roadmap
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #977, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -24,9 +24,9 @@ those ports are, and how large the piece is.
 | [#830](https://github.com/OlaHulleberg/create-sunrise/pull/830) (not API) | A conductor is required to run a schedule and drive each way | Trains |
 | [#831](https://github.com/OlaHulleberg/create-sunrise/pull/831) (PR4a, first family) | `acts_as` for the press, mixer, drill, harvester and plough; an alias without slots keeps its own `Items` | Encased, Design n' Decor |
 | [#832](https://github.com/OlaHulleberg/create-sunrise/pull/832) (PR2a) | Per-face ratios (`Rotation::Faces`) and chain drives (`KineticPart::with_chain`) | Connected, Encased |
+| [#833](https://github.com/OlaHulleberg/create-sunrise/pull/833) | Belt/depot processing for other mods' machines (`create::api::processing`: `register_belt_processing`, `Process::{Pass,Hold,Remove,Convert}`) | New Age, Enchantment Industry, Slice & Dice, Ratatouille, Delightful Creators |
 | [#834](https://github.com/OlaHulleberg/create-sunrise/pull/834) (not API) | A noOcclusion block hides no face of its neighbour; the block under a track shows between its ties | Every block with a `noOcclusion` declaration |
 | [#835](https://github.com/OlaHulleberg/create-sunrise/pull/835) (not API) | Any block's blaze property heats a basin, not only Create's burner | Crafts & Additions |
-| [#833](https://github.com/OlaHulleberg/create-sunrise/pull/833) | Belt/depot processing for other mods' machines (`create::api::processing`: `register_belt_processing`, `Process::{Pass,Hold,Remove,Convert}`) | New Age, Enchantment Industry, Slice & Dice, Ratatouille, Delightful Creators |
 | [#836](https://github.com/OlaHulleberg/create-sunrise/pull/836) (not API) | A boiler reads its heat when Create does: from `updateShape` below the tank, and never on load | Boilers in every port |
 | [#837](https://github.com/OlaHulleberg/create-sunrise/pull/837) (PR7) | Boiler heaters for other mods' blocks (`create::api::boiler`: `register_heater`, `blaze_burner`) | Crafts & Additions, Power Grid, Central Kitchen |
 
@@ -50,26 +50,26 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 1 | PR4a (remaining families) | `acts_as` for Create's machines beyond the kinetic family (#831, done): fluids (#949, in review), then belts/depots/logistics | Encased (about 25 machine casings), Design n' Decor (crushing wheels, display boards, belts, vaults), Copycats+ (fluid pipe), Trading Floor (depot) | Large |
 | 2 | PR2b | Extra propagation links and connection forwarding: the rest of PR2 after #832 (PR2a) | Connected (Cross Connector forwarding), Bits 'n' Bobs (gigantic cogwheel 5:1 drive three blocks away), Escalated (diagonal walkway propagation) | Small to medium |
 | 3 | Belt processing below the belt | Extend #833's hook to a machine below the belt item (upstream's lower processing appliance) | Enchantment Industry (Gem Cutter, Affix Augmentor; also Apotheosis-coupled) | Medium |
-| 4 | PR9a | Other mods' blocks on contraptions: movement behaviours, interactions, attachment, seats; verify addon containers keep their contents while mounted | Interiors (#12), Bells & Whistles (#10), Power Loader (#21), Utilities (#24), Encased (#22), Copycats+ (#3), Railways Navigator (#25) | Large |
-| 5 | PR6 | Fan processing types (`fan::Kind` beyond the four) | Dragons Plus (#15), Dreams & Desires (#16); also Nuclear, Power Grid, Ratatouille (`AirCurrent`) | Medium |
-| 6 | PR3a + alias write-back | An exact phase for `client::spin`; an alias that keeps its own renderer; a per-alias replacement when Create rewrites the block | Copycats+ (#3), Encased (#22) | Small |
-| 7 | Boiler heat query | A public way to read the heat of a block a mod doesn't own (`BoilerHeater.findHeat`), after #837 | Central Kitchen (burner heat speeding FD cooking), Ratatouille (oven, compost tower) | Small |
-| 8 | Goggles extras | A goggles predicate (an item or predicate, as `GogglesItem.addIsWearingPredicate`) and addon goggle tooltip lines | Create Goggles (#18), Trading Floor (#30); information lines also missing in Factory, Hypertubes, Numismatics, Power Grid, Ratatouille, Slice & Dice | Small |
-| 9 | Redstone Link | Register an addon block as a link participant: frequency slots, transmitter/receiver, signal supplier, persistence | Connected (#6); also Tweaked Controllers (#38), whose whole purpose this is | Small to medium |
-| 10 | Basin/press and spout | Register a basin recipe type, let the press accept it, and a `BlockSpoutingBehaviour` registry, in two slices | Diesel Generators (#7) per #814; also (tier-list audit) Slice & Dice basin cutting, Delightful Creators basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout/pressing recipes, Factory's spout-click filling, Encased's spout casing | Medium |
-| 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
-| 12 | PR8 | Display link targets, and sources for addon blocks | Railways Navigator (#25), Trading Floor (#30); also Nuclear, Power Grid, Slice & Dice sources and Bits 'n' Bobs' nixie text | Medium |
-| 13 | Filter and settings API | Create's item filtering (`FilterItem` lists and attributes) and the settings widgets addons reuse (`ScrollValueBehaviour`, `ValueBoxTransform`) | Numismatics (#35), Trading Floor (#30), Structures (#14), Ore Excavation (#17); also Food's cloth filters | Small to medium |
-| 14 | Schematics API | Registering what an addon block or item requires of a schematic, and applying a pattern schematic to connected blocks on a contraption | Pattern Schematics (#27, its whole point), Tweaked Controllers (#38, schematic requirement) | Medium |
-| 15 | Wrench behaviour API | An addon item behaving as Create's wrench: turning, dismantling, picking up blocks, the radial menu | Extended Wrenches (#50), Hypertubes (#42) | Small |
-| 16 | More block internals | Chain pulley and rope machinery, girder and bracket connection behaviour, piston extension poles, belt cover models and stored casings | Bits 'n' Bobs (#26), Alloyed (#43) | Medium, design note first |
-| 17 | PR10 | Trains, later rounds: schedule entries, then edge points, bogeys and track; each round needs a design note first, the first starting now | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each |
+| 4 | Arm interaction points | Teach Create's mechanical arm to use an addon block (an `ArmInteractionType` registration) | Central Kitchen (arm points for Farmer's Delight machines, its main feature), Slice & Dice (its slicer point) | Size not yet assessed: a design note comes first |
+| 5 | PR9a | Other mods' blocks on contraptions: movement behaviours, interactions, attachment, seats; verify addon containers keep their contents while mounted | Interiors (#12), Bells & Whistles (#10), Power Loader (#21), Utilities (#24), Encased (#22), Copycats+ (#3), Railways Navigator (#25) | Large |
+| 6 | PR6 | Fan processing types (`fan::Kind` beyond the four) | Dragons Plus (#15), Dreams & Desires (#16); also Nuclear, Power Grid, Ratatouille (`AirCurrent`) | Medium |
+| 7 | PR3a + alias write-back | An exact phase for `client::spin`; an alias that keeps its own renderer; a per-alias replacement when Create rewrites the block | Copycats+ (#3), Encased (#22) | Small |
+| 8 | Boiler heat query | A public way to read the heat of a block a mod doesn't own (`BoilerHeater.findHeat`), after #837 | Central Kitchen (burner heat speeding FD cooking), Ratatouille (oven, compost tower) | Small |
+| 9 | Goggles extras | A goggles predicate (an item or predicate, as `GogglesItem.addIsWearingPredicate`) and addon goggle tooltip lines | Create Goggles (#18), Trading Floor (#30); information lines also missing in Factory, Hypertubes, Numismatics, Power Grid, Ratatouille, Slice & Dice | Small |
+| 10 | Redstone Link | Register an addon block as a link participant: frequency slots, transmitter/receiver, signal supplier, persistence | Connected (#6); also Tweaked Controllers (#38), whose whole purpose this is | Small to medium |
+| 11 | Basin/press and spout | Register a basin recipe type, let the press accept it, and a `BlockSpoutingBehaviour` registry, in two slices | Diesel Generators (#7) per #814; also (tier-list audit) Slice & Dice basin cutting, Delightful Creators basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout/pressing recipes, Factory's spout-click filling, Encased's spout casing | Medium |
+| 12 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
+| 13 | PR8 | Display link targets, and sources for addon blocks | Railways Navigator (#25), Trading Floor (#30); also Nuclear, Power Grid, Slice & Dice sources and Bits 'n' Bobs' nixie text | Medium |
+| 14 | Filter and settings API | Create's item filtering (`FilterItem` lists and attributes) and the settings widgets addons reuse (`ScrollValueBehaviour`, `ValueBoxTransform`) | Numismatics (#35), Trading Floor (#30), Structures (#14), Ore Excavation (#17); also Food's cloth filters | Small to medium |
+| 15 | Schematics API | Registering what an addon block or item requires of a schematic, and applying a pattern schematic to connected blocks on a contraption | Pattern Schematics (#27, its whole point), Tweaked Controllers (#38, schematic requirement) | Medium |
+| 16 | Wrench behaviour API | An addon item behaving as Create's wrench: turning, dismantling, picking up blocks, the radial menu | Extended Wrenches (#50), Hypertubes (#42) | Small |
+| 17 | More block internals | Chain pulley and rope machinery, girder and bracket connection behaviour, piston extension poles, belt cover models and stored casings | Bits 'n' Bobs (#26), Alloyed (#43) | Medium, design note first |
+| 18 | PR10 | Trains, later rounds: schedule entries, then edge points, bogeys and track; each round needs a design note first, the first starting now | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each |
 
-Items 7 and 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
-#26-#50); the tier list in [`docs/blocker-tier-list.md`](blocker-tier-list.md) has the full weights. Two gaps it
-ranks highly are **not on the #814 queue at all**: arm interaction points (Central Kitchen's main feature, Slice
-& Dice's slicer point — Tier A by weight) still needs scheduling there, and the basin/spout entry is framed
-around Diesel Generators alone (see item 10). Everything else the tier list ranks at Tier S/A appears above.
+Items 8 and 14-17 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
+#26-#50); the tier list in [`docs/blocker-tier-list.md`](blocker-tier-list.md) has the full weights. Everything
+the tier list ranks at Tier S/A appears above; arm interaction points (item 4) are Tier A by weight but still
+need their design note first.
 
 ## Design notes to write now
 
@@ -81,12 +81,13 @@ They run in parallel with the queue; each implementation still waits its turn.
   already apply; it largely overlaps PR7 and PR4a.
 - Splitting basin/press from spout casting.
 - Arm interaction points (Central Kitchen, Slice & Dice): teaching Create's mechanical arm to use an addon
-  block. Tier A in [`docs/blocker-tier-list.md`](blocker-tier-list.md) but not yet on the #814 queue at all.
+  block. Tier A in [`docs/blocker-tier-list.md`](blocker-tier-list.md); queue item 4.
 
 ## Fixes in create-sunrise, not API
 
-- **Backtanks** by `#create:pressurized_air_sources`, not Create's two items (Jetpack, Create Goggles). Fixed
-  on `fix/backtank-tag` (`871f28d9`, not merged); the maintainer invited opening it as a PR off-queue.
+- **Backtanks** by `#create:pressurized_air_sources`, not Create's two items (Jetpack, Create Goggles). In
+  review as [#978](https://github.com/OlaHulleberg/create-sunrise/pull/978) (`fix/backtank-tag`, opened
+  2026-12-14); it did not wait behind the API queue.
 
 ## Waiting for a port to ask
 
