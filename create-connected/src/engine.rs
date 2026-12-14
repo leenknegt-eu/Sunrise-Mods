@@ -386,6 +386,210 @@ pub fn brass_gearbox_hit_prop(axis: &str, hit_face: [i32; 3]) -> Option<&'static
     }
 }
 
+/// `Direction.getAxisDirection() == AxisDirection.POSITIVE` (Up, South, East).
+pub fn direction_positive(d: Direction) -> bool {
+    matches!(d, Direction::Up | Direction::South | Direction::East)
+}
+
+/// The axis `d` lies on, as a blockstate `axis` value.
+pub fn direction_axis(d: Direction) -> &'static str {
+    match d {
+        Direction::East | Direction::West => "x",
+        Direction::Up | Direction::Down => "y",
+        Direction::North | Direction::South => "z",
+    }
+}
+
+/// `ParallelGearboxBlockEntity.getRotationSpeedModifier`: an end turns with the source when both
+/// face the same way along their axis, and back when they don't.
+pub fn parallel_gearbox_ratio(from: Direction, to: Direction) -> f32 {
+    if direction_positive(to) == direction_positive(from) {
+        1.0
+    } else {
+        -1.0
+    }
+}
+
+/// `SixWayGearboxBlockEntity.getRotationSpeedModifier`: like a parallel gearbox between ends on
+/// the same side of the block, but an end on the block's `axis` turns at half speed off it (and
+/// its opposite at twice), or the other way round coming from off the axis.
+pub fn six_way_gearbox_ratio(axis: &str, from: Direction, to: Direction) -> f32 {
+    let mut modifier = if direction_positive(to) == direction_positive(from) {
+        1.0
+    } else {
+        -1.0
+    };
+    let to_on_axis = direction_axis(to) == axis;
+    let from_on_axis = direction_axis(from) == axis;
+    if to_on_axis != from_on_axis {
+        modifier *= if to_on_axis { -0.5 } else { -2.0 };
+    }
+    modifier
+}
+
+/// `BrassGearboxBlock.getFaceId`: a shaft end's place among the four ends around `axis`, in
+/// vanilla direction order, 1-based; 0 for a face along `axis` (which has no shaft end).
+pub fn brass_gearbox_face_id(axis: &str, face: Direction) -> usize {
+    let mut id = 0;
+    for d in Direction::ALL {
+        if direction_axis(d) == axis {
+            continue;
+        }
+        id += 1;
+        if d == face {
+            return id;
+        }
+    }
+    0
+}
+
+/// `BrassGearboxBlock.isFaceFlipped`: the `face_N_flipped` state of face `id` (`true` for any
+/// other id, as upstream's default case).
+pub fn brass_gearbox_face_flipped(flips: [bool; 4], id: usize) -> bool {
+    id.checked_sub(1)
+        .and_then(|i| flips.get(i))
+        .copied()
+        .unwrap_or(false)
+}
+
+/// `BrassGearboxBlockEntity.getRotationSpeedModifier`: the axis direction adjustment times both
+/// ends' flips, each flipped end inverting.
+pub fn brass_gearbox_ratio(
+    axis: &str,
+    flips: [bool; 4],
+    from: Direction,
+    to: Direction,
+) -> f32 {
+    let axis_adjust = if direction_positive(to) == direction_positive(from) {
+        1.0
+    } else {
+        -1.0
+    };
+    let flip = |d: Direction| {
+        if brass_gearbox_face_flipped(flips, brass_gearbox_face_id(axis, d)) {
+            -1.0
+        } else {
+            1.0
+        }
+    };
+    axis_adjust * flip(to) * flip(from)
+}
+
+/// `FreewheelClutchBlockEntity.getRotationSpeedModifier` (the Centrifugal Clutch's is the same):
+/// an uncoupled clutch opens only its `facing` (output) end, whichever end drives it.
+pub fn clutch_ratio(facing: Direction, uncoupled: bool, _from: Direction, to: Direction) -> f32 {
+    if uncoupled && to == facing { 0.0 } else { 1.0 }
+}
+
+/// `ChainDriveBlock.getConnectionAxis`: the axis a chain runs along, one of the two other than
+/// the drive's own.
+pub fn chain_connection_axis(axis: &str, along_first: bool) -> &'static str {
+    match (axis, along_first) {
+        ("x", true) => "y",
+        ("x", false) => "z",
+        ("y", true) => "x",
+        ("y", false) => "z",
+        ("z", true) => "x",
+        ("z", false) => "y",
+        _ => "z",
+    }
+}
+
+/// The chain an `encased_chain_cogwheel` state runs on, as `(along, positive, negative)` for
+/// `Chain::new`: `ChainDriveBlock.getConnectionAxis`, and `Part`'s reach (`START` and `MIDDLE`
+/// reach the positive side, `MIDDLE` and `END` the negative one).
+pub fn chain_cogwheel_link(
+    axis: &str,
+    axis_along_first: bool,
+    part: &str,
+) -> (&'static str, bool, bool) {
+    let along = chain_connection_axis(axis, axis_along_first);
+    let positive = matches!(part, "start" | "middle");
+    let negative = matches!(part, "end" | "middle");
+    (along, positive, negative)
+}
+
+/// A chain drive beside a chain cogwheel, as `ChainDriveBlock.updateShape` reads it: its
+/// `axis`, `part` and `axis_along_first` state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChainDriveState<'a> {
+    pub axis: &'a str,
+    pub part: &'a str,
+    pub along_first: bool,
+}
+
+/// One `ChainDriveBlock.updateShape` of a chain cogwheel: its `part` and `axis_along_first`
+/// after `face`'s neighbour became `neighbour` (`None` for a block that isn't a chain drive).
+fn chain_update_shape<'a>(
+    part: &'static str,
+    along_first: bool,
+    axis: &str,
+    face: Direction,
+    neighbour: Option<ChainDriveState<'a>>,
+) -> (&'static str, bool) {
+    let connection_axis = chain_connection_axis(axis, along_first);
+    let face_axis = direction_axis(face);
+    let facing_along_first = if axis == "x" {
+        face_axis == "y"
+    } else {
+        face_axis == "x"
+    };
+    let positive = direction_positive(face);
+    if axis == face_axis {
+        return (part, along_first);
+    }
+    let Some(n) = neighbour else {
+        if facing_along_first != along_first || part == "none" {
+            return (part, along_first);
+        }
+        if part == "middle" {
+            return (if positive { "end" } else { "start" }, along_first);
+        }
+        if (part == "start") == positive {
+            return ("none", along_first);
+        }
+        return (part, along_first);
+    };
+    let other_part = match n.part {
+        "start" | "middle" | "end" => n.part,
+        _ => "none",
+    };
+    let other_connection_axis = chain_connection_axis(n.axis, n.along_first);
+    if n.axis == face_axis {
+        return (part, along_first);
+    }
+    if other_part != "none" && other_connection_axis != face_axis {
+        return (part, along_first);
+    }
+    let mut part = part;
+    let mut along_first = along_first;
+    if part == "none" {
+        part = if positive { "start" } else { "end" };
+        along_first = facing_along_first;
+    } else if connection_axis != face_axis {
+        return (part, along_first);
+    }
+    if (part == "start") != positive {
+        part = "middle";
+    }
+    (part, along_first)
+}
+
+/// The chain drive shape (`part`, `axis_along_first`) a cogwheel at `axis` takes from the drives
+/// beside it: `ChainDriveBlock.getStateForPlacement` and `updateAfterWrenched` run `updateShape`
+/// over every direction, in vanilla's order.
+pub fn chain_cogwheel_shape<'a>(
+    axis: &str,
+    neighbours: &[(Direction, Option<ChainDriveState<'a>>)],
+) -> (&'static str, bool) {
+    let mut part: &'static str = "none";
+    let mut along_first = false;
+    for &(face, neighbour) in neighbours {
+        (part, along_first) = chain_update_shape(part, along_first, axis, face, neighbour);
+    }
+    (part, along_first)
+}
+
 /// `StressImpactScrollValueBehaviour.convertValue`: the stress a Kinetic Bridge applies per RPM
 /// for its setting (40 by default, 16 SU/RPM).
 pub fn bridge_impact(scroll_value: i32) -> f32 {
@@ -874,5 +1078,188 @@ mod tests {
         assert_eq!(brass_gearbox_hit_prop("y", [0, 1, 0]), None);
         assert_eq!(brass_gearbox_hit_prop("x", [1, 0, 0]), None);
         assert_eq!(brass_gearbox_hit_prop("z", [0, 0, -1]), None);
+    }
+
+    fn ratios(f: impl Fn(Direction, Direction) -> f32) -> [[f32; 6]; 6] {
+        Direction::ALL.map(|from| Direction::ALL.map(|to| f(from, to)))
+    }
+
+    #[test]
+    fn parallel_gearbox_turns_with_ends_facing_the_same_way() {
+        // `ParallelGearboxBlockEntity.getRotationSpeedModifier`: same AxisDirection, +1; else -1.
+        let table = ratios(parallel_gearbox_ratio);
+        assert_eq!(
+            table,
+            [
+                [1.0, -1.0, 1.0, -1.0, 1.0, -1.0],  // Down, negative
+                [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0],  // Up, positive
+                [1.0, -1.0, 1.0, -1.0, 1.0, -1.0],  // North, negative
+                [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0],  // South, positive
+                [1.0, -1.0, 1.0, -1.0, 1.0, -1.0],  // West, negative
+                [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0],  // East, positive
+            ]
+        );
+    }
+
+    #[test]
+    fn six_way_gearbox_halves_and_doubles_the_axis_ends() {
+        // `SixWayGearboxBlockEntity.getRotationSpeedModifier` with axis Y: the parallel
+        // gearbox pattern, times -2 toward a side end or -0.5 toward an axis end when the
+        // source is on the other side of the axis.
+        let table = ratios(|from, to| six_way_gearbox_ratio("y", from, to));
+        assert_eq!(
+            table,
+            [
+                [1.0, -1.0, -2.0, 2.0, -2.0, 2.0],
+                [-1.0, 1.0, 2.0, -2.0, 2.0, -2.0],
+                [-0.5, 0.5, 1.0, -1.0, 1.0, -1.0],
+                [0.5, -0.5, -1.0, 1.0, -1.0, 1.0],
+                [-0.5, 0.5, 1.0, -1.0, 1.0, -1.0],
+                [0.5, -0.5, -1.0, 1.0, -1.0, 1.0],
+            ]
+        );
+        // Another axis: on-axis to side is still 2x, side to on-axis still 0.5x.
+        assert_eq!(six_way_gearbox_ratio("x", Direction::East, Direction::Up), -2.0);
+        assert_eq!(six_way_gearbox_ratio("x", Direction::Up, Direction::East), -0.5);
+        assert_eq!(six_way_gearbox_ratio("x", Direction::North, Direction::Up), -1.0);
+    }
+
+    #[test]
+    fn brass_gearbox_inverts_by_axis_direction_and_both_ends_flips() {
+        // The default face flips: FACE_1 and FACE_2 true, FACE_3 and FACE_4 false, axis Y.
+        let default = [true, true, false, false];
+        let table = ratios(|from, to| brass_gearbox_ratio("y", default, from, to));
+        assert_eq!(
+            table,
+            [
+                [1.0, -1.0, -1.0, 1.0, 1.0, -1.0],
+                [-1.0, 1.0, 1.0, -1.0, -1.0, 1.0],
+                [-1.0, 1.0, 1.0, -1.0, -1.0, 1.0],
+                [1.0, -1.0, -1.0, 1.0, 1.0, -1.0],
+                [1.0, -1.0, -1.0, 1.0, 1.0, -1.0],
+                [-1.0, 1.0, 1.0, -1.0, -1.0, 1.0],
+            ]
+        );
+        // Axis X orders its ends Down, Up, North, South; faces along the axis have no flip.
+        assert_eq!(brass_gearbox_face_id("x", Direction::Down), 1);
+        assert_eq!(brass_gearbox_face_id("x", Direction::South), 4);
+        assert_eq!(brass_gearbox_face_id("x", Direction::East), 0);
+        assert_eq!(brass_gearbox_face_id("y", Direction::North), 1);
+        assert_eq!(brass_gearbox_face_id("y", Direction::East), 4);
+        let other = [true, false, true, false];
+        let table = ratios(|from, to| brass_gearbox_ratio("x", other, from, to));
+        assert_eq!(
+            table,
+            [
+                [1.0, 1.0, 1.0, 1.0, -1.0, 1.0],
+                [1.0, 1.0, 1.0, 1.0, -1.0, 1.0],
+                [1.0, 1.0, 1.0, 1.0, -1.0, 1.0],
+                [1.0, 1.0, 1.0, 1.0, -1.0, 1.0],
+                [-1.0, -1.0, -1.0, -1.0, 1.0, -1.0],
+                [1.0, 1.0, 1.0, 1.0, -1.0, 1.0],
+            ]
+        );
+        assert_eq!(brass_gearbox_face_flipped(default, 0), false);
+        assert_eq!(brass_gearbox_face_flipped(default, 1), true);
+        assert_eq!(brass_gearbox_face_flipped(default, 4), false);
+    }
+
+    #[test]
+    fn an_uncoupled_clutch_opens_only_its_output_face() {
+        // `getRotationSpeedModifier`: 0 on FACING while uncoupled, 1 everywhere else.
+        let table = ratios(|from, to| clutch_ratio(Direction::North, true, from, to));
+        for (from_i, from) in Direction::ALL.into_iter().enumerate() {
+            for (to_i, to) in Direction::ALL.into_iter().enumerate() {
+                let expected = if to == Direction::North { 0.0 } else { 1.0 };
+                assert_eq!(table[from_i][to_i], expected, "{from:?} -> {to:?}");
+            }
+        }
+        // Driven from the output face, it still turns the input face.
+        assert_eq!(
+            clutch_ratio(Direction::North, true, Direction::North, Direction::South),
+            1.0
+        );
+        // Coupled, every end passes.
+        assert_eq!(
+            ratios(|from, to| clutch_ratio(Direction::North, false, from, to)),
+            [[1.0; 6]; 6]
+        );
+    }
+
+    #[test]
+    fn chain_cogwheel_links_reach_the_sides_its_part_names() {
+        // `ChainDriveBlock.getConnectionAxis` and `Part` (START/MIDDLE positive, MIDDLE/END
+        // negative). The connection axis is never the drive's own.
+        assert_eq!(chain_cogwheel_link("y", false, "middle"), ("z", true, true));
+        assert_eq!(chain_cogwheel_link("y", true, "start"), ("x", true, false));
+        assert_eq!(chain_cogwheel_link("y", true, "end"), ("x", false, true));
+        assert_eq!(chain_cogwheel_link("y", false, "none"), ("z", false, false));
+        assert_eq!(chain_cogwheel_link("x", true, "middle"), ("y", true, true));
+        assert_eq!(chain_cogwheel_link("x", false, "start"), ("z", true, false));
+        assert_eq!(chain_cogwheel_link("z", true, "end"), ("x", false, true));
+        assert_eq!(chain_cogwheel_link("z", false, "middle"), ("y", true, true));
+        for axis in ["x", "y", "z"] {
+            for along_first in [false, true] {
+                for part in ["none", "start", "middle", "end"] {
+                    assert_ne!(chain_cogwheel_link(axis, along_first, part).0, axis);
+                }
+            }
+        }
+    }
+
+    fn chain(axis: &'static str, part: &'static str, along_first: bool) -> ChainDriveState<'static> {
+        ChainDriveState {
+            axis,
+            part,
+            along_first,
+        }
+    }
+
+    #[test]
+    fn chain_cogwheel_shape_follows_its_neighbouring_drives() {
+        use Direction::*;
+        // A drive along z beside the cogwheel's north end: the cogwheel joins the chain's
+        // negative side (END).
+        assert_eq!(
+            chain_cogwheel_shape("y", &[(North, Some(chain("y", "middle", false)))]),
+            ("end", false)
+        );
+        // Drives on both ends make it MIDDLE, reaching both ways.
+        assert_eq!(
+            chain_cogwheel_shape(
+                "y",
+                &[
+                    (North, Some(chain("y", "middle", false))),
+                    (South, Some(chain("y", "middle", false))),
+                ]
+            ),
+            ("middle", false)
+        );
+        // A drive along x on the west side connects along the first coordinate.
+        assert_eq!(
+            chain_cogwheel_shape("y", &[(West, Some(chain("y", "middle", true)))]),
+            ("end", true)
+        );
+        // Removing the north drive leaves only the positive reach.
+        assert_eq!(
+            chain_cogwheel_shape(
+                "y",
+                &[
+                    (North, None),
+                    (South, Some(chain("y", "middle", false))),
+                ]
+            ),
+            ("start", false)
+        );
+        // A drive whose chain runs along another axis is not joined, and leaves the shape.
+        assert_eq!(
+            chain_cogwheel_shape("y", &[(North, Some(chain("y", "start", true)))]),
+            ("none", false)
+        );
+        // Faces along the cogwheel's own axis are never chain links.
+        assert_eq!(
+            chain_cogwheel_shape("y", &[(Up, Some(chain("y", "middle", false)))]),
+            ("none", false)
+        );
     }
 }

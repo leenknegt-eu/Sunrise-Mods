@@ -90,40 +90,35 @@ pub fn connection_axis(axis: &str, along_first: bool) -> &'static str {
     }
 }
 
-/// Returns `[down, up, north, south, west, east]` shaft connection flags for a chain drive.
-pub fn chain_drive_faces(axis: &str, part: &str, along_first: bool) -> [bool; 6] {
+/// Returns `[down, up, north, south, west, east]` shaft connection flags for a chain drive:
+/// `ChainDriveBlock.hasShaftTowards` is `face.getAxis() == AXIS`, both ends of its own axis.
+/// The chain's sides are no shaft ends; they connect through the part's chain.
+pub fn chain_drive_faces(axis: &str) -> [bool; 6] {
     let mut shafts = [false; 6];
     match axis {
         "x" => {
             shafts[Direction::West as usize] = true;
             shafts[Direction::East as usize] = true;
         }
-        "y" => {
-            shafts[Direction::Down as usize] = true;
-            shafts[Direction::Up as usize] = true;
-        }
-        _ => {
+        "z" => {
             shafts[Direction::North as usize] = true;
             shafts[Direction::South as usize] = true;
         }
-    }
-    let pos_chain = matches!(part, "start" | "middle");
-    let neg_chain = matches!(part, "end" | "middle");
-    match connection_axis(axis, along_first) {
-        "x" => {
-            shafts[Direction::East as usize] |= pos_chain;
-            shafts[Direction::West as usize] |= neg_chain;
-        }
-        "y" => {
-            shafts[Direction::Up as usize] |= pos_chain;
-            shafts[Direction::Down as usize] |= neg_chain;
-        }
         _ => {
-            shafts[Direction::South as usize] |= pos_chain;
-            shafts[Direction::North as usize] |= neg_chain;
+            shafts[Direction::Down as usize] = true;
+            shafts[Direction::Up as usize] = true;
         }
     }
     shafts
+}
+
+/// `ChainDriveBlock.areBlocksConnected`: whether the chain goes on toward the positive
+/// (`START`, `MIDDLE`) and the negative (`MIDDLE`, `END`) side of its connection axis.
+pub fn chain_sides(part: &str) -> (bool, bool) {
+    (
+        matches!(part, "start" | "middle"),
+        matches!(part, "end" | "middle"),
+    )
 }
 
 /// `ChainGearshiftBlockEntity.getModifierForSignal`: 1 without a signal, else `1 + (signal + 1) / 16`.
@@ -581,12 +576,34 @@ mod tests {
         assert_eq!(connection_axis("z", true), "x");
         assert_eq!(connection_axis("z", false), "y");
 
-        let faces = chain_drive_faces("x", "start", false);
-        // Shafts on West/East + chain going South (+Z)
-        assert!(faces[Direction::West as usize]);
-        assert!(faces[Direction::East as usize]);
-        assert!(faces[Direction::South as usize]);
-        assert!(!faces[Direction::North as usize]);
+        // `hasShaftTowards`: shaft ends at both ends of the drive's own axis only.
+        for (axis, ends) in [
+            ("x", [Direction::West, Direction::East]),
+            ("y", [Direction::Down, Direction::Up]),
+            ("z", [Direction::North, Direction::South]),
+        ] {
+            let faces = chain_drive_faces(axis);
+            for face in [
+                Direction::Down,
+                Direction::Up,
+                Direction::North,
+                Direction::South,
+                Direction::West,
+                Direction::East,
+            ] {
+                assert_eq!(
+                    faces[face as usize],
+                    ends.contains(&face),
+                    "{axis} on {face:?}"
+                );
+            }
+        }
+
+        // `areBlocksConnected`: START reaches the positive side, END the negative, MIDDLE both.
+        assert_eq!(chain_sides("none"), (false, false));
+        assert_eq!(chain_sides("start"), (true, false));
+        assert_eq!(chain_sides("middle"), (true, true));
+        assert_eq!(chain_sides("end"), (false, true));
 
         assert_eq!(chain_gearshift_modifier(0), 1.0);
         assert_eq!(chain_gearshift_modifier(7), 1.5);

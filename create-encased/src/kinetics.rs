@@ -4,7 +4,9 @@
 
 use crate::create_kinetics;
 #[cfg(not(test))]
-use crate::engine::{chain_drive_faces, chain_gearshift_modifier, valve_rpm};
+use crate::engine::{
+    chain_drive_faces, chain_gearshift_modifier, chain_sides, connection_axis, valve_rpm,
+};
 use mod_api::{
     BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
     ClientHost, Compound, Direction, HostBlockStates, ModFluidTanks, Registrar, Tag,
@@ -352,7 +354,7 @@ fn register_parts(
     passive_be: &mod_api::BlockEntityTypeKey,
     redstone_be: &mod_api::BlockEntityTypeKey,
 ) {
-    use create::api::kinetics::{Axis, Cog, KineticPart, PartQuery, Rotation, register_part};
+    use create::api::kinetics::{Axis, Chain, Cog, KineticPart, PartQuery, Rotation, register_part};
 
     fn encased_cog_part(q: &PartQuery<'_>, cog: Cog) -> Option<KineticPart> {
         let axis = q
@@ -385,12 +387,17 @@ fn register_parts(
         let axis = create_kinetics::parse_axis(axis_str).unwrap_or(Axis::Y);
         let part = q.property("part").unwrap_or("none");
         let along_first = q.property("axis_along_first") == Some("true");
+        let along =
+            create_kinetics::parse_axis(connection_axis(axis_str, along_first)).unwrap_or(Axis::X);
+        let (positive, negative) = chain_sides(part);
         let mut p = KineticPart::shaft(axis);
-        p.shafts = chain_drive_faces(axis_str, part, along_first);
-        if part != "none" && signal > 0 {
-            p = p.with_rotation(Rotation::Split(chain_gearshift_modifier(signal)));
-        }
-        Some(p)
+        p.shafts = chain_drive_faces(axis_str);
+        // `ChainDriveBlock.getRotationSpeedModifier`: the chain connects the drives on the
+        // sides `part` reaches, at the gearshift's modifier over the other's (1 for a plain
+        // drive). A gearshift's signal scales its chain, not its own shaft ends.
+        Some(p.with_chain(
+            Chain::new(along, positive, negative).with_modifier(chain_gearshift_modifier(signal)),
+        ))
     }
 
     for &(kind, block_id) in entries {

@@ -70,14 +70,23 @@
   **Azimuth**'s `SuperBlockEntityBehaviour` framework and Create's chain-drive internals, which
   `create::api` doesn't expose; the carriage is a contraption (`create::api` PR9a/PR9b). The
   flanged and encased flanged cogwheels still work as ordinary cogwheels, but no chain attaches.
+  `create::api`'s `Chain` (#832) is the chain of Create's `ChainDriveBlock` (encased chain drives
+  and adjustable chain gearshifts); this mod adds no such block, so there is nothing here for it
+  to join. The flanged cogwheels also mesh with each other as ordinary cogwheels do: upstream's
+  rules that flanged cogwheels never mesh with each other, and large flanged never with large,
+  depend on both blocks, not on one part's faces, so `Rotation::faces` doesn't express them.
 - **Chain pulley, chain rope, chain pulley magnet:** Create's pulley (rope and magnet) machinery
   is not in `create::api`. The blocks are declared and inert.
 - **Flywheel bearing:** a bearing turning a contraption; contraption APIs wait on `create::api`
   PR9a/PR9b. Declared and inert.
-- **Gigantic cogwheel and its satellite:** both blocks are declared, but the 3x3 multiblock
-  placement, its 5:1 drive of small cogwheels three blocks away (per-face ratios and extra
-  propagation links: `create::api` PR2a/PR2b) and the material-application block entity are
-  unported.
+- **Gigantic cogwheel and its satellite:** both blocks are declared, and the cogwheel's centre
+  turns as a kinetic shaft on its `axis` (shaft ends on the two faces along it, as
+  `GiganticCogwheelBlock.hasShaftTowards`). The 3x3 multiblock placement, its 5:1 drive of small
+  cogwheels three blocks away and the material-application block entity are unported. The 5:1
+  drive is a custom connection between blocks that are not neighbours
+  (`GiganticCogwheelBlockEntity.propagateRotationTo` + `addPropagationLocations`): #832's
+  `Rotation::faces` covers per-face shaft ratios, and `create::api` still does not expose extra
+  propagation links.
 - **Cogwheel chain carriage:** a contraption entity; `create::api` PR9a. Declared and inert.
 - **Nixie board and large nixie tube text:** upstream's text is a Create `DynamicComponent`
   (no SDK counterpart), drawn through a custom glyph-atlas renderer, and fed by display links

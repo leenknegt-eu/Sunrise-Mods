@@ -204,15 +204,16 @@ impl Hooks for CreateEncased {
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
         let old_id = level.state_block(event.old).map(str::to_owned);
         let new_id = level.state_block(event.new).map(str::to_owned);
-        let was_chain = old_id.as_deref().is_some_and(is_chain_drive_block);
-        let is_chain = new_id.as_deref().is_some_and(is_chain_drive_block);
+        let was_chain = old_id.as_deref().is_some_and(is_any_chain_drive_block);
+        let is_chain = new_id.as_deref().is_some_and(is_any_chain_drive_block);
         if !was_chain && !is_chain {
             return;
         }
         let dim = event.dimension.key().id().to_owned();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         PENDING_CHAIN_SHAPES.with_borrow_mut(|q| {
-            if is_chain {
+            // Create shapes its own drives; only this port's are reshaped here.
+            if new_id.as_deref().is_some_and(is_chain_drive_block) {
                 q.push((dim.clone(), pos));
             }
             for (_, offset) in DIRS {
@@ -257,7 +258,7 @@ impl Hooks for CreateEncased {
                 let np = [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
                 let nst = level.block_state(&*host, np)?;
                 let nbid = nst.block().id(&*host)?;
-                is_chain_drive_block(nbid)
+                is_any_chain_drive_block(nbid)
                     .then(|| read_chain_drive(&*host, nst))
                     .flatten()
             });
@@ -548,6 +549,18 @@ fn is_chain_drive_block(id: &str) -> bool {
         && (id.ends_with("_encased_chain_drive") || id.ends_with("_adjustable_chain_gearshift"))
 }
 
+/// Create's own chain drives, which shape their chains from this port's parts too.
+fn is_create_chain_drive_block(id: &str) -> bool {
+    matches!(
+        id,
+        "create:encased_chain_drive" | "create:adjustable_chain_gearshift"
+    )
+}
+
+fn is_any_chain_drive_block(id: &str) -> bool {
+    is_chain_drive_block(id) || is_create_chain_drive_block(id)
+}
+
 fn is_encased_cog_block(id: &str) -> bool {
     id.starts_with("createcasing:")
         && id.contains("_encased_")
@@ -621,11 +634,40 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::engine::{cycle_axis, rotate_horizontal};
+    use super::{is_any_chain_drive_block, is_chain_drive_block, is_create_chain_drive_block};
 
     #[test]
     fn cycles_encased_axes_and_facings() {
         assert_eq!(cycle_axis("y"), "x");
         assert_eq!(cycle_axis("z"), "y");
         assert_eq!(rotate_horizontal("east"), "south");
+    }
+
+    #[test]
+    fn create_and_encased_chain_drives_are_recognised() {
+        assert!(is_chain_drive_block(
+            "createcasing:andesite_encased_chain_drive"
+        ));
+        assert!(is_chain_drive_block(
+            "createcasing:brass_adjustable_chain_gearshift"
+        ));
+        assert!(!is_chain_drive_block("create:encased_chain_drive"));
+        assert!(is_create_chain_drive_block("create:encased_chain_drive"));
+        assert!(is_create_chain_drive_block(
+            "create:adjustable_chain_gearshift"
+        ));
+        assert!(!is_create_chain_drive_block(
+            "createcasing:andesite_encased_chain_drive"
+        ));
+        for id in [
+            "createcasing:andesite_encased_chain_drive",
+            "createcasing:brass_adjustable_chain_gearshift",
+            "create:encased_chain_drive",
+            "create:adjustable_chain_gearshift",
+        ] {
+            assert!(is_any_chain_drive_block(id), "{id}");
+        }
+        assert!(!is_any_chain_drive_block("create:shaft"));
+        assert!(!is_any_chain_drive_block("createcasing:andesite_shaft"));
     }
 }

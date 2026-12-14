@@ -1,5 +1,6 @@
 //! The kinetic blocks that are Create's own in another skin (`create::api::blocks::acts_as`):
-//! encased shafts, encased cogwheels and the truss shaft.
+//! encased shafts, encased cogwheels and the truss shaft; and the gigantic cogwheel's centre,
+//! a kinetic shaft on its axis (`create::api::kinetics::register_part`).
 //!
 //! The flanged cogwheels act as plain cogwheels: the chain drive that hangs off them is not
 //! ported (see the README), so they are cogwheels that a chain cannot attach to yet.
@@ -9,6 +10,33 @@ use mod_api::{
 };
 
 pub const CHAIN_PULLEY: &str = "bits_n_bobs:chain_pulley";
+
+pub const GIGANTIC_COGWHEEL: &str = "bits_n_bobs:gigantic_cogwheel";
+
+/// The rotation axis of a gigantic cogwheel from its `axis` state
+/// (`GiganticCogwheelBlock.getRotationAxis`); y is the state's default.
+pub fn gigantic_axis(axis: Option<&str>) -> &'static str {
+    match axis {
+        Some("x") => "x",
+        Some("z") => "z",
+        _ => "y",
+    }
+}
+
+/// The faces with a shaft end on a gigantic cogwheel on `axis`: the two along it
+/// (`GiganticCogwheelBlock.hasShaftTowards`).
+pub fn gigantic_shafts(axis: &str) -> [bool; 6] {
+    let along = match axis {
+        "x" => 0,
+        "z" => 2,
+        _ => 1,
+    };
+    let mut shafts = [false; 6];
+    for (i, d) in Direction::ALL.into_iter().enumerate() {
+        shafts[i] = crate::display::axis_of(d) == along;
+    }
+    shafts
+}
 
 /// The horizontal axis a chain pulley placed on `face` by a placer looking `yaw` takes
 /// (`PulleyBlock.getStateForPlacement`): the clicked face's when it is horizontal, else the
@@ -108,6 +136,27 @@ pub fn register(r: &mut dyn Registrar) {
                 let _ = create::api::blocks::acts_as(r, id, &kind, create_block);
             }
         }
+        // The gigantic cogwheel's centre is a shaft on its axis: shaft ends on the two faces
+        // along it and no cog (`GiganticCogwheelBlock.hasShaftTowards`, `getRotationAxis`). Its
+        // 5:1 drive of small cogwheels three blocks out is not a face ratio: it links blocks
+        // that are not neighbours (`propagateRotationTo` + `addPropagationLocations`), which
+        // `create::api` does not expose. The satellite multiblock and the material block entity
+        // are unported too.
+        let gigantic = r
+            .block_entity_type("gigantic_cogwheel")
+            .blocks(&[GIGANTIC_COGWHEEL])
+            .build();
+        let _ = create::api::kinetics::register_part(r, GIGANTIC_COGWHEEL, &gigantic, |q| {
+            use create::api::kinetics::{Axis, KineticPart};
+            let axis = gigantic_axis(q.property("axis"));
+            let mut part = KineticPart::shaft(match axis {
+                "x" => Axis::X,
+                "z" => Axis::Z,
+                _ => Axis::Y,
+            });
+            part.shafts = gigantic_shafts(axis);
+            Some(part)
+        });
     }
     #[cfg(test)]
     {
@@ -186,5 +235,26 @@ mod tests {
     fn flanged_cogwheels_keep_their_sizes() {
         assert_eq!(FLANGED_COGWHEELS[0], ("bits_n_bobs:small_flanged_cogwheel", "create:cogwheel"));
         assert_eq!(FLANGED_COGWHEELS[1], ("bits_n_bobs:large_flanged_cogwheel", "create:large_cogwheel"));
+    }
+
+    #[test]
+    fn a_gigantic_cogwheel_turns_on_its_state_axis() {
+        assert_eq!(GIGANTIC_COGWHEEL, "bits_n_bobs:gigantic_cogwheel");
+        assert_eq!(gigantic_axis(Some("x")), "x");
+        assert_eq!(gigantic_axis(Some("y")), "y");
+        assert_eq!(gigantic_axis(Some("z")), "z");
+        // The axis property's default, and anything unreadable.
+        assert_eq!(gigantic_axis(None), "y");
+        assert_eq!(gigantic_axis(Some("?")), "y");
+    }
+
+    #[test]
+    fn a_gigantic_cogwheel_has_shaft_ends_only_along_its_axis() {
+        // Directions in vanilla order: Down, Up, North, South, West, East.
+        assert_eq!(gigantic_shafts("x"), [false, false, false, false, true, true]);
+        assert_eq!(gigantic_shafts("y"), [true, true, false, false, false, false]);
+        assert_eq!(gigantic_shafts("z"), [false, false, true, true, false, false]);
+        // An unreadable axis is y's, as the blockstate default is.
+        assert_eq!(gigantic_shafts("?"), gigantic_shafts("y"));
     }
 }

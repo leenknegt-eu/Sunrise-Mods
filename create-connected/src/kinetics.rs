@@ -75,6 +75,91 @@ pub const CENTRIFUGAL_DEFAULT_THRESHOLD: i32 = 64;
 /// `KineticBridgeBlockEntity`'s default stress setting (16 SU/RPM, `StressImpactScrollValueBehaviour`).
 pub const BRIDGE_DEFAULT_SCROLL: i32 = 40;
 
+/// The chain drive shape of an `encased_chain_cogwheel` at `pos`: its `part` and
+/// `axis_along_first` from the chain drives beside it (`ChainDriveBlock.updateShape`), set when
+/// they differ. Placement, a wrench turning its axis or a drive arriving or leaving reshapes it.
+fn reshape_chain_cogwheel(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    state: BlockState,
+) {
+    use crate::engine::{ChainDriveState, chain_cogwheel_shape};
+    let facts = host.block_states();
+    let axis = state
+        .property(&facts, "axis")
+        .ok()
+        .flatten()
+        .unwrap_or("y")
+        .to_owned();
+    let part = state
+        .property(&facts, "part")
+        .ok()
+        .flatten()
+        .unwrap_or("none")
+        .to_owned();
+    let along_first =
+        state.property(&facts, "axis_along_first").ok().flatten() == Some("true");
+    // The chain drives beside it: its own kind and Create's encased chain drive and adjustable
+    // chain gearshift, all shaped by `part`/`axis_along_first`.
+    let mut raw: Vec<(Direction, Option<(String, String, bool)>)> = Vec::new();
+    for face in Direction::ALL {
+        let off = direction_offset(face);
+        let npos = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+        let neighbour = level.block_state(&*host, npos).and_then(|s| {
+            let id = s.block().id(&*host)?;
+            if !matches!(
+                id,
+                "create_connected:encased_chain_cogwheel"
+                    | "create:encased_chain_drive"
+                    | "create:adjustable_chain_gearshift"
+            ) {
+                return None;
+            }
+            Some((
+                s.property(&facts, "axis").ok().flatten().unwrap_or("y").to_owned(),
+                s.property(&facts, "part").ok().flatten().unwrap_or("none").to_owned(),
+                s.property(&facts, "axis_along_first").ok().flatten() == Some("true"),
+            ))
+        });
+        raw.push((face, neighbour));
+    }
+    let neighbours: Vec<(Direction, Option<ChainDriveState<'_>>)> = raw
+        .iter()
+        .map(|(face, n)| {
+            (
+                *face,
+                n.as_ref().map(|(axis, part, along_first)| ChainDriveState {
+                    axis,
+                    part,
+                    along_first: *along_first,
+                }),
+            )
+        })
+        .collect();
+    let (want_part, want_along_first) = chain_cogwheel_shape(&axis, &neighbours);
+    if want_part == part && want_along_first == along_first {
+        return;
+    }
+    let next = {
+        let facts = host.block_states();
+        state
+            .with(&facts, "part", want_part)
+            .and_then(|s| {
+                s.with(
+                    &facts,
+                    "axis_along_first",
+                    if want_along_first { "true" } else { "false" },
+                )
+            })
+            .ok()
+    };
+    if let Some(next) = next {
+        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+        let _ = level.set_block(host, pos, next, flags);
+    }
+}
+
 struct ConnectedKineticPart;
 
 #[mod_api::sunrise_part]
@@ -240,6 +325,13 @@ impl BlockEntityPart for ConnectedKineticPart {
                 let _ = level.set_block(host, pos, u, flags);
                 let _ = create_kinetics::refresh(host, level, pos);
             }
+            return;
+        }
+
+        // 6. Encased Chain Cogwheel: its chain drive shape follows the drives beside it
+        // (`ChainDriveBlock.updateShape`).
+        if block_id == "create_connected:encased_chain_cogwheel" {
+            reshape_chain_cogwheel(host, level, pos, state);
         }
     }
 }
@@ -979,49 +1071,49 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         BATTERY_CAPACITY_PER_RPM, BATTERY_IMPACT_PER_RPM, battery_generated_speed,
         battery_stage_complete, crank_generated_speed,
     };
-    use create::api::kinetics::{Axis, Cog, KineticPart, PartQuery, Rotation, register_part};
+    use create::api::kinetics::{
+        Axis, Chain, Cog, KineticPart, PartQuery, Rotation, register_part,
+    };
 
-    // Parallel Gearbox: 4 shaft ends around `axis`. Upstream flips opposite faces by
-    // `face.AxisDirection == source.AxisDirection ? 1 : -1`; `Rotation` lacks a parallel
-    // gearbox variant, so `Straight` is used as the closest PR2 fit.
+    // Parallel Gearbox: 4 shaft ends around `axis`, an end turning with the source when both
+    // face the same way along their axis and back when they don't
+    // (`ParallelGearboxBlockEntity.getRotationSpeedModifier`).
     let _ = register_part(r, "create_connected:parallel_gearbox", kin_be, |q| {
         let axis = q
             .property("axis")
             .and_then(create_kinetics::parse_axis)
             .unwrap_or(Axis::Y);
-        Some(KineticPart::gearbox(axis).with_rotation(Rotation::Straight))
+        Some(KineticPart::gearbox(axis).with_rotation(Rotation::faces(|from, to| {
+            crate::engine::parallel_gearbox_ratio(from, to)
+        })))
     });
 
-    // Six-Way Gearbox: shaft ends on all 6 faces (`Rotation::Gearbox` approximation; upstream
-    // `0.5x`/`2x` ratio between `axis` ends and side ends waits on per-face `Rotation`).
+    // Six-Way Gearbox: shaft ends on all 6 faces, with the `axis` ends at half speed off the
+    // axis and twice at it (or the other way round from off the axis)
+    // (`SixWayGearboxBlockEntity.getRotationSpeedModifier`).
     let _ = register_part(r, "create_connected:six_way_gearbox", kin_be, |q| {
-        let axis = q
-            .property("axis")
-            .and_then(create_kinetics::parse_axis)
-            .unwrap_or(Axis::Y);
+        let axis_name = q.property("axis").unwrap_or("y");
+        let axis = create_kinetics::parse_axis(axis_name).unwrap_or(Axis::Y);
         let mut p = KineticPart::gearbox(axis);
         p.shafts = [true; 6];
-        Some(p)
+        Some(p.with_rotation(Rotation::faces(|from, to| {
+            crate::engine::six_way_gearbox_ratio(axis_name, from, to)
+        })))
     });
 
     // Brass Gearbox: 4 shaft ends around `axis`, each end's ratio from the source end times both
-    // ends' flips (`BrassGearboxBlockEntity.getRotationSpeedModifier`). `Rotation` has no per-face
-    // ratios, so the two flip patterns that match a part are mapped: opposite ends flipped alike
-    // and unlike the other pair (the default) is Create's gearbox, all ends alike is a Parallel
-    // Gearbox (taken as `Straight`); other patterns are left as a gearbox.
+    // ends' flips (`BrassGearboxBlockEntity.getRotationSpeedModifier`).
     let _ = register_part(r, "create_connected:brass_gearbox", kin_be, |q| {
-        let axis = q
-            .property("axis")
-            .and_then(create_kinetics::parse_axis)
-            .unwrap_or(Axis::Y);
+        let axis_name = q.property("axis").unwrap_or("y");
+        let axis = create_kinetics::parse_axis(axis_name).unwrap_or(Axis::Y);
         let flips = ["face_1_flipped", "face_2_flipped", "face_3_flipped", "face_4_flipped"]
             .map(|prop| q.property(prop) == Some("true"));
-        let part = KineticPart::gearbox(axis);
-        Some(if flips.iter().all(|f| *f == flips[0]) {
-            part.with_rotation(Rotation::Straight)
-        } else {
-            part
-        })
+        Some(
+            KineticPart::gearbox(axis)
+                .with_rotation(Rotation::faces(|from, to| {
+                    crate::engine::brass_gearbox_ratio(axis_name, flips, from, to)
+                })),
+        )
     });
 
     // Inverted Clutch: uncoupled when unpowered, coupled when powered.
@@ -1075,8 +1167,10 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
                 .and_then(create_kinetics::parse_direction)
                 .unwrap_or(mod_api::Direction::North);
             let uncoupled = q.property("uncoupled") == Some("true");
+            // Uncoupled, only the output (`facing`) end opens; the input end still drives through
+            // (`FreewheelClutchBlockEntity.getRotationSpeedModifier`).
             let rot = if uncoupled {
-                Rotation::Split(0.0)
+                Rotation::faces(|from, to| crate::engine::clutch_ratio(face, uncoupled, from, to))
             } else {
                 Rotation::Straight
             };
@@ -1110,13 +1204,19 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kin_be: &mod_api::BlockEntityTy
         Some(KineticPart::shaft(axis))
     });
 
-    // Encased Chain Cogwheel (no stress impact upstream; the chain links need `create::api`).
+    // Encased Chain Cogwheel: a small cog on a shaft, and a chain drive joining the drives its
+    // `part` reaches along its connection axis, at a plain chain's modifier of 1
+    // (`ChainDriveBlock`; no stress impact upstream).
     let _ = register_part(r, "create_connected:encased_chain_cogwheel", kin_be, |q| {
-        let axis = q
-            .property("axis")
-            .and_then(create_kinetics::parse_axis)
-            .unwrap_or(Axis::X);
-        Some(KineticPart::shaft(axis).with_cog(Cog::Small))
+        let axis_name = q.property("axis").unwrap_or("y");
+        let axis = create_kinetics::parse_axis(axis_name).unwrap_or(Axis::X);
+        let part = KineticPart::shaft(axis).with_cog(Cog::Small);
+        let part_name = q.property("part").unwrap_or("none");
+        let along_first = q.property("axis_along_first") == Some("true");
+        let (along, positive, negative) =
+            crate::engine::chain_cogwheel_link(axis_name, along_first, part_name);
+        let along = create_kinetics::parse_axis(along).unwrap_or(Axis::Z);
+        Some(part.with_chain(Chain::new(along, positive, negative)))
     });
 
     // Crank Wheel & Large Crank Wheel: a hand-crank source (32 RPM, 8 SU/RPM) while `InUse`
