@@ -17,7 +17,7 @@
 
 ## What doesn't
 
-- Connected textures are not ported yet; copycat fluid pipe segments wait on `acts_as` for Create's machines and pipes (PR4b).
+- Connected textures are not ported yet; copycat fluid pipe segments wait on `acts_as` for Create's machines and pipes (PR4a).
 - The copycat large cogwheel's starting angle is approximate: its shaft may sit a few degrees off a neighbouring Create shaft.
 - The copycat shaft and cogwheels stay this port's own kinetic parts and don't act as Create's (PR4, `acts_as`). Create would draw the block's own model turning over the copycat's material, and PR4 gives an addon no way to replace Create's drawing. So they don't take Create's brackets, and riding on contraptions waits on PR9.
 

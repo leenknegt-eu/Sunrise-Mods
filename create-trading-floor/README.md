@@ -23,7 +23,7 @@
 
 - Goggles information (upstream's `IHaveGoggleInformation`): the API has no goggle tooltip hook.
 - Upstream's server config: the port uses its defaults (4 trades per work, villager experience on, no experience nuggets).
-- Belts treat only Create's own depot specially, so a belt does not hand items to this one (hoppers, funnels, chutes and arms reach it through the item capability). This waits on `acts_as` for Create's machines (`create::api` PR4b).
+- Belts treat only Create's own depot specially, so a belt does not hand items to this one (hoppers, funnels, chutes and arms reach it through the item capability). This waits on `acts_as` for Create's machines (`create::api` PR4a).
 - Create display-link sources for trades completed and trade products total: display link targets wait on `create::api` PR8.
 - Ponder scenes: upstream's are Java scenes, and their assets stay in the player's jar.
 - JEI's virtual "potential villager trade" recipes.
