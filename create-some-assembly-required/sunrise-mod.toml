@@ -1,0 +1,23 @@
+id = "someassemblyrequired"
+name = "Create: Some Assembly Required"
+version = "5.2.8-sunrise.1"
+description = "Design your own sandwiches!"
+authors = ["Wouter", "Sunrise-Mods Contributors"]
+license = "GPL-3.0-or-later AND MIT"
+homepage = "https://modrinth.com/mod/some-assembly-required"
+issues = "https://github.com/ochotonida/some-assembly-required/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+ported_farmersdelight = "=3.6.31-sunrise.1"
+create = "=6.0.11-0.2.0"
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+
+[[jar]]
+id = "someassemblyrequired"
+version = "5.2.8"
+sha512 = "de9c76595188852b187718aaf6287a6057e4135b5f45dfe9201b302ccdd0a5cf967314e1025c305b4fdcbcc94d1dcab8a379e8488f6adedbf3e9eb2f959ff9cc"

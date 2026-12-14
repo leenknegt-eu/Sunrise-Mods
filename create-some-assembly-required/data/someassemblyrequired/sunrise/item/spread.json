@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:stick",
+  "components": {
+    "someassemblyrequired:spread_color": -1
+  }
+}

@@ -1,0 +1,11 @@
+# Before releasing, write a summary of at least 25 characters and a description
+# of at least 125 characters. Add at least one [[screenshots]] entry.
+summary = "Build your own sandwiches with Farmer's Delight and Create"
+description = "Create: Some Assembly Required for Sunrise adds the sandwiching station and stackable sandwich blocks: pile bread, meals, crops and potions into a sandwich whose food, effects and name come from its layers. Includes Create and Farmer's Delight cutting recipes, chest loot, advancements and the sandwiching station recipe."
+
+# Optional: choose up to eight categories from the Sunrise mod registry.
+categories = ["food", "decoration"]
+
+# [[screenshots]]
+# path = "page/screenshot.png"
+# caption = "What the screenshot shows"

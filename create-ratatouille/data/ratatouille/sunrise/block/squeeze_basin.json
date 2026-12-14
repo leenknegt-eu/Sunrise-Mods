@@ -1,0 +1,28 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 6.0,
+    "requires_tool": true,
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    },
+    "casing": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "casing": "false"
+  },
+  "item": true
+}

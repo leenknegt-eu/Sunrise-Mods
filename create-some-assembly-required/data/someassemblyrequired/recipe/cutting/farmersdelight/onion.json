@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "#c:crops/onion"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:sliced_onion"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

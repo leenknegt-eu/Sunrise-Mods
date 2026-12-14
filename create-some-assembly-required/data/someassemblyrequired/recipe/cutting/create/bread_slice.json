@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:bread"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 4,
+      "id": "someassemblyrequired:bread_slice"
+    }
+  ]
+}

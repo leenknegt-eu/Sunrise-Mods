@@ -1,0 +1,27 @@
+{
+  "type": "create:deploying",
+  "ingredients": [
+    {
+      "tag": "c:foods/cabbage"
+    },
+    [
+      {
+        "tag": "c:foods/raw_meat"
+      },
+      {
+        "tag": "c:foods/raw_fish"
+      },
+      {
+        "tag": "c:foods/vegetable"
+      },
+      {
+        "tag": "c:mushrooms"
+      }
+    ]
+  ],
+  "results": [
+    {
+      "id": "farmersdelight:cabbage_rolls"
+    }
+  ]
+}

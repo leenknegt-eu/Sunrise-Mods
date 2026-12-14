@@ -1,0 +1,11 @@
+# Before releasing, write a summary of at least 25 characters and a description
+# of at least 125 characters. Add at least one [[screenshots]] entry.
+summary = "Farmer's Delight meals and soups automated with Create"
+description = "Delightful Creators for Sunrise bridges Farmer's Delight and Create: 19 soup, stew and drink fluids with buckets and liquid blocks, 30 edible in-progress meal items, a creative tab, the Create filling, mixing, emptying, compacting and deploying recipes, and 30 sequenced-assembly lines that cook Farmer's Delight dishes from its ingredients."
+
+# Optional: choose up to eight categories from the Sunrise mod registry.
+categories = ["food", "technology"]
+
+# [[screenshots]]
+# path = "page/screenshot.png"
+# caption = "What the screenshot shows"

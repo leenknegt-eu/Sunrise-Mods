@@ -1,0 +1,73 @@
+{
+  "advancement/create:recipes/misc/crafting/appliances/slime_ball": {
+    "neoforge:conditions": [
+      {
+        "type": "neoforge:never"
+      }
+    ]
+  },
+  "advancement/minecraft:recipes/misc/sprinkler_conversion_0": {
+    "parent": "minecraft:recipes/root",
+    "criteria": {
+      "has_pipe": {
+        "conditions": {
+          "items": [
+            {
+              "items": "create:fluid_pipe"
+            }
+          ]
+        },
+        "trigger": "minecraft:inventory_changed"
+      },
+      "has_the_recipe": {
+        "conditions": {
+          "recipes": "sliceanddice:minecraft/sprinkler_conversion_0"
+        },
+        "trigger": "minecraft:recipe_unlocked"
+      }
+    },
+    "requirements": [
+      [
+        "has_the_recipe",
+        "has_pipe"
+      ]
+    ],
+    "rewards": {
+      "recipes": [
+        "sliceanddice:minecraft/sprinkler_conversion_0"
+      ]
+    }
+  },
+  "advancement/minecraft:recipes/misc/sprinkler_conversion_1": {
+    "parent": "minecraft:recipes/root",
+    "criteria": {
+      "has_pipe": {
+        "conditions": {
+          "items": [
+            {
+              "items": "create:fluid_pipe"
+            }
+          ]
+        },
+        "trigger": "minecraft:inventory_changed"
+      },
+      "has_the_recipe": {
+        "conditions": {
+          "recipes": "sliceanddice:minecraft/sprinkler_conversion_1"
+        },
+        "trigger": "minecraft:recipe_unlocked"
+      }
+    },
+    "requirements": [
+      [
+        "has_the_recipe",
+        "has_pipe"
+      ]
+    ],
+    "rewards": {
+      "recipes": [
+        "sliceanddice:minecraft/sprinkler_conversion_1"
+      ]
+    }
+  }
+}

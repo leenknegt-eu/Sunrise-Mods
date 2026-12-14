@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/nether_bridge",
+  "loot_table": "someassemblyrequired:inject/chests/nether_bridge"
+}

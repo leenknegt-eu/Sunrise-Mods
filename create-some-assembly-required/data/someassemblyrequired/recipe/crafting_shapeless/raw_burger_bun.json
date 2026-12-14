@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#c:foods/dough",
+    "#c:seeds"
+  ],
+  "result": {
+    "count": 1,
+    "id": "someassemblyrequired:raw_burger_bun"
+  }
+}

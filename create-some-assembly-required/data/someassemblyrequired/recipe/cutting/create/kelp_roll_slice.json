@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "farmersdelight:kelp_roll"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 3,
+      "id": "farmersdelight:kelp_roll_slice"
+    }
+  ]
+}

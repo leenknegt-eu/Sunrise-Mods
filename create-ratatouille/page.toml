@@ -1,0 +1,6 @@
+# Before releasing, write a summary of at least 25 characters and a description
+# of at least 125 characters. Add at least one [[screenshots]] entry.
+summary = "Create agriculture and food processing for Sunrise"
+description = "A partial port of Create: Ratatouille to Sunrise: the frozen block, the irrigation tower and the kinetic thresher work, with the addon's six recipe types read from the player's own copy of the upstream jar. Oven, oven fan, compost tower, squeeze basin, mechanical demolder and spreader are declared but inert, waiting on create::api machine support. Requires Create for Sunrise and Farmer's Delight for Sunrise."
+
+categories = ["utility"]

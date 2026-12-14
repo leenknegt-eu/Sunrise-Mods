@@ -1,0 +1,23 @@
+id = "sliceanddice"
+name = "Create: Slice & Dice"
+version = "4.3.4-sunrise.1"
+description = "Create: Slice & Dice for Sunrise: the Slicer cutting machine and the Sprinkler fluid sprinkler, for Farmer's Delight and Create"
+authors = ["possible_triangle", "Sunrise-Mods Contributors"]
+license = "GPL-3.0-or-later AND MIT"
+homepage = "https://modrinth.com/mod/slice-and-dice"
+issues = "https://github.com/pssbletrngle/sliceanddice/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+ported_farmersdelight = "=3.6.31-sunrise.1"
+create = "=6.0.11-0.2.0"
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+
+[[jar]]
+id = "sliceanddice"
+version = "4.3.4"
+sha512 = "18fc9c70d2958ad6a0e7106ca2a5659d664fe9d5001a02afbd0c7d6980749764fcd90203abb2b9c6d7b1c8e564e421be04dfca1aeb25974371d7deeabf4b96a3"

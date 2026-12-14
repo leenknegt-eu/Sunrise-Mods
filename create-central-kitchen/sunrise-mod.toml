@@ -1,0 +1,23 @@
+id = "create_central_kitchen"
+name = "Create: Central Kitchen"
+version = "2.6.2-b-sunrise.1"
+description = "Integrated cooking automation for Create: mechanical arms, packaging and recipe conversion for Farmer's Delight."
+authors = ["DragonsPlus", "Sunrise-Mods Contributors"]
+license = "LGPL-3.0-or-later"
+homepage = "https://modrinth.com/mod/create-central-kitchen"
+issues = "https://github.com/DragonsPlusMinecraft/CreateCentralKitchen/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+ported_farmersdelight = "=3.6.31-sunrise.1"
+create = "=6.0.11-0.2.0"
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+
+[[jar]]
+id = "create_central_kitchen"
+version = "2.6.2b"
+sha512 = "d4d0a383b5288a7272392ae475d67bc947cd019bc627612bd01992f5ecd702bda078fe75302b83c9619eb26a754195e9ef5f2212cb200eef802bb7d49c255358"

@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:never"
+    }
+  ],
+  "type": "someassemblyrequired:sandwich_spouting",
+  "fluid": {
+    "amount": 250,
+    "fluid": "create:tea"
+  },
+  "result": {
+    "id": "create:builders_tea"
+  }
+}

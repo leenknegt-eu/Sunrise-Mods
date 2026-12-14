@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/simple_dungeon",
+  "loot_table": "someassemblyrequired:inject/chests/simple_dungeon"
+}

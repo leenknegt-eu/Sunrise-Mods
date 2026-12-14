@@ -1,0 +1,11 @@
+# Before releasing, write a summary of at least 25 characters and a description
+# of at least 125 characters. Add at least one [[screenshots]] entry.
+summary = "Cut with the Slicer and sprinkle fluids with the Sprinkler"
+description = "Create: Slice & Dice for Sunrise adds the Slicer, a kinetic machine with a tool slot for Farmer's Delight knives and axes, and the Sprinkler, a fluid-powered block that fertilizes crops, waters soil, burns or poisons mobs and applies potions over an area. Includes the liquid fertilizer fluid and bucket, the floor sprinkler, and Create mixing recipes converted from Farmer's Delight cooking."
+
+# Optional: choose up to eight categories from the Sunrise mod registry.
+categories = ["food", "technology"]
+
+# [[screenshots]]
+# path = "page/screenshot.png"
+# caption = "What the screenshot shows"

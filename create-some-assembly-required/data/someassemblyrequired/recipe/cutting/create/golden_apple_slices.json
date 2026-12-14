@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:golden_apple"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 2,
+      "id": "someassemblyrequired:golden_apple_slices"
+    }
+  ]
+}

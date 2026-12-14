@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "farmersdelight:sweet_berry_cheesecake"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 4,
+      "id": "farmersdelight:sweet_berry_cheesecake_slice"
+    }
+  ]
+}

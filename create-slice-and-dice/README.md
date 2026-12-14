@@ -1,0 +1,71 @@
+# Create: Slice & Dice for Sunrise
+
+- **Popularity:** 8.2M Modrinth downloads
+- **Mod ID / Namespace:** `sliceanddice`
+- **Modrinth:** https://modrinth.com/mod/slice-and-dice
+- **Upstream Source:** https://github.com/pssbletrngle/sliceanddice (read at tag `4.3.4`)
+- **Upstream Jar:** `4.3.4` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`ported_farmersdelight`](https://github.com/play-go/farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
+- **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the mod loads and runs in a Sunrise client (26.3, the pinned SDK): its blocks, items and fluid register, the Slicer swaps and takes back its tool, the Sprinkler's wrench, comparator and the fertilizer and damage actions work, and the converted Farmer's Delight recipes and advancements load. The Slicer's cutting is blocked on Create's processing API.
+
+## What works
+
+- The **Sprinkler** block and its block entity, in both forms (`type = ceiling` / `floor`, upstream's shapes):
+  - a 300 mB fluid tank on its vertical faces, drawn as the fluid it holds in the ceiling form; pipes reach it, and its contents drive the actions and the comparator;
+  - the `sliceanddice:sprinkler` data-pack registry, declared with upstream's fields (a fluid id or tag, an optional `rangeBonus`, an action with its type and parameters), and the six entries the jar ships (`burn`, `fertilize`, `potion`, `rain`, `experience`, `lead`);
+  - upstream's action cycle: every 40 ticks, when the tank holds one use worth of fluid, find the matching definitions, drain one use, run the stopped definitions' stop actions, the started ones' start actions and every match's consume action, then run the matches' tick actions each tick while active. The running set is kept while the tank is dry, as upstream keeps it;
+  - the `sliceanddice:damage` action (hurts living, non-fire-immune entities in the area), `sliceanddice:fertilizer` (bone meals every block in the area, with the blacklist tag and upstream's 4 in 30 chance), `sliceanddice:potion` (applies the fluid's `minecraft:potion_contents` `custom_effects` to living entities) and `sliceanddice:experience` (splits the fluid's amount times the factor between the players in the area, or drops orbs on the ground blocks);
+  - the comparator output (the tank's fill fraction, upstream's `ComparatorUtil.levelOfSmartFluidTank`, checked in game), a wrench cycling the two forms or, sneaking, picking the block up, and pick-block giving the floor item for the floor form;
+  - the floor Sprinkler item, which places the floor form (`FloorSprinklerItem.getPlacementState`), and the two conversion recipes.
+- The **Slicer** block and its block entity:
+  - the tool slot: right-clicking with an item of `#sliceanddice:allowed_tools` swaps it with the one in the slot (the old one goes to the hand), an empty hand takes it back, and it is exposed as a one-slot item handler to hoppers and funnels;
+  - the held tool drops at the block when it is broken, instead of the container scattering;
+  - Create's kinetic part (a shaftless small cogwheel about Y, 4 stress units per RPM), so it joins Create's network and meshes with cogs;
+  - the block's shapes: the processor outline, and the 14-pixel casing for a player (`AllShapes.CASING_14PX[DOWN]`, computed from Catnip's rotation);
+  - it cannot be placed on a basin (`canSurvive`), is not pathfindable, and is mined with an axe or a pickaxe.
+- **Liquid Fertilizer**: the `fertilizer` fluid (source and flowing), its block and its `fertilizer_bucket`, in the `sliceanddice:fertilizer` fluid tag.
+- The mod's items in Create's base creative tab, in upstream's registration order.
+- The jar's data in the mod's own namespace, converted to 26.3 by `tools/upgrade-jar-data`: the Slicer and Sprinkler recipes, the fertilizer mixing and filling recipes, the two loot tables, the block/fluid/item tags, and the sprinkler definitions. The jar's recipes in Create's and vanilla's namespaces are removed by `data/sliceanddice/recipe_filter/jar.json` and shipped converted as `sliceanddice:create/...` and `sliceanddice:minecraft/...`.
+- Vanilla and convention tags: `minecraft:mineable/axe` and `mineable/pickaxe`, `c:buckets`, `c:foods/dough`, `c:foods/dough/wheat`.
+- The recipe unlocks of the jar's own recipes (the Slicer and Sprinkler advancements, and the two Sprinkler conversion advancements), upgraded to 26.3's trigger fields. The two conversion advancements are in `src/overrides.json`, contributed through the `data_pack_files` hook, as a mod cannot ship files in vanilla's non-tag namespaces.
+- **Farmer's Delight cooking conversion**: at every data load, the `farmersdelight:cooking` recipes in the pack are converted to Create mixing recipes, as upstream's `FarmersDelightCompat`/`MixingRecipeGenerator` do (the cooking time as duration, the result, the output container as an extra ingredient, the configured heat, and one variant per fluid a container ingredient can become through Create emptying recipes). The `basin_cooking.*` config keys drive it.
+- The server and client config files, with upstream's keys, defaults and ranges.
+
+## What doesn't
+
+- **The Slicer's cutting**, and so most of what makes it a machine: basin and belt processing, the `sliceanddice:cutting` recipe type, tool durability on a cut, the pressing head animation, cutting sounds and the goggle tooltip. This waits on Create's processing API for addons (`create::api` PR4a, [#833](https://github.com/OlaHulleberg/create-sunrise/pull/833), belt/depot processing for other mods' machines, in review) and PR8 (a basin recipe type, the press accepting it, and the spout registry) in [the roadmap](../docs/create-addon-api-roadmap.md). The tool slot, the interaction and the block are ported; no recipe runs.
+- **Farmer's Delight cutting-board conversion** (`CuttingBoardRecipe` to `sliceanddice:cutting`), for the same reason: the recipes are the Slicer's processing type, which cannot run. It is also why JEI's Slicer cutting category is not ported (`slicer.jei_show_converted_recipes` does nothing); the converted cooking recipes appear under Create's own mixing category.
+- **The Slicer's arm interaction point** (`SlicerArmInteractionType`): Create's mechanical arm API is not in `create::api`.
+- **`harvester.uses_knife`**: it patches Create's harvester movement behaviour, which needs contraption movement behaviours (`create::api` PR9a). The key is read but changes nothing.
+- **The Sprinkler on contraptions** (`MovingSprinklerBehaviour`, its actor visual and the 80-tick cooldown there): contraption movement behaviours, `create::api` PR9a.
+- **The Sprinkler's pipe rim attachment** (`FluidTransportBehaviourMixin`): a client render detail with no API.
+- **The `sliceanddice:weather` action** (`rain`): it needs the Atmosphere mod, which is not ported. Its definition loads and does nothing.
+- **Potion effects by registry id, and instant potion effects**: only the fluid's `custom_effects` are applied, through `LivingEntity.addEffect`; the SDK has no potion-to-effects table and no `MobEffect.applyInstantenousEffect`.
+- **Overweight Farming compat** (its waxing and peeling recipes): Overweight Farming is not ported.
+- The **`experience` and `lead` sprinkler definitions**: their load conditions name Create Enchantment Industry and Oreganized, which are not ported, so they never load.
+- **The Sprinkler's fluid capacity from config** (`sprinkler.fluid_capacity`): the capacity is part of the block's fluid declaration, made at registration, so the port fixes it at upstream's default 300 mB; a changed config value does not resize tanks.
+- **The tank's face restriction**: upstream exposes the tank only on the face its `type` points at; a declaration's faces are fixed, so both vertical faces reach the port's tank.
+- **The Sprinkler's client-side countdown**: the client follows the synced running flag and tank contents instead of draining its own copy; particles can lag a server update by up to a cooldown.
+- **Goggle information** for the Sprinkler's tank and the Slicer's speed: the API has no goggle tooltip hook (the roadmap's "Goggles extras" entry).
+- **The Slicer's minimum speed requirement** (Create's `SpeedLevel.MEDIUM`) and its kinetic particle radii (`getParticleInitialRadius`, `getParticleTargetRadius`): `create::api`'s kinetic part has no such fields. Its stress impact (4 SU per RPM) is registered.
+- **`AssemblyOperatorBlockItem`**: the Slicer item is a plain block item, so clicking a basin with it does not place the Slicer two above. The engine's item-use hook cannot redirect the placement.
+- **Sable sub-level support** in the Sprinkler's context (`SprinkleContextImpl.execute`): Sable is not ported; the area is read in the block's own level.
+- **Ponder scenes** and the Flywheel visuals: their renderers are Java, and there is no Ponder API; the port draws with the block entity submit hooks.
+- **Automation's inserts into the Slicer's tool slot are not filtered**: the container's insert rules admit any item while the slot is empty, where upstream's item handler refuses anything outside `#sliceanddice:allowed_tools`. A tool inserted by a player still needs the tag.
+- **Filling the Sprinkler's tank with a bucket** could not be confirmed in game: the port calls the SDK's fluid-container helper from the block's use hook, as the API documents, but no fluid moved in the test, while pipes and the saved tank data reach it. The item-side fluid capability is the likely limit, and it is outside the block.
+- **The Sprinkler's fluid grouping** in the cooking conversion groups by fluid id, where upstream groups by `FluidType` (a source and its flowing form are one type).
+- **Item fluid handlers** in the cooking conversion: only Create emptying recipes are read, as the SDK exposes no item fluid-handler capability to ask a stack. A cooking ingredient that is a bucket with no emptying recipe stays an item.
+- **The fertilizer bucket's icon**: its upstream item model is NeoForge's `neoforge:fluid_container`, which this game build has no loader for. The port ships its own one-line model instead (parenting vanilla's plain bucket), so the icon is a bucket without the fluid colour.
+- **The `type` property the Sprinkler acts on**: upstream's behaviour captures the type when the block entity is built and keeps it through a wrench turn until the block entity reloads; the port reads the live property.
+
+## Licence
+
+Manifest: `GPL-3.0-or-later AND MIT`. Upstream's own files are split: its code and data are MIT, and everything under `assets/` is All Rights Reserved ([the jar's licence text](LICENSE)). The port's own code is GPL-3.0-or-later ([the text](../LICENSE)), as the repository's other ports; what was converted from upstream keeps its MIT terms. No upstream asset is copied: textures, models, sounds and translations are read from the player's own copy of the jar, which the `[[jar]]` entry names. The one model the port authors itself is the fertilizer bucket's fallback (`assets/sliceanddice/models/item/fertilizer_bucket.json`, parenting a vanilla model), for the missing `neoforge:fluid_container` loader.
+
+## Validation
+
+```sh
+cargo test --lib
+cargo sunrise-mod check --with /path/to/farmersdelight-sunrise --with /path/to/create-sunrise/create
+```

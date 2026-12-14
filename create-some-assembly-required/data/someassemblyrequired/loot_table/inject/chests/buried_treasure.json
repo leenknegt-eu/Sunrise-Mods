@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:sandwich",
+          "modifier": {
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "someassemblyrequired:bread_slice"
+              },
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:potion",
+                "modifier": {
+                  "id": "minecraft:water_breathing",
+                  "type": "minecraft:set_potion"
+                }
+              },
+              {
+                "type": "minecraft:item",
+                "name": "someassemblyrequired:bread_slice"
+              }
+            ],
+            "type": "someassemblyrequired:set_sandwich_contents"
+          }
+        }
+      ],
+      "rolls": 1.0,
+      "condition": {
+        "chance": 0.05,
+        "type": "minecraft:random_chance"
+      }
+    }
+  ],
+  "random_sequence": "someassemblyrequired:inject/chests/buried_treasure"
+}

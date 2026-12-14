@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:stick",
+  "max_stack_size": 16,
+  "components": {
+    "someassemblyrequired:sandwich_contents": [],
+    "minecraft:food": {
+      "nutrition": 0,
+      "saturation": 0.0
+    },
+    "minecraft:consumable": {}
+  },
+  "block": "someassemblyrequired:sandwich"
+}

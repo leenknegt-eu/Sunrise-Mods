@@ -1,0 +1,96 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:sandwich",
+          "weight": 4,
+          "modifier": {
+            "type": "minecraft:sequence",
+            "functions": [
+              {
+                "add": false,
+                "count": {
+                  "type": "minecraft:uniform",
+                  "max": 5.0,
+                  "min": 2.0
+                },
+                "type": "minecraft:set_count"
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:alternatives",
+                    "children": [
+                      {
+                        "type": "minecraft:loot_table",
+                        "value": "someassemblyrequired:sandwich/special",
+                        "condition": {
+                          "chance": 0.15,
+                          "type": "minecraft:random_chance"
+                        }
+                      },
+                      {
+                        "type": "minecraft:loot_table",
+                        "value": "someassemblyrequired:sandwich/sandwich",
+                        "condition": {
+                          "chance": 0.25,
+                          "type": "minecraft:random_chance"
+                        },
+                        "modifier": {
+                          "item": "someassemblyrequired:bread_slice",
+                          "type": "someassemblyrequired:smelt_matching_item"
+                        }
+                      },
+                      {
+                        "type": "minecraft:loot_table",
+                        "value": "someassemblyrequired:sandwich/sandwich"
+                      }
+                    ]
+                  }
+                ],
+                "type": "someassemblyrequired:set_sandwich_contents"
+              }
+            ]
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:sandwich",
+          "modifier": {
+            "type": "minecraft:sequence",
+            "functions": [
+              {
+                "add": false,
+                "count": {
+                  "type": "minecraft:uniform",
+                  "max": 5.0,
+                  "min": 2.0
+                },
+                "type": "minecraft:set_count"
+              },
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:loot_table",
+                    "value": "someassemblyrequired:sandwich/burger"
+                  }
+                ],
+                "type": "someassemblyrequired:set_sandwich_contents"
+              }
+            ]
+          }
+        }
+      ],
+      "rolls": 1.0,
+      "condition": {
+        "chance": 0.4,
+        "type": "minecraft:random_chance"
+      }
+    }
+  ],
+  "random_sequence": "someassemblyrequired:inject/chests/village_house"
+}

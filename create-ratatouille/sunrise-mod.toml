@@ -1,0 +1,23 @@
+id = "create_ratatouille"
+name = "Create: Ratatouille"
+version = "1.4.1-sunrise.1"
+description = "An addon for Create that brings agriculture and food processing to life: oven, thresher, irrigation tower, spreader, compost tower and more."
+authors = ["Forsteri", "Thaumstrial", "Even", "Sunrise-Mods Contributors"]
+license = "LicenseRef-All-Rights-Reserved"
+homepage = "https://modrinth.com/mod/create-ratatouille"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+namespaces = ["ratatouille"]
+
+[dependencies]
+ported_farmersdelight = "=3.6.31-sunrise.1"
+create = "=6.0.11-0.2.0"
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+
+[[jar]]
+id = "ratatouille"
+version = "1.4.1"
+sha512 = "b4634ae78a716b75a07ba8922e8d67ed2bdfad7a73394a2b325874738fa72c259d55e9a07f76522389d72827ddaf69f70630331cea999e694e5d8abce0c50f58"

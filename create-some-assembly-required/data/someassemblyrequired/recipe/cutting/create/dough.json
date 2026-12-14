@@ -1,0 +1,15 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    [
+      "#c:foods/dough",
+      "#c:doughs"
+    ]
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "id": "farmersdelight:raw_pasta"
+    }
+  ]
+}

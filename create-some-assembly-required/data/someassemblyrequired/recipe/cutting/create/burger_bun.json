@@ -1,0 +1,15 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "someassemblyrequired:burger_bun"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "id": "someassemblyrequired:burger_bun_bottom"
+    },
+    {
+      "id": "someassemblyrequired:burger_bun_top"
+    }
+  ]
+}

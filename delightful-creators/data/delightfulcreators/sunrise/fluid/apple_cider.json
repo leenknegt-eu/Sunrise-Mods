@@ -1,0 +1,13 @@
+{
+  "sprite": "minecraft:block/water_still",
+  "tint": 2999417390,
+  "density": 3000,
+  "viscosity": 4000,
+  "world": {
+    "tick_delay": 5,
+    "drop_off": 1,
+    "slope_find_distance": 2,
+    "block": "delightfulcreators:apple_cider_block",
+    "bucket": true
+  }
+}

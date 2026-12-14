@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "minecraft:beetroot"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:chopped_beetroot"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

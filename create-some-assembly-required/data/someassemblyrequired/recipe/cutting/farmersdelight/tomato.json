@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "#c:crops/tomato"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:tomato_slices"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

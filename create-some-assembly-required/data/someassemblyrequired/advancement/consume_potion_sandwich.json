@@ -1,0 +1,48 @@
+{
+  "parent": "someassemblyrequired:obtain_sandwich",
+  "criteria": {
+    "consume_potion_sandwich": {
+      "trigger": "someassemblyrequired:consume_potion_sandwich"
+    }
+  },
+  "display": {
+    "description": {
+      "translate": "someassemblyrequired.advancement.consume_potion_sandwich.description"
+    },
+    "hidden": true,
+    "icon": {
+      "components": {
+        "someassemblyrequired:sandwich_contents": [
+          {
+            "count": 1,
+            "id": "someassemblyrequired:bread_slice"
+          },
+          {
+            "components": {
+              "minecraft:potion_contents": {
+                "potion": "minecraft:night_vision"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:potion"
+          },
+          {
+            "count": 1,
+            "id": "someassemblyrequired:bread_slice"
+          }
+        ]
+      },
+      "count": 1,
+      "id": "someassemblyrequired:sandwich"
+    },
+    "title": {
+      "translate": "someassemblyrequired.advancement.consume_potion_sandwich.title"
+    }
+  },
+  "requirements": [
+    [
+      "consume_potion_sandwich"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

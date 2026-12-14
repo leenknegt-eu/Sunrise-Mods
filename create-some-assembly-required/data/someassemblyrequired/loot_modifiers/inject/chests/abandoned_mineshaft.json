@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/abandoned_mineshaft",
+  "loot_table": "someassemblyrequired:inject/chests/abandoned_mineshaft"
+}

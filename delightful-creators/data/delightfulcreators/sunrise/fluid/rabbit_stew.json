@@ -1,0 +1,13 @@
+{
+  "sprite": "delightfulcreators:block/rabbit_stew_still",
+  "tint": 2717908991,
+  "density": 3000,
+  "viscosity": 4000,
+  "world": {
+    "tick_delay": 30,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "block": "delightfulcreators:rabbit_stew_block",
+    "bucket": true
+  }
+}

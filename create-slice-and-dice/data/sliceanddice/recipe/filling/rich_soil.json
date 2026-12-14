@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "farmersdelight"
+    }
+  ],
+  "type": "create:filling",
+  "ingredients": [
+    "farmersdelight:organic_compost",
+    {
+      "type": "neoforge:single",
+      "amount": 500,
+      "fluid": "sliceanddice:fertilizer"
+    }
+  ],
+  "results": [
+    {
+      "id": "farmersdelight:rich_soil"
+    }
+  ]
+}

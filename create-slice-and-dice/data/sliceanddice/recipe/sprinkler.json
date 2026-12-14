@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": "minecraft:iron_bars",
+    "P": "create:fluid_pipe",
+    "S": "#c:plates/copper"
+  },
+  "pattern": [
+    "SPS",
+    "SBS"
+  ],
+  "result": {
+    "count": 3,
+    "id": "sliceanddice:sprinkler"
+  }
+}

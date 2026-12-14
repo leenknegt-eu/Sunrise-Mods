@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/ancient_city",
+  "loot_table": "someassemblyrequired:inject/chests/ancient_city"
+}

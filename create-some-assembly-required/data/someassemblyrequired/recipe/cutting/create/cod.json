@@ -1,0 +1,16 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:cod"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 2,
+      "id": "farmersdelight:cod_slice"
+    },
+    {
+      "id": "minecraft:bone_meal"
+    }
+  ]
+}

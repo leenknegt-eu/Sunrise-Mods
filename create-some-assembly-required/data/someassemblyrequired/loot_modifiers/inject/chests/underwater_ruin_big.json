@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/underwater_ruin_big",
+  "loot_table": "someassemblyrequired:inject/chests/underwater_ruin_big"
+}

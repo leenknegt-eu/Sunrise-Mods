@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "minecraft:smooth_stone",
+    "B": "#minecraft:planks"
+  },
+  "pattern": [
+    "AA",
+    "BB"
+  ],
+  "result": {
+    "count": 1,
+    "id": "someassemblyrequired:sandwiching_station"
+  }
+}

@@ -1,0 +1,23 @@
+id = "delightfulcreators"
+name = "Delightful Creators"
+version = "1.2.1-sunrise.1"
+description = "Making automation between Farmer's Delight and Create"
+authors = ["Flomik", "Sunrise-Mods Contributors"]
+license = "CC0-1.0"
+homepage = "https://modrinth.com/mod/delightful-creators"
+issues = "https://github.com/Flomik10002/DelightfulCreatorsFabric/issues"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+ported_farmersdelight = "=3.6.31-sunrise.1"
+create = "=6.0.11-0.2.0"
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
+
+[[jar]]
+id = "delightfulcreators"
+version = "1.2.1"
+sha512 = "ec3d279fcf90c11cab76b466cc9df74fd33d0054c1d53ce9ae169560c87b8d5ba8e9f9ef2cafc63d181c2c6847d920e1a74050fb4598eef86fd9677429068358"

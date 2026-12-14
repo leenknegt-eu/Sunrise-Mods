@@ -1,0 +1,13 @@
+{
+  "sprite": "delightfulcreators:block/dog_food_still",
+  "tint": 2717908991,
+  "density": 3000,
+  "viscosity": 4000,
+  "world": {
+    "tick_delay": 30,
+    "drop_off": 2,
+    "slope_find_distance": 2,
+    "block": "delightfulcreators:dog_food_block",
+    "bucket": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:ice",
+  "properties": {
+    "hardness": 2.8,
+    "friction": 0.989,
+    "sounds": "minecraft:glass",
+    "map_color": 5,
+    "random_ticks": true,
+    "requires_tool": true
+  },
+  "item": true
+}

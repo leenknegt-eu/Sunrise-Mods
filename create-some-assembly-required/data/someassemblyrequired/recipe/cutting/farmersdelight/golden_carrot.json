@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "minecraft:golden_carrot"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:chopped_golden_carrot"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

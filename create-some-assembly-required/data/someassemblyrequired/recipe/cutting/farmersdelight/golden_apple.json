@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "minecraft:golden_apple"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:golden_apple_slices"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

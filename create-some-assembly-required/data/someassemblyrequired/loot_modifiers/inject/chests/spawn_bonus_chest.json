@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/spawn_bonus_chest",
+  "loot_table": "someassemblyrequired:inject/chests/spawn_bonus_chest"
+}

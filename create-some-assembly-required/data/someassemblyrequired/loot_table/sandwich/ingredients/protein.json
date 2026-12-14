@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "weight": 3,
+          "name": "farmersdelight:cooked_bacon"
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 4,
+          "name": "farmersdelight:fried_egg"
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 3,
+          "name": "farmersdelight:cooked_chicken_cuts"
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 2,
+          "name": "farmersdelight:cooked_mutton_chops"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "farmersdelight:cooked_cod_slice"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "farmersdelight:cooked_salmon_slice"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "someassemblyrequired:sandwich/ingredients/protein"
+}

@@ -1,0 +1,16 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:cooked_chicken"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 2,
+      "id": "farmersdelight:cooked_chicken_cuts"
+    },
+    {
+      "id": "minecraft:bone_meal"
+    }
+  ]
+}

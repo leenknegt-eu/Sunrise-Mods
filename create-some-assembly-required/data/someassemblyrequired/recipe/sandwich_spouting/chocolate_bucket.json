@@ -1,0 +1,15 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:never"
+    }
+  ],
+  "type": "someassemblyrequired:sandwich_spouting",
+  "fluid": {
+    "amount": 250,
+    "fluid": "create:chocolate"
+  },
+  "result": {
+    "id": "create:chocolate_bucket"
+  }
+}

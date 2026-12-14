@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "someassemblyrequired:sandwich/sandwich_layer"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "value": "someassemblyrequired:sandwich/sandwich_layer"
+        }
+      ],
+      "rolls": 1.0,
+      "condition": {
+        "chance": 0.1,
+        "type": "minecraft:random_chance"
+      }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:bread_slice"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "someassemblyrequired:sandwich/sandwich"
+}

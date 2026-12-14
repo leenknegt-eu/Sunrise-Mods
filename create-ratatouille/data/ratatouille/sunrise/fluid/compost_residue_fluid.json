@@ -1,0 +1,12 @@
+{
+  "sprite": "ratatouille:fluid/compost_residue_fluid_still",
+  "tint": 4294967295,
+  "density": 1450,
+  "viscosity": 1000,
+  "world": {
+    "tick_delay": 5,
+    "drop_off": 1,
+    "slope_find_distance": 4,
+    "bucket": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "type": "farmersdelight:cutting",
+  "ingredients": [
+    "minecraft:enchanted_golden_apple"
+  ],
+  "result": [
+    {
+      "item": {
+        "count": 2,
+        "id": "someassemblyrequired:enchanted_golden_apple_slices"
+      }
+    }
+  ],
+  "tool": "#c:tools/knife"
+}

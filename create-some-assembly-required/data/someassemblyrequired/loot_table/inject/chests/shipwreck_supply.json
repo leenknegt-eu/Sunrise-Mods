@@ -1,0 +1,90 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:sandwich",
+          "modifier": {
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "someassemblyrequired:bread_slice"
+              },
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:suspicious_stew",
+                "modifier": {
+                  "effects": [
+                    {
+                      "type": "minecraft:night_vision",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 10.0,
+                        "min": 7.0
+                      }
+                    },
+                    {
+                      "type": "minecraft:jump_boost",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 10.0,
+                        "min": 7.0
+                      }
+                    },
+                    {
+                      "type": "minecraft:weakness",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 8.0,
+                        "min": 6.0
+                      }
+                    },
+                    {
+                      "type": "minecraft:blindness",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 7.0,
+                        "min": 5.0
+                      }
+                    },
+                    {
+                      "type": "minecraft:poison",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 20.0,
+                        "min": 10.0
+                      }
+                    },
+                    {
+                      "type": "minecraft:saturation",
+                      "duration": {
+                        "type": "minecraft:uniform",
+                        "max": 10.0,
+                        "min": 7.0
+                      }
+                    }
+                  ],
+                  "type": "minecraft:set_stew_effect"
+                }
+              },
+              {
+                "type": "minecraft:item",
+                "name": "someassemblyrequired:bread_slice"
+              }
+            ],
+            "type": "someassemblyrequired:set_sandwich_contents"
+          }
+        }
+      ],
+      "rolls": 1.0,
+      "condition": {
+        "chance": 0.05,
+        "type": "minecraft:random_chance"
+      }
+    }
+  ],
+  "random_sequence": "someassemblyrequired:inject/chests/shipwreck_supply"
+}

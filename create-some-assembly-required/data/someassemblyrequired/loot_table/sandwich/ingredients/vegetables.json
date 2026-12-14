@@ -1,0 +1,49 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:sweet_berries"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:chopped_carrot",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:chopped_golden_carrot"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:apple_slices",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:golden_apple_slices"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:chopped_beetroot",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:tomato_slices",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "weight": 4,
+          "name": "farmersdelight:cabbage_leaf"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "someassemblyrequired:sandwich/ingredients/vegetables"
+}

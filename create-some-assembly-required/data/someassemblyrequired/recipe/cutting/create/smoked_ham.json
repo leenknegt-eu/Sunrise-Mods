@@ -1,0 +1,16 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "farmersdelight:smoked_ham"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 2,
+      "id": "minecraft:cooked_porkchop"
+    },
+    {
+      "id": "minecraft:bone"
+    }
+  ]
+}

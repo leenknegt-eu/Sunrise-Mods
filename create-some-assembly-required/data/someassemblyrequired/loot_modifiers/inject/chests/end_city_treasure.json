@@ -1,0 +1,6 @@
+{
+  "type": "someassemblyrequired:roll_loot_table",
+  "conditions": [],
+  "target": "minecraft:chests/end_city_treasure",
+  "loot_table": "someassemblyrequired:inject/chests/end_city_treasure"
+}

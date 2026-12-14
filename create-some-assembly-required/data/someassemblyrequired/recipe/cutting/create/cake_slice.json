@@ -1,0 +1,13 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:cake"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 7,
+      "id": "farmersdelight:cake_slice"
+    }
+  ]
+}

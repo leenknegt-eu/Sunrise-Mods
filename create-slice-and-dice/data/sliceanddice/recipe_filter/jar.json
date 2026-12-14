@@ -1,0 +1,16 @@
+{
+  "filters": [
+    {
+      "id": "create:crafting/appliances/slime_ball",
+      "remove": true
+    },
+    {
+      "id": "minecraft:sprinkler_conversion_0",
+      "remove": true
+    },
+    {
+      "id": "minecraft:sprinkler_conversion_1",
+      "remove": true
+    }
+  ]
+}

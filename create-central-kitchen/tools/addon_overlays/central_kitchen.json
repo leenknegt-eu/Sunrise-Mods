@@ -1,0 +1,36 @@
+{
+  "addon": "create_central_kitchen",
+  "note": "The Farmer's Delight tags Create: Central Kitchen extends (FDTagsProvider.java). Copy into the base's tools/addon_overlays/ when rebuilding ported_farmersdelight with this add-on; the add-on also contributes the same entries at runtime through data_pack_files.",
+  "entries": [
+    {
+      "tag": "farmersdelight:heat_conductors",
+      "kind": "block",
+      "ids": [
+        "create:chute",
+        "create:smart_chute",
+        "create:packager",
+        "create:repackager"
+      ],
+      "source": {
+        "repo": "https://github.com/DragonsPlusMinecraft/CreateCentralKitchen",
+        "commit": "2.6.2b",
+        "file": "src/main/java/plus/dragons/createcentralkitchen/integration/farmersdelight/data/FDTagsProvider.java",
+        "sha256": "abe2d14fa3f8819c2bf30cbee46969d7068189166794667ef944a0d3c0591fe5"
+      }
+    },
+    {
+      "tag": "farmersdelight:tray_heat_sources",
+      "kind": "block",
+      "ids": [
+        "create:blaze_burner",
+        "create:lit_blaze_burner"
+      ],
+      "source": {
+        "repo": "https://github.com/DragonsPlusMinecraft/CreateCentralKitchen",
+        "commit": "2.6.2b",
+        "file": "src/main/java/plus/dragons/createcentralkitchen/integration/farmersdelight/data/FDTagsProvider.java",
+        "sha256": "abe2d14fa3f8819c2bf30cbee46969d7068189166794667ef944a0d3c0591fe5"
+      }
+    }
+  ]
+}

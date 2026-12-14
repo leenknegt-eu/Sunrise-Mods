@@ -1,0 +1,47 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "someassemblyrequired:sandwich",
+          "modifier": {
+            "type": "minecraft:sequence",
+            "functions": [
+              {
+                "entries": [
+                  {
+                    "type": "minecraft:item",
+                    "name": "someassemblyrequired:bread_slice"
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "minecraft:honey_bottle"
+                  },
+                  {
+                    "type": "minecraft:item",
+                    "name": "someassemblyrequired:bread_slice"
+                  }
+                ],
+                "type": "someassemblyrequired:set_sandwich_contents"
+              },
+              {
+                "add": false,
+                "count": {
+                  "type": "minecraft:uniform",
+                  "max": 8.0,
+                  "min": 3.0
+                },
+                "type": "minecraft:set_count"
+              }
+            ]
+          }
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "someassemblyrequired:inject/chests/spawn_bonus_chest"
+}

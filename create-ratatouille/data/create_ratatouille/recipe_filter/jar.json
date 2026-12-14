@@ -1,0 +1,11 @@
+{
+  "filters": [
+    { "namespace": "ratatouille", "remove": true },
+    { "id": "create:freezing/chocolate_mold_filled", "remove": true },
+    { "id": "create:freezing/melon_popsicle_mold_filled", "remove": true },
+    { "id": "create:freezing/packed_ice", "remove": true },
+    { "id": "create:demolding/cake_mold_baked", "remove": true },
+    { "id": "create:demolding/chocolate_mold_solid", "remove": true },
+    { "id": "create:demolding/melon_popsicle_mold_solid", "remove": true }
+  ]
+}

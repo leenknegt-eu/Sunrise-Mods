@@ -1,0 +1,16 @@
+{
+  "type": "create:cutting",
+  "ingredients": [
+    "minecraft:salmon"
+  ],
+  "processing_time": 30,
+  "results": [
+    {
+      "count": 2,
+      "id": "farmersdelight:salmon_slice"
+    },
+    {
+      "id": "minecraft:bone_meal"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "sliceanddice:sprinkler"
+  ],
+  "result": {
+    "count": 1,
+    "id": "sliceanddice:floor_sprinkler"
+  }
+}
