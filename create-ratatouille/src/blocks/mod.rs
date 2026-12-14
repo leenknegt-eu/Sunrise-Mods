@@ -1,6 +1,7 @@
 //! Ratatouille's blocks, one module each.
 
 pub mod declared;
+pub mod demolder;
 pub mod frozen;
 pub mod irrigation;
 pub mod thresher;

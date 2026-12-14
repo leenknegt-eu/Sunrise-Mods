@@ -71,6 +71,29 @@ pub fn register_thresher(_r: &mut dyn Registrar, _kind: &BlockEntityTypeKey) -> 
     Ok(())
 }
 
+/// `create::api::kinetics::register_part` for the demolder: a shaft along its facing with an
+/// 8 SU/RPM impact (`MechanicalDemolderBlockEntity#calculateStressApplied`).
+#[cfg(not(test))]
+pub fn register_demolder(r: &mut dyn Registrar, kind: &BlockEntityTypeKey) -> Result<(), String> {
+    use create::api::kinetics::{Axis, KineticPart, PartQuery, register_part};
+
+    fn part(query: &PartQuery<'_>) -> Option<KineticPart> {
+        let facing = query.property("facing")?;
+        let axis = if matches!(facing, "north" | "south") {
+            Axis::Z
+        } else {
+            Axis::X
+        };
+        Some(KineticPart::shaft(axis).with_impact(8.0))
+    }
+    register_part(r, crate::blocks::demolder::ID, kind, part).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+pub fn register_demolder(_r: &mut dyn Registrar, _kind: &BlockEntityTypeKey) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

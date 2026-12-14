@@ -1,6 +1,6 @@
 {
   "title": "creativetab.delightfulcreators_tab",
-  "icon": "delightfulcreators:incomplete_vegetable_noodles",
+  "icon": "delightfulcreators:mechanical_cutter",
   "items": [
     "delightfulcreators:incomplete_vegetable_noodles",
     "delightfulcreators:incomplete_squid_ink_pasta",
@@ -50,6 +50,7 @@
     "delightfulcreators:dog_food_bucket",
     "delightfulcreators:baked_cod_stew_bucket",
     "delightfulcreators:bone_broth_bucket",
-    "delightfulcreators:cooked_rice_bucket"
+    "delightfulcreators:cooked_rice_bucket",
+    "delightfulcreators:mechanical_cutter"
   ]
 }

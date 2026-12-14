@@ -102,6 +102,103 @@ pub fn printer_blank_cost(item_id: &str) -> Option<&'static str> {
     }
 }
 
+/// What a printer template prints (`PrintingBehaviour` implementations).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrinterTemplate {
+    EnchantedBook,
+    WrittenBook,
+    NameTag,
+}
+
+impl PrinterTemplate {
+    /// `PrintingBehaviourRegistry.create`: the template item decides the behaviour.
+    pub fn of(item_id: &str) -> Option<Self> {
+        match item_id {
+            "minecraft:enchanted_book" => Some(Self::EnchantedBook),
+            "minecraft:written_book" => Some(Self::WrittenBook),
+            "minecraft:name_tag" => Some(Self::NameTag),
+            _ => None,
+        }
+    }
+}
+
+/// The printer's cost of one print in mB. Upstream's cost depends on the template
+/// (enchantment levels, book pages, data maps); this port keeps the flat 100 mB its
+/// clicking printer uses.
+pub const PRINTER_COST_MB: u32 = 100;
+
+/// Ticks one print takes (`PrinterBlockEntity.PROCESSING_TIME`).
+pub const PRINT_TICKS: i32 = 50;
+
+/// The tick a print finishes on (`onItemHeld`: `processingTicks == 5`).
+pub const PRINT_AT: i32 = 5;
+
+/// `PrintingBehaviour.getRequiredItemCount`: how many of the arriving stack one print takes.
+pub fn printer_required_items(
+    template: PrinterTemplate,
+    stack_id: &str,
+    named_like_template: bool,
+) -> u32 {
+    match template {
+        PrinterTemplate::EnchantedBook | PrinterTemplate::WrittenBook => {
+            u32::from(stack_id == "minecraft:book")
+        }
+        PrinterTemplate::NameTag => u32::from(!named_like_template),
+    }
+}
+
+/// One answer of the printer's belt callbacks, before the game types are applied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrintStep {
+    /// `PASS`: the item moves on.
+    Pass,
+    /// `HOLD`: the item stays where it is.
+    Hold,
+    /// Start the print: store the timer and play the spout sound.
+    Start,
+    /// Finish the print: convert the item.
+    Print,
+}
+
+/// `onItemEnters`: an arriving item (`locked` false). `fluid_empty` is the tank's
+/// `FluidStack.isEmpty`, whatever fluid it holds.
+pub fn printer_received(valid: bool, required: u32, fluid_empty: bool, cost: u32) -> PrintStep {
+    if !valid || required == 0 {
+        return PrintStep::Pass;
+    }
+    if fluid_empty {
+        return PrintStep::Hold;
+    }
+    if cost == 0 {
+        return PrintStep::Pass;
+    }
+    PrintStep::Hold
+}
+
+/// `onItemHeld`: a held item, with the timer after this tick's decrement and that timer.
+pub fn printer_held(
+    valid: bool,
+    required: u32,
+    fluid: u32,
+    cost: u32,
+    ticks: i32,
+) -> (PrintStep, i32) {
+    let ticks = if ticks >= 0 { ticks - 1 } else { ticks };
+    if ticks != -1 && ticks != PRINT_AT {
+        return (PrintStep::Hold, ticks);
+    }
+    if !valid || required == 0 || cost == 0 {
+        return (PrintStep::Pass, ticks);
+    }
+    if fluid < cost {
+        return (PrintStep::Hold, ticks);
+    }
+    if ticks == -1 {
+        return (PrintStep::Start, PRINT_TICKS);
+    }
+    (PrintStep::Print, ticks)
+}
+
 /// Amount of player XP (capped at 100 per click) to deposit into an Experience Hatch.
 pub fn hatch_deposit_amount(player_total_xp: i32, hatch_current: u32, hatch_cap: u32) -> u32 {
     if player_total_xp <= 0 || hatch_current >= hatch_cap {
@@ -306,5 +403,93 @@ mod tests {
                 ("minecraft:unbreaking".into(), 3),
             ]
         );
+    }
+
+    #[test]
+    fn printer_templates_and_their_required_items() {
+        assert_eq!(
+            PrinterTemplate::of("minecraft:enchanted_book"),
+            Some(PrinterTemplate::EnchantedBook)
+        );
+        assert_eq!(
+            PrinterTemplate::of("minecraft:written_book"),
+            Some(PrinterTemplate::WrittenBook)
+        );
+        assert_eq!(
+            PrinterTemplate::of("minecraft:name_tag"),
+            Some(PrinterTemplate::NameTag)
+        );
+        assert_eq!(PrinterTemplate::of("minecraft:book"), None);
+
+        use PrinterTemplate::*;
+        assert_eq!(printer_required_items(EnchantedBook, "minecraft:book", false), 1);
+        assert_eq!(printer_required_items(EnchantedBook, "minecraft:enchanted_book", false), 0);
+        assert_eq!(printer_required_items(WrittenBook, "minecraft:book", false), 1);
+        assert_eq!(printer_required_items(WrittenBook, "minecraft:name_tag", false), 0);
+        assert_eq!(printer_required_items(NameTag, "minecraft:diamond_sword", false), 1);
+        assert_eq!(printer_required_items(NameTag, "minecraft:diamond_sword", true), 0);
+    }
+
+    #[test]
+    fn a_print_starts_after_arrival_and_finishes_at_tick_five() {
+        // onItemEnters: an item it can print is held; an empty tank still holds (the printer
+        // waits for fluid), and one it cannot print passes.
+        assert_eq!(printer_received(true, 1, false, PRINTER_COST_MB), PrintStep::Hold);
+        assert_eq!(printer_received(true, 1, true, PRINTER_COST_MB), PrintStep::Hold);
+        assert_eq!(printer_received(true, 1, false, 0), PrintStep::Pass);
+        assert_eq!(printer_received(true, 0, false, PRINTER_COST_MB), PrintStep::Pass);
+        assert_eq!(printer_received(false, 1, false, PRINTER_COST_MB), PrintStep::Pass);
+
+        // onItemHeld with no timer starts it...
+        assert_eq!(
+            printer_held(true, 1, 100, PRINTER_COST_MB, -1),
+            (PrintStep::Start, PRINT_TICKS)
+        );
+        // ...holds for PRINT_TICKS - PRINT_AT - 1 asks...
+        let mut ticks = PRINT_TICKS;
+        for _ in 0..44 {
+            let (step, next) = printer_held(true, 1, 100, PRINTER_COST_MB, ticks);
+            assert_eq!(step, PrintStep::Hold);
+            ticks = next;
+        }
+        assert_eq!(ticks, PRINT_AT + 1);
+        // ...and prints on the ask that reaches PRINT_AT.
+        assert_eq!(
+            printer_held(true, 1, 100, PRINTER_COST_MB, ticks),
+            (PrintStep::Print, PRINT_AT)
+        );
+    }
+
+    #[test]
+    fn a_finished_print_counts_down_to_restart() {
+        // The block entity's tick counts a finished print down from PRINT_AT through zero to
+        // -1; zero must not stick, or the printer holds every later item forever.
+        assert_eq!(
+            printer_held(true, 0, 100, PRINTER_COST_MB, 0),
+            (PrintStep::Pass, -1),
+            "a printed result has nothing more to print, and the timer restarts"
+        );
+        assert_eq!(
+            printer_held(true, 1, 100, PRINTER_COST_MB, -1),
+            (PrintStep::Start, PRINT_TICKS)
+        );
+    }
+
+    #[test]
+    fn a_print_waits_for_its_fluid_and_passes_what_it_cannot_print() {
+        // Not enough fluid: held, the timer untouched.
+        assert_eq!(
+            printer_held(true, 1, PRINTER_COST_MB - 1, PRINTER_COST_MB, -1),
+            (PrintStep::Hold, -1)
+        );
+        // Nothing to print, or no printing fluid: passed.
+        assert_eq!(
+            printer_held(false, 1, 100, PRINTER_COST_MB, -1),
+            (PrintStep::Pass, -1)
+        );
+        assert_eq!(printer_held(true, 0, 100, PRINTER_COST_MB, -1), (PrintStep::Pass, -1));
+        assert_eq!(printer_held(true, 1, 100, 0, -1), (PrintStep::Pass, -1));
+        // A running timer holds before any other check, as onItemHeld does.
+        assert_eq!(printer_held(false, 0, 0, 0, 20), (PrintStep::Hold, 19));
     }
 }

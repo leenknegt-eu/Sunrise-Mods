@@ -154,8 +154,8 @@ pub fn harvester_uses_knife() -> bool {
     common_bool("harvester.uses_knife")
 }
 
-/// `slicer.consume_tool_durability`: a cut wears the tool. Read, but cutting waits on
-/// Create's processing API (PR4a, PR8).
+/// `slicer.consume_tool_durability`: a cut wears the tool. Its reader is the belt
+/// processing, which only builds with Create.
 #[allow(dead_code)]
 pub fn consume_tool_durability() -> bool {
     common_bool("slicer.consume_tool_durability")

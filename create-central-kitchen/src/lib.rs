@@ -18,6 +18,7 @@
 //! this mod contributes the same tag files to the server's data load through the
 //! `data_pack_files` hook instead.
 
+mod boiler;
 mod tags;
 
 use mod_api::{self, DataPackFilesEvent, Hooks, ServerHost};
@@ -27,6 +28,13 @@ struct CentralKitchen;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CentralKitchen {
+    /// The stove's boiler heater (`create::api::boiler`, upstream's `BlockHelperMixin`).
+    fn register(&self, _r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        // `create` is linked only by `cargo sunrise-mod check/build --with`.
+        #[cfg(not(test))]
+        boiler::register();
+    }
+
     /// The tag entries Central Kitchen adds to Create's and Farmer's Delight's tags,
     /// as data-pack files (`FDTagsProvider` and the carried `data/create/tags` files
     /// upstream).

@@ -15,18 +15,17 @@
   - Basic (128 max RPM / 512 SU / 15 FE/t, 16,000 FE), Advanced (256 max RPM / 2,048 SU / 60 FE/t, 64,000 FE), and Reinforced (256 max RPM / 8,192 SU / 240 FE/t, 128,000 FE) Electric Motors consume FE (`ceil(SU * suToEnergy)`) to drive Create shafts (bare-hand adjusts RPM +/-16, redstone disables, Basic/Advanced Motor Extensions directly behind the motor multiply SU by 2x/8x and add +64k/+256k FE, and `TargetRpm = 0` persists across reloads).
   - Stirling Engine burns heat every 20 ticks to drive shafts (16 RPM / 512 SU above 50 heat; 32 RPM / 1,024 SU above 100 heat; 32 SU/RPM).
   - Generator Coil joins Create's kinetic network (24 SU/RPM base impact plus magnet strength in the 5x5 perpendicular ring around its axis: magnetite 1, redstone 2, layered 4, fluxuated 8, netherite 24) and generates `floor(magnet_strength * |RPM| * 0.029296875)` FE/t from its live speed; Carbon Brushes relay shaft rotation along `facing` at 0 SU/RPM.
-  - Basic (4 SU/RPM), Advanced (8 SU/RPM), and Reinforced (32 SU/RPM) Energisers join Create's kinetic network along `facing` and energise items at `4^tier * floor(|RPM| * 0.1)` FE/t.
+  - Basic (4 SU/RPM), Advanced (8 SU/RPM), and Reinforced (32 SU/RPM) Energisers join Create's kinetic network along `facing` and energise items at `4^tier * floor(|RPM| * 0.1)` FE/t. They also work the item on a belt segment or depot two below them (`create::api::processing`, as upstream's `BeltProcessingBehaviour`): an FE item with room is filled first, an item with an energising recipe is held while the energiser charges it (then converted, or removed), and the charge goes back to the energiser after ten ticks without the belt asking.
 - **Electrical network & machines:**
   - Bidirectional stock Sunrise `ENERGY` buffers, Electrical Connectors (`inert`/`pull` modes interfacing with external FE blocks, catenary wire rendering via `block_entity_submit`), per-link `WireTier::max_transfer_fe()` bottlenecks without voiding unused pool energy, and spool drops on break.
-  - Item Energisers with 2-slot `ModContainer` inventories running tag-resolved `energising` recipes.
+  - Item Energisers with 2-slot `ModContainer` inventories running tag-resolved `energising` recipes, by click, through the inventory, or over a belt or depot.
   - Sky-exposure-checked daytime Solar Heating Plates, Heat Pipes, directional Heat Pumps, Heaters (Create `blaze` tier), Lamp Posts & FE-powered Street Lights, Nuclear Reactor Rods (containment and meltdown checks) with Reactor Fuel Acceptor (`ModContainer`), and world persistence.
 - **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. Motors draw a turning half shaft on each shaft end, generator coils turn as whole blocks, carbon brushes draw their shaft and coil, and the Stirling engine and energisers a turning shaft. Not yet seen in game.
 
 ## What doesn't
 
-- **Energisers on a belt or depot.** Upstream's energiser works on the item on the belt or depot under it, as Create's press does (`BeltProcessingBehaviour`). Here an item is energised by a click, or through the block's own 2-slot inventory. It needs a `create::api` hook for addon belt processing, which no plan has yet.
 - Found in that run: the ore features were in `worldgen/configured_feature/` in the old format; 26.3 reads `worldgen/feature/`, and a placed feature naming an unread one shut the world down. `data/create_new_age/worldgen/` now has both ores in 26.3's format, without upstream's `create:config_filter` placement.
-- Not yet tried in game: the Stirling engine, heat, solar plates, the reactor, street lights, connectors and wires, motor extensions.
+- Not yet tried in game: the Stirling engine, heat, solar plates, the reactor, street lights, connectors and wires, motor extensions, and energisers over a belt or depot.
 
 ## Licence
 

@@ -48,6 +48,14 @@
   fan, squeeze basin, demolder and spreader get upstream's placement facing, and the oven, oven
   fan and compost tower get Create's `IWrenchable` rotation and sneak pickup where upstream's
   own item-click handling lets the wrench through.
+- **Mechanical Demolder** (`src/blocks/demolder.rs`): a kinetic press (shaft along its facing,
+  8 SU/RPM) over a belt or depot, registered through `create::api::processing`. It runs
+  Create's press cycle — progress in the block entity advancing by
+  `getRunningTickSpeed = (int) lerp(clamp(|speed| / 512, 0, 1), 1, 60)`, conversion at half
+  the 240-tick cycle — applies the first matching `ratatouille:demolding` recipe, returns the
+  non-mold results to the belt/depot and keeps the mold in its one-slot output; an empty-hand
+  click takes that output. The output slot is automation-extractable and refuses inserts, as
+  upstream.
 - **Chef Hat / Chef Hat with Goggles**: worn in the head slot through vanilla's equippable
   component.
 - **Compost Tea Bottle**: grows a block as bone meal does, then leaves a glass bottle.
@@ -58,27 +66,30 @@
 
 ## What doesn't
 
-- **Oven and Oven Fan**: the oven's heat comes from Create blaze burners, which `create::api`
-  does not expose (roadmap PR7, `create::api::boiler`: `register_heater`, `blaze_burner`); the
-  oven is also a Create multiblock container (`IMultiBlockEntityContainer`) with no
-  equivalent in the mod SDK or `create::api`, and the fan feeds Create's air current. The fan
-  alone would turn but do nothing.
+- **Oven and Oven Fan**: the oven sums `BoilerHeater.findHeat` over the blocks below it.
+  `create::api::boiler` (#837, PR7) now exists, but it registers heat for a mod's own block
+  (`register_heater`) and exposes `blaze_burner` only to a `HeaterFn`; `HeaterQuery` has no
+  public constructor, so there is still no public heat query to call. The oven is also a
+  Create multiblock container (`IMultiBlockEntityContainer`) with no equivalent in the mod
+  SDK or `create::api`, and the fan feeds Create's air current. The fan alone would turn but
+  do nothing.
 - **Compost Tower**: a Create multiblock fluid container (`IMultiBlockEntityContainer.Fluid`)
-  whose tank holds several fluids at once with their own levels, and whose item handler
-  inserts into that tank. It is not ported in this release: the mod SDK has a multiblock
-  pattern matcher but no Create container/fluid-tank abstraction, and reimplementing the
-  multi-fluid tank, its saved data and its renderer is a release of its own. The block, item,
-  fluid and recipes are declared, and the block is inert.
+  whose tank holds several fluids at once with their own levels, whose item handler inserts
+  into that tank, and whose heat is `BoilerHeater.findHeat` (as the oven's, not reachable from
+  `create::api::boiler`'s registration-only surface). It is not ported in this release: the
+  mod SDK has a multiblock pattern matcher but no Create container/fluid-tank abstraction,
+  and reimplementing the multi-fluid tank, its saved data and its renderer is a release of
+  its own. The block, item, fluid and recipes are declared, and the block is inert.
 - **Squeeze Basin**: operates only with a Create mechanical press two blocks above it, reading
   the press's `PressingBehaviour` cycle and clearing the basin when the press is removed.
-  `create::api` has no pressing-behaviour or basin API; the nearest item is PR4a (`acts_as`
-  for Create's machine families, press included) and #833 (belt/depot processing, in review),
-  neither of which exposes a press's cycle. The block, item and squeezing recipes are
-  declared, and the block is inert.
-- **Mechanical Demolder**: a press with a demolding recipe on belts, depots and in sequenced
-  assembly. It needs Create's `PressingBehaviour`, `TransportedItemStack` and sequenced
-  assembly, the same missing API as the Squeeze Basin (#833 in review). The block, item,
-  demolding recipes and the sequenced-assembly recipes are declared, and the block is inert.
+  `create::api::processing` (#833) covers a mod's own block over a belt or depot, not a press's
+  cycle over a basin, and `create::api` has no basin or pressing-behaviour surface; PR4a's
+  `acts_as` for machine families does not expose it either. The block, item and squeezing
+  recipes are declared, and the block is inert.
+- **The Mechanical Demolder's sequenced-assembly demolding**: its `getRecipe` tries
+  `SequencedAssemblyRecipe` before the demolding type, and sequenced assembly is not in
+  `create::api`. Plain belt and depot demolding works.
+- **The Mechanical Demolder's press head and particles**: client rendering, unshipped assets.
 - **Spreader**: its range, entity search and block search are Create's `AirCurrent`, which no
   `create::api` PR covers (PR6 is fan *processing kinds*, not air-current sources). It also
   rides on the fan's nozzle and chute blocks. The block, item and its matter items are

@@ -25,50 +25,177 @@ pub struct Emptying {
 /// The pack files this mod contributes: `(path without .json, bytes)`.
 pub fn pack_files(host: &mut dyn ServerHost) -> Vec<(String, Vec<u8>)> {
     let mut files = overrides();
-    if !crate::config::basin_cooking() {
-        return files;
-    }
     let recipes = read_recipes(host);
-    let empties: Vec<Emptying> = recipes
-        .iter()
-        .filter_map(|(_, json)| emptying_recipe(json))
-        .collect();
-    let mut converted = 0;
-    let before = files.len();
+    if crate::config::basin_cooking() {
+        let empties: Vec<Emptying> = recipes
+            .iter()
+            .filter_map(|(_, json)| emptying_recipe(json))
+            .collect();
+        let mut converted = 0;
+        let before = files.len();
+        for (id, json) in &recipes {
+            if json.get("type").and_then(|t| t.as_str()) != Some("farmersdelight:cooking") {
+                continue;
+            }
+            converted += 1;
+            if id.ends_with("_manual_only") {
+                continue;
+            }
+            let cooking_time = json
+                .get("cookingtime")
+                .and_then(|t| t.as_i64())
+                .and_then(|t| i32::try_from(t).ok())
+                .unwrap_or(200);
+            let heat = crate::config::cooking_heat_condition();
+            for (index, recipe) in convert_cooking(host, json, id, cooking_time, &heat, &empties)
+                .into_iter()
+                .enumerate()
+            {
+                let Some(id) = mixing_id(id, index) else {
+                    continue;
+                };
+                files.push((
+                    format!("recipe/{id}"),
+                    mod_api::serde_json::to_vec(&recipe).unwrap_or_default(),
+                ));
+            }
+        }
+        if converted > 0 {
+            log::info!(
+                "sliceanddice: {converted} cooking recipes converted to {} mixing recipes",
+                files.len() - before
+            );
+        }
+    }
+    // The cutting-board recipes become the Slicer's own cutting recipes, whether or not
+    // basin cooking is on (`processingCutting`).
     for (id, json) in &recipes {
-        if json.get("type").and_then(|t| t.as_str()) != Some("farmersdelight:cooking") {
+        if json.get("type").and_then(|t| t.as_str()) != Some("farmersdelight:cutting") {
             continue;
         }
-        converted += 1;
         if id.ends_with("_manual_only") {
             continue;
         }
-        let cooking_time = json
-            .get("cookingtime")
-            .and_then(|t| t.as_i64())
-            .and_then(|t| i32::try_from(t).ok())
-            .unwrap_or(200);
-        let heat = crate::config::cooking_heat_condition();
-        for (index, recipe) in convert_cooking(host, json, id, cooking_time, &heat, &empties)
-            .into_iter()
-            .enumerate()
-        {
-            let Some(id) = mixing_id(id, index) else {
-                continue;
-            };
-            files.push((
-                format!("recipe/{id}"),
-                mod_api::serde_json::to_vec(&recipe).unwrap_or_default(),
-            ));
-        }
-    }
-    if converted > 0 {
-        log::info!(
-            "sliceanddice: {converted} cooking recipes converted to {} mixing recipes",
-            files.len() - before
-        );
+        let Some(target) = cutting_id(id) else {
+            continue;
+        };
+        let Some(recipe) = convert_cutting(json) else {
+            log::warn!("sliceanddice: cutting recipe {id} could not be converted");
+            continue;
+        };
+        files.push((
+            format!("recipe/{target}"),
+            mod_api::serde_json::to_vec(&recipe).unwrap_or_default(),
+        ));
     }
     files
+}
+
+/// The id of a converted cutting-board recipe, as upstream's
+/// `modLoc("cutting/<namespace>/<path>")`.
+pub fn cutting_id(recipe: &str) -> Option<String> {
+    let (namespace, path) = recipe.split_once(':')?;
+    Some(format!("sliceanddice:cutting/{namespace}/{path}"))
+}
+
+/// A Farmer's Delight cutting-board recipe as the Slicer's processing recipe
+/// (`FarmersDelightCompatKt.toBasin`): each ingredient, each rollable result with its chance,
+/// and the tool.
+pub fn convert_cutting(json: &mod_api::serde_json::Value) -> Option<mod_api::serde_json::Value> {
+    use mod_api::serde_json::{Map, Value};
+    let ingredients = json.get("ingredients")?.as_array()?.clone();
+    let results = json.get("result")?.as_array()?;
+    let tool = cutting_tool(json.get("tool")?)?;
+    let results: Vec<Value> = results
+        .iter()
+        .filter_map(|result| {
+            let item = result.get("item")?;
+            let id = item.get("id")?.as_str()?;
+            let mut out = Map::new();
+            out.insert("id".into(), Value::from(id));
+            if let Some(count) = item.get("count") {
+                out.insert("count".into(), count.clone());
+            }
+            if let Some(chance) = result.get("chance") {
+                out.insert("chance".into(), chance.clone());
+            }
+            Some(Value::Object(out))
+        })
+        .collect();
+    if results.is_empty() {
+        return None;
+    }
+    let mut recipe = Map::new();
+    recipe.insert("type".into(), Value::from("sliceanddice:cutting"));
+    recipe.insert("ingredients".into(), Value::Array(ingredients));
+    recipe.insert("results".into(), Value::Array(results));
+    recipe.insert("tool".into(), tool);
+    // processing_time and heat_requirement keep the codec defaults (0, none) and read back
+    // when omitted.
+    Some(Value::Object(recipe))
+}
+
+/// `ItemAbility.canPerformAction`: the item tag each Farmer's Delight tool ability checks.
+pub fn ability_tag(action: &str) -> Option<&'static str> {
+    Some(match action {
+        "shears_carve" | "shears_harvest" | "shears_dig" => "#c:tools/shear",
+        "sword_dig" => "#minecraft:swords",
+        "shovel_dig" => "#minecraft:shovels",
+        "pickaxe_dig" => "#minecraft:pickaxes",
+        "axe_dig" | "axe_strip" => "#minecraft:axes",
+        "hoe_dig" => "#minecraft:hoes",
+        "knife_dig" | "knife_harvest" => "#c:tools/knife",
+        _ => return None,
+    })
+}
+
+/// A cutting-board tool ingredient as vanilla ingredient JSON: `fabric:any` is a union, an
+/// item ability its tag, and plain values pass through. None for an unknown custom form.
+pub fn cutting_tool(tool: &mod_api::serde_json::Value) -> Option<mod_api::serde_json::Value> {
+    use mod_api::serde_json::Value;
+    let mut alternatives = Vec::new();
+    flatten_tool(tool, &mut alternatives).ok()?;
+    let mut unique: Vec<Value> = Vec::new();
+    for alternative in alternatives {
+        if !unique.contains(&alternative) {
+            unique.push(alternative);
+        }
+    }
+    match unique.len() {
+        0 => None,
+        1 => unique.pop(),
+        _ => Some(Value::Array(unique)),
+    }
+}
+
+fn flatten_tool(
+    value: &mod_api::serde_json::Value,
+    out: &mut Vec<mod_api::serde_json::Value>,
+) -> Result<(), ()> {
+    use mod_api::serde_json::Value;
+    match value.get("fabric:type").and_then(Value::as_str) {
+        None => {
+            out.push(value.clone());
+            Ok(())
+        }
+        Some("fabric:any") => {
+            for child in value
+                .get("ingredients")
+                .and_then(Value::as_array)
+                .ok_or(())?
+            {
+                flatten_tool(child, out)?;
+            }
+            Ok(())
+        }
+        Some("farmersdelight:item_ability") => {
+            let action = value.get("action").and_then(Value::as_str).ok_or(())?;
+            let tag = ability_tag(action).ok_or(())?;
+            out.push(Value::String(tag.into()));
+            Ok(())
+        }
+        Some(_) => Err(()),
+    }
 }
 
 /// The id of a converted cooking recipe's `index` variant, as upstream's
@@ -552,6 +679,66 @@ mod tests {
         // No heat: the field is left out, as Create's serializer writes it.
         let plain = plan.create_recipe(100, &json!({"id": "x:y"}), "none");
         assert!(plain.get("heat_requirement").is_none());
+    }
+
+    #[test]
+    fn a_converted_cutting_recipe_keeps_upstreams_id_and_shape() {
+        assert_eq!(
+            cutting_id("farmersdelight:cutting/acacia_log").as_deref(),
+            Some("sliceanddice:cutting/farmersdelight/cutting/acacia_log")
+        );
+        let json = json!({
+            "type": "farmersdelight:cutting",
+            "ingredients": ["minecraft:acacia_log"],
+            "result": [
+                {"item": {"id": "minecraft:stripped_acacia_log"}},
+                {"chance": 0.5, "item": {"id": "farmersdelight:tree_bark", "count": 2}}
+            ],
+            "tool": {"fabric:type": "farmersdelight:item_ability", "action": "axe_strip"}
+        });
+        let converted = convert_cutting(&json).unwrap();
+        assert_eq!(converted["type"], "sliceanddice:cutting");
+        assert_eq!(converted["ingredients"], json!(["minecraft:acacia_log"]));
+        assert_eq!(converted["tool"], "#minecraft:axes");
+        assert_eq!(
+            converted["results"],
+            json!([
+                {"id": "minecraft:stripped_acacia_log"},
+                {"id": "farmersdelight:tree_bark", "count": 2, "chance": 0.5}
+            ])
+        );
+        // A recipe with no item results converts to nothing.
+        let none = json!({"ingredients": ["a:b"], "result": [], "tool": "#minecraft:axes"});
+        assert_eq!(convert_cutting(&none), None);
+    }
+
+    #[test]
+    fn a_tool_ingredient_flattens_as_fd_reads_it() {
+        assert_eq!(
+            cutting_tool(&json!("#c:tools/knife")),
+            Some(json!("#c:tools/knife"))
+        );
+        assert_eq!(
+            cutting_tool(
+                &json!({"fabric:type": "farmersdelight:item_ability", "action": "pickaxe_dig"})
+            ),
+            Some(json!("#minecraft:pickaxes"))
+        );
+        // fabric:any is a union, identical alternatives kept once.
+        assert_eq!(
+            cutting_tool(&json!({"fabric:type": "fabric:any", "ingredients": [
+                {"fabric:type": "farmersdelight:item_ability", "action": "axe_dig"},
+                "#minecraft:axes",
+                "minecraft:iron_axe"
+            ]})),
+            Some(json!(["#minecraft:axes", "minecraft:iron_axe"]))
+        );
+        assert_eq!(
+            cutting_tool(&json!({"fabric:type": "farmersdelight:item_ability", "action": "fly"})),
+            None
+        );
+        assert_eq!(ability_tag("knife_dig"), Some("#c:tools/knife"));
+        assert_eq!(ability_tag("fly"), None);
     }
 
     #[test]

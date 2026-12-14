@@ -12,11 +12,12 @@
 ## What works
 
 - The tag entries Central Kitchen adds to the two base mods, contributed as data-pack files at load (`src/tags.rs`, the `data_pack_files` hook):
-  - `create:passive_boiler_heaters` gains `#farmersdelight:heat_sources` (optional), so a Farmer's Delight heat source can heat a Create boiler. An unlit Farmer's Delight stove still counts as a passive heater: Create's own `BlockHelper.isNotUnheated` only knows campfires and blaze burners, and Central Kitchen's upstream patch of it cannot be expressed (below).
+  - `create:passive_boiler_heaters` gains `#farmersdelight:heat_sources` (optional), so a Farmer's Delight heat source can heat a Create boiler.
   - `farmersdelight:heat_conductors` gains Create's `chute`, `smart_chute`, `packager` and `repackager` (`chute` is already in the tag), so they conduct heat to a cooking pot or skillet.
   - `farmersdelight:tray_heat_sources` gains `create:blaze_burner` and `create:lit_blaze_burner`, so blaze burners heat cooking pots, skillets and trays. Cooking runs at Farmer's Delight's normal speed: the heat-level speed-up is blocked (below).
   - `create:upright_on_belt` gains `#c:foods/edible_when_placed`, `minecraft:pumpkin_pie` and optional Brewin' and Chewin / Trail & Tales Delight entries, so those items stand upright on belts.
   - `create:handheld_in_deployer_use` gains `#c:tools` and removes bows, crossbows and shields. The tag is present, but its only consumer upstream is the blocked deployer renderer, so it has no visible effect yet.
+- Farmer's Delight's stove as a Create boiler heater (`src/boiler.rs`, `create::api::boiler` from create-sunrise #837): passive heat while lit, no heat while unlit. This ports upstream's `BlockHelperMixin` for the stove, the only Farmer's Delight heat source with a `lit` property; the tag alone would leave an unlit stove heating.
 - [`tools/addon_overlays/central_kitchen.json`](tools/addon_overlays/central_kitchen.json): the Farmer's Delight add-on tag overlay for the base's build (`heat_conductors`, `tray_heat_sources`). Copy it into the base's `tools/addon_overlays/` when rebuilding `ported_farmersdelight` with this add-on; the runtime hook above makes the same entries apply to the released base without a rebuild.
 
 ## What doesn't
@@ -47,7 +48,7 @@ Every entry names what upstream does and why this port cannot do it. "Not on the
 **Heat-level cooking speed-up**:
 
 - A cooking pot or skillet cooks faster by Create's heat level (a seething blaze burner is fastest), and heat through a conductor two blocks below is read unless the utensil requires direct heat.
-- Reason: waits on `create::api` PR7, boiler heaters (`create::api::boiler`: `register_heater`, `blaze_burner`), in the roadmap's "Next, in order". The tag-based heating above works meanwhile, at normal speed.
+- Reason: create-sunrise #837 (PR7) added `create::api::boiler`, but it only registers a heater for a block and describes that block (`HeaterQuery`); it does not expose reading a block's heat, so the burner's heat under a pot cannot be read. `boiler::blaze_burner` is a heater function for a block we register, not a query of Create's burner. The two mixins (`CookingPotBlockEntityMixin`, `SkilletBlockEntityMixin`) and the boiler-heater half of `HeatableBlockEntityMixin` therefore remain unported. The tag-based heating above works meanwhile, at normal speed.
 
 **Client rendering and tutorials:**
 

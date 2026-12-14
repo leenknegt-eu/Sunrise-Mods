@@ -3,10 +3,9 @@
 //! Upstream is `SlicerBlock` (a `KineticBlock` and `ICogWheel`), `SlicerBlockEntity` (a
 //! `BasinOperatingBlockEntity` with a `PressingBehaviour`) and `SlicerItemHandler`. This
 //! port keeps the block, its kinetic part, the tool slot and its automation, the tool swap
-//! on use and the tool drop on removal. The cutting itself waits on Create's press/basin
-//! processing API (`create::api` PR4a and PR8, docs/create-addon-api-roadmap.md): there is
-//! no hook to match a basin's or a belt's items against an addon recipe type, so no
-//! `CuttingProcessingRecipe` ever runs here.
+//! on use and the tool drop on removal. Belt and depot cutting runs through
+//! `create::api::processing` (`crate::cutting::belt_process`); basin cutting still waits on
+//! a basin processing API.
 
 use mod_api::{
     BlockEntityPart, BlockPart, Compound, Hand, Host, HostSide, HostTransaction, InteractionResult,
@@ -68,6 +67,12 @@ pub fn register(r: &mut dyn Registrar, _cx: &RegistrationContext) {
             create::api::kinetics::register_part(r, crate::ids::SLICER, &kind, kinetic_part)
         {
             log::error!("the slicer's kinetic part was refused: {e}");
+        }
+        if let Err(e) = create::api::processing::register_belt_processing(
+            crate::ids::SLICER,
+            crate::cutting::belt_process,
+        ) {
+            log::error!("the slicer's belt processing was refused: {e}");
         }
     }
     #[cfg(test)]

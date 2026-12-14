@@ -161,7 +161,7 @@ implements. Registered but
   - Display link sources (`ModdedDisplaySources`): wait on `create::api` PR8.
   - Goggles information: no goggle tooltip API yet.
   - Electromagnet `magnetization` recipe: a Create processing recipe type with no API plan.
-  - Belt/depot interactions: no belt-processing API yet.
+  - Belt/depot interactions: `create::api::processing` now exists, but the only upstream block with `BeltProcessingBehaviour` is the electromagnet, which is unported with its magnetization recipes.
 - **Circuit board**: components, schematic, editor, thermal simulation and the circuit
   design table are not ported.
 - **Equipment**: multimeter, thermometer, drill, saw, electrobaton, electrozapper, portable
@@ -216,7 +216,7 @@ not, in this pass.
 | `hv_switch`, `hv_breaker`, `contactor` | not ported: multi-part states, relay contacts and GUIs |
 | `variac`, `servo`, `rheostat`, `carbon_pile`, `carbon_pile_coil`, `creative_resistor` | not ported: adjustable resistors with GUIs |
 | `spark_gap` | not ported: upstream's arc model is a sim special wire this port lacks |
-| `basin_heater` | not ported: needs Create's boiler heater registry, `create::api` PR7 |
+| `basin_heater` | ported: a two-terminal heating coil whose temperature sets the heat level, registered as a Create boiler heater through `create::api::boiler` (upstream `BasinHeaterBlockEntity`); the thermal mass and dissipation are the port's documented defaults, not upstream's config values |
 | `electromagnet` | not ported: needs Create's magnetization recipe type |
 | `light_fixture`, `factory_light`, `ceiling_tile_lamp`, `light_light` | not ported: they need dynamic light and client updates |
 | `solar_panel`, `ceiling_tile_solar` | not ported: the solar PN junction (`PNJunctionWireSolar`) is not in the sim |

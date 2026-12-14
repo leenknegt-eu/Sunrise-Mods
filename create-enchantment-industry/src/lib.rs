@@ -5,6 +5,7 @@ mod engine;
 mod grindstone;
 mod held;
 mod placement;
+mod printer;
 mod saved;
 
 use engine::{
@@ -245,6 +246,8 @@ impl Hooks for EnchantmentIndustry {
         if let Err(e) = r.block_entity_part(&xp_be, GrindstoneDrainDraw) {
             log::error!("the grindstone drain's draw was refused: {e:?}");
         }
+        #[cfg(not(test))]
+        printer::register();
     }
 
     fn level_load(
@@ -392,6 +395,8 @@ impl Hooks for EnchantmentIndustry {
             && let Some(ref item_id) = held_id
             && let Some(blank_id) = printer_blank_cost(item_id)
         {
+            // The template the belt or depot below prints from, as the filter slot keeps it.
+            printer::set_template(host, level, click.pos, stack);
             let cost = 100u32;
             let has_xp = XP.with_borrow(|s| s.amount(&dim, click.pos));
             if has_xp < cost {

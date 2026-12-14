@@ -148,6 +148,13 @@ impl MachineKind {
         )
     }
 
+    pub fn is_energiser(self) -> bool {
+        matches!(
+            self,
+            Self::BasicEnergiser | Self::AdvancedEnergiser | Self::ReinforcedEnergiser
+        )
+    }
+
     /// `(max_rpm, total_stress_su)` for New Age electric motors (`CNAConfig` defaults).
     pub fn motor_spec(self) -> Option<(i32, f32)> {
         match self {
@@ -242,6 +249,17 @@ pub struct MachineNode {
     pub ext_mult: f32,
     pub extra_energy_cap: u64,
     pub stirling_tick: u8,
+    /// An Energiser's charge towards the item on the belt or depot below it
+    /// (`EnergiserBehaviour.charged`).
+    pub belt_charged: u64,
+    /// What that item needs (`needed`): an energising recipe's cost times the item's count,
+    /// or an FE item's capacity.
+    pub belt_needed: u64,
+    /// Ticks since the belt last asked (`sinceUpdate`); the charge goes back after
+    /// [`BELT_TIMEOUT_TICKS`] without one.
+    pub belt_since_update: u32,
+    /// Whether it is filling an FE item (`capacitorMode`) rather than running a recipe.
+    pub belt_capacitor: bool,
 }
 
 impl MachineNode {
@@ -270,8 +288,122 @@ impl MachineNode {
             ext_mult: 1.0,
             extra_energy_cap: 0,
             stirling_tick: 0,
+            belt_charged: 0,
+            belt_needed: 0,
+            belt_since_update: 0,
+            belt_capacitor: false,
         }
     }
+
+    /// Marks the belt as having just asked (`sinceUpdate = 10`).
+    pub fn belt_touch(&mut self) {
+        self.belt_since_update = BELT_TIMEOUT_TICKS;
+    }
+
+    /// Forgets the item being charged, keeping none of its charge.
+    pub fn belt_reset(&mut self) {
+        self.belt_charged = 0;
+        self.belt_needed = 0;
+        self.belt_since_update = 0;
+        self.belt_capacitor = false;
+    }
+
+    /// Takes up to `rate` FE from the buffer into the belt charge, as `EnergiserBehaviour.tick`
+    /// extracts `min(eSpeed, needed - charged)`. Returns how much moved.
+    pub fn belt_extract(&mut self, rate: u64) -> u64 {
+        let want = rate.min(self.belt_needed.saturating_sub(self.belt_charged));
+        let moved = self.stored_fe.min(want);
+        self.stored_fe -= moved;
+        self.belt_charged = self.belt_charged.saturating_add(moved);
+        moved
+    }
+
+    /// A tick without the belt asking: `Some(charge)` once it has been away
+    /// [`BELT_TIMEOUT_TICKS`], to go back to the buffer (`internalInsert`). An FE item being
+    /// filled keeps its energy, so none goes back for it.
+    pub fn belt_idle_tick(&mut self) -> Option<u64> {
+        if self.belt_needed == 0 {
+            return None;
+        }
+        self.belt_since_update = self.belt_since_update.saturating_sub(1);
+        if self.belt_since_update > 0 {
+            return None;
+        }
+        let refund = if self.belt_capacitor {
+            0
+        } else {
+            self.belt_charged
+        };
+        self.belt_reset();
+        Some(refund)
+    }
+}
+
+/// Ticks an Energiser keeps its belt charge after the belt stops asking
+/// (`EnergiserBehaviour.sinceUpdate = 10`).
+pub const BELT_TIMEOUT_TICKS: u32 = 10;
+
+/// What an Energiser shows after moving `moved` FE into the FE item it fills
+/// (`EnergiserBehaviour.itemHeld`, capacitor mode).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapacitorAfter {
+    /// The item still has room: its new charge of its capacity.
+    Charging { charged: u64, needed: u64 },
+    /// The item is full: the machine is reset and its particles shown.
+    Full,
+}
+
+/// Whether an FE item became full from a charge. Either way the charged item is the one the
+/// belt must get back: a full item is not dropped, or the energy just moved into it is lost.
+pub fn capacitor_after(stored: u64, moved: u64, capacity: u64) -> CapacitorAfter {
+    let charged = stored.saturating_add(moved);
+    if charged >= capacity {
+        CapacitorAfter::Full
+    } else {
+        CapacitorAfter::Charging {
+            charged,
+            needed: capacity,
+        }
+    }
+}
+
+/// What an Energiser does with an item arriving on a belt or depot
+/// (`EnergiserBehaviour.itemEnter`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnergiserEnter {
+    /// Let it go by.
+    Pass,
+    /// Hold it and fill it as an FE item (`capacitorMode`), from `stored` of `capacity`.
+    Charge { stored: u64, capacity: u64 },
+    /// Hold it while the energising recipe costing `cost` FE runs.
+    Energise { cost: u64 },
+}
+
+/// `itemEnter`: at a standstill nothing happens; an FE item with room is filled first, else
+/// an item with an energising recipe is held, and anything else passes.
+pub fn energiser_enter(
+    speed: f32,
+    item_energy: Option<(u64, u64)>,
+    recipe_cost: Option<u64>,
+) -> EnergiserEnter {
+    if speed == 0.0 {
+        return EnergiserEnter::Pass;
+    }
+    if let Some((stored, capacity)) = item_energy
+        && stored < capacity
+    {
+        return EnergiserEnter::Charge { stored, capacity };
+    }
+    match recipe_cost {
+        Some(cost) => EnergiserEnter::Energise { cost },
+        None => EnergiserEnter::Pass,
+    }
+}
+
+/// What one item of an energising recipe needs: its count times the recipe's cost
+/// (`needed = count * recipe.getEnergyNeeded()`).
+pub fn energiser_needed(count: u32, cost: u64) -> u64 {
+    u64::from(count).saturating_mul(cost)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1146,5 +1278,93 @@ mod tests {
         }
         assert_eq!(updates, vec![([0, 64, 0], true, 32)]);
         assert_eq!(world.nodes[&[0, 64, 0]].heat, 50);
+    }
+
+    #[test]
+    fn energiser_enter_fills_fe_items_first_then_runs_recipes() {
+        assert_eq!(
+            energiser_enter(0.0, Some((1, 2)), Some(5)),
+            EnergiserEnter::Pass,
+            "a stopped energiser does nothing"
+        );
+        assert_eq!(
+            energiser_enter(16.0, Some((1, 2)), Some(5)),
+            EnergiserEnter::Charge {
+                stored: 1,
+                capacity: 2
+            },
+            "an FE item with room is filled even when it has a recipe"
+        );
+        assert_eq!(
+            energiser_enter(16.0, Some((2, 2)), Some(5)),
+            EnergiserEnter::Energise { cost: 5 },
+            "a full FE item falls through to its recipe"
+        );
+        assert_eq!(
+            energiser_enter(16.0, Some((2, 2)), None),
+            EnergiserEnter::Pass
+        );
+        assert_eq!(
+            energiser_enter(16.0, None, Some(5)),
+            EnergiserEnter::Energise { cost: 5 }
+        );
+        assert_eq!(energiser_enter(16.0, None, None), EnergiserEnter::Pass);
+        assert_eq!(energiser_needed(3, 1_000), 3_000);
+    }
+
+    #[test]
+    fn a_capacitor_charge_is_kept_whether_or_not_the_item_fills() {
+        assert_eq!(
+            capacitor_after(10, 5, 100),
+            CapacitorAfter::Charging {
+                charged: 15,
+                needed: 100
+            }
+        );
+        // The ask that fills the item is Full: the machine resets, and the item is returned
+        // with its charge (dropping it would lose the moved FE).
+        assert_eq!(capacitor_after(90, 10, 100), CapacitorAfter::Full);
+        assert_eq!(capacitor_after(100, 0, 100), CapacitorAfter::Full);
+    }
+
+    #[test]
+    fn energiser_belt_charge_takes_rate_and_times_out_back_into_the_buffer() {
+        let mut node = MachineNode::new(MachineKind::BasicEnergiser);
+        node.stored_fe = 500;
+        node.belt_needed = 300;
+        // At most the rate, and at most what is still needed.
+        assert_eq!(node.belt_extract(100), 100);
+        assert_eq!(node.belt_extract(1_000), 200);
+        assert_eq!(node.belt_charged, 300);
+        assert_eq!(node.stored_fe, 200);
+        assert_eq!(node.belt_extract(100), 0, "nothing more is needed");
+
+        // What the buffer holds is all that can be charged.
+        node.belt_needed = 400;
+        node.stored_fe = 50;
+        assert_eq!(node.belt_extract(1_000), 50);
+        assert_eq!(node.belt_charged, 350);
+        assert_eq!(node.stored_fe, 0);
+        node.belt_charged = 300;
+        node.belt_needed = 300;
+
+        node.belt_touch();
+        for _ in 1..BELT_TIMEOUT_TICKS {
+            assert_eq!(node.belt_idle_tick(), None);
+        }
+        assert_eq!(node.belt_idle_tick(), Some(300), "the charge goes back");
+        assert_eq!(node.belt_charged, 0);
+        assert_eq!(node.belt_needed, 0);
+
+        // An FE item being filled keeps its energy: nothing is given back for it.
+        node.belt_capacitor = true;
+        node.belt_charged = 50;
+        node.belt_needed = 100;
+        node.belt_touch();
+        for _ in 1..BELT_TIMEOUT_TICKS {
+            assert_eq!(node.belt_idle_tick(), None);
+        }
+        assert_eq!(node.belt_idle_tick(), Some(0));
+        assert!(!node.belt_capacitor);
     }
 }

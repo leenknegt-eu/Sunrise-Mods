@@ -4,6 +4,7 @@
 //! electric grid and the mod's content declarations. See the README for what
 //! is and is not ported.
 
+pub mod basin_heater;
 pub mod battery;
 mod create_kinetics;
 mod device;
@@ -34,6 +35,16 @@ impl Hooks for PowerGrid {
             .iter()
             .map(|id| r.item_key(id))
             .collect();
+        // Create's boiler heater for the basin heater (`BasinHeaterBlockEntity
+        // .boilerHeater` through `create::api::boiler`). Not built by plain
+        // `cargo test`, which has no game.
+        #[cfg(not(test))]
+        {
+            let _ = create::api::boiler::register_heater(
+                "powergrid:basin_heater",
+                basin_heater::heater,
+            );
+        }
         r.register_crafting_recipe_serializer(
             "powergrid:crafting_special_string_light_cord",
             string_light_cord::StringLightCordRecipe { cord, dyes },

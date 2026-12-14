@@ -15,6 +15,7 @@ pub fn register(registrar: &mut dyn Registrar, recipes: &Arc<RecipeTables>) {
     }
 
     crate::blocks::declared::register(registrar);
+    crate::blocks::demolder::register(registrar, recipes);
     crate::blocks::irrigation::register(registrar);
 
     let bottle = registrar.item_key("ratatouille:compost_tea_bottle");

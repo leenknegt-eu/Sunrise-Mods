@@ -3,12 +3,18 @@
 //!
 //! The mod is mostly data: 19 world fluids (declared in
 //! `data/delightfulcreators/sunrise/fluid/`, with their liquid blocks and buckets), 30
-//! incomplete meal items (`data/delightfulcreators/sunrise/item/`), the Create and Farmer's
-//! Delight processing recipes, three advancements and a creative tab. The code registers the
-//! fluids' flowing and overlay sprites and adds one item to vanilla's Food & Drinks tab, as
-//! upstream's `ClientModEvents` and `addCreative` do.
+//! incomplete meal items (`data/delightfulcreators/sunrise/item/`), the Mechanical Cutter
+//! (`cutter`, whose belt and depot cutting runs on `create::api::processing`), the Create and
+//! Farmer's Delight processing recipes, three advancements and a creative tab. The code
+//! registers the fluids' flowing and overlay sprites and adds one item to vanilla's Food &
+//! Drinks tab, as upstream's `ClientModEvents` and `addCreative` do.
 
+#[cfg(not(test))]
+mod cutter;
+mod cutting;
+mod facing;
 mod fluids;
+mod press;
 
 use mod_api::{
     self, BuildCreativeModeTabContentsEvent, CreativeTabPlacement, CreativeTabVisibility, Hooks,
@@ -25,6 +31,13 @@ struct DelightfulCreators;
 
 #[mod_api::sunrise_mod]
 impl Hooks for DelightfulCreators {
+    fn register(&self, _r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        // `create::api` is a library injected by `cargo sunrise-mod`; a plain `cargo test`
+        // has it not, so the Create glue is left out of the test build.
+        #[cfg(not(test))]
+        cutter::register(_r);
+    }
+
     /// `ClientModEvents.onClientSetup` registering each fluid type's textures.
     fn register_fluid_models(
         &self,

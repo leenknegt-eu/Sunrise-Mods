@@ -133,6 +133,7 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
         },
         "powergrid:heating_coil" => DeviceKind::Resistor { resistance: 25.0 },
         "powergrid:battery" => DeviceKind::Battery,
+        "powergrid:basin_heater" => DeviceKind::BasinHeater,
         "powergrid:electric_motor" => DeviceKind::ElectricMotor {
             resistance: crate::generator::MOTOR_RESISTANCE,
         },
@@ -174,6 +175,7 @@ const DEVICE_BLOCKS: &[&str] = &[
     "powergrid:mv_switch",
     "powergrid:energy_meter",
     "powergrid:battery",
+    "powergrid:basin_heater",
     "powergrid:fuse_holder",
     "powergrid:current_gauge",
     "powergrid:voltage_gauge",
@@ -688,6 +690,18 @@ impl BlockEntityPart for DevicePart {
                 grid.register_rotor_part(pos, part);
             }
             match grid.device(pos).map(|device| device.kind.clone()) {
+                // The basin heater's temperature, read back by its boiler heater.
+                Some(DeviceKind::BasinHeater) => {
+                    let temperature = match data.get(&"Temperature".into()) {
+                        Some(Tag::Double(bits)) => Some(f64::from_bits(*bits)),
+                        // A float from a world another build saved.
+                        Some(Tag::Float(bits)) => Some(f32::from_bits(*bits) as f64),
+                        _ => None,
+                    };
+                    if let Some(temperature) = temperature {
+                        grid.set_heater_temperature(pos, temperature);
+                    }
+                }
                 // `BatteryBlockEntity.read`: the stored energy, or the initial charge.
                 Some(DeviceKind::Battery) => {
                     let energy = settings::number(&data, settings::ENERGY)
@@ -805,6 +819,18 @@ impl BlockEntityPart for DevicePart {
         if let Some(state) = fuse {
             event.tag.insert("State".into(), Tag::Int(state));
         }
+        // `ThermalBehaviour.write`: the basin heater's temperature, restored on load
+        // and read back by its boiler heater.
+        match with_grid(dimension, |grid| grid.heater_temperature(pos)) {
+            Some(temperature) => {
+                event
+                    .tag
+                    .insert("Temperature".into(), Tag::Double(temperature.to_bits()));
+            }
+            None => {
+                event.tag.remove(&"Temperature".into());
+            }
+        }
         // `GroundingRodBlockEntity.write`: the armed resistance.
         let is_rod = GROUNDING_ROD_TYPE.get() == Some(&event.id);
         let resistance = with_grid(dimension, |grid| {
@@ -893,6 +919,24 @@ impl BlockEntityPart for DevicePart {
         let Some(block) = block else {
             return;
         };
+        // Keep the basin heater's block state in step with its temperature: Create's
+        // boiler reads the `blaze` property, and only a block-state change makes it
+        // read the heat again (`FluidTankBlock.updateShape` from below).
+        if block == "powergrid:basin_heater" {
+            let temperature = with_grid(dimension, |grid| grid.heater_temperature(pos))
+                .unwrap_or_else(|| ambient_temperature(0.8));
+            let want = crate::basin_heater::heat_level(temperature);
+            let host = event.subject.host();
+            // Scoped so the state borrow ends before the block state is written.
+            let stale = {
+                let facts = host.block_states();
+                state.property(&facts, "blaze").ok().flatten() != Some(want)
+            };
+            if stale {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block_property(host, pos, "blaze", want, flags);
+            }
+        }
         // Keep the fuse's block state in step with the electric fuse.
         if block == "powergrid:fuse_holder" {
             let fuse = with_grid(dimension, |grid| grid.fuse_state(pos))
@@ -1589,6 +1633,17 @@ mod tests {
             device_spec("powergrid:fuse_holder", &fresh),
             Some(DeviceKind::Fuse { resistance: 0.2, max_current: 10.0 })
         );
+    }
+
+    #[test]
+    fn the_basin_heater_is_a_registered_device_with_a_spec() {
+        // Both halves are needed: the spec builds its circuit, the block list
+        // registers its block entity (part, tick and saved temperature).
+        assert_eq!(
+            device_spec("powergrid:basin_heater", &Compound::new()),
+            Some(DeviceKind::BasinHeater)
+        );
+        assert!(device_blocks().contains(&"powergrid:basin_heater"));
     }
 
     #[test]

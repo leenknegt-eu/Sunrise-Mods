@@ -59,6 +59,9 @@ pub enum DeviceKind {
     /// The acid battery: a voltage source whose voltage and resistance follow
     /// its charge (see [`crate::battery`]).
     Battery,
+    /// The basin heater: a heating coil whose temperature Create's boilers
+    /// read (see [`crate::basin_heater`]).
+    BasinHeater,
     /// The commutator: two terminals joined through a generator coupling, whose
     /// rotor is the rotor assembly's (`GeneratorCoupling`).
     Commutator { resistance: f64, inertia: f32 },
@@ -97,6 +100,10 @@ pub enum DeviceState {
     ConstantSpeedMotor {
         avg_speed: f32,
         generated_su: f32,
+    },
+    /// A basin heater's temperature.
+    Heater {
+        temperature: f64,
     },
 }
 
@@ -915,6 +922,7 @@ impl WorldGrid {
         }
         self.tick_batteries();
         self.tick_energy_meters();
+        self.tick_heaters(&ambient);
         let mut outcomes = Vec::new();
         let keys: Vec<(Endpoint, Endpoint)> = self.wires.keys().copied().collect();
         for key in keys {
@@ -1032,7 +1040,8 @@ impl WorldGrid {
             DeviceState::None
             | DeviceState::EnergyMeter { .. }
             | DeviceState::Motor { .. }
-            | DeviceState::ConstantSpeedMotor { .. } => None,
+            | DeviceState::ConstantSpeedMotor { .. }
+            | DeviceState::Heater { .. } => None,
         }
     }
 
@@ -1061,6 +1070,55 @@ impl WorldGrid {
         let level = crate::battery::charge_level(energy, crate::battery::ACID_CAPACITY);
         self.set_voltage(coupling, crate::battery::acid_voltage(level));
         self.set_voltage_resistance(coupling, crate::battery::acid_resistance(level));
+    }
+
+    /// A heater's temperature.
+    pub fn heater_temperature(&self, pos: [i32; 3]) -> Option<f64> {
+        match self.devices.get(&pos)?.state {
+            DeviceState::Heater { temperature } => Some(temperature),
+            _ => None,
+        }
+    }
+
+    /// Sets a heater's temperature.
+    pub fn set_heater_temperature(&mut self, pos: [i32; 3], temperature: f64) {
+        if let Some(device) = self.devices.get_mut(&pos)
+            && matches!(device.kind, DeviceKind::BasinHeater)
+        {
+            device.state = DeviceState::Heater { temperature };
+        }
+    }
+
+    /// Warms each heater by the power its coil dissipates, without allocating: the
+    /// devices and the networks are borrowed apart.
+    pub fn tick_heaters(&mut self, ambient: impl Fn([i32; 3]) -> f64) {
+        let Self {
+            devices, networks, ..
+        } = self;
+        for (pos, device) in devices.iter_mut() {
+            if !matches!(device.kind, DeviceKind::BasinHeater) {
+                continue;
+            }
+            let Some(wire) = device.circuit.wires.first().copied() else {
+                continue;
+            };
+            let power = networks
+                .iter()
+                .flatten()
+                .find(|network| network.wires.contains(wire))
+                .map(|network| network.wire_internal_power(wire))
+                .unwrap_or(0.0);
+            let at = ambient(*pos);
+            let temperature = match &device.state {
+                DeviceState::Heater { temperature } => *temperature,
+                _ => at,
+            };
+            device.state = DeviceState::Heater {
+                temperature: crate::basin_heater::thermal_tick(
+                    temperature, power, at, 10.0, 0.5,
+                ),
+            };
+        }
     }
 
     /// One charge update per battery after a solve,
@@ -1559,6 +1617,17 @@ pub fn build_circuit(network: &mut Network, kind: &DeviceKind) -> Circuit {
                 wires: vec![series, shunt],
             }
         }
+        DeviceKind::BasinHeater => {
+            // `BasinHeaterBlockEntity.buildCircuit`: a coil between the terminals.
+            let a = network.add_floating_node();
+            let b = network.add_floating_node();
+            let wire = network.add_wire(WireKind::resistor(100.0), Some(a), Some(b));
+            Circuit {
+                terminals: vec![a, b],
+                nodes: vec![a, b],
+                wires: vec![wire],
+            }
+        }
         DeviceKind::Battery => {
             // `BatteryBlockEntity.buildCircuit`: a voltage source coupling
             // between the two terminals, starting at 0.5 ohm.
@@ -1798,6 +1867,36 @@ mod tests {
         assert!(after < before, "{after} vs {before}");
         let voltage = grid.terminal_value([0, 0, 0], 0).unwrap();
         assert!(voltage > 12.0, "{voltage}");
+    }
+
+    #[test]
+    fn a_heater_warms_with_its_coils_power() {
+        let mut grid = WorldGrid::new();
+        grid.register_device([0, 0, 0], DeviceKind::VoltageSource { voltage: 10.0, resistance: 0.0 });
+        grid.register_device([2, 0, 0], DeviceKind::BasinHeater);
+        assert!(grid.connect(Endpoint::new([0, 0, 0], 0), Endpoint::new([2, 0, 0], 0), entry(), 2.0));
+        assert!(grid.connect(Endpoint::new([2, 0, 0], 1), Endpoint::new([0, 0, 0], 1), entry(), 2.0));
+        grid.set_heater_temperature([2, 0, 0], 20.0);
+        grid.tick(false, |_| 20.0);
+        let warm = grid.heater_temperature([2, 0, 0]).unwrap();
+        assert!(warm > 20.0, "{warm}");
+        grid.tick(false, |_| 20.0);
+        let warmer = grid.heater_temperature([2, 0, 0]).unwrap();
+        assert!(warmer > warm, "{warmer} vs {warm}");
+        // Without power it cools down again.
+        grid.remove_device([0, 0, 0]);
+        for _ in 0..5 {
+            grid.tick(false, |_| 20.0);
+        }
+        assert!(grid.heater_temperature([2, 0, 0]).unwrap() < warmer);
+    }
+
+    #[test]
+    fn a_heater_temperature_is_only_set_on_a_heater() {
+        let mut grid = WorldGrid::new();
+        grid.register_device([0, 0, 0], DeviceKind::Resistor { resistance: 1.0 });
+        grid.set_heater_temperature([0, 0, 0], 500.0);
+        assert_eq!(grid.heater_temperature([0, 0, 0]), None);
     }
 
     #[test]

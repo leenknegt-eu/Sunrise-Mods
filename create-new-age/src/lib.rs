@@ -1,5 +1,6 @@
 //! Create: New Age native mod for Sunrise, compatible with `create-sunrise`.
 
+mod belt;
 mod create_kinetics;
 mod engine;
 mod held;
@@ -301,6 +302,7 @@ impl Hooks for CreateNewAge {
                 },
             );
         }
+        belt::register();
         let acceptor_key = r.block_key("create_new_age:reactor_fuel_acceptor");
         r.block_container(
             &acceptor_key,
@@ -839,6 +841,39 @@ impl Hooks for CreateNewAge {
                 w.tick(is_day)
             });
 
+        // Energisers give a belt/depot charge back after ten ticks without the belt asking
+        // (`EnergiserBehaviour.tick`), and forget the item.
+        let expired = WORLDS.with_borrow_mut(|worlds| {
+            let Some(w) = worlds.get_mut(&dim) else {
+                return Vec::new();
+            };
+            let mut expired = Vec::new();
+            for (&pos, node) in w.nodes.iter_mut() {
+                if node.belt_needed == 0 {
+                    continue;
+                }
+                if let Some(refund) = node.belt_idle_tick() {
+                    let cap = node.kind.energy_capacity() + node.extra_energy_cap;
+                    node.stored_fe = node.stored_fe.saturating_add(refund).min(cap);
+                    expired.push(pos);
+                }
+            }
+            expired
+        });
+        for pos in expired {
+            if let Some(entity) = host.block_entity(level, pos) {
+                let _ = entity.merge_data_quiet(
+                    host,
+                    Compound::from([
+                        ("charged".into(), Tag::Long(0)),
+                        ("needed".into(), Tag::Long(0)),
+                        ("capacitorMode".into(), Tag::Byte(0)),
+                    ]),
+                );
+                let _ = entity.sync(host);
+            }
+        }
+
         // Push excess FE out of inert Electrical Connectors into adjacent non-CNA ENERGY consumers.
         for &(pos, kind, _) in &tracked_energy {
             if kind != MachineKind::ElectricalConnector {
@@ -903,12 +938,7 @@ impl Hooks for CreateNewAge {
 
         // Energiser ITEMS automation: craft slot 0 -> slot 1 at speed-scaled FE/t (`4^tier * floor(|rpm| * 0.1)`).
         for &(pos, kind) in &node_list {
-            if !matches!(
-                kind,
-                MachineKind::BasicEnergiser
-                    | MachineKind::AdvancedEnergiser
-                    | MachineKind::ReinforcedEnergiser
-            ) {
+            if !kind.is_energiser() {
                 continue;
             }
             let rpm = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
@@ -1684,6 +1714,24 @@ fn write_state() -> Compound {
                 if n.kind == MachineKind::StreetLight {
                     saved::put(&mut c, "DesiredLight", Tag::Int(i32::from(n.desired_light)));
                 }
+                if n.belt_needed > 0 {
+                    saved::put(
+                        &mut c,
+                        "BeltCharged",
+                        Tag::Long(n.belt_charged.min(i64::MAX as u64) as i64),
+                    );
+                    saved::put(
+                        &mut c,
+                        "BeltNeeded",
+                        Tag::Long(n.belt_needed.min(i64::MAX as u64) as i64),
+                    );
+                    saved::put(&mut c, "BeltSince", Tag::Int(n.belt_since_update as i32));
+                    saved::put(
+                        &mut c,
+                        "BeltCapacitor",
+                        Tag::Byte(if n.belt_capacitor { 1 } else { 0 }),
+                    );
+                }
                 c
             })
         });
@@ -1723,6 +1771,13 @@ fn read_state(data: &Compound) {
                 if kind == MachineKind::StreetLight && c.contains_key(&"DesiredLight".into()) {
                     node.desired_light = saved::int(c, "DesiredLight").clamp(0, 15) as u8;
                 }
+                node.belt_charged = saved::long(c, "BeltCharged").max(0) as u64;
+                node.belt_needed = saved::long(c, "BeltNeeded").max(0) as u64;
+                node.belt_since_update = saved::int(c, "BeltSince").max(0) as u32;
+                node.belt_capacitor = matches!(
+                    c.get(&"BeltCapacitor".into()),
+                    Some(Tag::Byte(b)) if *b != 0
+                );
             }
         }
         for c in saved::entries(data, "Links") {

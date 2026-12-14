@@ -7,6 +7,7 @@
 mod client;
 mod compat;
 mod config;
+mod cutting;
 mod ids;
 mod slicer;
 mod sprinkler;
@@ -33,6 +34,7 @@ struct SliceAndDice;
 impl Hooks for SliceAndDice {
     fn register(&self, r: &mut dyn mod_api::Registrar, cx: &mod_api::RegistrationContext) {
         config::register(r);
+        cutting::register(r);
         sprinkler::register(r, cx);
         slicer::register(r, cx);
     }
@@ -71,7 +73,7 @@ impl Hooks for SliceAndDice {
         event.files.extend(compat::pack_files(host));
     }
 
-    /// A data load changed the Sprinkler definitions: read them again.
+    /// A data load changed the Sprinkler definitions or the cutting recipes: read them again.
     fn tags_updated(
         &self,
         _context: &dyn mod_api::ReloadContext,
@@ -79,6 +81,7 @@ impl Hooks for SliceAndDice {
     ) {
         if matches!(event.cause, mod_api::TagsUpdateCause::ServerDataLoad { .. }) {
             sprinkler::clear_definitions();
+            cutting::clear_cache();
         }
     }
 
