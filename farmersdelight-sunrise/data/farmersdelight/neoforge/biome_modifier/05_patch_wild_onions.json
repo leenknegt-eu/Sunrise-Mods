@@ -1,0 +1,22 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": {
+    "type": "neoforge:and",
+    "values": [
+      "#farmersdelight:wild_onions_whitelist",
+      {
+        "type": "neoforge:not",
+        "value": "#farmersdelight:wild_onions_blacklist"
+      },
+      {
+        "type": "sunrise:climate",
+        "temperature": {
+          "min": 0.4,
+          "max": 0.9
+        }
+      }
+    ]
+  },
+  "features": "farmersdelight:patch_wild_onions",
+  "step": "vegetal_decoration"
+}

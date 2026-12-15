@@ -3,6 +3,13 @@
 Research and planning only, written 2026-12-10. No port is started and no fork is made. These addons were earlier
 left out as "strictly dependent on an unported mod". They are now planned, not excluded.
 
+> **Update 2026-12-15:** the Farmer's Delight gate passed. The port is at Refabricated 3.6.31 (`3.6.31-sunrise.1`),
+> re-pinned to the Create ports' SDK `814d486`, and vendored in this repo as
+> [`farmersdelight-sunrise/`](../farmersdelight-sunrise/). The five addons in the table below are ported (Partial):
+> Create: Slice & Dice, Create: Central Kitchen, Delightful Creators, Create: Some Assembly Required and
+> Create: Ratatouille; see the [README](../README.md#farmers-delight-base-port-and-its-addons). The text below is
+> kept as written on 2026-12-10; the fork trigger was not used.
+
 ## Intent
 
 1. **Sable / Simulated addons: planned.** Popular Create addons that need Simulated or Sable will be ported once Sable

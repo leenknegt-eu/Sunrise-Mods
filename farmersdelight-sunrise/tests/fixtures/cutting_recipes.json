@@ -1,0 +1,3069 @@
+{
+ "fd_sha": "fe0042f49031049d69eb0477a18a9ee57cae48d2",
+ "generated_by": "tools/extract_fixtures.py",
+ "cutting_recipes": [
+  {
+   "id": "farmersdelight:cutting/acacia_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/acacia_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:acacia_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_acacia_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/acacia_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/acacia_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:acacia_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_acacia_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/allium",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/allium.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:allium"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:magenta_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/amethyst_block",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/amethyst_block.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:amethyst_block"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "minecraft:amethyst_shard"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/apple_pie",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/apple_pie.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:apple_pie"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "farmersdelight:apple_pie_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/azure_bluet",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/azure_bluet.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:azure_bluet"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:light_gray_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/bamboo_basket",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/bamboo_basket.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:bamboo_basket"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:canvas"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bamboo"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/bamboo_block",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/bamboo_block.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:bamboo_block"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_bamboo_block"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:straw"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/beef",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/beef.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:beef"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:minced_beef"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/birch_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/birch_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:birch_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_birch_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/birch_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/birch_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:birch_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_birch_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/blue_orchid",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/blue_orchid.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:blue_orchid"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:light_blue_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/bricks",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/bricks.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:bricks"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "minecraft:brick"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/brown_mushroom_colony",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/brown_mushroom_colony.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:brown_mushroom_colony"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 5,
+       "id": "minecraft:brown_mushroom"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cabbage",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cabbage.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:cabbage"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cabbage_leaf"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cactus_flower",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cactus_flower.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cactus_flower"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:pink_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cake",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cake.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cake"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 7,
+       "id": "farmersdelight:cake_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cherry_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cherry_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cherry_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_cherry_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cherry_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cherry_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cherry_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_cherry_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/chicken",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/chicken.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:chicken"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:chicken_cuts"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/chocolate_pie",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/chocolate_pie.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:chocolate_pie"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "farmersdelight:chocolate_pie_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/clay",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/clay.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:clay"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "minecraft:clay_ball"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "shovel_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/closed_eyeblossom",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/closed_eyeblossom.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:closed_eyeblossom"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:gray_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cod",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cod.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cod"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cod_slice"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cooked_chicken",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cooked_chicken.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cooked_chicken"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cooked_chicken_cuts"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cooked_cod",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cooked_cod.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cooked_cod"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cooked_cod_slice"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cooked_mutton",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cooked_mutton.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cooked_mutton"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cooked_mutton_chops"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cooked_salmon",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cooked_salmon.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cooked_salmon"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:cooked_salmon_slice"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/cornflower",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/cornflower.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cornflower"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:blue_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/crimson_hyphae",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/crimson_hyphae.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:crimson_hyphae"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_crimson_hyphae"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/crimson_stem",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/crimson_stem.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:crimson_stem"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_crimson_stem"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/dandelion",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/dandelion.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:dandelion"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:yellow_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/dark_oak_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/dark_oak_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:dark_oak_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_dark_oak_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/dark_oak_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/dark_oak_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:dark_oak_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_dark_oak_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/deepslate",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/deepslate.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:deepslate"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:cobbled_deepslate"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/golden_dandelion",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/golden_dandelion.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:golden_dandelion"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:yellow_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/gravel",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/gravel.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:gravel"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:gravel"
+      }
+     },
+     {
+      "chance": 0.1,
+      "item": {
+       "id": "minecraft:flint"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "shovel_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/ham",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/ham.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:ham"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:porkchop"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/ink_sac",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/ink_sac.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:ink_sac"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:black_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/jungle_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/jungle_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:jungle_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_jungle_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/jungle_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/jungle_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:jungle_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_jungle_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/kelp_roll",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/kelp_roll.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:kelp_roll"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 3,
+       "id": "farmersdelight:kelp_roll_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/lily_of_the_valley",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/lily_of_the_valley.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:lily_of_the_valley"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:white_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/mangrove_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/mangrove_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:mangrove_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_mangrove_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/mangrove_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/mangrove_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:mangrove_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_mangrove_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/melon",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/melon.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:melon"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 9,
+       "id": "minecraft:melon_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/mutton",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/mutton.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:mutton"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:mutton_chops"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/nether_bricks",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/nether_bricks.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:nether_bricks"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "minecraft:nether_brick"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/oak_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/oak_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:oak_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_oak_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/oak_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/oak_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:oak_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_oak_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/open_eyeblossom",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/open_eyeblossom.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:open_eyeblossom"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:orange_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/orange_tulip",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/orange_tulip.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:orange_tulip"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:orange_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/oxeye_daisy",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/oxeye_daisy.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:oxeye_daisy"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:light_gray_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/pale_oak_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/pale_oak_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pale_oak_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_pale_oak_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/pale_oak_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/pale_oak_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pale_oak_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_pale_oak_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/pink_tulip",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/pink_tulip.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pink_tulip"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:pink_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/poplar_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/poplar_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:poplar_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_poplar_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/poplar_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/poplar_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:poplar_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_poplar_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/poppy",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/poppy.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:poppy"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:red_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/porkchop",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/porkchop.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:porkchop"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:bacon"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/pumpkin",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/pumpkin.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pumpkin"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "farmersdelight:pumpkin_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/pumpkin_pie",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/pumpkin_pie.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pumpkin_pie"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "farmersdelight:pumpkin_pie_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/quartz_block",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/quartz_block.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:quartz_block"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "minecraft:quartz"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/red_mushroom_colony",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/red_mushroom_colony.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:red_mushroom_colony"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 5,
+       "id": "minecraft:red_mushroom"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/red_tulip",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/red_tulip.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:red_tulip"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:red_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/rice_panicle",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/rice_panicle.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:rice_panicle"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:rice"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:straw"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/salmon",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/salmon.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:salmon"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "farmersdelight:salmon_slice"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone_meal"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/smoked_ham",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/smoked_ham.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:smoked_ham"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:cooked_porkchop"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:bone"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/spruce_log",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/spruce_log.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:spruce_log"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_spruce_log"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/spruce_wood",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/spruce_wood.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:spruce_wood"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_spruce_wood"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/stone",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/stone.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:stone"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:cobblestone"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "pickaxe_dig"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/sweet_berry_cheesecake",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/sweet_berry_cheesecake.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:sweet_berry_cheesecake"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 4,
+       "id": "farmersdelight:sweet_berry_cheesecake_slice"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/torchflower",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/torchflower.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:torchflower"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:orange_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/warped_hyphae",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/warped_hyphae.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:warped_hyphae"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_warped_hyphae"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/warped_stem",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/warped_stem.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:warped_stem"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:stripped_warped_stem"
+      }
+     },
+     {
+      "item": {
+       "id": "farmersdelight:tree_bark"
+      }
+     }
+    ],
+    "sound": "minecraft:item.axe.strip",
+    "tool": {
+     "fabric:type": "farmersdelight:item_ability",
+     "action": "axe_strip"
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/white_tulip",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/white_tulip.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:white_tulip"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:light_gray_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_beetroots",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_beetroots.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_beetroots"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:beetroot_seeds"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:red_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_cabbages",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_cabbages.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_cabbages"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:cabbage_seeds"
+      }
+     },
+     {
+      "chance": 0.5,
+      "item": {
+       "count": 2,
+       "id": "minecraft:yellow_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_carrots",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_carrots.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_carrots"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:carrot"
+      }
+     },
+     {
+      "chance": 0.5,
+      "item": {
+       "count": 2,
+       "id": "minecraft:light_gray_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_onions",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_onions.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_onions"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:onion"
+      }
+     },
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:magenta_dye"
+      }
+     },
+     {
+      "chance": 0.1,
+      "item": {
+       "id": "minecraft:lime_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_potatoes",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_potatoes.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_potatoes"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:potato"
+      }
+     },
+     {
+      "chance": 0.5,
+      "item": {
+       "count": 2,
+       "id": "minecraft:purple_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_rice",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_rice.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_rice"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:rice"
+      }
+     },
+     {
+      "chance": 0.5,
+      "item": {
+       "id": "farmersdelight:straw"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wild_tomatoes",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wild_tomatoes.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wild_tomatoes"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:tomato_seeds"
+      }
+     },
+     {
+      "chance": 0.2,
+      "item": {
+       "id": "farmersdelight:tomato"
+      }
+     },
+     {
+      "chance": 0.1,
+      "item": {
+       "id": "minecraft:green_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wither_rose",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wither_rose.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:wither_rose"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:black_dye"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  },
+  {
+   "id": "farmersdelight:cutting/wooden_basket",
+   "source": "src/generated/resources/data/farmersdelight/recipe/cutting/wooden_basket.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "farmersdelight:wooden_basket"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:canvas"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:stick"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/acacia_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/acacia_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:acacia_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:acacia_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/acacia_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/acacia_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:acacia_door",
+      "minecraft:acacia_trapdoor",
+      "minecraft:acacia_sign",
+      "minecraft:acacia_hanging_sign",
+      "minecraft:acacia_fence",
+      "minecraft:acacia_fence_gate",
+      "minecraft:acacia_pressure_plate",
+      "minecraft:acacia_button",
+      "minecraft:acacia_boat",
+      "farmersdelight:acacia_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:acacia_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/bamboo_chest_raft",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/bamboo_chest_raft.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:bamboo_chest_raft"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:bamboo_raft"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/bamboo_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/bamboo_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:bamboo_door",
+      "minecraft:bamboo_trapdoor",
+      "minecraft:bamboo_sign",
+      "minecraft:bamboo_hanging_sign",
+      "minecraft:bamboo_fence",
+      "minecraft:bamboo_fence_gate",
+      "minecraft:bamboo_pressure_plate",
+      "minecraft:bamboo_button",
+      "minecraft:bamboo_raft",
+      "farmersdelight:bamboo_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:bamboo_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/birch_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/birch_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:birch_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:birch_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/birch_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/birch_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:birch_door",
+      "minecraft:birch_trapdoor",
+      "minecraft:birch_sign",
+      "minecraft:birch_hanging_sign",
+      "minecraft:birch_fence",
+      "minecraft:birch_fence_gate",
+      "minecraft:birch_pressure_plate",
+      "minecraft:birch_button",
+      "minecraft:birch_boat",
+      "farmersdelight:birch_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:birch_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/cherry_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/cherry_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:cherry_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:cherry_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/cherry_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/cherry_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:cherry_door",
+      "minecraft:cherry_trapdoor",
+      "minecraft:cherry_sign",
+      "minecraft:cherry_hanging_sign",
+      "minecraft:cherry_fence",
+      "minecraft:cherry_fence_gate",
+      "minecraft:cherry_pressure_plate",
+      "minecraft:cherry_button",
+      "minecraft:cherry_boat",
+      "farmersdelight:cherry_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:cherry_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/chest_minecart",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/chest_minecart.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:chest_minecart"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:minecart"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "sound": "minecraft:block.metal.break",
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/crimson_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/crimson_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:crimson_door",
+      "minecraft:crimson_trapdoor",
+      "minecraft:crimson_sign",
+      "minecraft:crimson_hanging_sign",
+      "minecraft:crimson_fence",
+      "minecraft:crimson_fence_gate",
+      "minecraft:crimson_pressure_plate",
+      "minecraft:crimson_button",
+      "farmersdelight:crimson_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:crimson_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/dark_oak_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/dark_oak_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:dark_oak_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:dark_oak_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/dark_oak_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/dark_oak_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:dark_oak_door",
+      "minecraft:dark_oak_trapdoor",
+      "minecraft:dark_oak_sign",
+      "minecraft:dark_oak_hanging_sign",
+      "minecraft:dark_oak_fence",
+      "minecraft:dark_oak_fence_gate",
+      "minecraft:dark_oak_pressure_plate",
+      "minecraft:dark_oak_button",
+      "minecraft:dark_oak_boat",
+      "farmersdelight:dark_oak_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:dark_oak_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/furnace_minecart",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/furnace_minecart.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:furnace_minecart"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:minecart"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:furnace"
+      }
+     }
+    ],
+    "sound": "minecraft:block.metal.break",
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/hopper_minecart",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/hopper_minecart.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:hopper_minecart"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:minecart"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:hopper"
+      }
+     }
+    ],
+    "sound": "minecraft:block.metal.break",
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/jungle_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/jungle_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:jungle_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:jungle_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/jungle_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/jungle_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:jungle_door",
+      "minecraft:jungle_trapdoor",
+      "minecraft:jungle_sign",
+      "minecraft:jungle_hanging_sign",
+      "minecraft:jungle_fence",
+      "minecraft:jungle_fence_gate",
+      "minecraft:jungle_pressure_plate",
+      "minecraft:jungle_button",
+      "minecraft:jungle_boat",
+      "farmersdelight:jungle_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:jungle_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/leather_armor",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/leather_armor.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:leather_helmet",
+      "minecraft:leather_chestplate",
+      "minecraft:leather_leggings",
+      "minecraft:leather_boots"
+     ]
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:leather"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "shears_dig"
+      },
+      "#c:tools/shear"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/leather_horse_armor",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/leather_horse_armor.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:leather_horse_armor"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:leather"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "shears_dig"
+      },
+      "#c:tools/shear"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/mangrove_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/mangrove_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:mangrove_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:mangrove_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/mangrove_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/mangrove_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:mangrove_door",
+      "minecraft:mangrove_trapdoor",
+      "minecraft:mangrove_sign",
+      "minecraft:mangrove_hanging_sign",
+      "minecraft:mangrove_fence",
+      "minecraft:mangrove_fence_gate",
+      "minecraft:mangrove_pressure_plate",
+      "minecraft:mangrove_button",
+      "minecraft:mangrove_boat",
+      "farmersdelight:mangrove_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:mangrove_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/oak_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/oak_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:oak_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:oak_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/oak_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/oak_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:oak_door",
+      "minecraft:oak_trapdoor",
+      "minecraft:oak_sign",
+      "minecraft:oak_hanging_sign",
+      "minecraft:oak_fence",
+      "minecraft:oak_fence_gate",
+      "minecraft:oak_pressure_plate",
+      "minecraft:oak_button",
+      "minecraft:oak_boat",
+      "farmersdelight:oak_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:oak_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/pale_oak_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/pale_oak_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:pale_oak_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:pale_oak_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/pale_oak_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/pale_oak_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:pale_oak_door",
+      "minecraft:pale_oak_trapdoor",
+      "minecraft:pale_oak_sign",
+      "minecraft:pale_oak_hanging_sign",
+      "minecraft:pale_oak_fence",
+      "minecraft:pale_oak_fence_gate",
+      "minecraft:pale_oak_pressure_plate",
+      "minecraft:pale_oak_button",
+      "minecraft:pale_oak_boat",
+      "farmersdelight:pale_oak_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:pale_oak_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/poplar_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/poplar_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:poplar_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:poplar_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/poplar_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/poplar_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:poplar_door",
+      "minecraft:poplar_trapdoor",
+      "minecraft:poplar_sign",
+      "minecraft:poplar_hanging_sign",
+      "minecraft:poplar_fence",
+      "minecraft:poplar_fence_gate",
+      "minecraft:poplar_pressure_plate",
+      "minecraft:poplar_button",
+      "minecraft:poplar_boat",
+      "farmersdelight:poplar_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:poplar_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/saddle",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/saddle.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:saddle"
+    ],
+    "result": [
+     {
+      "item": {
+       "count": 2,
+       "id": "minecraft:leather"
+      }
+     },
+     {
+      "chance": 0.5,
+      "item": {
+       "count": 2,
+       "id": "minecraft:iron_nugget"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "shears_dig"
+      },
+      "#c:tools/shear"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/spruce_chest_boat",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/spruce_chest_boat.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:spruce_chest_boat"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:spruce_boat"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:chest"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/spruce_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/spruce_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:spruce_door",
+      "minecraft:spruce_trapdoor",
+      "minecraft:spruce_sign",
+      "minecraft:spruce_hanging_sign",
+      "minecraft:spruce_fence",
+      "minecraft:spruce_fence_gate",
+      "minecraft:spruce_pressure_plate",
+      "minecraft:spruce_button",
+      "minecraft:spruce_boat",
+      "farmersdelight:spruce_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:spruce_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/tnt_minecart",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/tnt_minecart.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "minecraft:tnt_minecart"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "minecraft:minecart"
+      }
+     },
+     {
+      "item": {
+       "id": "minecraft:tnt"
+      }
+     }
+    ],
+    "sound": "minecraft:block.metal.break",
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "hoe_dig"
+      },
+      "#minecraft:hoes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:salvaging/warped_furniture",
+   "source": "src/generated/resources/data/farmersdelight/recipe/salvaging/warped_furniture.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     [
+      "minecraft:warped_door",
+      "minecraft:warped_trapdoor",
+      "minecraft:warped_sign",
+      "minecraft:warped_hanging_sign",
+      "minecraft:warped_fence",
+      "minecraft:warped_fence_gate",
+      "minecraft:warped_pressure_plate",
+      "minecraft:warped_button",
+      "farmersdelight:warped_cabinet"
+     ]
+    ],
+    "result": [
+     {
+      "chance": 0.75,
+      "item": {
+       "id": "minecraft:warped_planks"
+      }
+     }
+    ],
+    "tool": {
+     "fabric:type": "fabric:any",
+     "ingredients": [
+      {
+       "fabric:type": "farmersdelight:item_ability",
+       "action": "axe_dig"
+      },
+      "#minecraft:axes"
+     ]
+    }
+   }
+  },
+  {
+   "id": "farmersdelight:tag_dough",
+   "source": "src/generated/resources/data/farmersdelight/recipe/tag_dough.json",
+   "json": {
+    "type": "farmersdelight:cutting",
+    "ingredients": [
+     "#c:foods/dough"
+    ],
+    "result": [
+     {
+      "item": {
+       "id": "farmersdelight:raw_pasta"
+      }
+     }
+    ],
+    "tool": "#c:tools/knife"
+   }
+  }
+ ]
+}

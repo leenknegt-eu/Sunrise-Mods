@@ -1,15 +1,15 @@
-# Sunrise Mods — Create Addon Ports
+# Sunrise Mods — Create Addon Ports and the Farmer's Delight Base
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` with `create::api` #815–#818, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The API landed after the `6.0.11-0.2.0` release, so the ports need create-sunrise's `main` until a release carries it.
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.0` with `create::api` #815–#818, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The API landed after the `6.0.11-0.2.0` release, so the ports need create-sunrise's `main` until a release carries it. The five food addons build on the **[Farmer's Delight port](farmersdelight-sunrise/)** vendored here (`ported_farmersdelight` `3.6.31-sunrise.1`, pinned to the same SDK).
 
-Filtered to addons that are compatible with `create-sunrise` (excluding non-Create mods, loader forks/duplicates, Java shader patches, and addons strictly dependent on unported third-party mods such as Farmer's Delight, Valkyrien Skies 2, Simulated physics, KubeJS, Rechiseled, or Tom's Simple Storage).
+Filtered to addons that are compatible with `create-sunrise` (excluding non-Create mods, loader forks/duplicates, Java shader patches, and addons strictly dependent on unported third-party mods such as Valkyrien Skies 2, Simulated physics, KubeJS, Rechiseled, or Tom's Simple Storage). Farmer's Delight was on that list; its port now lives in this repo, and the five addons that need it are ported.
 
 ## Plan
 
 Decided 2026-12-10:
 
 1. **Addons that need Simulated or Sable are planned, not excluded.** Create Aeronautics (10.0M downloads) and the rest of the Aeronautics family wait until Sable runs on Sunrise. Sable has not been forked, so none of these is started.
-2. **Farmer's Delight addons are planned.** Create addons that need Farmer's Delight wait until the Farmer's Delight port is current and has parity with Java. The port is on Refabricated 3.6.30; Java has 3.6.31, published 2026-12-08. The parity check has not been run. Nothing is started, and no fork is planned for now.
+2. **Farmer's Delight addons are ported.** The [Farmer's Delight port](farmersdelight-sunrise/) is current: Refabricated 3.6.31 (`3.6.31-sunrise.1`), re-pinned to the same SDK as the Create ports, and vendored in this repo so the addons that need it build in-tree. Slice & Dice, Central Kitchen, Delightful Creators, Some Assembly Required and Ratatouille are ported (Partial); see [the base port and its addons](#farmers-delight-base-port-and-its-addons).
 3. **Other addons that need an unported mod are planned.** Each waits on its base mod, named in its row. Compat layers for a base mod are listed the same way, because they have no content without it.
 4. **"Not started" means there is no code in this repo.** A row marked "needs" stays not started until its base exists. Nothing is ported around a missing base.
 
@@ -23,14 +23,14 @@ How the list is numbered:
 
 | Status | Count |
 |---|---:|
-| Partial | 40 |
+| Partial | 45 |
 | Functional | 4 |
 | Decorative | 1 |
 | Not working | 1 |
 | Scaffolded | 1 |
 | Not porting: licence | 5 |
 | Not started | 25 |
-| Not started: needs a base mod | 23 |
+| Not started: needs a base mod | 20 |
 
 Of the Partial rows, the ones listed under Nearly done are the furthest along.
 
@@ -93,20 +93,19 @@ Of the Partial rows, the ones listed under Nearly done are the furthest along.
 
 ### Ranks 51–100: not yet started
 
-These have no port in this repo. The "needs" rows wait on a base mod, and nothing is started for them.
+These have no port in this repo. The "needs" rows wait on a base mod, and nothing is started for them. Ranks 52, 53
+and 60 were in this list; they are ported and listed under [Farmer's Delight base port and its
+addons](#farmers-delight-base-port-and-its-addons).
 
 | Rank | Addon (Modrinth slug) | Licence | Modrinth downloads | Status |
 |---:|---|---|---:|---|
 | 51 | Create Aeronautics (`create-aeronautics`) | LicenseRef-Simulated-Project-License | 10,010,279 | Not started: needs Sable |
-| 52 | Create Slice & Dice (`slice-and-dice`) | LicenseRef-Custom | 8,212,283 | Not started: needs Farmer's Delight |
-| 53 | Create: Central Kitchen (`create-central-kitchen`) | LGPL-3.0-or-later | 5,852,967 | Not started: needs Farmer's Delight |
 | 54 | Rechiseled: Create (`rechiseled-create`) | All Rights Reserved | 3,069,322 | Not started: needs Rechiseled |
 | 55 | Create Contraption Terminals (`create-contraption-terminals`) | MIT | 2,815,916 | Not started: needs Tom's Simple Storage |
 | 56 | Clockwork (`create-clockwork`) | Apache-2.0 | 2,236,869 | Not started: needs Valkyrien Skies 2 |
 | 57 | KubeJS Create (`kubejs-create`) | LGPL-3.0-only | 2,181,009 | Not started: needs KubeJS |
 | 58 | Create Questing (`create-questing`) | CC-BY-SA-4.0 | 1,608,515 | Not started: needs FTB Quests |
 | 59 | Create Ultimine (`create-ultimine`) | GPL-3.0-only | 1,602,499 | Not started: needs FTB Ultimine |
-| 60 | Delightful Creators (`delightful-creators`) | CC0-1.0 | 1,414,040 | Not started: needs Farmer's Delight |
 | 61 | Create: Compatible Storage (`create-compatible-storage`) | GPL-3.0-or-later | 1,200,435 | Not started |
 | 62 | Create Propulsion: Simulated (`create-propulsion-simulated`) | LicenseRef-GPL-3.0-and-CC-BY-NC-SA-4.0 | 1,190,402 | Not started: needs Sable and Create Aeronautics |
 | 63 | Sophisticated Backpacks Create Integration (`sophisticated-backpacks-create-integration`) | All Rights Reserved | 1,110,902 | Not started: needs Sophisticated Backpacks |
@@ -147,6 +146,26 @@ These have no port in this repo. The "needs" rows wait on a base mod, and nothin
 | 98 | Create Deep Seas [BETA] (`create-deep-seas`) | All Rights Reserved | 680,248 | Not started: needs Sable |
 | 99 | Create: Curios Jetpack & Backtank (`create-curios-jetpack`) | All Rights Reserved | 660,399 | Not started |
 | 100 | Create: Aquatic Ambitions (`create-aquatic-ambitions`) | MIT | 657,966 | Not started |
+
+## Farmer's Delight base port and its addons
+
+[`farmersdelight-sunrise/`](farmersdelight-sunrise/) is the base mod the food addons build on: a native port of
+Farmer's Delight Refabricated 3.6.31 (Minecraft 26.3), version `3.6.31-sunrise.1`, pinned to the same Sunrise SDK
+`814d486a73389a36d02a4e5b1e04e43edd13a439` as the Create ports. FD's code and assets are MIT, so the port carries its
+assets and its 45 translations; see its [README](farmersdelight-sunrise/README.md), `NOTICE` and
+`LICENSE-farmersdelight`. Its `PROGRESS.md` is the port's append-only log.
+
+| Directory | Addon | Mod ID | Modrinth downloads | Status |
+|---|---|---|---:|---|
+| [`farmersdelight-sunrise/`](farmersdelight-sunrise/) | Farmer's Delight (base) | `ported_farmersdelight` | — | Ported: 3.6.31 |
+| [`create-slice-and-dice/`](create-slice-and-dice/) | Create: Slice & Dice (#52) | `sliceanddice` | 8,212,283 | Partial |
+| [`create-central-kitchen/`](create-central-kitchen/) | Create: Central Kitchen (#53) | `create_central_kitchen` | 5,852,967 | Partial |
+| [`delightful-creators/`](delightful-creators/) | Delightful Creators (#60) | `delightfulcreators` | 1,414,040 | Partial |
+| [`create-some-assembly-required/`](create-some-assembly-required/) | Create: Some Assembly Required | `someassemblyrequired` | 567,412 | Partial |
+| [`create-ratatouille/`](create-ratatouille/) | Create: Ratatouille | `ratatouille` | 475,821 | Partial |
+
+Each addon declares `ported_farmersdelight = "=3.6.31-sunrise.1"` and needs both bases to check:
+`cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create`.
 
 ## Nearly done
 
@@ -196,6 +215,13 @@ cargo sunrise-mod check --with /path/to/create-sunrise/create
 cargo test --lib  # plain `cargo test` also builds doctests, which need the `create` library
 ```
 
+The five Farmer's Delight addons also need the base port in this repo:
+
+```sh
+cd create-slice-and-dice
+cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create
+```
+
 
 ## Shared code and data
 
@@ -212,4 +238,5 @@ Some failures only show there: a block JSON declaring its template's property, o
 
 The code here is GPL-3.0-or-later ([LICENSE](LICENSE)). A port of a GPL, LGPL or AGPL mod keeps that mod's licence. What was
 converted from a permissively licensed mod keeps its terms, in the port's own `LICENSE`. Each port's README and manifest say
-which apply.
+which apply. The Farmer's Delight port in [`farmersdelight-sunrise/`](farmersdelight-sunrise/) is MIT, code and assets; its
+`NOTICE`, `LICENSE-farmersdelight` and `LICENSE-fabric-api` carry upstream's terms.

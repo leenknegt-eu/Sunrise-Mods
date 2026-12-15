@@ -1,0 +1,13 @@
+{
+  "values": [
+    "#c:foods/raw_chicken",
+    "#c:foods/raw_pork",
+    "#c:foods/raw_beef",
+    "#c:foods/raw_mutton",
+    "minecraft:beef",
+    "minecraft:porkchop",
+    "minecraft:chicken",
+    "minecraft:rabbit",
+    "minecraft:mutton"
+  ]
+}

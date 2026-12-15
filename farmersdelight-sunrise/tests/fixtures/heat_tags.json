@@ -1,0 +1,33 @@
+{
+ "fd_sha": "fe0042f49031049d69eb0477a18a9ee57cae48d2",
+ "generated_by": "tools/extract_fixtures.py",
+ "heat_tags": {
+  "farmersdelight:heat_sources": {
+   "source": "src/generated/resources/data/farmersdelight/tags/block/heat_sources.json",
+   "values": [
+    "minecraft:magma_block",
+    "farmersdelight:stove",
+    "minecraft:lava_cauldron",
+    "#farmersdelight:tray_heat_sources"
+   ]
+  },
+  "farmersdelight:heat_conductors": {
+   "source": "src/generated/resources/data/farmersdelight/tags/block/heat_conductors.json",
+   "values": [
+    "minecraft:hopper",
+    {
+     "id": "create:chute",
+     "required": false
+    }
+   ]
+  },
+  "farmersdelight:tray_heat_sources": {
+   "source": "src/generated/resources/data/farmersdelight/tags/block/tray_heat_sources.json",
+   "values": [
+    "minecraft:lava",
+    "#minecraft:campfires",
+    "#minecraft:fire"
+   ]
+  }
+ }
+}

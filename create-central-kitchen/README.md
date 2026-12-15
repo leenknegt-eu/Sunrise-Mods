@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-central-kitchen
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateCentralKitchen
 - **Upstream Jar:** `2.6.2b` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and the [Farmer's Delight port](https://github.com/play-go/farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**. Central Kitchen adds no blocks or items: it is Create automation glue for Farmer's Delight, and most of that glue needs Create features the add-on API does not expose yet.
 
@@ -87,7 +87,7 @@ Manifest: `LGPL-3.0-or-later`, as upstream. The port's own code is LGPL-3.0-or-l
 
 ```sh
 cargo test --lib
-cargo sunrise-mod check --with /path/to/farmersdelight-sunrise --with /path/to/create-sunrise/create
+cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create
 ```
 
 Not checked in game: that the contributed tag files merge with the base mods' own tags (vanilla tag semantics), and every in-game effect listed above.

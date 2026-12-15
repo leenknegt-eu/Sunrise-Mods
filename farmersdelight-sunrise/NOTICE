@@ -1,0 +1,37 @@
+Farmer's Delight (Sunrise port)
+===============================
+
+This port's own code is MIT licensed (see LICENSE).
+
+Farmer's Delight
+----------------
+Data, assets and behaviour are carried or adapted from Farmer's Delight
+Refabricated (https://github.com/MehVahdJukaar/FarmersDelightRefabricated,
+branch fabric/latest/26.3, commit fe0042f49031049d69eb0477a18a9ee57cae48d2,
+version 26.3-3.6.31+refabricated), MIT License, Copyright (c) 2020 vectorwing.
+Full licence text: LICENSE-farmersdelight (also third_party/farmersdelight/LICENSE).
+
+Credits: vectorwing (Farmer's Delight); MehVahdJukaar, cassiancc and the
+Refabricated contributors (Fabric port). Courtesy credits as named by the
+reference: the Create team (ChanceResult), Commoble, TheGridExpert / JTK222,
+AppleSkin, Vazkii.
+
+Two files of the reference (refabricated/inventory/ItemStackHandler.java and
+InvWrapper.java) are LGPL-2.1-only. They were never opened, read or used;
+inventory handling in this port is written independently.
+
+Canvas-sign GUI textures (textures/gui/signs, textures/gui/hanging_signs) are
+shipped as Farmer's Delight ships them under MIT, but may derive from Mojang
+assets.
+
+No vanilla Minecraft assets are extracted or redistributed.
+
+Fabric API convention tags
+--------------------------
+The data/c/tags/ files are carried from Fabric API's conventional tags v2
+(https://github.com/FabricMC/fabric, tag 0.160.4+26.3, commit
+542047fffa4f49d96d4863d2c7abf0b508554f70,
+fabric-convention-tags-v2/src/generated/resources), Apache License 2.0,
+Copyright FabricMC. 24 of them are merged with Farmer's Delight's own file of
+the same name (tools/carry_manifest.json, rule merge_fapi).
+Full licence text: LICENSE-fabric-api (also third_party/fabric-api/LICENSE).

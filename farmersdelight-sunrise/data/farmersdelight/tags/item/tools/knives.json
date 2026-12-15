@@ -1,0 +1,18 @@
+{
+  "values": [
+    "farmersdelight:flint_knife",
+    "farmersdelight:copper_knife",
+    "farmersdelight:iron_knife",
+    "farmersdelight:diamond_knife",
+    "farmersdelight:golden_knife",
+    "farmersdelight:netherite_knife",
+    {
+      "id": "moredelight:wooden_knife",
+      "required": false
+    },
+    {
+      "id": "moredelight:stone_knife",
+      "required": false
+    }
+  ]
+}

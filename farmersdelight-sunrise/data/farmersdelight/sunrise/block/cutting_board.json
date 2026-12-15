@@ -1,0 +1,38 @@
+{
+  "template": "minecraft:stonecutter",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "occludes": false,
+    "requires_tool": false,
+    "sounds": "minecraft:oak_planks",
+    "map_color": 13
+  },
+  "state_properties": {
+    "waterlogged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "waterlogged": "false"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.0625,
+        0.9375
+      ]
+    ]
+  },
+  "components": {
+    "minecraft:cooking_fuel": {
+      "burn_time": 200,
+      "speed_multiplier": 1.0
+    }
+  }
+}

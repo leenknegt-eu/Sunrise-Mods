@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/some-assembly-required
 - **Upstream Source:** https://github.com/ochotonida/some-assembly-required
 - **Upstream Jar:** `5.2.8` (1.21.1), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`farmersdelight-sunrise`](https://github.com/play-go/farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`farmersdelight-sunrise`](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. A dedicated server with Create and Farmer's Delight loads the mod's data cleanly (blocks, items, recipes, loot, advancements), places the sandwich block, round-trips its block entity, rolls the chest loot and drops a sandwich with its contents; **player interactions and client drawing are not yet run in game**.
 
@@ -54,5 +54,5 @@ Textures, models, sounds and translations are read from the player's own copy of
 
 ```sh
 cargo test --lib
-cargo sunrise-mod check --with /path/to/farmersdelight-sunrise --with /path/to/create-sunrise/create
+cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create
 ```

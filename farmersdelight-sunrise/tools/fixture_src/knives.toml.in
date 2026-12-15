@@ -1,0 +1,45 @@
+# (Named *.toml.in: the Horizon packager refuses .toml files outside src/.)
+# Knife table (PORT_PLAN M0-09). Transcribed from FD Java (MIT); vanilla ToolMaterial values for the
+# non-flint knives are verified in M8-01 and are left as material names here.
+# Attribute rule (J/common/item/KnifeItem.java:createAttributes, ModItems.knifeItem):
+#   attack_damage = 0.5 + material.attackDamageBonus, attack_speed = -2.0, mainhand; Weapon(1);
+#   tool rules: deniesDrops(material.incorrectBlocksForDrops), minesAndDrops(#farmersdelight:mineable/knife, material.speed),
+#   overrideSpeed(#farmersdelight:knife_instantly_mines, Float.MAX_VALUE); default speed 1.0, 1 damage per block.
+
+[flint_knife]
+source = "J/common/registry/ModToolMaterials.java:FLINT; J/common/registry/ModItems.java:FLINT_KNIFE"
+material = "farmersdelight:flint"
+durability = 131
+speed = 4.0
+attack_damage_bonus = 1.0
+enchantability = 5
+incorrect_for_drops = "#minecraft:incorrect_for_wooden_tool"
+repair = "#farmersdelight:flint_tool_materials"
+attack_damage = 1.5
+attack_speed = -2.0
+fire_resistant = false
+
+[copper_knife]
+source = "J/common/registry/ModItems.java:COPPER_KNIFE"
+material = "minecraft:copper"
+fire_resistant = false
+
+[iron_knife]
+source = "J/common/registry/ModItems.java:IRON_KNIFE"
+material = "minecraft:iron"
+fire_resistant = false
+
+[diamond_knife]
+source = "J/common/registry/ModItems.java:DIAMOND_KNIFE"
+material = "minecraft:diamond"
+fire_resistant = false
+
+[netherite_knife]
+source = "J/common/registry/ModItems.java:NETHERITE_KNIFE (.fireResistant())"
+material = "minecraft:netherite"
+fire_resistant = true
+
+[golden_knife]
+source = "J/common/registry/ModItems.java:GOLDEN_KNIFE"
+material = "minecraft:gold"
+fire_resistant = false

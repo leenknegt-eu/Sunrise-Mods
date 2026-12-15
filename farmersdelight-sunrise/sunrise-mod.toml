@@ -1,0 +1,18 @@
+id = "ported_farmersdelight"
+name = "Farmer's Delight (Sunrise port)"
+version = "3.6.31-sunrise.1"
+description = "Native Sunrise port of Farmer's Delight Refabricated 3.6.31 (Minecraft 26.3)"
+authors = []
+license = "MIT"
+credits = "Farmer's Delight © 2020 vectorwing; Fabric port Refabricated by MehVahdJukaar, cassiancc et al."
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+namespaces = ["farmersdelight"]
+
+[properties]
+fd_port_api = 1
+
+[native]
+game = "26.3"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"

@@ -1,0 +1,10 @@
+{
+  "values": [
+    "#c:foods/raw_cod",
+    "#c:foods/raw_salmon",
+    "minecraft:cod",
+    "minecraft:salmon",
+    "minecraft:tropical_fish",
+    "minecraft:pufferfish"
+  ]
+}

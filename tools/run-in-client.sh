@@ -7,6 +7,8 @@
 #   CREATE_DIR=/path/to/create-sunrise/create   Create to build with (needs create::api, so main)
 #   KEEP_WORLD=1   reopen WORLD instead of making it afresh
 #   NO_BUILD=1     start the last build again (to reopen a world after quitting)
+#   For a Farmer's Delight addon, pass its base too:
+#   tools/run-in-client.sh WORLD farmersdelight-sunrise create-slice-and-dice
 #
 # It builds Create and the ports into the launcher profile `ports` (`sunrise-launcher native-build`),
 # then starts that native image's own client on Xvfb display :78 with a control socket, in

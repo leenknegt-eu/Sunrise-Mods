@@ -1,0 +1,20 @@
+//! Blocks. See PORT_PLAN §6.1.
+pub mod basket;
+pub mod cabinet;
+pub mod canvas_sign;
+pub mod colony;
+pub mod compost;
+pub mod cooking_pot;
+pub mod cutting_board;
+pub mod feast;
+pub mod pie;
+pub mod rice;
+pub mod rich_soil;
+pub mod rope;
+pub mod safety_net;
+pub mod skillet;
+pub mod storage;
+pub mod stove;
+pub mod tatami;
+pub mod tomato;
+pub mod wild;

@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/delightful-creators
 - **Upstream Source:** https://github.com/Flomik10002/DelightfulCreatorsFabric
 - **Upstream Jar:** `1.2.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`farmersdelight-sunrise`](https://github.com/play-go/farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`farmersdelight-sunrise`](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**. The Mechanical Cutter's belt and depot cutting runs on `create::api::processing`; its basin and world-item modes are not ported.
 
@@ -46,5 +46,5 @@ Manifest: `CC0-1.0`. The port's own code and data are CC0-1.0 ([the text](LICENS
 
 ```sh
 cargo test --lib
-cargo sunrise-mod check --with /path/to/farmersdelight-sunrise --with /path/to/create-sunrise/create
+cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create
 ```
