@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-14 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #977, and the roadmap
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-15 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1000, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -29,12 +29,18 @@ those ports are, and how large the piece is.
 | [#835](https://github.com/OlaHulleberg/create-sunrise/pull/835) (not API) | Any block's blaze property heats a basin, not only Create's burner | Crafts & Additions |
 | [#836](https://github.com/OlaHulleberg/create-sunrise/pull/836) (not API) | A boiler reads its heat when Create does: from `updateShape` below the tank, and never on load | Boilers in every port |
 | [#837](https://github.com/OlaHulleberg/create-sunrise/pull/837) (PR7) | Boiler heaters for other mods' blocks (`create::api::boiler`: `register_heater`, `blaze_burner`) | Crafts & Additions, Power Grid, Central Kitchen |
+| [#949](https://github.com/OlaHulleberg/create-sunrise/pull/949) (PR4a, fluids family) | `acts_as` for Create's fluid pipes (plain, encased, glass and smart), pump and valve | Encased, Copycats+, Bits 'n' Bobs |
+| [#978](https://github.com/OlaHulleberg/create-sunrise/pull/978) (not API) | Backtanks come from `#create:pressurized_air_sources`, not only Create's two | Jetpack, Create Goggles |
+| [#989](https://github.com/OlaHulleberg/create-sunrise/pull/989) (PR4a) | `acts_as` for Create's spout and item drain | Encased, Bits 'n' Bobs |
+| [#993](https://github.com/OlaHulleberg/create-sunrise/pull/993) (PR4a; follow-up #998) | `acts_as` for Create's hose pulley | Encased |
+| [#999](https://github.com/OlaHulleberg/create-sunrise/pull/999) (PR4a) | `acts_as` for Create's depot (the standard nine slots; not a custom trading depot) | Encased, Design n' Decor |
+| [#1000](https://github.com/OlaHulleberg/create-sunrise/pull/1000) (PR4a) | `acts_as` for Create's belt (a whole opted-in chain, aliases included) | Encased, Design n' Decor, Alloyed |
 
 ## In review
 
 | PR | What | Ports it serves |
 |---|---|---|
-| [#949](https://github.com/OlaHulleberg/create-sunrise/pull/949) (PR4a, fluids family) | `acts_as` for Create's fluid pipes, pump and valve | Encased, Copycats+, Bits 'n' Bobs |
+| [#996](https://github.com/OlaHulleberg/create-sunrise/pull/996) (not API) | Items stay on a moving elevator's floor; no API PR is open | Contraptions |
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -47,7 +53,7 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 
 | Order | Plan | What | Ports waiting | Size |
 |---|---|---|---|---|
-| 1 | PR4a (remaining families) | `acts_as` for Create's machines beyond the kinetic family (#831, done): fluids (#949, in review), then belts/depots/logistics | Encased (about 25 machine casings), Design n' Decor (crushing wheels, display boards, belts, vaults), Copycats+ (fluid pipe), Trading Floor (depot) | Large |
+| 1 | PR4a (remaining families) | `acts_as` beyond what has merged: transmission (#818), kinetic machines (#831), fluid pipes/pump/valve (#949), spouts and item drains (#989), hose pulleys (#993), depots (#999) and belts (#1000). Remaining: the inventory machines (deployer, saw, roller, millstone, crushing wheels and controllers, encased fan, chain conveyor), fluid tanks and portable interfaces, display boards and item-vault storage | Encased (about 25 casings), Design n' Decor (crushing wheels and controllers, display boards, item vaults), Bits 'n' Bobs (dyeable pipes and tanks) | Large |
 | 2 | PR2b | Extra propagation links and connection forwarding: the rest of PR2 after #832 (PR2a) | Connected (Cross Connector forwarding), Bits 'n' Bobs (gigantic cogwheel 5:1 drive three blocks away), Escalated (diagonal walkway propagation) | Small to medium |
 | 3 | Belt processing below the belt | Extend #833's hook to a machine below the belt item (upstream's lower processing appliance) | Enchantment Industry (Gem Cutter, Affix Augmentor; also Apotheosis-coupled) | Medium |
 | 4 | Arm interaction points | Teach Create's mechanical arm to use an addon block (an `ArmInteractionType` registration) | Central Kitchen (arm points for Farmer's Delight machines, its main feature), Slice & Dice (its slicer point) | Size not yet assessed: a design note comes first |
@@ -85,9 +91,7 @@ They run in parallel with the queue; each implementation still waits its turn.
 
 ## Fixes in create-sunrise, not API
 
-- **Backtanks** by `#create:pressurized_air_sources`, not Create's two items (Jetpack, Create Goggles). In
-  review as [#978](https://github.com/OlaHulleberg/create-sunrise/pull/978) (`fix/backtank-tag`, opened
-  2026-12-14); it did not wait behind the API queue.
+- None open: basin heat merged as #835, backtanks by `#create:pressurized_air_sources` merged as #978.
 
 ## Waiting for a port to ask
 
