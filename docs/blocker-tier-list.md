@@ -1,6 +1,6 @@
 # Blocker tier list
 
-What stands between the ports and full parity, ranked. Written 2026-12-14.
+What stands between the ports and full parity, ranked. Written 2026-12-14; updated 2026-12-15 and 2026-12-16.
 
 **Method.** Every port README's "What doesn't" (or "Not ported") section was searched for each
 blocker. The score is the sum of Modrinth downloads of the mods listing that blocker ("weighted
@@ -11,18 +11,17 @@ excluded: a blocker listed there does not stop them being Functional. A blocker 
 several headings (e.g. Encased's spout casing is both PR4a and basin/spout); it is counted in each.
 Downloads are the figures in the root README's ranking (2026-12-09/10), plus the Farmer's Delight
 plan doc for Some Assembly Required (0.57M) and Ratatouille (0.48M). PR labels follow the #814 roadmap
-comment as of 2026-12-14 (PR4a/PR2a/PR2b/PR9a/PR9b splits included); the roadmap's queue order differs
+comment as of 2026-12-16 (PR4a/PR2a/PR2b/PR9a/PR9b splits included); the roadmap's queue order differs
 from this ranking where size moves an item down (PR10 last despite blocking the #1 mod; PR2b first
-despite contraptions' larger weight). Arm interaction points are Tier A here and item 3 on the #814 queue;
-the roadmap's basin/spout entry (item 10) now covers the Farmer's Delight ports too, not Diesel alone.
+despite contraptions' larger weight). Most Tier S/A entries have since landed: PR2b (#1039), belt processing from below (#1047), arm points (#1055), PR9a (#1061), fan processing (#1068), PR3a (#1076), boiler heat (#1077), goggles (#1078) and Redstone Link (#1079); basin processing is in review as #1089. The weights below still show the reach each gap had while it was open.
 
 ## Tier S — systemic, removes core features
 
 | Blocker | Mods | Weighted | What it removes |
 |---|---:|---:|---|
-| Contraptions (PR9/PR9a/PR9b) | 15 | 60.7M | Everything that must work while moving: Utilities' void blocks, Big Cannons' aiming, Power Loader, heated/interacting blocks on contraptions, flywheels and chain carriages in Bits 'n' Bobs, the Servos' bearing in Crafts & Additions, Slice & Dice's moving Sprinkler, seats and displays on trains. The single biggest blocker in the repo. (Roadmap items 4 and 11.) |
-| `acts_as` for Create's machines (PR4a, complete as scoped) | 4 | 21.0M | Blocks that *are* Create machines can't reuse Create's block-entity logic: Encased's ~25 machine casings (deployer, press, mixer, saw, spout, pump, pipes…) are inert, Copycats+' kinetic copycats and fluid pipe, Design n' Decor's crushing wheels and display boards, Trading Floor's depot-belt handling, Connected's inverted clutch/gearshift (minor). (PR4a is complete as scoped and has left the queue: transmission #818, kinetic machines #831, and the #949 follow-ups #989, #993, #999, #1000, #1003, #1004, #1006 and #1018 are done. The millstone, the crushing wheel controller and the lit burner variants were not in its scope.) |
-| Basin/press & spout processing | 7 | 21.3M | Processing in basins and by spout/press: Diesel Generators' molding, Slice & Dice's basin cutting, Delightful Creators' basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout filling and pressing recipes, Factory's spout-click filling. (Roadmap item 10, "Basin/press and spout".) |
+| Contraptions (PR9/PR9a/PR9b; PR9a merged as #1061) | 15 | 60.7M | Everything that must work while moving: Utilities' void blocks, Big Cannons' aiming, Power Loader, heated/interacting blocks on contraptions, flywheels and chain carriages in Bits 'n' Bobs, the Servos' bearing in Crafts & Additions, Slice & Dice's moving Sprinkler, seats and displays on trains. The single biggest blocker in the repo. (Roadmap items 4 and 11.) |
+| `acts_as` for Create's machines (PR4a, all machine families landed) | 4 | 21.0M | No longer blocked: Encased's ~25 machine casings (deployer, press, mixer, saw, spout, pump, pipes…), Copycats+' fluid pipe, and Design n' Decor's crushing wheels and display boards can reuse Create's block-entity logic. (Copycats+' kinetic copycats still wait on PR3a's renderer choice; Trading Floor's custom trading depot and Connected's inverted clutch/gearshift remain outside what `acts_as` covers.) PR4a is complete as scoped and has left the queue: transmission #818, kinetic machines #831, the fluids family #949, and #989, #993, #999, #1000, #1003, #1004, #1006 and #1018 are done. The millstone, the crushing wheel controller, the lit burner variants and a custom trading depot were not in its scope. |
+| Basin/press & spout processing | 7 | 21.3M | Processing in basins and by spout/press: Diesel Generators' molding, Slice & Dice's basin cutting, Delightful Creators' basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout filling and pressing recipes, Factory's spout-click filling. (Roadmap item 10; basin in review as #1089.) |
 | Trains (PR10) | 3 | 17.2M | Steam 'n' Rails' tracks, bogeys, couplers, buffers, semaphores and conductors do nothing for trains (the #1 mod, 13.8M); Blocks & Bogies' whole purpose (bogey styles, train assembly); Railways Navigator's schedule instructions, penalty anchors and train categories. (Roadmap item 17.) |
 
 ## Tier A — broad, mostly secondary features
@@ -30,10 +29,10 @@ the roadmap's basin/spout entry (item 10) now covers the Farmer's Delight ports 
 | Blocker | Mods | Weighted | What it removes |
 |---|---:|---:|---|
 | Display links (PR8) | 6 | 17.2M | Display-link sources/targets: Railways Navigator's advanced displays driven by links, Trading Floor's trade displays, Nuclear's reactor readouts, Bits 'n' Bobs' nixie text (also needs a glyph renderer), Slice & Dice and Power Grid display sources. (Roadmap item 12; bead `k9m` for sources.) |
-| Goggle tooltips & predicate | 8 | 19.7M | Goggle information lines on addon blocks (Slice & Dice is 8.2M of the weight), and Create's own goggle overlay not recognising addon helmets (Create Goggles itself). Severity is low per mod — information lines only. (Roadmap item 8; bead `c7p`.) |
-| Fan processing (PR6) | 5 | 10.6M | Custom fan types beyond Create's four: Dragons Plus and Dreams & Desires fan processing is core to those mods; Nuclear's enriched/snow-powder recipes; Power Grid's electric fan; Ratatouille's spreader also needs `AirCurrent`, which no PR covers. (Roadmap item 5.) |
-| Arm interaction points | 2 | 14.1M | Create's mechanical arm cannot be taught to use addon blocks: Central Kitchen's arm points for FD machines (its main feature) and Slice & Dice's slicer point. (Roadmap item 3; part of bead `3m0`'s family, now open-ended.) |
-| Redstone Link participants | 2 | 9.1M | Tweaked Controllers' entire purpose (buttons/axes do not transmit) and Connected's linked transmitters. (Roadmap item 9; bead `yvp`.) |
+| Goggle tooltips & predicate | 8 | 19.7M | Goggle information lines on addon blocks (Slice & Dice is 8.2M of the weight), and Create's own goggle overlay not recognising addon helmets (Create Goggles itself). Severity is low per mod — information lines only. (Roadmap item 8; merged as #1078.) |
+| Fan processing (PR6) | 5 | 10.6M | Custom fan types beyond Create's four: Dragons Plus and Dreams & Desires fan processing is core to those mods; Nuclear's enriched/snow-powder recipes; Power Grid's electric fan; Ratatouille's spreader also needs `AirCurrent`, which no PR covers. (Roadmap item 5; merged as #1068.) |
+| Arm interaction points | 2 | 14.1M | Create's mechanical arm cannot be taught to use addon blocks: Central Kitchen's arm points for FD machines (its main feature) and Slice & Dice's slicer point. (Roadmap item 3; merged as #1055.) |
+| Redstone Link participants | 2 | 9.1M | Tweaked Controllers' entire purpose (buttons/axes do not transmit) and Connected's linked transmitters. (Roadmap item 9; merged as #1079.) |
 
 ## Tier B — a core feature of one or two mods, or broad but minor
 
@@ -53,7 +52,7 @@ the roadmap's basin/spout entry (item 10) now covers the Farmer's Delight ports 
 | Schematic system internals | 1 | 2.2M | Pattern Schematics' whole point: repeating prints, table slot, clone tool, quill behaviour. Also needs component-type registration (next row). Bead `i49`. |
 | Data component type registration | 1 | 2.2M | Pattern Schematics' three clone components. (Sunrise SDK.) Bead `trn`. |
 | Wrench behaviour for addon items | 1 | 1.1M | Extended Wrenches' entire point: turn/dismantle/pickup, radial menu, minecart kill. Bead `4ng`. Roadmap item 15 (also Hypertubes). |
-| PR3a + alias write-back | 2 | 14.1M | Copycats+'s large cog can start a few degrees off (no exact `client::spin` phase), an alias can't keep its own renderer, and Encased's wooden encased blocks uncase into `create:shaft` instead of their wooden shaft. Severity is minor per mod. Roadmap item 6; beads `b51` (phase/renderer) and `4fr` (write-back). |
+| PR3a + alias write-back | 2 | 14.1M | Copycats+'s large cog can start a few degrees off (no exact `client::spin` phase), an alias can't keep its own renderer, and Encased's wooden encased blocks uncase into `create:shaft` instead of their wooden shaft. Severity is minor per mod. Roadmap item 6; merged as #1076 (beads `b51`, `4fr`). |
 
 ## Tier C — long tail (single-mod SDK gaps and minor features)
 
@@ -62,7 +61,7 @@ Each of these blocks one mod, usually one feature; several are already filed as 
 | Blocker | Mod | Weighted | Notes |
 |---|---|---:|---|
 | No accessory/back slot | Jetpack | 4.4M | Can't wear with an elytra, so no boost. Engine feature. |
-| Create bug: backtank air not shared | Jetpack | 4.4M | `create_engine::equipment::Gear` names only Create's backtanks; a create-sunrise fix, not an API. Air also kept under a different NBT key. |
+| Create bug: backtank air not shared | Jetpack | 4.4M | No longer blocked: fixed by #978 (non-API); `create_engine::equipment::Gear` reads `#create:pressurized_air_sources`, and Jetpack's worn backtanks keep their air under Create's `create:backtank_air` key. |
 | In-inventory item renderer | SAR, Numismatics, Extended Wrenches | 3.2M | Layered sandwich/cog don't draw in hand or inventory. |
 | Other-namespace tag fence | Crystal Clear, Prismatic Shine, Escalated | 3.4M | Can't add to `create:casing`, `create:wrench_pickup`, `#create:safe_nbt`. Minor behaviour plus tag completeness. |
 | Schematic requirements | Prismatic Shine, Tweaked Controllers | 2.6M | `SpecialBlockItemRequirement` has no API. |
@@ -87,12 +86,12 @@ Each of these blocks one mod, usually one feature; several are already filed as 
 | Map colours by name | Escalated | 1.1M | Bead `rpw`. |
 | TextField colour/font | Numismatics | 1.6M | Bead `6fc`. Text fields themselves exist and are ported. |
 | Vanilla recipe assemble replacement | Extended Wrenches | 1.1M | Dyeing Create's wrench can't convert it. Bead `57p`. |
-| Belt covers | Alloyed | 1.3M | Bronze/steel casings covering a Create belt; needs a belt-cover API (PR4a family). |
+| Belt covers | Alloyed | 1.3M | Bronze/steel casings covering a Create belt; needs a belt-cover API (roadmap item 16, more block internals). |
 
 ## Reading the tiers
 
-- **By reach**, contraptions dwarf everything else (60.7M across 15 mods). PR4a and basin/press
-  follow at ~21M each, then trains, display links and goggles at 17–20M.
+- **By reach**, contraptions dwarf everything else (60.7M across 15 mods). PR4a (now landed as scoped) and
+  basin/press follow at ~21M each, then trains, display links and goggles at 17–20M.
 - **By severity on the affected mod**, the sharpest single-mod blockers are Steam 'n' Rails/PR10,
   Pattern Schematics/schematics, Extended Wrenches/wrench behaviour and Tweaked Controllers/
   Redstone Link — in each case the mod's main feature is the blocked one.
