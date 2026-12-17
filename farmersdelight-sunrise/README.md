@@ -7,7 +7,7 @@ drinks and pet foods with Nourishment and Comfort, storage blocks, baskets, cabi
 net, rotten tomatoes, the Backstabbing enchantment, loot additions, advancements, the cooking pot recipe book, HUD
 overlays, tooltips, config files and FD's 45 translations.
 
-Version `3.6.31-sunrise.1` (Farmer's Delight 3.6.31, Minecraft 26.3), built for Sunrise build
+Version `3.6.31-sunrise.2` (Farmer's Delight 3.6.31, Minecraft 26.3), built for Sunrise build
 `814d486a73389a36d02a4e5b1e04e43edd13a439` (the build the Create ports in Sunrise-Mods pin). The
 `3.6.30-sunrise.*` releases were the same port for Sunrise Nightly `9425651` and `2d81263`, and
 `3.6.30-horizon.3` (tag `v3.6.30-horizon.3`) for Horizon `afe471cf`; the target is set in `tools/target.toml.in`.
@@ -61,7 +61,7 @@ Depend on the exact base version, as the API may change in any release:
 
 ```toml
 [dependencies]
-ported_farmersdelight = "=3.6.31-sunrise.1"
+ported_farmersdelight = "=3.6.31-sunrise.2"
 ```
 
 What stays stable while `fd_port_api` (a `[properties]` value in `sunrise-mod.toml`, also
@@ -77,6 +77,15 @@ What stays stable while `fd_port_api` (a `[properties]` value in `sunrise-mod.to
     `farmers_buy_fd_crops()` for add-ons written against upstream FD (always true here);
   - `api::crop`: vanilla `CropBlock.getGrowthSpeed` and draws from the level's random (`growth_speed`,
     `next_int`, `next_float`);
+  - `api::heat` (added in API 1, additive): heat readers that FD's own cooking pot and skillet ask on every
+    server tick (`register_reader`, a `fn(&HeatQuery) -> Option<f32>` giving a block's heat as Create's
+    `BoilerHeater.getHeat` does, or `None` without a heater). A heat source a reader answers for is heated
+    while its heat is at least 0, in place of the `lit` rule (also through a conductor unless direct heat is
+    required), and a positive heat under the utensil, or two below through a conductor, adds `(int) heat`
+    cooking ticks per tick (the pot counts it only from a heat source). `heat_at`, `is_heated` and
+    `cook_bonus` give the same reads for an add-on's own heatable block (`Heatable`). Readers run on the
+    server only: the client's heat icon and sounds keep the tag rule. Create: Central Kitchen uses it for
+    blaze burner heat levels;
 - the add-on tag overlay format (`tools/addon_overlays/`), which adds an add-on's ids to FD's own tags;
 - the item tags `ported_farmersdelight:effect_tooltip` (food-effect tooltip lines) and
   `ported_farmersdelight:knife_items` (items that work as FD knives), and the base's load conditions.

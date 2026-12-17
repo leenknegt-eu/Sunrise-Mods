@@ -1,9 +1,9 @@
 //! Placed skillet (J/common/block/SkilletBlock.java, J/common/block/entity/SkilletBlockEntity.java).
 //!
 //! One slot holding a whole stack, cooked one unit at a time with campfire recipes while heated
-//! (heat from below, conductors count): +1/tick, at the total the result pops out toward
-//! `facing.getClockWise()` and one unit is used; unheated, progress −2/tick. Waterlogged, the
-//! contents drop and nothing goes in. `Skillet` keeps the placed item (enchantments, damage) for
+//! (heat from below, conductors count): +1/tick (plus an add-on heat reader's bonus,
+//! `api::heat`), at the total the result pops out toward `facing.getClockWise()` and one unit
+//! is used; unheated, progress −2/tick. Waterlogged, the contents drop and nothing goes in. `Skillet` keeps the placed item (enchantments, damage) for
 //! the drop. NBT: `CookTime`, `CookTimeTotal`, `Skillet`; `Inventory` mirrored for the client.
 use super::cutting_board::state_value;
 use crate::items::skillet::{set_prop, skillet_cooking_time};
@@ -253,7 +253,7 @@ fn interact(
         pos[1] as f64 + 0.5,
         pos[2] as f64 + 0.5,
     ];
-    if crate::heat::is_heated_in_level_ref(&*host, level, pos) {
+    if crate::heat::is_heated_on_server(&*host, level, pos, false) {
         level.play_sound(
             host,
             SOUND_ADD_FOOD,
@@ -344,7 +344,7 @@ impl BlockEntityPart for Skillet {
                 .block_state(&*host, pos)
                 .and_then(|s| host.block_state_string(s))
                 .unwrap_or_default();
-            let heated = crate::heat::is_heated_in_level_ref(&*host, level, pos);
+            let heated = crate::heat::is_heated_on_server(&*host, level, pos, false);
             let total = int(&entity.nbt, COOK_TIME_TOTAL);
             let progress = int(&entity.nbt, COOK_TIME);
             if state_value(&name, "waterlogged") == Some("true") {
@@ -355,6 +355,9 @@ impl BlockEntityPart for Skillet {
             } else if heated {
                 match entity.items[0].clone() {
                     Some(stack) => {
+                        // The heat readers' bonus (`api::heat`) joins the `++cookingTime`.
+                        let progress = progress
+                            + crate::heat::cook_bonus_on_server(&*host, level, pos, false, false);
                         let (next, done) = heated_step(progress, total);
                         let mut value = next;
                         if done {

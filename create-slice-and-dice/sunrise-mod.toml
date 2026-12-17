@@ -10,7 +10,7 @@ issues = "https://github.com/pssbletrngle/sliceanddice/issues"
 side = "both"
 
 [dependencies]
-ported_farmersdelight = "=3.6.31-sunrise.1"
+ported_farmersdelight = "=3.6.31-sunrise.2"
 create = "=6.0.11-0.2.2"
 
 [native]

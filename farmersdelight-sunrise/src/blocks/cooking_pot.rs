@@ -4,9 +4,9 @@
 //!
 //! Nine slots: 0–5 ingredients, 6 meal display (up to `max(64, max stack)`), 7 container input,
 //! 8 output. Heated (conductors count), a matching `farmersdelight:cooking` recipe whose result
-//! fits the meal slot advances by one per tick; at the recipe's time the result goes to the meal
-//! slot, every input slot gives up one item and ejects its remainder counter-clockwise of
-//! `facing`. Otherwise progress decays by 2. A meal with no container moves to the output; one
+//! fits the meal slot advances by one per tick (plus an add-on heat reader's bonus, `api::heat`);
+//! at the recipe's time the result goes to the meal slot, every input slot gives up one item and
+//! ejects its remainder counter-clockwise of `facing`. Otherwise progress decays by 2. A meal with no container moves to the output; one
 //! that needs a container is served from the container slot, or into a held container.
 //! NBT: `CookTime`, `CookTimeTotal`, `Container`, `RecipesUsed` (the slots are the engine's
 //! `Items`); update tag `Inventory` (slot list) + `Container` for the client.
@@ -580,7 +580,7 @@ impl BlockEntityPart for CookingPot {
         let mut total = int(&entity.nbt, COOK_TIME_TOTAL);
         let mut changed = false;
         let has_input = entity.items[..INPUTS].iter().any(Option::is_some);
-        let heated = crate::heat::is_heated_in_level_ref(&*host, level, pos);
+        let heated = crate::heat::is_heated_on_server(&*host, level, pos, false);
         if heated && has_input {
             let table = self.recipes.cooking.snapshot();
             let last = lock(&self.shared).last_recipe.get(&pos).cloned();
@@ -602,7 +602,9 @@ impl BlockEntityPart for CookingPot {
                     lock(&self.shared)
                         .last_recipe
                         .insert(pos, recipe.id.clone());
-                    cook_time += 1;
+                    // `++cookTime`, plus the heat readers' bonus (`api::heat`).
+                    cook_time +=
+                        1 + crate::heat::cook_bonus_on_server(&*host, level, pos, false, true);
                     total = recipe.cooking_time;
                     if cook_time >= total {
                         cook_time = 0;

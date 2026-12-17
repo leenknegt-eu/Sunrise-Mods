@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-ratatouille
 - **Upstream Source:** https://github.com/Neve133/RATATOUILLE
 - **Upstream Jar:** `1.4.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.1`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 

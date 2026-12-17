@@ -1,6 +1,6 @@
 # Sunrise Mods — Create Addon Ports and the Farmer's Delight Base
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.2` with `create::api` through #1079, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The five food addons build on the **[Farmer's Delight port](farmersdelight-sunrise/)** vendored here (`ported_farmersdelight` `3.6.31-sunrise.1`, pinned to the same SDK).
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.2` with `create::api` through #1079, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The five food addons build on the **[Farmer's Delight port](farmersdelight-sunrise/)** vendored here (`ported_farmersdelight` `3.6.31-sunrise.2`, pinned to the same SDK).
 
 Filtered to addons that are compatible with `create-sunrise` (excluding non-Create mods, loader forks/duplicates, Java shader patches, and addons strictly dependent on unported third-party mods such as Valkyrien Skies 2, Simulated physics, KubeJS, Rechiseled, or Tom's Simple Storage). Farmer's Delight was on that list; its port now lives in this repo, and the five addons that need it are ported.
 
@@ -9,7 +9,7 @@ Filtered to addons that are compatible with `create-sunrise` (excluding non-Crea
 Decided 2026-12-10:
 
 1. **Addons that need Simulated or Sable are planned, not excluded.** Create Aeronautics (10.0M downloads) and the rest of the Aeronautics family wait until Sable runs on Sunrise. Sable has not been forked, so none of these is started.
-2. **Farmer's Delight addons are ported.** The [Farmer's Delight port](farmersdelight-sunrise/) is current: Refabricated 3.6.31 (`3.6.31-sunrise.1`), re-pinned to the same SDK as the Create ports, and vendored in this repo so the addons that need it build in-tree. Slice & Dice, Central Kitchen, Delightful Creators, Some Assembly Required and Ratatouille are ported (Partial); see [the base port and its addons](#farmers-delight-base-port-and-its-addons).
+2. **Farmer's Delight addons are ported.** The [Farmer's Delight port](farmersdelight-sunrise/) is current: Refabricated 3.6.31 (`3.6.31-sunrise.2`), re-pinned to the same SDK as the Create ports, and vendored in this repo so the addons that need it build in-tree. Slice & Dice, Central Kitchen, Delightful Creators, Some Assembly Required and Ratatouille are ported (Partial); see [the base port and its addons](#farmers-delight-base-port-and-its-addons).
 3. **Other addons that need an unported mod are planned.** Each waits on its base mod, named in its row. Compat layers for a base mod are listed the same way, because they have no content without it.
 4. **"Not started" means there is no code in this repo.** A row marked "needs" stays not started until its base exists. Nothing is ported around a missing base.
 
@@ -150,7 +150,7 @@ addons](#farmers-delight-base-port-and-its-addons).
 ## Farmer's Delight base port and its addons
 
 [`farmersdelight-sunrise/`](farmersdelight-sunrise/) is the base mod the food addons build on: a native port of
-Farmer's Delight Refabricated 3.6.31 (Minecraft 26.3), version `3.6.31-sunrise.1`, pinned to the same Sunrise SDK
+Farmer's Delight Refabricated 3.6.31 (Minecraft 26.3), version `3.6.31-sunrise.2`, pinned to the same Sunrise SDK
 `814d486a73389a36d02a4e5b1e04e43edd13a439` as the Create ports. FD's code and assets are MIT, so the port carries its
 assets and its 45 translations; see its [README](farmersdelight-sunrise/README.md), `NOTICE` and
 `LICENSE-farmersdelight`. Its `PROGRESS.md` is the port's append-only log.
@@ -164,7 +164,7 @@ assets and its 45 translations; see its [README](farmersdelight-sunrise/README.m
 | [`create-some-assembly-required/`](create-some-assembly-required/) | Create: Some Assembly Required | `someassemblyrequired` | 567,412 | Partial |
 | [`create-ratatouille/`](create-ratatouille/) | Create: Ratatouille | `ratatouille` | 475,821 | Partial |
 
-Each addon declares `ported_farmersdelight = "=3.6.31-sunrise.1"` and needs both bases to check:
+Each addon declares `ported_farmersdelight = "=3.6.31-sunrise.2"` and needs both bases to check:
 `cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-sunrise/create`.
 
 ## Nearly done

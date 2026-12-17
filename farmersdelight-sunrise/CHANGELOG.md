@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.31-sunrise.2
+
+- Add-on API `api::heat` (additive, `fd_port_api` stays 1): heat readers that the cooking pot's and skillet's
+  server ticks ask, so a heater's heat replaces the `lit` rule and a positive heat cooks faster (Create: Central
+  Kitchen's heat-level mixins).
+
 ## 3.6.31-sunrise.1
 
 - Update to Farmer's Delight Refabricated **3.6.31**: Czech (`cs_cz`) added, Korean and Brazilian Portuguese

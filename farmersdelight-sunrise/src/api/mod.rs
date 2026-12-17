@@ -11,6 +11,7 @@
 pub mod config;
 pub mod crop;
 pub mod feast;
+pub mod heat;
 pub mod wild_crop;
 
 /// The add-on API version; equals `[properties] fd_port_api` in `sunrise-mod.toml`.
