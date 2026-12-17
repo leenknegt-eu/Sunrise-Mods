@@ -9,11 +9,15 @@
   },
   "item": false,
   "state_properties": {
+    "alt": {
+      "type": "boolean"
+    },
     "waterlogged": {
       "type": "boolean"
     }
   },
   "default_state": {
+    "alt": "false",
     "waterlogged": "false"
   }
 }

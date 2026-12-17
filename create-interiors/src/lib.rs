@@ -205,6 +205,37 @@ fn sit_down(
 #[derive(Default)]
 struct CreateInteriors;
 
+fn for_each_chair(mut visit: impl FnMut(&str)) {
+    for color in engine::DYE_COLORS {
+        visit(&format!("interiors:{color}_chair"));
+        visit(&format!("interiors:{color}_floor_chair"));
+    }
+    for id in [
+        "interiors:kelp_chair",
+        "interiors:kelp_floor_chair",
+        "interiors:kelp_seat",
+    ] {
+        visit(id);
+    }
+}
+
+#[test]
+fn moving_seat_ids_match_shipped_chairs() {
+    use std::collections::BTreeSet;
+
+    let mut registered = BTreeSet::new();
+    for_each_chair(|id| assert!(registered.insert(id.to_owned())));
+    let blocks = concat!(env!("CARGO_MANIFEST_DIR"), "/data/interiors/sunrise/block");
+    let expected = std::fs::read_dir(blocks)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .map(|path| format!("interiors:{}", path.file_stem().unwrap().to_str().unwrap()))
+        .filter(|id| seat_kind(id).is_some())
+        .collect();
+    assert_eq!(registered, expected);
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for CreateInteriors {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
@@ -244,19 +275,13 @@ impl Hooks for CreateInteriors {
         for color in engine::DYE_COLORS {
             let cushion = r.block_key(&format!("interiors:{color}_cushion"));
             r.block_part(cushion, CushionPart);
-            let chair = r.block_key(&format!("interiors:{color}_chair"));
-            r.block_part(chair, ChairPart);
-            let floor = r.block_key(&format!("interiors:{color}_floor_chair"));
-            r.block_part(floor, ChairPart);
         }
-        for id in [
-            "interiors:kelp_chair",
-            "interiors:kelp_floor_chair",
-            "interiors:kelp_seat",
-        ] {
+        for_each_chair(|id| {
             let key = r.block_key(id);
             r.block_part(key, ChairPart);
-        }
+            #[cfg(not(test))]
+            create::api::contraptions::register_seat(r, id).expect("valid Interiors seat id");
+        });
     }
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {

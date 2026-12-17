@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `create_oxidized`
 - **Modrinth:** https://modrinth.com/mod/create_oxidized
 - **Upstream Source:** https://modrinth.com/mod/create_oxidized
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Functional. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): Create's spout over a depot took a copper block, a copper chain, a copper lantern, cut copper stairs, a copper golem statue and Create's copper shingles through every stage to oxidized. Recipes only (no Rust gameplay code, no blocks or items of its own). Unit tests and `cargo sunrise-mod check` pass.
 

@@ -1062,7 +1062,38 @@ pub fn register(r: &mut dyn Registrar) {
     let _ = r.block_entity_part(&port_be, InventoryAccessPortPart);
 
     #[cfg(not(test))]
-    register_kinetic_parts(r, &kin_be);
+    {
+        register_kinetic_parts(r, &kin_be);
+        for id in [
+            "create_connected:cross_connector",
+            "create_connected:andesite_encased_cross_connector",
+            "create_connected:brass_encased_cross_connector",
+        ] {
+            if let Err(error) = create::api::kinetics::register_forwarder(r, id, |query| {
+                cross_connector_axes(query.property("axis"))
+            }) {
+                log::error!("could not register {id} as a kinetic forwarder: {error}");
+            }
+        }
+    }
+}
+
+fn cross_connector_axes(axis: Option<&str>) -> [bool; 3] {
+    match axis {
+        Some("x") => [false, true, true],
+        Some("y") => [true, false, true],
+        Some("z") => [true, true, false],
+        _ => [false; 3],
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn cross_connector_passes_only_the_two_perpendicular_axes() {
+    assert_eq!(cross_connector_axes(Some("x")), [false, true, true]);
+    assert_eq!(cross_connector_axes(Some("y")), [true, false, true]);
+    assert_eq!(cross_connector_axes(Some("z")), [true, true, false]);
+    assert_eq!(cross_connector_axes(None), [false; 3]);
 }
 
 #[cfg(not(test))]

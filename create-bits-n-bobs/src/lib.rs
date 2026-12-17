@@ -6,6 +6,7 @@
 
 mod chairs;
 mod display;
+mod fluids;
 mod grating;
 mod kinetics;
 mod lights;
@@ -40,6 +41,7 @@ impl Hooks for BitsNBobs {
         lights::register(r);
         load_conditions::register(r);
         kinetics::register(r);
+        fluids::register(r);
     }
 
     /// The jar's data in other mods' namespaces, which `data/` may not hold.

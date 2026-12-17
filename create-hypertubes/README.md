@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/hypertube
 - **Upstream Source:** https://github.com/PedroRok/CreateHypertubes
 - **Upstream Jar:** `0.6.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -18,6 +18,7 @@ three ways.
 
 ## What works
 
+- **Goggles speed information** (`create::api::goggles::register_goggle_tooltip`): after Create's own kinetic lines, entrances and accelerators add upstream's `SpeedLevel` line (theoretical RPM, struck through and grey below 16 RPM of actual speed), then the blocked-entrance or no-speed warning, or the accelerator's accelerate/brake mode. The block entities' update tag now carries Create's kinetic `synced_keys`, which the client reads. Not checked in game: the overlay layout, colours and live updates.
 - **The five blocks** `hypertube`, `hypertube_entrance`, `hypertube_accelerator`, `hypertube_junction` and the invisible `tube_path` filler, with upstream's state properties (connected axes, facing, open, locked, active, accelerate, junction mode, power/powered, block-in-front, waterlogged), shapes and waterlogging.
 - **The five block entities** and their saved data: two/one/two/three connection slots per block, attachments, and the filler's owner and collision boxes. Connection NBT is upstream's 0.6.1 relative format, and the old absolute format is upgraded on read.
 - **Bezier connections**: control points, cached curve samples, angle/distance validation, inversion and tube-segment flipping.
@@ -40,8 +41,8 @@ three ways.
 - **Block entity renderers and partial models** (the cogwheel hole, attachment models): the attachment models would need standalone-model resolution and per-face transforms; not ported.
 - **Ambient and looping tube sounds** and the **suction particle** (`TubeSoundManager`'s client sounds, `SuctionParticle`): client-only. The server-side open/close, suction and wrench sounds are played.
 - **Ponder scenes**: Create's ponder is client-side, and its assets stay in the player's jar.
-- **Goggle tooltips** for the entrance/accelerator/junction speeds: there is no addon goggle tooltip hook yet (the roadmap's "Goggles extras" item).
-- **Manual junction direction display** (`TubePulseRenderer` in the junction's goggle overlay): client rendering.
+- **Manual junction direction display** (`TubePulseRenderer` in the junction's goggle overlay): client rendering. Upstream's junction adds no goggle lines, so none are registered for it; Create's own kinetic lines still show here, where in Java the junction skips them and returns `false`, so no overlay shows.
+- **The entrance's "sneak to enter" hint** (upstream's `IHaveHoveringInformation.addToTooltip`, shown without goggles): `create::api::goggles` exposes only goggle-gated lines.
 - **Config files**: the port uses upstream's defaults as constants: entity list mode `BLACKLIST` with the wither and ender dragon excluded, speed multiplier 1, entrance/accelerator stress impact 4, tube collision on.
 - **Post-travel damage immunity**: not ported.
 - **Sable and Better Third Person compatibility**: optional third-party mods, out of scope.

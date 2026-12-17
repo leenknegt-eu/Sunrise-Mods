@@ -103,6 +103,132 @@ pub fn pay_debt(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], debt:
 /// Drops every waiting drain: the server stopped, so its block entities are gone.
 pub fn clear_pending() {
     *pending() = None;
+    *synced() = None;
+}
+
+/// The client's keys for the tank: the fluid (absent when empty) and the amount.
+const CLIENT_FLUID: &str = "Fluid";
+const CLIENT_AMOUNT: &str = "FluidAmount";
+
+/// What each loaded tower last sent its clients, so a tank change is synced once.
+static SYNCED: Mutex<Option<HashMap<(LevelKey, [i32; 3]), (Option<String>, i32)>>> =
+    Mutex::new(None);
+
+fn synced()
+-> std::sync::MutexGuard<'static, Option<HashMap<(LevelKey, [i32; 3]), (Option<String>, i32)>>> {
+    SYNCED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Records what a tower's clients now hold; true when it changed and must be sent.
+fn note_synced(dimension: LevelKey, pos: [i32; 3], contents: &(Option<String>, i32)) -> bool {
+    let mut guard = synced();
+    let map = guard.get_or_insert_with(HashMap::new);
+    if map.get(&(dimension, pos)) == Some(contents) {
+        return false;
+    }
+    map.insert((dimension, pos), contents.clone());
+    true
+}
+
+/// The tank's fields for the client (the goggles' `containedFluidTooltip`). The amount is always
+/// written, 0 when empty, because the tag merges into the client's copy.
+pub fn client_fields(contents: &(Option<String>, i32)) -> Compound {
+    let mut tag = Compound::new();
+    if let Some(fluid) = &contents.0 {
+        tag.insert(CLIENT_FLUID.into(), Tag::String(fluid.as_str().into()));
+    }
+    tag.insert(CLIENT_AMOUNT.into(), Tag::Int(contents.1.clamp(0, CAPACITY)));
+    tag
+}
+
+/// The tank as the client received it, or `None` before anything was synced. A fluid name left
+/// from before the tank emptied is ignored.
+pub fn client_tank(data: &Compound) -> Option<(Option<String>, i32)> {
+    let Some(Tag::Int(amount)) = data.get(&CLIENT_AMOUNT.into()) else {
+        return None;
+    };
+    let amount = (*amount).clamp(0, CAPACITY);
+    let fluid = match data.get(&CLIENT_FLUID.into()) {
+        Some(Tag::String(fluid)) if amount > 0 => Some(fluid.to_string_lossy()),
+        _ => None,
+    };
+    Some((fluid, amount))
+}
+
+/// A whole number with English grouping, as Create's goggles print amounts (`1,000`).
+pub fn grouped(value: i32) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
+    if value < 0 {
+        out.push('-');
+    }
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// The tower's goggle lines: Create's `IHaveGoggleInformation.containedFluidTooltip` for its one
+/// tank (upstream's `IrrigationTowerBlockEntity.addToGoggleTooltip`), from the synced tank only.
+#[cfg(not(test))]
+fn tank_tooltip(query: &create::api::goggles::TooltipQuery<'_>, lines: &mut Vec<Text>) -> bool {
+    use create::api::goggles::for_goggles;
+    use mod_api::text::TextStyle;
+
+    fn styled(text: Text, color: &str) -> Text {
+        let mut style = TextStyle::default();
+        style.color = Some(color.into());
+        text.with_style(style)
+    }
+    let millibuckets = |amount: i32| {
+        Text::literal(grouped(amount))
+            .append(Text::translate("create.generic.unit.millibuckets", vec![]))
+    };
+
+    let Some((fluid, amount)) = client_tank(query.data) else {
+        return false;
+    };
+    lines.push(for_goggles(
+        Text::translate("create.gui.goggles.fluid_container", vec![]),
+        0,
+    ));
+    let host = query.host();
+    let name = fluid.as_deref().map(|id| {
+        // `FluidStack.getHoverName`: the fluid type's description id.
+        let key = host
+            .fluid_key(id)
+            .and_then(|key| host.fluid_states().type_properties(key))
+            .map(|properties| properties.description_id)
+            .unwrap_or_else(|| format!("fluid_type.{}", id.replacen(':', ".", 1)));
+        Text::translate(key, vec![])
+    });
+    match name {
+        Some(name) => {
+            lines.push(for_goggles(styled(name, "gray"), 1));
+            lines.push(for_goggles(
+                styled(
+                    Text::literal("")
+                        .append(styled(millibuckets(amount), "gold"))
+                        .append(Text::literal(" / "))
+                        .append(styled(millibuckets(CAPACITY), "dark_gray")),
+                    "gray",
+                ),
+                1,
+            ));
+        }
+        None => lines.push(for_goggles(
+            styled(
+                Text::translate("create.gui.goggles.fluid_container.capacity", vec![])
+                    .append(styled(millibuckets(CAPACITY), "gold")),
+                "gray",
+            ),
+            1,
+        )),
+    }
+    true
 }
 
 /// What a tank holds: the fluid and the amount, read from a saved `fluids` list.
@@ -352,10 +478,11 @@ impl BlockPart for Irrigation {
         _level: &dyn LevelHost,
         event: &mut RemoveBlockEvent,
     ) -> Option<BlockState> {
-        forget_pending(
-            event.dimension.key(),
-            [event.pos.x, event.pos.y, event.pos.z],
-        );
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        forget_pending(event.dimension.key(), pos);
+        if let Some(map) = synced().as_mut() {
+            map.remove(&(event.dimension.key(), pos));
+        }
         None
     }
 }
@@ -368,14 +495,35 @@ impl BlockPart for IrrigationEntity {}
 
 #[crate::engine::part]
 impl BlockEntityPart for IrrigationEntity {
+    /// What the client gets of the tower: its tank, for the goggles.
+    fn block_entity_update_tag(
+        &self,
+        event: &mut mod_api::BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(client_fields(&tank_contents(event.entity.nbt())))
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some(pos) = event.subject.with_view(|view| view.position()) else {
+        let Some((pos, contents)) = event
+            .subject
+            .with_view(|view| (view.position(), tank_contents(view.nbt())))
+        else {
             return;
         };
+        let Ok(dimension) = LevelKey::parse(event.subject.host().dimension()) else {
+            return;
+        };
+        // A pipe or a bucket changed the tank: send it, as Create's `notifyUpdate` does.
+        if note_synced(dimension, pos, &contents) {
+            let handle = event.subject.with_view(|mut view| {
+                view.set_client_update_fields(client_fields(&contents));
+                view.handle()
+            });
+            if let Some(entity) = handle {
+                let _ = entity.sync(event.subject.host());
+            }
+        }
         let host = event.subject.host();
-        let Ok(dimension) = LevelKey::parse(host.dimension()) else {
-            return;
-        };
         let debt = pending_debt(dimension, pos);
         if debt == 0 {
             return;
@@ -404,6 +552,10 @@ pub fn register(registrar: &mut dyn Registrar) {
         log::error!("{ID}: the block entity part was refused: {e:?}");
     }
     registrar.block_part(block, Irrigation);
+    #[cfg(not(test))]
+    if let Err(e) = create::api::goggles::register_goggle_tooltip(ID, tank_tooltip) {
+        log::error!("{ID}: the goggle tooltip was refused: {e}");
+    }
     for farmland in ["minecraft:farmland", RICH_SOIL_FARMLAND] {
         let key = registrar.block_key(farmland);
         registrar.block_part(key, Hydration);
@@ -472,6 +624,37 @@ mod tests {
         });
         assert_eq!(found, Some([1, -1, 0]));
         assert_eq!(first_farmland(|_| None), None);
+    }
+
+    #[test]
+    fn the_client_gets_the_tank_and_ignores_a_stale_fluid_name() {
+        assert_eq!(client_tank(&Compound::new()), None);
+        let full = (Some(COMPOST_TEA.to_owned()), 400);
+        assert_eq!(client_tank(&client_fields(&full)), Some(full));
+        let mut merged = client_fields(&(Some(WATER.to_owned()), 1000));
+        for (key, value) in client_fields(&(None, 0)) {
+            merged.insert(key, value);
+        }
+        assert_eq!(client_tank(&merged), Some((None, 0)));
+        // A saved amount past the capacity is clamped.
+        assert_eq!(client_fields(&(None, 5000)).get(&CLIENT_AMOUNT.into()), Some(&Tag::Int(1000)));
+    }
+
+    #[test]
+    fn a_tank_change_is_synced_once_per_position() {
+        let level = LevelKey::parse("minecraft:overworld").unwrap();
+        let contents = (Some(WATER.to_owned()), 250);
+        assert!(note_synced(level, [7, 64, -3], &contents));
+        assert!(!note_synced(level, [7, 64, -3], &contents));
+        assert!(note_synced(level, [8, 64, -3], &contents));
+        assert!(note_synced(level, [7, 64, -3], &(Some(WATER.to_owned()), 150)));
+    }
+
+    #[test]
+    fn goggle_amounts_are_grouped_as_create_prints_them() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(1000), "1,000");
+        assert_eq!(grouped(1234567), "1,234,567");
     }
 
     #[test]

@@ -11,16 +11,13 @@ use crate::engine::{
     MillingOutputSpec, MillingRecipeSpec, roll_milling_outputs, step_millstone_timer,
 };
 use mod_api::{
-    AnalogOutputEvent, BlockEntityPart, BlockEntityTickEvent, BlockPart, Flow,
-    HasAnalogOutputEvent, HostSide, HostTransaction, Identifier, InteractionResult,
-    ItemAfterVerticalCollisionEvent, ItemStack, LevelHost, LevelRandomHost, ModContainer,
+    BlockEntityPart, BlockEntityTickEvent, BlockPart, Flow, HostSide, HostTransaction,
+    Identifier, InteractionResult, ItemAfterVerticalCollisionEvent, ItemStack, ModContainer,
     Registrar, ServerHost, UseWithoutItemEvent,
 };
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Stacks one container block holds: Create's `logistics.vaultCapacity` default.
-const CONTAINER_SLOTS: usize = 20;
 const MANIFEST: &str = include_str!("functional_blocks.txt");
 
 #[derive(Default)]
@@ -154,10 +151,9 @@ pub fn partial_models() -> &'static [&'static str] {
     })
 }
 
-/// The turning parts of the flywheels, large fans and crushing wheels (their own models, which
-/// the chunk doesn't draw: `FlywheelRenderer`, `KineticBlockEntityRenderer`), the display boards'
-/// cog (`SHAFTLESS_COGWHEEL`) and the millstones' insides. Create draws the cogwheels, which act
-/// as its own.
+/// The turning parts of the shafts (their own model, which the chunk doesn't draw) and the
+/// millstones' insides. Create draws the blocks that act as its own (cogwheels, crushing
+/// wheels, display boards, the belt).
 fn draw_kinetic(
     host: &dyn mod_api::ClientHost,
     event: &mut mod_api::BlockEntitySubmitEvent<'_>,
@@ -167,15 +163,9 @@ fn draw_kinetic(
     let rpm = create_kinetics::client_rpm(host, pos);
     let draw = &mut *event.draw;
     match kind_of(event.block) {
-        Some("shaft" | "crushing_wheel") => {
+        Some("shaft") => {
             let axis = create_kinetics::state_axis(host, event.state).unwrap_or(TurnAxis::Y);
             create_kinetics::draw_own_turning(host, draw, pos, event.state, axis, false, rpm)
-        }
-        Some("display_board") => {
-            let facing = create_kinetics::state_facing(host, event.state)
-                .unwrap_or(mod_api::Direction::North);
-            let axis = TurnAxis::of(facing);
-            create_kinetics::draw_shaftless_cog(host, draw, pos, axis, false, rpm)
         }
         Some("millstone") => {
             let Some((ns, path)) = event.block.split_once(':') else {
@@ -229,7 +219,6 @@ pub fn register(r: &mut dyn Registrar) {
         .filter(|(k, _)| create_block_for(k).is_some())
         .collect();
     let cogwheel_ids: Vec<&str> = cogwheel_entries.iter().map(|(_, id)| *id).collect();
-    let kinetic_ids: Vec<&str> = kinetic_entries.iter().map(|(_, id)| *id).collect();
     let millstone_ids: Vec<&str> = entries
         .iter()
         .filter(|(k, _)| *k == "millstone")
@@ -241,28 +230,20 @@ pub fn register(r: &mut dyn Registrar) {
         .map(|(_, id)| *id)
         .collect();
 
-    // 1. 20-slot Storage Containers (one `ItemVaultBlockEntity` block holds 20 stacks).
-    let slots: Vec<usize> = (0..CONTAINER_SLOTS).collect();
-    for &id in &container_ids {
-        let key = r.block_key(id);
-        r.block_container(
-            &key,
-            ModContainer {
-                slots: CONTAINER_SLOTS,
-                faces: std::array::from_fn(|_| slots.clone()),
-                inputs: slots.clone(),
-                outputs: slots.clone(),
-                insert_rules: Vec::new(),
-                menu: None,
-            },
-        );
-        r.block_part(key, ContainerBlockPart);
-    }
+    // 1. Storage Containers act as Create's item vaults: Create registers their
+    // container (20 stacks a block, merged into one inventory when chained) and draws
+    // them large. The dye click stays the port's own.
     if !container_ids.is_empty() {
-        let _ = r
+        let container_be = r
             .block_entity_type("storage_container")
             .blocks(&container_ids)
             .build();
+        #[cfg(not(test))]
+        for &id in &container_ids {
+            let _ = create::api::blocks::acts_as(r, id, &container_be, "create:item_vault");
+        }
+        #[cfg(test)]
+        let _ = &container_be;
     }
 
     // 3. Stone Millstones: 10-slot container + ticking BE + kinetic part.
@@ -329,62 +310,55 @@ pub fn register(r: &mut dyn Registrar) {
         let _ = &cog_be;
     }
 
-    // 5. Remaining PR2 Kinetic blocks (shafts, crushing wheels, display boards, and belt).
-    if !kinetic_ids.is_empty() {
-        let kin_be = r
-            .block_entity_type("dndecor_kinetic")
-            .blocks(&kinetic_ids)
-            .build();
+    // 5. Shafts stay the port's own kinetic parts; crushing wheels, display boards and the
+    // belt act as Create's, as upstream's are Create's blocks (`CrushingWheelBlock`,
+    // `FlapDisplayBlock`, `BeltBlock`). Each family gets its own block entity type: a type can
+    // be a kinetic part's or act as one of Create's, not both.
+    let family = |wanted: &str| -> Vec<&str> {
+        kinetic_entries
+            .iter()
+            .filter(|(k, _)| *k == wanted)
+            .map(|(_, id)| *id)
+            .collect()
+    };
+    let shaft_ids = family("shaft");
+    if !shaft_ids.is_empty() {
+        let kin_be = r.block_entity_type("dndecor_kinetic").blocks(&shaft_ids).build();
         let _ = r.block_entity_part(&kin_be, KineticDraw);
         #[cfg(not(test))]
         {
-            use create::api::kinetics::{Axis, Cog, KineticPart, register_part};
-            for &(kind, id) in &kinetic_entries {
-                let _ = match kind {
-                    "shaft" => register_part(r, id, &kin_be, |q| {
-                        let axis = q
-                            .property("axis")
-                            .and_then(create_kinetics::parse_axis)
-                            .unwrap_or(Axis::Y);
-                        Some(KineticPart::shaft(axis))
-                    }),
-                    "crushing_wheel" => register_part(r, id, &kin_be, |q| {
-                        let axis = q
-                            .property("axis")
-                            .and_then(create_kinetics::parse_axis)
-                            .unwrap_or(Axis::Y);
-                        Some(KineticPart::shaft(axis).with_impact(8.0))
-                    }),
-                    "display_board" => register_part(r, id, &kin_be, |q| {
-                        let axis = q
-                            .property("facing")
-                            .and_then(create_kinetics::parse_direction)
-                            .map(create_kinetics::axis_of_direction)
-                            .unwrap_or(Axis::X);
-                        let mut part = KineticPart::shaft(axis).with_cog(Cog::Small);
-                        part.shafts = [false; 6];
-                        Some(part)
-                    }),
-                    "belt" => register_part(r, id, &kin_be, |q| {
-                        let facing = q.property("facing").unwrap_or("north");
-                        let slope = q.property("slope").unwrap_or("horizontal");
-                        let seg_part = q.property("part").unwrap_or("middle");
-                        let axis = match crate::engine::belt_rotation_axis(facing, slope) {
-                            crate::engine::Axis3::X => Axis::X,
-                            crate::engine::Axis3::Y => Axis::Y,
-                            crate::engine::Axis3::Z => Axis::Z,
-                        };
-                        let mut part = KineticPart::shaft(axis);
-                        if !crate::engine::belt_has_pulley(seg_part) {
-                            part.shafts = [false; 6];
-                        }
-                        Some(part)
-                    }),
-                    _ => Ok(()),
-                };
+            use create::api::kinetics::{Axis, KineticPart, register_part};
+            for id in &shaft_ids {
+                let _ = register_part(r, id, &kin_be, |q| {
+                    let axis = q
+                        .property("axis")
+                        .and_then(create_kinetics::parse_axis)
+                        .unwrap_or(Axis::Y);
+                    Some(KineticPart::shaft(axis))
+                });
             }
         }
     }
+    #[cfg(not(test))]
+    for (wanted, create_block) in [
+        ("crushing_wheel", "create:crushing_wheel"),
+        ("display_board", "create:display_board"),
+        ("belt", "create:belt"),
+    ] {
+        let ids = family(wanted);
+        if ids.is_empty() {
+            continue;
+        }
+        let be = r
+            .block_entity_type(&format!("dndecor_{wanted}"))
+            .blocks(&ids)
+            .build();
+        for id in ids {
+            let _ = create::api::blocks::acts_as(r, id, &be, create_block);
+        }
+    }
+    #[cfg(test)]
+    let _ = &family;
 }
 
 /// Try to insert a dropped item stack into a `*_millstone` block if it has a `create:milling` recipe.
@@ -448,26 +422,6 @@ pub fn try_insert_landed_stack(
 }
 
 struct MillstoneBlockPart;
-
-/// The comparator beside a storage container.
-struct ContainerBlockPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for ContainerBlockPart {
-    /// `DyedContainerBlock.hasAnalogOutputSignal`.
-    fn has_analog_output(&self, _level: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
-        event.output = true;
-    }
-
-    /// `ItemHelper.calcRedstoneFromBlockEntity`: how full the container is, each slot by its
-    /// stack's own limit, through the game's comparator path. That path is `ItemHelper`'s sum:
-    /// `floor(14 * filled / slots)`, plus one for anything in it at all.
-    fn analog_output(&self, level: &mut dyn LevelRandomHost, event: &mut AnalogOutputEvent) {
-        if let Some(signal) = level.container_signal([event.pos.x, event.pos.y, event.pos.z]) {
-            event.output = signal;
-        }
-    }
-}
 
 #[mod_api::sunrise_part]
 impl BlockPart for MillstoneBlockPart {
@@ -676,7 +630,7 @@ mod draw_tests {
     }
 
     #[test]
-    fn the_cogwheels_act_as_creates_and_nothing_else_does() {
+    fn the_cogwheels_act_as_creates_cogwheels() {
         let cogs: Vec<&str> = MANIFEST
             .lines()
             .filter_map(|l| l.split_once(' '))
@@ -690,6 +644,39 @@ mod draw_tests {
         assert!(acts_as_create("dndecor:large_dark_metal_cogwheel"));
         assert!(!acts_as_create("dndecor:amber_flywheel"));
         assert!(!PLACED.lines().any(acts_as_create), "Create places the cogwheels");
+    }
+
+    /// The display boards, crushing wheels and belt act as Create's too, so their state
+    /// carries every property Create writes (a missing one makes `acts_as` refuse the block
+    /// at world open).
+    #[test]
+    fn the_adopted_families_have_creates_state_properties() {
+        let required = |kind: &str| -> &[&str] {
+            match kind {
+                "display_board" => &["down", "facing", "up", "waterlogged"],
+                "belt" => &["casing", "facing", "part", "slope", "waterlogged"],
+                // Create's crushing wheel declares no state properties.
+                "crushing_wheel" => &[],
+                other => panic!("unexpected family {other}"),
+            }
+        };
+        for (kind, id) in MANIFEST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter(|(k, _)| matches!(*k, "display_board" | "crushing_wheel" | "belt"))
+        {
+            let path = format!(
+                "data/dndecor/sunrise/block/{}.json",
+                id.trim_start_matches("dndecor:")
+            );
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+            for property in required(kind) {
+                assert!(
+                    text.contains(&format!("\"{property}\"")),
+                    "{id} has no `{property}` property"
+                );
+            }
+        }
     }
 
     /// Create draws a block acting as its cogwheel with the block's own model, and the jar's

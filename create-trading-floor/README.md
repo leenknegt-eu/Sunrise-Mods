@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-trading-floor
 - **Upstream Source:** https://github.com/cakeGit/Create-Trading-Floor
 - **Upstream Jar:** `3.0.16` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -18,12 +18,12 @@
 - The three advancements (`money_money_money`, `drop_shipper`, `happy_jeff`), awarded to the player who placed the depot.
 - The depot item in Create's base creative tab, right after Create's depot, plus its crafting recipe, loot table and axe/pickaxe mineable tags.
 - A client display of the input on the depot's tray and the results beside it.
+- **Goggles information** (`create::api::goggles::register_goggle_tooltip`, upstream `TradingDepotBlockEntity.addToGoggleTooltip`): Create's goggles overlay shows the depot's input and results, its last trade and count, and how many other depots share the workstation, with upstream's indents and colours. The last trade is now in the client update tag, which is sent when a trade completes. Not checked in game: the overlay layout and live updates.
 
 ## What doesn't
 
-- Goggles information (upstream's `IHaveGoggleInformation`): the API has no goggle tooltip hook.
 - Upstream's server config: the port uses its defaults (4 trades per work, villager experience on, no experience nuggets).
-- Belts treat only Create's own depot specially, so a belt does not hand items to this one (hoppers, funnels, chutes and arms reach it through the item capability). This waits on `acts_as` for Create's machines (`create::api` PR4a).
+- Belts treat only Create's own depot specially, so a belt does not hand items to this one (hoppers, funnels, chutes and arms reach it through the item capability). `acts_as` now covers `create:depot` (#999), but adopting it means moving this depot onto Create's nine-slot depot (its state needs `open` and six `facing` values), moving the filter out of item slot 9, and reconciling Create's landing, click, motion and renderer with the port's trade tick. Not done: the trade behaviour works today, and the merge has not been verified in game.
 - Create display-link sources for trades completed and trade products total: display link targets wait on `create::api` PR8.
 - Ponder scenes: upstream's are Java scenes, and their assets stay in the player's jar.
 - JEI's virtual "potential villager trade" recipes.

@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/escalated
 - **Upstream Source:** https://github.com/Create-In-Locomotion/Create-Escalated
 - **Upstream Jar:** `1.3.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -17,6 +17,7 @@
 - Every walkway block is a Create kinetic part (`create::api::kinetics::register_part`) on the across axis, with upstream's shaft faces (`hasShaftTowards`).
 - Riding: entities that step on or move into a walkway become passengers of its controller, which moves them at `speed / 480` blocks per tick, including the escalator climb and descent with its minimum vertical velocity, centring, the sneaking-player check, the blocking-entity scan and the ending-slope push. The step-height raise for mobs is applied and restored.
 - Building: the two walkway steps items connect two shafts (or extend an existing walkway) into a walkway or escalator, validating the axis, the length/height/width limits, the shaft speeds and the space between, then writing the chain as upstream's `WalkwayConnectorItem` does. Sneak-click cancels a pending first terminal; the first terminal is kept on the stack as the `escalated:walkway_first_terminal` data component.
+- **PR2b chain kinetics** (`KineticPart::with_propagation`, #1039; upstream's `canPropagateDiagonally` and `propagateRotationTo`): every walkway segment declares the segment before and after it along its chain on the `escalated:walkway_chain` channel at 1:1, so an interior slope segment names both diagonal neighbours, the top and bottom of a slope name the slope and the flat segment beside them, and flat segments name their flat neighbours. Escalator segments have no shaft ends, so this is what joins a slope to the terminals carrying the driving shafts. The offsets turn with the segment's facing and slope. Only the offset rules and their reciprocity have been unit-tested; network propagation, speeds and stress have not been checked in game.
 - Widening and merging: extending a walkway beside an existing one widens it, moving its handrail, as `transformFromMerge` does.
 - Dyeing and cleaning: right-click a walkway or handrail with a dye to colour it, or with a water-containing item to clear it.
 - Handrails: right-click a walkway with a belt connector to place handrails (both sides of a wide walkway), and convert a handrail to glass with a glass block.
@@ -32,9 +33,9 @@
 - Ponder scenes: Java client scenes. Their assets stay in the player's jar.
 - The stepped collision shape of a moving escalator step depends on the visual progress. The port uses the static escalator shape: the SDK's block-entity-published shape allows at most 64 boxes and the stepped shape is far larger. Its visual-progress index and shape tables would need a merged-shape API.
 - Analog movement input: the server's `player_input` packet carries the movement buttons (the port reads them for the assist), but not a stick's analog values. The client-only `movement_input_update` hook has the full `MovementInput`; `LivingEntity.zza`/`xxa` are not exposed server-side. The hook is documented for guests, so the integrated-server host may not be covered.
-- Diagonal kinetic propagation across escalator segments (`WalkwayBlockEntity.canPropagateDiagonally`): `KineticPart` has no diagonal/belt-chain field. The chain still moves entities from its controller's speed, but a slope segment does not join its neighbours' network by itself. This needs the per-face propagation API (`create::api` PR2b).
+- PR2b matches reciprocal offsets from the block state, not upstream's same-controller check (a part callback sees only the segment's own state). So the end terminals of two separate walkways placed head to tail with the same facing join one network, which upstream would not. Across-width propagation between the rows of a wide walkway is unchanged.
 - Sable compatibility (`SableCompat`, the walkway transform on contraptions): optional third-party mod support, out of scope.
-- Adding the handrails to Create's `#create:safe_nbt` block tag: a mod cannot add to another namespace's tag in Sunrise.
+- The handrail and walkway blocks are added to Create's `#create:safe_nbt` block tag through a hidden, always-active built-in data pack (`data/escalated/datapacks/walkway_safe_nbt`); not checked in game.
 - Upstream's server config values are not registered as settings; the port uses upstream's defaults (max walkway length 128, escalator height 32, walkway width 10, escalator width 10, diving boots do not stop motion).
 - Chain cleanup runs on player breaks. A piston, explosion or `/setblock` removal of a walkway does not run upstream's `onRemove` merge-and-destroy logic.
 - The break particles (level event 2001) for chain blocks removed with a walkway: the API doesn't expose a block state's numeric id.

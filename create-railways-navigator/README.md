@@ -4,16 +4,23 @@
 - **Mod ID / Namespace:** `createrailwaysnavigator`
 - **Modrinth:** https://modrinth.com/mod/create-railways-navigator
 - **Upstream Source:** https://github.com/MisterJulsen/Create-Train-Navigator (LGPL-3.0-or-later, as is this port)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial port. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial port. Unit tests and `cargo sunrise-mod check` pass. Run in game on 2026-12-09 (single player,
+  headless, against create-sunrise's `addon-api-railway` branch): the game starts with it, the live train reads,
+  timings, a departure and a save and reload were checked with a probe, and placing a display and a clock and using
+  glow ink on them work. The Navigator's screens, the HUD and what a display draws have not been looked at yet.
 
 ## What is ported
 
+- **Advanced displays on moving structures and trains (#1061):** all seven advanced display variants are actors on a moving structure (`create::api::contraptions::register_movement_behaviour`, doing nothing on each event, as upstream's empty `AdvancedDisplayMovementBehaviour`) and consume a use while riding (`register_moving_interaction`, as upstream's `AdvancedDisplayInteractionBehaviour` returns true for an actor). The station clock has neither, as upstream. Not checked in game.
+
 - **Content:** the 10 blocks with upstream's states and shapes, the Navigator, the creative tab, and recipes and loot
   tables in the 26.3 format (`tools/upgrade-jar-data`; `navigator_lectern`'s loot also drops the Navigator, added by hand).
-- **Train data:** read from Create's own saved railway (`create:railway`), so stations, schedules and measured transit
-  times are the real ones. Create writes it when a train arrives or leaves and every 100 ticks otherwise.
+- **Train data:** read live from Create's railway through `create::api::trains` (PR10a) every 20 ticks, so stations,
+  schedules, measured transit times and how long a waiting train has waited are Create's own and at most 20 ticks old.
+  Needs a create-sunrise build with `create::api::trains` (the `addon-api-railway` branch until it merges). Time on
+  the way is counted per train id, so two trains with one name keep their own delays.
 - **Delay tracking:** detects overrun on active transit and dwell phases, surfacing live `+Xm` delay badges across
   timetable departures, route searches, displays, and tracked journeys.
 - **Navigator:** search between two stations with transfers (1000 ticks to change, upstream's default), up to six
@@ -45,6 +52,12 @@
   Create's port has a closed list of display link targets.
 - Predictions need a measured transit time and a plain delay at the stop, as in Create; a stop that waits for
   anything else ends that train's timetable.
+- Only destination entries are stops: a package entry's station is chosen by address, so it is passed through.
+- A waiting train's time at its stop is Create's own count of its delay (`create::api::trains`' `waited`), which a
+  reload keeps, so its departure stays right across a reload. Upstream counts the stop itself and starts again after a
+  reload (`RealtimeTracker.dwellTicks` is not saved). A train on its way is timed by this mod from when it is first seen
+  moving, so after a reload its arrival shows later until it arrives; Create's own `ticksInTransit` starts again too.
+- An unnamed train is shown by Create's `create.train.unnamed` name, as Create's `Train.name` is.
 
 ## Not ported
 
@@ -55,11 +68,7 @@ Not ported, and why:
 - **Penalty anchor behaviour and the Navigator's schedule instructions and conditions:** the later trains steps of PR10
   (schedule instructions/conditions and navigation extension points, not written yet). The penalty anchor is only a
   placeable block with its shape, recipe and loot.
-- **Displays on moving trains/carriages:** `create::api` contraption support, PR9 (not written yet), plus PR10's train
-  carriages.
-- **Reading the live railway instead of Create's saved one:** `create::api::trains` exists only on the unmerged
-  `create-sunrise-railway` branch (`docs/create-addon-api-railway-reads.md`), so this port still decodes the
-  `create:railway` attachment and its times can lag by up to Create's save interval (100 ticks).
+- **Live displays on moving trains/carriages:** upstream's interaction opens the display's settings screen on the client when it is used with a wrench, and Create draws the display's block entity (its text) on the moving structure. `create::api::contraptions` (#1061) gives no access to a mounted block entity or its display group's controller, no client-side moving interaction and no moving block-entity draw, and carriages reserve the wrench; so the moving settings screen, the text drawn on a moving display and its live train information still need PR10's carriage integration and client support.
 - **Train category filters:** categories are a schedule-instruction feature, so they wait on the PR10 step above.
 - **The external web API** (a local web server for map mods): left out on purpose, not blocked: serving HTTP from a game mod is out of scope for these ports.
 

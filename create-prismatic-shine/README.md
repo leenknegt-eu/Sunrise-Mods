@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-prismatic-shine
 - **Upstream Source:** none published (the README says "See Modrinth page"); ported from the jar
 - **Upstream Jar:** `1.2.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -26,8 +26,8 @@
 
 - **Connected textures** (upstream's `GlassEncasedCTBehaviour`, `GlassEncasedCogCTBehaviour`, `IlluminationEncasedCTBehaviour`, `IlluminationEncasedCogCTBehaviour`, the sprite shifts and casing connectivity): Sunrise's content and model API has no connected-texture support, so every texture renders in its plain, non-connected form. Cosmetic.
 - **Render layers** (upstream puts casings and encased blocks on `translucent` and scaffolding on `cutout`): the mod API has no render-layer declaration; the game picks by template and model.
-- **`create:casing` block/item tags** the jar adds to: a mod can't add files to another namespace's tags (`API_GAPS.md` in create-sunrise). No Create behaviour depends on them here, since the encasing variants are ported natively.
-- **Wrench pickup of the scaffolding** (`create:wrench_pickup`): the same tag restriction keeps the port's blocks out, so a sneaking wrench doesn't pick scaffolding up.
+- **`create:casing` block/item tags**: shipped through a hidden, always-active built-in data pack (`data/createprism/datapacks/casing_and_scaffolding`). No Create behaviour depends on them here, since the encasing variants are ported natively.
+- **Wrench pickup of the scaffolding**: the port's scaffolding is in `create:wrench_pickup` through the same hidden data pack, so Create's wrench pickup sees it (not checked in game).
 - **Middle-click pick block** of an encased block (upstream gives the shaft/cogwheel on a shaft end and the casing on the side): the SDK notes `native_block_clone_item` but exposes no part for a mod to answer it.
 - **Item tooltips** with Create's kinetic stats (upstream's `TooltipModifier`): no item-tooltip API.
 - The scaffolding outline while holding the item (upstream shows a full cube) and the "build too high" message when stacking: no declaration or hook for them.

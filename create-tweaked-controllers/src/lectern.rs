@@ -4,9 +4,7 @@
 //! linked controller, and `TweakedLecternControllerBlockEntity` is the state in
 //! it: who is using it, the controller's frequency items, whether full precision
 //! axis values are used, and the button/axis state a client sends. The state
-//! that a client's packets feed (and the Redstone Link output it drives) is
-//! decoded here, but the packets themselves and the link network are not
-//! ported: the Create API exposes no Redstone Link registration.
+//! decoded here; the server's wireless link output is in `wireless`.
 
 use crate::controller::ControllerData;
 use crate::output::{AXES, ControllerRedstoneOutput};
@@ -264,6 +262,20 @@ fn read_saved(host: &dyn Host, entity: BlockEntityRef) -> Saved {
         .data(host)
         .map(|nbt| Saved::read(host, &nbt))
         .unwrap_or_default()
+}
+
+#[cfg(not(test))]
+pub fn wireless_controller(
+    host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], player: PlayerRef,
+) -> Option<ControllerData> {
+    if level.block_state(host, pos)?.block().id(host)? != BLOCK
+        || !player_in_range(host, player, pos)
+        || !player_is_using_lectern(host, player)
+    {
+        return None;
+    }
+    let saved = read_saved(host, host.block_entity(level, pos)?);
+    (saved.user? == player.entity().uuid(host)?).then_some(saved.controller)
 }
 
 /// Replace a lectern's saved state. The whole payload is rewritten because a

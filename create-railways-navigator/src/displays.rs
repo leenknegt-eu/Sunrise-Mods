@@ -67,11 +67,11 @@ thread_local! {
 pub fn register(r: &mut dyn Registrar) {
     let mut keys = Vec::with_capacity(DISPLAYS.len());
     for id in DISPLAYS {
-        let key = r.block_key(id);
-        keys.push(key);
-        r.block_part(key, Display);
+        keys.push(r.block_key(id));
     }
     let _ = DISPLAY_KEYS.set(keys);
+    // A block entity part is its blocks' part too: attaching it again with `block_part` is
+    // refused at startup as attached twice.
     let kind = r
         .block_entity_type("advanced_display_block_entity")
         .blocks(&DISPLAYS)
@@ -79,8 +79,16 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, Display) {
         log::error!("the display's block entity was refused: {e:?}");
     }
-    let key = r.block_key(CLOCK);
-    r.block_part(key, Clock);
+    #[cfg(not(test))]
+    for id in DISPLAYS {
+        use create::api::contraptions::{register_movement_behaviour, register_moving_interaction};
+        if let Err(e) = register_movement_behaviour(r, id, |_, _, _| {}) {
+            log::error!("the moving display actor {id} was refused: {e}");
+        }
+        if let Err(e) = register_moving_interaction(r, id, |_, _| true) {
+            log::error!("the moving display interaction for {id} was refused: {e}");
+        }
+    }
     let kind = r
         .block_entity_type("train_station_clock_block_entity")
         .blocks(&[CLOCK])
@@ -1055,6 +1063,18 @@ fn hand(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moving_display_variants_exclude_the_station_clock() {
+        assert_eq!(DISPLAYS.into_iter().collect::<BTreeSet<_>>().len(), 7);
+        for id in DISPLAYS {
+            assert_ne!(id, CLOCK);
+            let name = id.strip_prefix("createrailwaysnavigator:").unwrap();
+            assert!(std::path::Path::new("data/createrailwaysnavigator/sunrise/block")
+                .join(format!("{name}.json"))
+                .is_file());
+        }
+    }
 
     #[test]
     fn dyes_and_glow_ink_colour_and_nothing_else_does() {

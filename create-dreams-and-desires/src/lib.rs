@@ -2,6 +2,8 @@
 
 mod create_kinetics;
 mod engine;
+mod fan;
+mod fan_recipes;
 mod machines;
 mod placement;
 
@@ -45,6 +47,8 @@ impl Hooks for DreamsAndDesires {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        #[cfg(not(test))]
+        fan::register(r);
         placement::register(r);
         machines::register(r);
         for id in DNDESIRES_RECIPE_TYPES {
@@ -53,9 +57,16 @@ impl Hooks for DreamsAndDesires {
         }
     }
 
+    /// Upstream's `create:fan_transparent` entries (its sails and catalyst tags), which a Sunrise
+    /// addon cannot ship in Create's namespace.
+    fn data_pack_files(&self, _: &mut dyn mod_api::ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+        fan_recipes::contribute_transparency(event.files, &fan::FAN_TRANSPARENT);
+    }
+
     fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
         if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
             machines::load(cx);
+            fan_recipes::load(cx, &fan::FANS.map(fan::Fan::id));
         }
     }
 

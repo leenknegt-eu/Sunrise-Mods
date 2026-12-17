@@ -10,11 +10,12 @@
 
 use crate::engine::{self, Depot, Offer, Plan};
 use mod_api::{
-    BlockEntityPart, BlockEntityRef, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockPart,
+    BlockEntityPart, BlockEntityRef, BlockEntitySubmitEvent, BlockEntityTickEvent,
+    BlockEntityUpdateTagEvent, BlockPart,
     BlockState, BlockUpdateFlags, ClientHost, Compound, Hand, Host, HostBlockStates, HostSide,
     HostTransaction, Identifier, InteractionResult, ItemDisplayContext, ItemKey, ItemStack,
     LevelRef, MerchantRef, ModContainer, ModContainerInsertRule, ParticleOptions, PlayerRef,
-    Registrar, ServerHost, SoundSource, Tag, UseItemOnEvent, UseWithoutItemEvent,
+    Registrar, ServerHost, SoundSource, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::ops::ControlFlow;
 use std::sync::OnceLock;
@@ -45,6 +46,10 @@ const HAPPY_JEFF: &str = "trading_floor:happy_jeff_builtin";
 static HAPPY_VILLAGER: OnceLock<mod_api::ParticleKey> = OnceLock::new();
 
 pub fn register(r: &mut dyn Registrar) {
+    #[cfg(not(test))]
+    if let Err(error) = create::api::goggles::register_goggle_tooltip(BLOCK, depot_tooltip) {
+        log::error!("the trading depot's goggle tooltip was refused: {error}");
+    }
     crate::placement::register(r);
     let _ = HAPPY_VILLAGER.set(r.particle_key("minecraft:happy_villager"));
     let key = r.block_key(BLOCK);
@@ -325,6 +330,108 @@ fn offer_from_nbt(tag: &Compound, host: &dyn Host) -> Option<Offer> {
     })
 }
 
+fn trade_update_tag(nbt: &Compound) -> Compound {
+    [LAST_TRADE, LAST_TRADES]
+        .into_iter()
+        .filter_map(|key| nbt.get(&key.into()).map(|value| (key.into(), value.clone())))
+        .collect()
+}
+
+/// `text` in a named colour (`LangBuilder.style(ChatFormatting)`).
+fn colored(text: Text, color: &str) -> Text {
+    let mut style = mod_api::text::TextStyle::default();
+    style.color = Some(color.into());
+    text.with_style(style)
+}
+
+/// `TradingDepotBlockEntity.addToGoggleTooltip` (with `TradingDepotBehaviour.addContentsToTooltip`
+/// and `TFLang.itemStack`: the gray hover name, then a green ` xN`).
+fn depot_tooltip_lines(
+    host: &dyn Host,
+    input: Option<ItemStack>,
+    outputs: Vec<ItemStack>,
+    data: &Compound,
+    other_depots: usize,
+    name_of: impl Fn(&ItemStack) -> Text,
+) -> Vec<(Text, u8)> {
+    let label = |key| {
+        Text::translate(format!("trading_floor.tooltip.trading_depot.{key}"), Vec::new())
+    };
+    let item = |stack: &ItemStack| {
+        Text::literal("")
+            .append(colored(name_of(stack), "gray"))
+            .append(colored(Text::literal(format!(" x{}", stack.count())), "green"))
+    };
+    let mut lines = vec![(label("contents"), 0)];
+    if let Some(input) = input {
+        lines.push((colored(label("contents.input"), "gray"), 1));
+        lines.push((colored(item(&input), "gray"), 2));
+    }
+    if !outputs.is_empty() {
+        lines.push((colored(label("contents.output"), "gray"), 1));
+        lines.extend(outputs.iter().map(|stack| (colored(item(stack), "gray"), 2)));
+    }
+    let saved = Saved::read(data, host);
+    if let Some(trade) = saved.last_trade {
+        let count_color = if saved.last_trades == 0 { "#FF5555" } else { "#55FFFF" };
+        lines.push((
+            label("last_trade").append(colored(
+                Text::literal(format!(" (x{})", saved.last_trades)),
+                count_color,
+            )),
+            0,
+        ));
+        let mut cost = item(&trade.cost_a);
+        if let Some(second) = trade.cost_b {
+            cost = cost.append(Text::literal(" + ")).append(item(&second));
+        }
+        lines.push((colored(cost, "gray"), 1));
+        lines.push((colored(Text::literal("→ ").append(item(&trade.result)), "white"), 2));
+    }
+    if other_depots != 0 {
+        let other = if other_depots == 1 {
+            "other_trading_depot"
+        } else {
+            "other_trading_depots"
+        };
+        lines.push((Text::literal(""), 0));
+        lines.push((
+            colored(
+                label("connected_to_other")
+                    .append(colored(Text::literal(format!(" {other_depots} ")), "aqua"))
+                    .append(label(other)),
+                "dark_gray",
+            ),
+            0,
+        ));
+    }
+    lines
+}
+
+#[cfg(not(test))]
+fn depot_tooltip(query: &create::api::goggles::TooltipQuery<'_>, lines: &mut Vec<Text>) -> bool {
+    let host = query.host();
+    let level = query.level();
+    let pos = query.pos();
+    let Some(entity) = host.block_entity(level, pos) else {
+        return false;
+    };
+    let slot = |index| entity.item_slot(host, index).ok().flatten();
+    let others = query.property("facing").map_or(0, |facing| {
+        let poi = engine::offset(pos, engine::offset_of(engine::opposite(facing)));
+        attached_depots(host, level, poi)
+            .iter()
+            .filter(|(at, _)| *at != pos)
+            .count()
+    });
+    let tooltip = depot_tooltip_lines(host, slot(INPUT), OUTPUTS.filter_map(slot).collect(), query.data, others, |stack| {
+        host.hover_name(stack)
+            .unwrap_or_else(|_| Text::literal(stack.item().id(host).unwrap_or("")))
+    });
+    lines.extend(tooltip.into_iter().map(|(line, indent)| create::api::goggles::for_goggles(line, indent)));
+    true
+}
+
 /// `MerchantOfferInfo.equals`: the same items with the same components, counts aside.
 fn same_trade(a: &Offer, b: &Offer) -> bool {
     fn same(a: &Option<ItemStack>, b: &Option<ItemStack>) -> bool {
@@ -461,9 +568,13 @@ impl BlockEntityPart for DepotPart {
         {
             let host = event.subject.host();
             let data = outcome.to_data(&*host);
-            let _ = me.merge_data_quiet(host, data);
+            let _ = me.merge_data(host, data);
             celebrate(host, level, pos);
         }
+    }
+
+    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        Some(trade_update_tag(event.entity.nbt()))
     }
 
     /// `TradingDepotRenderer`: the input stack on the depot's tray, and its results.
@@ -999,6 +1110,39 @@ mod tests {
     fn stack(host: &FakeHost, id: &str, count: u32) -> ItemStack {
         let key = host.item_key(&Identifier::parse(id).unwrap()).unwrap();
         ItemStack::new(key, count).unwrap()
+    }
+
+    #[test]
+    fn goggles_show_contents_and_the_last_synced_trade() {
+        let host = host();
+        let emeralds = stack(&host, "minecraft:emerald", 2);
+        let books = stack(&host, "minecraft:book", 3);
+        let saved = Saved {
+            owner: Some(5),
+            last_trade: Some(Offer {
+                cost_a: emeralds.clone(),
+                cost_b: Some(books.clone()),
+                result: books.clone(),
+            }),
+            last_trades: 2,
+            ..Saved::default()
+        };
+        let data = trade_update_tag(&saved.to_data(&host));
+        assert_eq!(data.len(), 2);
+        let name_of = |stack: &ItemStack| Text::literal(stack.item().id(&host).unwrap());
+        let lines = depot_tooltip_lines(&host, Some(emeralds), vec![books], &data, 1, name_of);
+        assert_eq!(lines.len(), 10);
+        let indents: Vec<u8> = lines.iter().map(|(_, indent)| *indent).collect();
+        assert_eq!(indents, [0, 1, 2, 1, 2, 0, 1, 2, 0, 0]);
+        // `TFLang.itemStack`: the hover name, then ` xN`.
+        assert_eq!(lines[2].0.children[0].content, Text::literal("minecraft:emerald").content);
+        assert_eq!(lines[2].0.children[1].content, Text::literal(" x2").content);
+        assert_eq!(lines[5].0.children[0].content, Text::literal(" (x2)").content);
+        assert_eq!(lines[5].0.children[0].style.color.as_deref(), Some("#55FFFF"));
+        assert_eq!(lines[6].0.children[2], Text::literal(" + "));
+        assert_eq!(lines[9].0.children[0].content, Text::literal(" 1 ").content);
+        assert_eq!(lines[9].0.style.color.as_deref(), Some("dark_gray"));
+        assert_eq!(depot_tooltip_lines(&host, None, Vec::new(), &Compound::new(), 0, name_of).len(), 1);
     }
 
     #[test]

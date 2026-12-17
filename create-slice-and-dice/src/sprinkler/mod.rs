@@ -143,6 +143,13 @@ pub fn register(r: &mut dyn Registrar, _cx: &mod_api::RegistrationContext) {
     }
     r.block_part(block, SprinklerBlockPart);
 
+    #[cfg(not(test))]
+    if let Err(error) =
+        create::api::goggles::register_goggle_tooltip(crate::ids::SPRINKLER, tank_tooltip)
+    {
+        log::error!("the sprinkler's goggle tooltip was refused: {error}");
+    }
+
     // The `sliceanddice:sprinkler` registry: a fluid selector, a range bonus and an action.
     if let Err(e) = r.declare_datapack_registry(
         crate::ids::SPRINKLER_REGISTRY,
@@ -273,6 +280,95 @@ fn string_of(nbt: &Compound, key: &str) -> Option<String> {
         Some(Tag::String(value)) => Some(value.to_string_lossy()),
         _ => None,
     }
+}
+
+fn tooltip_tank(nbt: &Compound) -> Option<(Option<String>, i32)> {
+    if !matches!(nbt.get(&FLUID_AMOUNT.into()), Some(Tag::Int(_))) {
+        return None;
+    }
+    let amount = int(nbt, FLUID_AMOUNT).clamp(0, crate::config::SPRINKLER_CAPACITY);
+    let fluid = (amount > 0).then(|| string_of(nbt, FLUID)).flatten();
+    Some((fluid, amount))
+}
+
+/// A whole number with English grouping, as Create's goggles print amounts
+/// (`LangNumberFormat`, `1,000`).
+fn grouped(value: i32) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
+    if value < 0 {
+        out.push('-');
+    }
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out
+}
+
+/// The Sprinkler's goggle lines: Create's `IHaveGoggleInformation.containedFluidTooltip` for its
+/// one tank (upstream's `SprinklerBlockEntity.addToGoggleTooltip`), from the synced tank only.
+#[cfg(not(test))]
+fn tank_tooltip(
+    query: &create::api::goggles::TooltipQuery<'_>,
+    lines: &mut Vec<mod_api::Text>,
+) -> bool {
+    use create::api::goggles::for_goggles;
+    use mod_api::{Text, text::TextStyle};
+
+    fn styled(text: Text, color: &str) -> Text {
+        let mut style = TextStyle::default();
+        style.color = Some(color.into());
+        text.with_style(style)
+    }
+    let millibuckets = |amount: i32| {
+        Text::literal(grouped(amount)).append(Text::translate("create.generic.unit.millibuckets", vec![]))
+    };
+
+    let Some((fluid, amount)) = tooltip_tank(query.data) else {
+        return false;
+    };
+    let capacity = crate::config::SPRINKLER_CAPACITY;
+    lines.push(for_goggles(
+        Text::translate("create.gui.goggles.fluid_container", vec![]),
+        0,
+    ));
+    let host = query.host();
+    let name = fluid.as_deref().map(|id| {
+        // `FluidStack.getHoverName`: the fluid type's description id.
+        let key = host
+            .fluid_key(id)
+            .and_then(|key| host.fluid_states().type_properties(key))
+            .map(|properties| properties.description_id)
+            .unwrap_or_else(|| format!("fluid_type.{}", id.replacen(':', ".", 1)));
+        Text::translate(key, vec![])
+    });
+    match name {
+        Some(name) => {
+            lines.push(for_goggles(styled(name, "gray"), 1));
+            lines.push(for_goggles(
+                styled(
+                    Text::literal("")
+                        .append(styled(millibuckets(amount), "gold"))
+                        .append(Text::literal(" / "))
+                        .append(styled(millibuckets(capacity), "dark_gray")),
+                    "gray",
+                ),
+                1,
+            ));
+        }
+        None => lines.push(for_goggles(
+            styled(
+                Text::translate("create.gui.goggles.fluid_container.capacity", vec![])
+                    .append(styled(millibuckets(capacity), "gold")),
+                "gray",
+            ),
+            1,
+        )),
+    }
+    true
 }
 
 /// What a tank holds: the fluid and the amount, the fluid absent when empty.
@@ -1121,5 +1217,29 @@ mod tank_tests {
         let fields = update_fields(&empty);
         assert_eq!(fields.get(&"Active".into()), Some(&Tag::Byte(0)));
         assert_eq!(fields.get(&"FluidAmount".into()), Some(&Tag::Int(0)));
+    }
+
+    #[test]
+    fn goggles_read_only_the_synced_tank_and_ignore_stale_fluid_names() {
+        assert_eq!(tooltip_tank(&Compound::new()), None);
+        let mut synced = Compound::from([
+            (FLUID.into(), Tag::String("minecraft:water".into())),
+            (FLUID_AMOUNT.into(), Tag::Int(150)),
+        ]);
+        assert_eq!(
+            tooltip_tank(&synced),
+            Some((Some("minecraft:water".into()), 150))
+        );
+        synced.insert(FLUID_AMOUNT.into(), Tag::Int(0));
+        assert_eq!(tooltip_tank(&synced), Some((None, 0)));
+    }
+
+    #[test]
+    fn goggle_amounts_are_grouped_as_create_prints_them() {
+        assert_eq!(grouped(0), "0");
+        assert_eq!(grouped(300), "300");
+        assert_eq!(grouped(1000), "1,000");
+        assert_eq!(grouped(1234567), "1,234,567");
+        assert_eq!(grouped(-4000), "-4,000");
     }
 }

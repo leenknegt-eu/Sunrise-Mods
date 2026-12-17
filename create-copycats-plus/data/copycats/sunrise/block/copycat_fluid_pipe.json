@@ -19,5 +19,37 @@
         0.75
       ]
     ]
+  },
+  "state_properties": {
+    "down": {
+      "type": "boolean"
+    },
+    "east": {
+      "type": "boolean"
+    },
+    "north": {
+      "type": "boolean"
+    },
+    "south": {
+      "type": "boolean"
+    },
+    "up": {
+      "type": "boolean"
+    },
+    "waterlogged": {
+      "type": "boolean"
+    },
+    "west": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "down": "true",
+    "east": "true",
+    "north": "true",
+    "south": "true",
+    "up": "true",
+    "waterlogged": "false",
+    "west": "true"
   }
 }

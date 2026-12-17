@@ -26,7 +26,8 @@ use mod_api::{
     Hooks, Host, HostBlockStates, HostSide, Identifier, InteractionResult, ItemBarEvent,
     ItemDisplayContext, ItemKey, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
     LayerTarget, LevelHost, LevelRandomHost, MovementInputUpdateEvent, NeighbourUpdate,
-    OnBlockPlacedByEvent, ParticleKey, ParticleOptions, PayloadId, PlayerLoggedInEvent,
+    OnBlockPlacedByEvent, PackPosition, PackRegistration, PackSource, PackType, ParticleKey,
+    ParticleOptions, PayloadId, PlayerLoggedInEvent,
     PlayerModel, PlayerTickPostEvent, RegisterEntityLayersEvent, RegisterGuiLayersEvent, Registrar,
     RegistrationContext, RightClickItemEvent, ServerHost, ServerStoppedEvent, SoundSource,
     StockLayerDraw, Tag, Text, ToClient, ToServer, UseWithoutItemEvent, Wire,
@@ -39,6 +40,10 @@ const MOD_ID: &str = "create_jetpack";
 const KEY_ENGINE: &str = "toggle_engine";
 const KEY_HOVER: &str = "toggle_hover";
 const AIR_KEY: &str = "Air";
+/// The worn jetpack's air, under Create's own key (`AllDataComponents.BACKTANK_AIR`) so that
+/// Create's diving helmet, extendo grip and other `#create:pressurized_air_sources` users draw
+/// from it: `BacktankUtil` reads the stack's `create:backtank_air`.
+const ITEM_AIR_KEY: &str = "create:backtank_air";
 const CAP_KEY: &str = "CapacityEnchantment";
 const TIMER_KEY: &str = "Timer";
 const COMP_KEY: &str = "ItemComponents";
@@ -90,8 +95,13 @@ fn stack_air(stack: &ItemStack) -> i32 {
         .components()
         .and_then(|c| c.as_nbt().get(&"minecraft:custom_data".into()));
     match data {
-        Some(Tag::Compound(c)) => match c.get(&AIR_KEY.into()) {
+        Some(Tag::Compound(c)) => match c.get(&ITEM_AIR_KEY.into()) {
             Some(Tag::Int(v)) => (*v).max(0),
+            // Jetpacks from before the shared key kept it as `Air`.
+            None => match c.get(&AIR_KEY.into()) {
+                Some(Tag::Int(v)) => (*v).max(0),
+                _ => 0,
+            },
             _ => 0,
         },
         _ => 0,
@@ -125,7 +135,8 @@ fn set_stack_air(stack: &mut ItemStack, air: i32) {
         Some(Tag::Compound(c)) => c.clone(),
         _ => Compound::new(),
     };
-    custom.insert(AIR_KEY.into(), Tag::Int(air.max(0)));
+    custom.insert(ITEM_AIR_KEY.into(), Tag::Int(air.max(0)));
+    custom.remove(&AIR_KEY.into());
     let patch = Compound::from([("minecraft:custom_data".into(), Tag::Compound(custom))]);
     let _ = stack.apply_components(&patch);
 }
@@ -610,6 +621,34 @@ struct CreateJetpack;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateJetpack {
+    /// A hidden, always-active data pack adding the worn jetpacks to
+    /// `#create:pressurized_air_sources`: a mod may not ship files in Create's namespace
+    /// itself, and this is how the jar overrides of other ports reach another namespace.
+    fn add_pack_finders(
+        &self,
+        _context: &mut dyn mod_api::PackDiscoveryContext,
+        event: &mut mod_api::AddPackFindersEvent<'_>,
+    ) {
+        if event.packs.pack_type() != PackType::ServerData {
+            return;
+        }
+        let Ok(location) =
+            Identifier::parse("create_jetpack:data/create_jetpack/datapacks/jetpack_pressurized_air")
+        else {
+            return;
+        };
+        let mut pack = PackRegistration::new(
+            location,
+            PackType::ServerData,
+            Text::literal("Jetpacks as Create pressurized air sources"),
+        );
+        pack.source = PackSource::BuiltIn;
+        pack.always_active = true;
+        pack.position = PackPosition::Top;
+        pack.hidden = true;
+        let _ = event.packs.add_pack_finders(pack);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         saved::register(r, "create_jetpack:machines");

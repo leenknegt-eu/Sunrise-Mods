@@ -5,14 +5,15 @@
 - **Modrinth:** https://modrinth.com/mod/create-bits-n-bobs
 - **Upstream Source:** https://github.com/Industrialists-Of-Create/Create-Bits-n-Bobs
 - **Upstream Jar:** `2.3.5` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, the package builds
   (`cargo sunrise-mod build`) and it has been run in a Sunrise client: the world opens, the
   blocks place with their states, recipes unlock and loot rolls, chairs dye and sit (mount and
   dismount), lights switch, nixie displays orient, connect, keep their block-entity data and
   dye as a connected line, and a flanged cogwheel turns off a motor. It has not been played
-  through.
+  through. The industrial truss pipe's adoption as Create's glass fluid pipe (below) is newer
+  than that client run and has not been checked in game.
 
 ## What works
 
@@ -53,6 +54,14 @@
   truss shaft (which acts as Create's encased shaft, as its casing is a truss). The bare
   flanged cogwheels also carry Create's `waterlogged` state, which Create's cogwheel requires
   and upstream's block lacks.
+- **Industrial truss pipe acting as Create's glass fluid pipe** (`create::api::blocks::acts_as`,
+  #949): upstream's `TrussFluidPipeBlock` extends Create's `AxisPipeBlock`, the straight pipe
+  superclass of `GlassFluidPipeBlock`, so the port's `bits_n_bobs:industrial_truss_pipe` acts
+  as `create:glass_fluid_pipe` under its own block entity type (`industrial_truss_pipe`). Its
+  state gains Create's `alt` boolean property (default `false`) beside the template's `axis`
+  and the declared `waterlogged`, so its states satisfy Create's state-property check; Create
+  then gives it its fluid transport, flows, rim attachments and wrench rules. Not checked in
+  game yet.
 - **Data converted from the jar:** every recipe (177: 51 shaped, 50 shapeless, 72 stonecutting,
   3 Create splashing, 1 Create item application), every block loot table (148), and the jar's
   tags, loaded from the jar itself. 14 recipes that upstream puts in `create:` are re-shipped as
@@ -68,7 +77,7 @@
 - **Cogwheel chain drives** - the mod's centrepiece: forming and editing chain drives, riding
   them, the moving carriage and the chain rendering. Upstream's chain code is built on
   **Azimuth**'s `SuperBlockEntityBehaviour` framework and Create's chain-drive internals, which
-  `create::api` doesn't expose; the carriage is a contraption (`create::api` PR9a/PR9b). The
+  `create::api` doesn't expose; the carriage needs its own contraption drive. The
   flanged and encased flanged cogwheels still work as ordinary cogwheels, but no chain attaches.
   `create::api`'s `Chain` (#832) is the chain of Create's `ChainDriveBlock` (encased chain drives
   and adjustable chain gearshifts); this mod adds no such block, so there is nothing here for it
@@ -77,17 +86,26 @@
   depend on both blocks, not on one part's faces, so `Rotation::faces` doesn't express them.
 - **Chain pulley, chain rope, chain pulley magnet:** Create's pulley (rope and magnet) machinery
   is not in `create::api`. The blocks are declared and inert.
-- **Flywheel bearing:** a bearing turning a contraption; contraption APIs wait on `create::api`
-  PR9a/PR9b. Declared and inert.
+- **Flywheel bearing:** needs contraption assembly and a bearing drive, not provided by PR9a.
+  Left declared and inert.
 - **Gigantic cogwheel and its satellite:** both blocks are declared, and the cogwheel's centre
   turns as a kinetic shaft on its `axis` (shaft ends on the two faces along it, as
   `GiganticCogwheelBlock.hasShaftTowards`). The 3x3 multiblock placement, its 5:1 drive of small
   cogwheels three blocks away and the material-application block entity are unported. The 5:1
-  drive is a custom connection between blocks that are not neighbours
-  (`GiganticCogwheelBlockEntity.propagateRotationTo` + `addPropagationLocations`): #832's
-  `Rotation::faces` covers per-face shaft ratios, and `create::api` still does not expose extra
-  propagation links.
-- **Cogwheel chain carriage:** a contraption entity; `create::api` PR9a. Declared and inert.
+  drive (PR2b, #1039) is blocked: in upstream's jar (`GiganticCogwheelBlockEntity.addPropagationLocations`,
+  `isCustomConnection`, `isValidDiff`) the other end is any of Create's own small cogwheels
+  (`ICogWheel`, not large) three blocks away, perpendicular to the axis. `KineticPart::with_propagation`
+  connects only when both ends declare the same channel with reciprocal ratios, and an addon cannot
+  add a declaration to Create's `create:cogwheel` (no one-sided link to a stock block). The satellite
+  (`GiganticCogwheelSatelliteBlock`, a plain `DirectionalBlock` pointing at the centre) is not
+  kinetic, so a 5:1 link between the centre and its satellites would not be upstream's behaviour and
+  was not added. Neither block was changed or checked in game.
+- **Cogwheel chain carriage** (and `cogwheel_chain_carriage`'s moving behaviours): PR9a (#1061)
+  registers actors and interactions on contraptions that are already moving. Upstream's
+  `CogwheelChainCarriageMovementBehaviour` is empty and `CogwheelChainCarriageMovingInteraction` acts
+  only on its own `CogwheelChainCarriageContraptionEntity` (queueing disassembly), which needs
+  assembly and a drive along the custom chain (PR9b). Registering them now would do nothing, so they
+  were not. Left declared and inert; no in-game checks.
 - **Nixie board and large nixie tube text:** upstream's text is a Create `DynamicComponent`
   (no SDK counterpart), drawn through a custom glyph-atlas renderer, and fed by display links
   (`create::api` PR8). The block entity keeps the display option and text index, but there is
@@ -96,9 +114,13 @@
   a ComputerCraft peripheral. The block has the shared light behaviour, not the block entity.
 - **Throttle lever drag:** the drag screen and its packet are unported, so `power` stays 0 and
   the lever emits no redstone. The block and its properties are declared.
-- **Dyeable pipes and tanks:** need Create's fluid pipe/tank internals (`create::api` PR4a's
-  machine family) and Azimuth's model helpers.
-- **Industrial truss pipe:** needs Create's fluid pipe internals.
+- **Dyeable pipes and tanks:** upstream adds no blocks for this; it mixes dyeing behaviour
+  into Create's own `create:fluid_pipe`, `glass_fluid_pipe`, `encased_fluid_pipe`,
+  `smart_fluid_pipe`, `fluid_tank` and `item_vault` (and, optionally, Create: Connected's
+  vessel/silo and Create Vibrant Vaults' vaults) and recolours their models through Azimuth.
+  `create::api::blocks::acts_as` only aliases a mod's own block to one of Create's, so it
+  cannot attach dyeing to Create's blocks, and this port has no dyeable pipe or tank block of
+  its own to adopt. Unported.
 - **Encased piston extension poles:** need Create's piston extension pole internals (`acts_as`
   doesn't cover them). Declared, with their `facing`/`empty` states.
 - **Weathered girder family** (`weathered_metal_girder`, `weathered_metal_girder_encased_shaft`,

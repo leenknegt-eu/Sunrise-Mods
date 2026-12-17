@@ -18,11 +18,15 @@
         "y",
         "z"
       ]
+    },
+    "waterlogged": {
+      "type": "boolean"
     }
   },
   "default_state": {
     "alt": "false",
-    "axis": "y"
+    "axis": "y",
+    "waterlogged": "false"
   },
   "shapes": {
     "properties": [

@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-liquid-fuel
 - **Upstream Source:** https://github.com/Forsteri123/CreateLiquidFuel
 - **Upstream Jar:** `3.0.0-1.21.1` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; **not yet run in game**. The burner's liquid tank and the data map work; turning the liquid into burn time and heat is blocked on `create::api`.
 

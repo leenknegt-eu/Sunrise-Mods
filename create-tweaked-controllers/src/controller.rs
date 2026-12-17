@@ -232,8 +232,8 @@ impl ItemPart for ControllerItem {
             return None;
         }
 
-        if block == "create:redstone_link" {
-            // The client toggles bind mode (unported); the server only cools the item down.
+        #[cfg(not(test))]
+        if create::api::links::frequencies(host, level, click.pos).is_some() {
             let _ = player.set_item_cooldown(host, ITEM, 2);
             return Some(InteractionResult::Success);
         }

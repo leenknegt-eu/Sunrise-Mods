@@ -9,6 +9,7 @@ pub mod battery;
 mod create_kinetics;
 mod device;
 pub mod generator;
+mod goggles;
 mod menu;
 mod settings;
 mod string_light_cord;
@@ -44,6 +45,8 @@ impl Hooks for PowerGrid {
                 "powergrid:basin_heater",
                 basin_heater::heater,
             );
+            // Goggle lines of the creative source and the gauges (`create::api::goggles`).
+            goggles::register();
         }
         r.register_crafting_recipe_serializer(
             "powergrid:crafting_special_string_light_cord",

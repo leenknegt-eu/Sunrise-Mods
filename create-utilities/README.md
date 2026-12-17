@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createutilities`
 - **Modrinth:** https://modrinth.com/mod/create-utilities
 - **Upstream Source:** https://github.com/Duqueeee/create-utilities
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): the void motor carried 16 RPM to a receiver and its fan's stress back, the void chests shared a hopper's items, the void tanks a bucket of water, the wrench moved a receiver to channel #1 (it stopped), and the gearcube and L-shaped gearbox turned their shafts. That run found and fixed two bugs: the bars and scaffolding declared their template's properties, which stopped the game loading, and the goggles showed nothing on a void motor.
 
@@ -20,8 +20,7 @@
 
 ## What doesn't
 
-- **Blocked on `create::api` (create-sunrise):**
-  - Void blocks on moving contraptions need PR9 (other mods' blocks on contraptions).
+- **Void blocks on moving contraptions remain blocked.** Create's simple mounted storage (#1061) extracts a block entity's local inventory; a Void Chest has no local block entity inventory and only lends access to its shared channel. Copying that pool into mounted storage would take items away from the other chests. The API offers no mounted wireless item, energy, or fluid capability for the chest, battery, or tank, and no mounted kinetic network for the Void Motor.
 - **Not yet tried in game:** the void battery (no FE source in the run), the graviton tube, climbing the scaffolding, the frequency GUI and private channels. The wireless pools (FE, mB, RPM) are keyed `(owner, channel)` and saved in `createutilities/void_chests.nbt`; a freshly placed Void Battery or Void Tank joins the channel's pool without draining it (fixed in this pass, with a test).
 - Messages are translatable keys (`createutilities.sunrise.*`) in `assets/createutilities/lang/en_us.json`.
 

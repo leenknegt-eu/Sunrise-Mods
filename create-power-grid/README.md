@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/power-grid
 - **Upstream Source:** https://github.com/patryk3211/PowerGrid
 - **Upstream Jar:** `0.6.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -127,6 +127,23 @@
   - The motors and commutators are Create kinetic parts through `create::api::kinetics`
     (PR2): the motors generate their speed, the commutators load theirs with the
     generator's stress.
+- **Goggle information** (`create::api::goggles`, `src/goggles.rs`) for the ported devices that
+  have it upstream:
+  - The creative voltage source (`CreativeSourceBlockEntity.addToGoggleTooltip`): its header,
+    the source voltage (positive minus negative terminal) in blue and the source current
+    (`-getCurrent()` of its coupling) in green, both to two decimals with the unit.
+  - The current, voltage and power gauges (`GaugeBlockEntity` and subclasses): Create's
+    `gui.gauge.info_header`, the meter's title, and the reading as `CustomDisplayBehaviour.format`
+    gives it with the default equation: clamped to the range with `> `/`< ` on the current and
+    voltage gauges, SI prefixes on the current gauge only, two decimals, coloured by
+    `measurementColor` against the selected range.
+  - The server sends each reading as one-shot block entity update fields (`GoggleValue`,
+    `GoggleCurrent`, `GoggleMax`) every 10 ticks when it changed, and every 40 ticks anyway so a
+    client that just loaded the block gets it; nothing is saved. The tooltip reads only that
+    client data.
+  - **Not checked in game**: no game client was available. Unit tests cover the text, colours,
+    clamping, prefixes, line layout and the client-data round trip; `cargo sunrise-mod check`
+    covers the registration and the sync calls against the API.
 - The upstream tags, damage types and models/textures/sounds/lang load from the player's jar
   through `[[jar]]`.
 
@@ -150,16 +167,26 @@ implements. Registered but
   circuit board editor, the punch card and the custom display) and every ponder scene.
   The value-box screens are replaced by the port's own menus, and the energy meter's
   rotating dials are not drawn (its menu shows the numbers).
-- **Client renderers**, including every wire renderer, the rotating generator parts, the
-  display boards and the goggles overlays.
+- **Client renderers**, including every wire renderer, the rotating generator parts and the
+  display boards.
+- **Goggle lines of unported or simplified devices.** Upstream also has goggle lines on the
+  heating coil (its temperature: the port's heating coil is a plain 25 Ω resistor with no
+  thermal model) and on the LV/MV switch (only once overvolted, which the port does not model),
+  and on unported blocks (transformers, HV breaker, carbon pile coil, creative resistor and
+  current source, electric pump, rheostat, variac, thermometer, plotter, device connector,
+  circuit board). The gauges' custom display equation (set with a name tag) is not ported, so
+  their goggle reading always uses the default equation.
 - **Integration with Create's systems** beyond what a block template gives:
-  - Basin heater heat: Create's `BoilerHeater` registry waits on `create::api` PR7.
-  - Electric fan fan-processing: waits on `create::api` PR6 (fan processing types).
+  - **The electric fan** (`ElectricFanBlockEntity`) is blocked. It is not a fan processing type
+    but its own `IAirCurrentSource`: an electrically driven fan whose speed is the motor wire's
+    current × 64, running Create's `AirCurrent` (push/pull, processing, chute updates).
+    `create::api::fan` (#1068) only registers processing types for Create's own currents. The
+    only other way, `blocks::acts_as(.., "create:encased_fan")`, makes the block take its speed
+    from a shaft network and cannot be combined with an electric speed source.
   - The generator clutch's kinetic exchange and the segmented rotor assembly: the port
     registers the commutator itself as the kinetic part, and each rotor block keeps its own
     state instead of a shared segmented controller.
   - Display link sources (`ModdedDisplaySources`): wait on `create::api` PR8.
-  - Goggles information: no goggle tooltip API yet.
   - Electromagnet `magnetization` recipe: a Create processing recipe type with no API plan.
   - Belt/depot interactions: `create::api::processing` now exists, but the only upstream block with `BeltProcessingBehaviour` is the electromagnet, which is unported with its magnetization recipes.
 - **Circuit board**: components, schematic, editor, thermal simulation and the circuit
@@ -211,7 +238,7 @@ not, in this pass.
 | `generator_clutch` | not ported as a machine: it joins the rotor assembly as a segment, but its force source, modes, redstone output and kinetic stress exchange are not. The port drives the rotor from the commutator's own kinetic part instead |
 | `solar_panel_bearing` | not ported: the solar panel's PN junction is not in the sim |
 | `electric_motor`, `constant_speed_motor` | ported: the coil, the speed calculation, the dynamic resistance, the kinetic part and the constant speed motor's speed menu. Thermal behaviour is not ported |
-| `electric_pump`, `electric_fan` | not ported: the fan's processing needs `create::api` PR6 |
+| `electric_pump`, `electric_fan` | not ported: the fan needs an air current source API that `create::api::fan` (#1068) does not have (see above) |
 | `transformer_small`, `transformer_medium`, `nether_transformer` | not ported: the transformer coupling is in the sim, but the multi-block's terminal layout and assembly are not |
 | `hv_switch`, `hv_breaker`, `contactor` | not ported: multi-part states, relay contacts and GUIs |
 | `variac`, `servo`, `rheostat`, `carbon_pile`, `carbon_pile_coil`, `creative_resistor` | not ported: adjustable resistors with GUIs |

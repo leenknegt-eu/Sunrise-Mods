@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-food
 - **Upstream Source:** https://github.com/AverageAnime/create-food-multiloader
 - **Upstream Jar:** `3.2.0` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a Sunrise 26.3 client on
   2026-12-10: the world opens with the whole data set loaded (1,987 block states, 2,854 items). Verified
@@ -17,6 +17,8 @@
   not yet verified in game.
 
 ## What works
+
+- **Blocks on moving contraptions:** every block rides on a contraption as a plain block, which Create puts back with the block entity data it carried, as upstream: upstream registers no movement, moving-interaction or mounted-storage behaviour with Create, and its sack and box expose no item-handler capability, so Create's fallback mounted storage doesn't take them either. So there is nothing of `create::api::contraptions` (#1061) to register. Not checked in game, including whether a cloth sack or ration box keeps its contents across a ride.
 
 - **Every item the upstream registers** (1,252 in `ItemRegistry`, plus the 79 items of the default-enabled
   `createfoodplus` addon): its stack size, food nutrition and saturation, fast eating (0.8s), bowl and stick
@@ -113,7 +115,6 @@
   categories resolve to vanilla fallbacks here.
 - **Jade compat, Ponder scenes, JEI plugin and the client screens' item forms**: cosmetic or
   integration-only, and not ported.
-- **Blocks on moving contraptions**: waits on `create::api` PR9a.
 
 ## Licence
 

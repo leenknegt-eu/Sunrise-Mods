@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/slice-and-dice
 - **Upstream Source:** https://github.com/pssbletrngle/sliceanddice (read at tag `4.3.4`)
 - **Upstream Jar:** `4.3.4` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.1"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the mod loads and runs in a Sunrise client (26.3, the pinned SDK): its blocks, items and fluid register, the Slicer swaps and takes back its tool, the Sprinkler's wrench, comparator and the fertilizer and damage actions work, and the converted Farmer's Delight recipes and advancements load. The Slicer cuts on belts and depots (checked on a depot: a log was cut into its results and the tool wore); cutting over a basin is still blocked on Create's processing API.
 
@@ -25,6 +25,8 @@
   - the block's shapes: the processor outline, and the 14-pixel casing for a player (`AllShapes.CASING_14PX[DOWN]`, computed from Catnip's rotation);
   - it cannot be placed on a basin (`canSurvive`), is not pathfindable, and is mined with an axe or a pickaxe;
   - **cutting on belts and depots** (`create::api::processing`): an item arriving under the Slicer is taken when a `sliceanddice:cutting` recipe matches it and the held tool, held while the press runs, cut at the head's lowest point (its outputs rolled by chance, merged, with the input's crafting remainder), the tool worn by one (`slicer.consume_tool_durability`), and let go when the cycle ends. The press's timing is Create's: ticks advance with game time at the speed's tick rate, and the Slicer needs `SpeedLevel.MEDIUM` and the correct rotation direction (`slicer.ignore_rotation` turns that off).
+- **The Slicer's mechanical arm point** (`SlicerArmInteractionType`, through `create::api::arms::register_point`, #1055): any Slicer state is a point, an input and an output. An arm delivers a `#sliceanddice:allowed_tools` stack only while the tool slot is empty, and takes the whole held tool from it, as upstream's `SlicerItemHandler.insertItem`/`extractItem` do (the default `ArmInteractionPoint` uses that handler). Not tried in game.
+- **The Sprinkler's goggle information** (`create::api::goggles::register_goggle_tooltip`, #1078): Create's `containedFluidTooltip` for its one tank, as upstream's `SprinklerBlockEntity.addToGoggleTooltip`: the "Fluid Container" header, then the fluid's name (its type's description id) and `amount / 300 mB`, or the capacity line when it is empty. It reads only the synced tank. Numbers use English grouping, where Create formats them for the client's locale. Not tried in game.
 - **Liquid Fertilizer**: the `fertilizer` fluid (source and flowing), its block and its `fertilizer_bucket`, in the `sliceanddice:fertilizer` fluid tag.
 - The mod's items in Create's base creative tab, in upstream's registration order.
 - The jar's data in the mod's own namespace, converted to 26.3 by `tools/upgrade-jar-data`: the Slicer and Sprinkler recipes, the fertilizer mixing and filling recipes, the two loot tables, the block/fluid/item tags, and the sprinkler definitions. The jar's recipes in Create's and vanilla's namespaces are removed by `data/sliceanddice/recipe_filter/jar.json` and shipped converted as `sliceanddice:create/...` and `sliceanddice:minecraft/...`.
@@ -36,13 +38,12 @@
 
 ## What doesn't
 
-- **The Slicer's basin processing**: the press's basin mode and matching a basin's contents against an addon recipe type. This waits on PR8 (a basin recipe type, the press accepting it, and the spout registry) in [the roadmap](../docs/create-addon-api-roadmap.md); belt and depot cutting work through PR4a ([#833](https://github.com/OlaHulleberg/create-sunrise/pull/833)).
+- **The Slicer's basin processing**: the press's basin mode and matching a basin's contents against an addon recipe type. This waits on the basin/press and spout API (roadmap queue item 10) in [the roadmap](../docs/create-addon-api-roadmap.md); belt and depot cutting work through #833.
 - **The sequenced-assembly branch** of upstream's recipe lookup in `recipeFor`: Create's sequenced assembly recipes are not in `create::api`.
 - **The Slicer's head animation and cutting sounds** while it cuts: they are Create's pressing behaviour, which the port drives its own state machine in place of (the head stays at its rest offset).
 - **JEI's Slicer cutting category** (`slicer.jei_show_converted_recipes` does nothing): the cutting recipes run on belts now, but the category is not ported; the converted cooking recipes appear under Create's own mixing category.
-- **The Slicer's arm interaction point** (`SlicerArmInteractionType`): Create's mechanical arm API is not in `create::api`.
-- **`harvester.uses_knife`**: it patches Create's harvester movement behaviour, which needs contraption movement behaviours (`create::api` PR9a). The key is read but changes nothing.
-- **The Sprinkler on contraptions** (`MovingSprinklerBehaviour`, its actor visual and the 80-tick cooldown there): contraption movement behaviours, `create::api` PR9a.
+- **`harvester.uses_knife`**: upstream swaps the tool Create's own harvester movement behaviour harvests with (`HarvesterMovementBehaviourMixin`). `create::api::contraptions` (#1061) registers movement behaviours for an addon's own blocks only; it has no hook into Create's harvester or the item it uses. The key is read but changes nothing.
+- **The Sprinkler on contraptions** (`MovingSprinklerBehaviour`, its actor visual and the 80-tick cooldown there): `create::api::contraptions::register_movement_behaviour` (#1061) gives the actor's events, but upstream's moving Sprinkler drains the contraption's shared fluid storage (`contraption.storage.fluids`) and keeps per-actor state (`temporaryData`); the API exposes neither (no saved per-actor data, no mounted fluid storage), so it is left out.
 - **The Sprinkler's pipe rim attachment** (`FluidTransportBehaviourMixin`): a client render detail with no API.
 - **The `sliceanddice:weather` action** (`rain`): it needs the Atmosphere mod, which is not ported. Its definition loads and does nothing.
 - **Potion effects by registry id, and instant potion effects**: only the fluid's `custom_effects` are applied, through `LivingEntity.addEffect`; the SDK has no potion-to-effects table and no `MobEffect.applyInstantenousEffect`.
@@ -51,12 +52,12 @@
 - **The Sprinkler's fluid capacity from config** (`sprinkler.fluid_capacity`): the capacity is part of the block's fluid declaration, made at registration, so the port fixes it at upstream's default 300 mB; a changed config value does not resize tanks.
 - **The tank's face restriction**: upstream exposes the tank only on the face its `type` points at; a declaration's faces are fixed, so both vertical faces reach the port's tank.
 - **The Sprinkler's client-side countdown**: the client follows the synced running flag and tank contents instead of draining its own copy; particles can lag a server update by up to a cooldown.
-- **Goggle information** for the Sprinkler's tank and the Slicer's speed: the API has no goggle tooltip hook (the roadmap's "Goggles extras" entry).
 - **The Slicer's minimum speed requirement** (Create's `SpeedLevel.MEDIUM`) and its kinetic particle radii (`getParticleInitialRadius`, `getParticleTargetRadius`): `create::api`'s kinetic part has no such fields. Its stress impact (4 SU per RPM) is registered.
 - **`AssemblyOperatorBlockItem`**: the Slicer item is a plain block item, so clicking a basin with it does not place the Slicer two above. The engine's item-use hook cannot redirect the placement.
 - **Sable sub-level support** in the Sprinkler's context (`SprinkleContextImpl.execute`): Sable is not ported; the area is read in the block's own level.
 - **Ponder scenes** and the Flywheel visuals: their renderers are Java, and there is no Ponder API; the port draws with the block entity submit hooks.
-- **Automation's inserts into the Slicer's tool slot are not filtered**: the container's insert rules admit any item while the slot is empty, where upstream's item handler refuses anything outside `#sliceanddice:allowed_tools`. A tool inserted by a player still needs the tag.
+- **Automation's inserts into the Slicer's tool slot are not filtered**: the container's insert rules admit any item while the slot is empty, where upstream's item handler refuses anything outside `#sliceanddice:allowed_tools`. A tool inserted by a player or a mechanical arm still needs the tag.
+- **No Slicer speed line in the goggles**: upstream's Slicer adds nothing to Create's kinetic goggle lines, so the port registers no tooltip for it; Create's own lines for its kinetic part show.
 - **Filling the Sprinkler's tank with a bucket** could not be confirmed in game: the port calls the SDK's fluid-container helper from the block's use hook, as the API documents, but no fluid moved in the test, while pipes and the saved tank data reach it. The item-side fluid capability is the likely limit, and it is outside the block.
 - **The Sprinkler's fluid grouping** in the cooking conversion groups by fluid id, where upstream groups by `FluidType` (a source and its flowing form are one type).
 - **Item fluid handlers** in the cooking conversion: only Create emptying recipes are read, as the SDK exposes no item fluid-handler capability to ask a stack. A cooking ingredient that is a bucket with no emptying recipe stays an item.

@@ -19,10 +19,14 @@
         "up",
         "west"
       ]
+    },
+    "waterlogged": {
+      "type": "boolean"
     }
   },
   "default_state": {
-    "facing": "north"
+    "facing": "north",
+    "waterlogged": "false"
   },
   "shapes": {
     "properties": [

@@ -94,6 +94,9 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kind: &mod_api::BlockEntityType
         for face in Direction::ALL {
             part.shafts[face as usize] = info.has_shaft_towards(face);
         }
+        for offset in chain_neighbours(info) {
+            part = part.with_propagation(CHAIN_CHANNEL, offset, 1.0);
+        }
         Some(part.with_cog(Cog::None).with_rotation(Rotation::Straight))
     }
 
@@ -131,6 +134,84 @@ fn register_kinetic_parts(r: &mut dyn Registrar, kind: &mod_api::BlockEntityType
         if let Err(e) = register_part(r, id, kind, part) {
             log::error!("`{id}` was refused as a kinetic part: {e:?}");
         }
+    }
+}
+
+/// The propagation channel joining the segments of one walkway chain (PR2b, #1039).
+const CHAIN_CHANNEL: &str = "escalated:walkway_chain";
+
+/// The offsets of the segments before and after this one along its chain, flat or diagonal,
+/// each turning it 1:1 (`WalkwayBlockEntity.propagateRotationTo` returns 1 for a segment of the
+/// same chain that is not joined through a shaft, and `canPropagateDiagonally` adds the diagonal
+/// neighbours of escalator segments). The segment at the other end must name this one back, so
+/// only segments of a chain join: an escalator slope reaches the flat segments and the terminals
+/// that carry the driving shafts.
+fn chain_neighbours(info: WalkInfo) -> [[i32; 3]; 2] {
+    [true, false].map(|forward| {
+        // Outside a terminal walk every segment has both positions; a zero offset is ignored.
+        info.next_segment_position([0; 3], forward, false)
+            .unwrap_or_default()
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn chain_neighbours_follow_slope_and_facing() {
+    let mut info = WalkInfo {
+        kind: Kind::NarrowEscalator,
+        facing: Direction::East,
+        slope: Slope::Middle,
+        caps: Caps::NoShaft,
+        left: false,
+        shaft: false,
+    };
+    // An interior slope segment names both diagonal neighbours.
+    assert_eq!(chain_neighbours(info), [[1, 1, 0], [-1, -1, 0]]);
+    // The bottom of the slope joins the flat segment below it and the slope above.
+    info.slope = Slope::Bottom;
+    assert_eq!(chain_neighbours(info), [[1, 1, 0], [-1, 0, 0]]);
+    // The top of the slope joins the flat segment above it and the slope below; offsets turn
+    // with the facing.
+    info.slope = Slope::Top;
+    info.facing = Direction::South;
+    assert_eq!(chain_neighbours(info), [[0, 0, 1], [0, -1, -1]]);
+    info.slope = Slope::Horizontal;
+    info.kind = Kind::Narrow;
+    assert_eq!(chain_neighbours(info), [[0, 0, 1], [0, 0, -1]]);
+    info.slope = Slope::Terminal;
+    info.kind = Kind::Terminal;
+    assert_eq!(chain_neighbours(info), [[0, 0, 1], [0, 0, -1]]);
+}
+
+#[cfg(test)]
+#[test]
+fn consecutive_chain_segments_name_each_other_back() {
+    // A rising chain: flat, bottom, middle, top, flat, facing west (uphill to the west).
+    let segment = |slope| WalkInfo {
+        kind: Kind::NarrowEscalator,
+        facing: Direction::West,
+        slope,
+        caps: Caps::NoShaft,
+        left: false,
+        shaft: false,
+    };
+    let chain = [
+        ([0, 0, 0], segment(Slope::Horizontal)),
+        ([-1, 0, 0], segment(Slope::Bottom)),
+        ([-2, 1, 0], segment(Slope::Middle)),
+        ([-3, 2, 0], segment(Slope::Top)),
+        ([-4, 2, 0], segment(Slope::Horizontal)),
+    ];
+    for pair in chain.windows(2) {
+        let [(low_pos, low), (high_pos, high)] = [pair[0], pair[1]];
+        let forward = chain_neighbours(low)[0];
+        let back = chain_neighbours(high)[1];
+        assert_eq!(
+            [0, 1, 2].map(|i| low_pos[i] + forward[i]),
+            high_pos,
+            "{low:?} names the next segment"
+        );
+        assert_eq!(back, forward.map(|v| -v), "{high:?} names {low:?} back");
     }
 }
 

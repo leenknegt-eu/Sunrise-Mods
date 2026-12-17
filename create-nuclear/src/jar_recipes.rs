@@ -8,9 +8,7 @@
 //! and `data_pack_files` then adds the converted ones as `createnuclear:jar/<path>`,
 //! which the filter doesn't name.
 //!
-//! Recipes of the mod's own fan processing types are left out: the fan kinds are not
-//! ported (they wait on `create::api` PR6), and a recipe of a type nothing processes
-//! would only be dead data. Recipes with load conditions are converted only when the
+//! Recipes with load conditions are converted only when the
 //! conditions hold for this port's mod set (`neoforge:mod_loaded` is evaluated, other
 //! condition types are left out).
 
@@ -108,12 +106,6 @@ fn convert(recipe: &[u8]) -> Option<Vec<u8>> {
     let mut recipe: Value = from_slice(recipe).ok()?;
     if let Some(conditions) = recipe.get("neoforge:conditions")
         && !conditions_hold(conditions)
-    {
-        return None;
-    }
-    // The mod's own fan processing recipes wait on the fan kinds (PR6).
-    if let Some(Value::String(kind)) = recipe.get("type")
-        && (kind == "createnuclear:enriched" || kind == "createnuclear:snow_powder")
     {
         return None;
     }
@@ -221,13 +213,16 @@ mod tests {
     }
 
     #[test]
-    fn fan_processing_recipes_are_left_out() {
+    fn fan_processing_recipes_are_converted() {
         let old = json!({
             "type": "createnuclear:enriched",
             "ingredients": [{"item": "createnuclear:yellowcake"}],
             "results": [{"id": "createnuclear:enriched_yellowcake"}],
         });
-        assert_eq!(converted(old), None);
+        let new = converted(old).unwrap();
+        assert_eq!(new["type"], "createnuclear:enriched");
+        assert_eq!(new["ingredients"], json!(["createnuclear:yellowcake"]));
+        assert_eq!(new["results"], json!([{"id":"createnuclear:enriched_yellowcake"}]));
     }
 
     #[test]

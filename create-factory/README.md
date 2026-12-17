@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-factory
 - **Upstream Source:** https://github.com/Antop90fr1/CreateFactory/tree/1.21.1-dev
 - **Upstream Jar:** `0.7b-1.21.1` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; smoke-tested in a game client (see below), not every feature exercised.
 
@@ -39,6 +39,11 @@
   every item.
 - The jar block entity draws its fluid inside the jar (`fluid_box`), and lights
   the jar when it holds glow berries jam.
+- **Goggles fluid information** (`create::api::goggles::register_goggle_tooltip`
+  on all 16 jars): Create's `containedFluidTooltip` lines from the synced tank,
+  the fluid name (`fluid.<mod>.<name>`) and `amount / 4,000mB`, or just the
+  capacity when empty, in Create's colours. Not checked in game: the overlay
+  layout and live updates.
 
 ## What doesn't
 
@@ -46,8 +51,6 @@
   those mods do not exist for Sunrise: caramel, ruby, white and dark chocolate
   rolls, apples and waffles, and the spread ones. Their 16 recipes are not
   shipped.
-- The goggles fluid tooltip (`IHaveGoggleInformation`): the API has no goggle
-  hook.
 - Filling a held item by clicking a jar with it (Create's `FillingBySpout`);
   only the generic fluid-handler interaction is ported.
 - The jar item draws the jar's block model, not the fluid inside it

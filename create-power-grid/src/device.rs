@@ -33,7 +33,14 @@ thread_local! {
     static PENDING: RefCell<HashMap<u128, (Endpoint, String)>> = RefCell::new(HashMap::new());
     /// Per-block tick counters, for the devices whose upstream lazy tick is slower.
     static TICKS: RefCell<HashMap<(DimensionKey, [i32; 3]), u32>> = RefCell::new(HashMap::new());
+    /// The goggle reading last sent to clients, and the checks since.
+    static SENT: RefCell<HashMap<(DimensionKey, [i32; 3]), ([f32; 2], u32)>> = RefCell::new(HashMap::new());
 }
+
+/// How often a goggle reading is checked, and after how many checks it is sent unchanged, so a
+/// client that just loaded the block gets it too.
+const GOGGLE_TICKS: u32 = 10;
+const GOGGLE_RESEND_CHECKS: u32 = 4;
 
 /// `GroundingRodBlockEntity`'s config defaults (`CElectricity`).
 const GROUNDING_MINIMUM_BLOCKS: i32 = 10;
@@ -977,6 +984,18 @@ impl BlockEntityPart for DevicePart {
         if let Some(kind) = Kind::of_block(&block) {
             let _ = event.subject.with_view(|mut view| menu::refresh_data(&mut view, kind));
         }
+        // Send the goggle reading to clients as one-shot update fields.
+        if crate::goggles::BLOCKS.contains(&block.as_str()) && due(dimension.0, pos, GOGGLE_TICKS) {
+            let range = event.subject.with_view(|view| menu::gauge_range(view.nbt())).unwrap_or(0);
+            let reading = with_grid(dimension, |grid| goggle_reading(grid, &block, pos, range));
+            if let Some(reading) = reading
+                && goggle_due(dimension.0, pos, reading.figures())
+            {
+                let _ = event.subject.with_view(|mut view| view.set_client_update_fields(reading.fields()));
+                let host = event.subject.host();
+                let _ = level.send_block_updated(host, pos);
+            }
+        }
         // Generator and motor behaviour: the rotor, the winding field and the
         // motors' speed. They run after the grid solved, so they read this
         // tick's currents and set the next tick's figures.
@@ -1001,6 +1020,7 @@ impl BlockEntityPart for DevicePart {
         };
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         TICKS.with(|ticks| ticks.borrow_mut().remove(&(dimension, pos)));
+        SENT.with(|sent| sent.borrow_mut().remove(&(dimension, pos)));
         with_grid(DimensionRef(dimension), |grid| {
             grid.remove_rotor_part(pos);
             grid.remove_winding_part(pos);
@@ -1020,6 +1040,7 @@ impl BlockEntityPart for DevicePart {
         };
         let dimension = level.dimension();
         TICKS.with(|ticks| ticks.borrow_mut().remove(&(dimension, event.pos)));
+        SENT.with(|sent| sent.borrow_mut().remove(&(dimension, event.pos)));
     }
 
     fn block_entity_update_tag(&self, _event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
@@ -1211,6 +1232,47 @@ pub fn server_stopped() {
     GRIDS.with(|grids| grids.borrow_mut().clear());
     PENDING.with(|pending| pending.borrow_mut().clear());
     TICKS.with(|ticks| ticks.borrow_mut().clear());
+    SENT.with(|sent| sent.borrow_mut().clear());
+}
+
+/// What a device with goggle lines reads after this tick's solve (`getValue` of the gauges,
+/// `CreativeSourceBlockEntity.addToGoggleTooltip`'s voltage and current). A device off any
+/// solved network reads zero.
+fn goggle_reading(grid: &WorldGrid, block: &str, pos: [i32; 3], range: i32) -> Option<crate::goggles::Reading> {
+    use crate::goggles::Reading;
+    use settings::Gauge;
+    let across = || grid.terminal_value(pos, 0).unwrap_or(0.0) - grid.terminal_value(pos, 1).unwrap_or(0.0);
+    if block == "powergrid:creative_voltage_source" {
+        // `-voltageSourceNode.getCurrent()`: the coupling is the circuit's third node.
+        let current = -grid.device_node_value(pos, 2).unwrap_or(0.0);
+        return Some(Reading::CreativeSource { voltage: across() as f32, current: current as f32 });
+    }
+    let gauge = crate::goggles::gauge_of(block)?;
+    let wire = |index| grid.device_wire(pos, index).and_then(|wire| grid.wire_current_voltage(wire));
+    let value = match gauge {
+        Gauge::Current => wire(0).map_or(0.0, |(current, _)| current),
+        Gauge::Voltage => across(),
+        // `series.current() * shunt.potentialDifference()`.
+        Gauge::Power => wire(0).map_or(0.0, |(current, _)| current) * wire(1).map_or(0.0, |(_, voltage)| voltage),
+    };
+    Some(Reading::Gauge { gauge, value: value as f32, max: gauge.max_value(range) as f32 })
+}
+
+/// Whether a goggle reading should go out: it changed, or enough checks passed since it last did.
+fn goggle_due(dimension: DimensionKey, pos: [i32; 3], figures: [f32; 2]) -> bool {
+    SENT.with(|sent| {
+        let mut sent = sent.borrow_mut();
+        match sent.get_mut(&(dimension, pos)) {
+            Some((last, checks)) if !crate::goggles::changed(*last, figures) && *checks + 1 < GOGGLE_RESEND_CHECKS => {
+                *checks += 1;
+                false
+            }
+            _ => {
+                sent.insert((dimension, pos), (figures, 0));
+                true
+            }
+        }
+    })
 }
 
 /// A device's terminal value, for a gauge or a test.

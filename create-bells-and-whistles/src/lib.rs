@@ -46,12 +46,58 @@ impl BlockPart for HeadlightPart {
 #[derive(Default)]
 struct BellsAndWhistles;
 
+fn step_attaches_toward(properties: &[(String, String)], support: Direction) -> bool {
+    let facing = match support {
+        Direction::North => "south",
+        Direction::South => "north",
+        Direction::West => "east",
+        Direction::East => "west",
+        _ => return false,
+    };
+    properties
+        .iter()
+        .any(|(key, value)| key == "facing" && value == facing)
+}
+
+#[test]
+fn steps_attach_only_to_their_backing_block() {
+    for (facing, expected) in [
+        ("north", Direction::South),
+        ("south", Direction::North),
+        ("west", Direction::East),
+        ("east", Direction::West),
+    ] {
+        let properties = [
+            ("facing".into(), facing.into()),
+            ("waterlogged".into(), "true".into()),
+        ];
+        for support in Direction::ALL {
+            assert_eq!(
+                step_attaches_toward(&properties, support),
+                support == expected
+            );
+        }
+    }
+    assert!(!step_attaches_toward(&[], Direction::North));
+}
+
 #[mod_api::sunrise_mod]
 impl Hooks for BellsAndWhistles {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         let headlight = r.block_key("bellsandwhistles:headlight");
         r.block_part(headlight, HeadlightPart);
+        #[cfg(not(test))]
+        for metal in ["andesite", "brass", "copper"] {
+            for step in ["bogie_steps", "door_step"] {
+                create::api::contraptions::register_attachment(
+                    r,
+                    &format!("bellsandwhistles:{metal}_{step}"),
+                    step_attaches_toward,
+                )
+                .expect("valid Bells & Whistles step id");
+            }
+        }
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {

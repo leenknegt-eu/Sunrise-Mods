@@ -545,10 +545,11 @@ fn backtank_cog_axis(facing: mod_api::Direction) -> ([f32; 3], [f32; 3]) {
 }
 
 fn has_goggle_trim(stack: &ItemStack) -> bool {
-    let Some(comps) = stack.components() else {
-        return false;
-    };
-    let Some(Tag::Compound(trim)) = comps.as_nbt().get(&"minecraft:trim".into()) else {
+    stack.components().is_some_and(|components| has_goggle_trim_component(components.as_nbt()))
+}
+
+fn has_goggle_trim_component(components: &mod_api::Compound) -> bool {
+    let Some(Tag::Compound(trim)) = components.get(&"minecraft:trim".into()) else {
         return false;
     };
     match trim.get(&"pattern".into()) {
@@ -598,8 +599,7 @@ fn draw_goggle_overlay(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
         return;
     };
     let head_id = head.item().id(host).unwrap_or("");
-    // Create itself renders its own overlay for `create:goggles`; only draw for addon helmets
-    // or any helmet trimmed with `creategoggles:goggle`.
+    // Keep the addon RPM readout exclusive to its helmets and trims.
     let addon_goggles =
         head_id != "create:goggles" && (is_addon_goggle_helmet(head_id) || has_goggle_trim(&head));
     if !addon_goggles {
@@ -696,7 +696,7 @@ fn draw_goggle_overlay(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
         + (lines.len().saturating_sub(1) as f32) * 10.0
         + if lines.len() > 1 { 2.0 } else { 0.0 };
     let slide = (1.0 - fade).powi(3) * 8.0;
-    let x = ((width / 2.0 + 20.0).min(width - w - 20.0).floor() + slide) + 12.0;
+    let x = (width / 2.0 - 20.0 - w - slide).floor().max(4.0);
     let y = (height / 2.0).min(height - h - 20.0).floor() - 12.0;
 
     let alpha = |argb: u32| -> u32 {
@@ -731,6 +731,14 @@ fn draw_goggle_overlay(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
 #[mod_api::sunrise_mod]
 impl Hooks for CreateGoggles {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        #[cfg(not(test))]
+        {
+            use create::api::goggles::{add_is_wearing_predicate, add_wearing_item};
+            for helmet in GOGGLE_HELMET_IDS {
+                add_wearing_item(helmet).expect("addon helmet id is valid");
+            }
+            add_is_wearing_predicate(|query| query.head().is_some_and(|head| has_goggle_trim(&head)));
+        }
         placement::register(r);
         for block_id in BACKTANK_IDS {
             let ik = r.item_key(block_id);
@@ -1045,6 +1053,20 @@ impl Hooks for CreateGoggles {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn goggles_predicate_reads_both_trim_pattern_forms() {
+        let components = |pattern| mod_api::Compound::from([(
+            "minecraft:trim".into(),
+            Tag::Compound(mod_api::Compound::from([("pattern".into(), pattern)])),
+        )]);
+        assert!(has_goggle_trim_component(&components(Tag::String("creategoggles:goggle".into()))));
+        assert!(has_goggle_trim_component(&components(Tag::Compound(mod_api::Compound::from([(
+            "asset_id".into(), Tag::String("creategoggles:goggle".into()),
+        )])))));
+        assert!(!has_goggle_trim_component(&components(Tag::String("minecraft:sentry".into()))));
+        assert!(!has_goggle_trim_component(&mod_api::Compound::new()));
+    }
 
     #[test]
     fn backtank_cogs_turn_about_x_facing_north_and_z_facing_east() {

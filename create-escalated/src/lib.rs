@@ -16,13 +16,43 @@ mod state;
 mod travel;
 mod walkway;
 
-use mod_api::{self, ComponentType, Hooks, RegistrationContext, ServerHost};
+use mod_api::{
+    self, ComponentType, Hooks, Identifier, PackPosition, PackRegistration, PackSource, PackType,
+    RegistrationContext, ServerHost, Text,
+};
 
 #[derive(Default)]
 struct Escalated;
 
 #[mod_api::sunrise_mod]
 impl Hooks for Escalated {
+    /// A hidden, always-active data pack adding the walkways and handrails to
+    /// `create:safe_nbt`: a mod may not ship files in Create's namespace itself.
+    fn add_pack_finders(
+        &self,
+        _context: &mut dyn mod_api::PackDiscoveryContext,
+        event: &mut mod_api::AddPackFindersEvent<'_>,
+    ) {
+        if event.packs.pack_type() != PackType::ServerData {
+            return;
+        }
+        let Ok(location) =
+            Identifier::parse("escalated:data/escalated/datapacks/walkway_safe_nbt")
+        else {
+            return;
+        };
+        let mut pack = PackRegistration::new(
+            location,
+            PackType::ServerData,
+            Text::literal("Walkways and handrails as Create safe NBT blocks"),
+        );
+        pack.source = PackSource::BuiltIn;
+        pack.always_active = true;
+        pack.position = PackPosition::Top;
+        pack.hidden = true;
+        let _ = event.packs.add_pack_finders(pack);
+    }
+
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         walkway::register(r);
         handrail::register(r);

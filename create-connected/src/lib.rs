@@ -9,6 +9,7 @@ mod create_kinetics;
 mod engine;
 mod held;
 mod kinetics;
+mod linked_inputs;
 mod placement;
 mod saved;
 mod silo_and_copycats;
@@ -61,6 +62,7 @@ impl Hooks for CreateConnected {
         placement::register(r);
         silo_and_copycats::register(r);
         kinetics::register(r);
+        linked_inputs::register(r);
         saved::register(r, "create_connected:machines");
     }
 
@@ -383,6 +385,20 @@ impl Hooks for CreateConnected {
         // 1a. Linked levers & buttons toggle/activate on click (when not wrenching).
         if held_id.as_deref() != Some("create:wrench")
             && (is_linked_lever(&block_id) || is_linked_button(&block_id))
+            && (sneaking
+                || held_id.as_deref() == Some("create:linked_controller")
+                || !{
+                    let facts = host.block_states();
+                    let prop = |name| state.property(&facts, name).ok().flatten();
+                    let local = [0, 1, 2].map(|i| click.hit.point[i] - f64::from(click.pos[i]));
+                    linked_inputs::hits_frequency_slot(
+                        prop("face"),
+                        prop("facing"),
+                        prop("locked") == Some("true"),
+                        linked_inputs::surface_depth(&block_id),
+                        local,
+                    )
+                })
         {
             let cur_pow = {
                 let facts = host.block_states();

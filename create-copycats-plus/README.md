@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `copycats`
 - **Modrinth:** https://modrinth.com/mod/copycats
 - **Upstream Source:** https://github.com/copycats-plus/copycats
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -12,14 +12,14 @@
 
 - 46 blocks, with the port's own loot tables and in-memory jar recipe loading (`src/jar_recipes.rs`).
 - Material application (including offhand auto-apply on placement), orientation cycling, wrench extraction and axis/facing rotation, break refund, world persistence, directional placement (`placement.rs`), multi-face `copycat_board` / `copycat_box` / `copycat_catwalk`, per-part multi-material support (`copycat_slab` `bottom`/`top`, `copycat_board`/`copycat_box`/`copycat_catwalk` 6 faces, `copycat_byte` 8 sub-voxels) with independent per-part wrench extraction & break-all refunds, non-cube VoxelShapes, per-dimension client/server aggregate dynamic light & ice/slime friction, material place sounds, and per-part client-side material rendering cut to each part's bounds with biome tinting.
-- **PR2 kinetics:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` place and wrench-rotate across all three axes (`x`, `y`, `z`) and participate directly in Create's kinetic network.
-- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The copycat shaft, cogwheel and large cogwheel turn with their material, tinted while overstressed. Not yet seen in game.
+- **Kinetic aliases:** `copycat_shaft`, `copycat_cogwheel`, and `copycat_large_cogwheel` act as Create's shaft and cogs with `acts_as_with(...keep_own_renderer())`. They use Create's kinetic network and contraption block/state and block-entity capture instead of a separate kinetic-part registration. Standing copycats keep their own material drawing and overstress tint. Not checked in game.
+- **Fluid pipe:** `copycat_fluid_pipe` acts as Create's `create:fluid_pipe` (`create::api::blocks::acts_as`): it joins Create's pipe network, carries fluids, follows Create's connection and wrench rules, and keeps its copycat material look.
+- **PR3/PR3a client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The large cog's teeth and shaft use separate exact starting angles (`client::spin_phase`): its shaft stays aligned with a Create shaft and only the teeth receive the large-cog offset. Not checked in game.
 
 ## What doesn't
 
-- Connected textures are not ported yet; copycat fluid pipe segments wait on `acts_as` for Create's machines and pipes (PR4a).
-- The copycat large cogwheel's starting angle is approximate: its shaft may sit a few degrees off a neighbouring Create shaft.
-- The copycat shaft and cogwheels stay this port's own kinetic parts and don't act as Create's (PR4, `acts_as`). Create would draw the block's own model turning over the copycat's material, and PR4 gives an addon no way to replace Create's drawing. So they don't take Create's brackets, and riding on contraptions waits on PR9.
+- Connected textures are not ported yet.
+- **On moving contraptions (#1061):** the copycat shaft and cogwheels ride and land as Create's shaft and cogs do; upstream registers no movement or moving-interaction behaviour for them, so there is no `create::api::contraptions` callback to add. What it can't give: their material on the moving structure (it has no custom moving draw, so Create draws its alias renderer there), material rotation on landing, or mounted kinetics. Upstream's copycat doors' moving behaviours and its slab seat mixin are not ported either. Create's standing bracket draw is also suppressed by `keep_own_renderer`. The port still indexes refundable material by world position, so preserving material interactions and refunds after moving is not supported by the alias alone.
 
 ## Licence
 

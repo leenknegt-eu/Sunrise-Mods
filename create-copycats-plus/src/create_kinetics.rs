@@ -377,7 +377,7 @@ pub fn with_synced_keys(data: &Compound, mut own: Compound) -> Compound {
     own
 }
 
-/// `create::api::kinetics::client::spin`: what is drawn next, until `draw.still()`, turns about
+/// `create::api::kinetics::client::spin_phase`: what is drawn next, until `draw.still()`, turns about
 /// `axis` through the block's centre at `rpm`, from the angle Create's shaft (or, with
 /// `large_cog`, large cogwheel) at `pos` starts from, so it meshes with Create's parts.
 #[cfg(not(test))]
@@ -388,14 +388,14 @@ pub fn spin(
     large_cog: bool,
     rpm: f32,
 ) {
-    use create::api::kinetics::{Axis, Cog};
+    use create::api::kinetics::{Axis, client};
+    let phase = rotation_offset(pos, axis, large_cog);
     let axis = match axis {
         TurnAxis::X => Axis::X,
         TurnAxis::Y => Axis::Y,
         TurnAxis::Z => Axis::Z,
     };
-    let cog = if large_cog { Cog::Large } else { Cog::None };
-    create::api::kinetics::client::spin(draw, pos, axis, cog, rpm);
+    client::spin_phase(draw, axis, rpm, phase);
 }
 
 #[cfg(test)]

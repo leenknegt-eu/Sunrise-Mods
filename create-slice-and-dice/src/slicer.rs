@@ -63,6 +63,53 @@ pub fn register(r: &mut dyn Registrar, _cx: &RegistrationContext) {
     // `cargo test`, as the sibling ports arrange it.
     #[cfg(not(test))]
     {
+        use create::api::arms::{self, Input, InteractionPoint, Point, Transfer};
+
+        fn insert(transfer: Transfer<'_>, point: Point, stack: ItemStack) -> Option<ItemStack> {
+            let Some(entity) = transfer.host().block_entity(point.level, point.pos) else {
+                return Some(stack);
+            };
+            if !allowed(transfer.host(), &stack) {
+                return Some(stack);
+            }
+            match transfer {
+                Transfer::Simulate(host) if slot_empty(host, entity) => None,
+                Transfer::Commit(host) if slot_empty(host, entity) => {
+                    if write_arm_slot(host, entity, Some(stack.clone())) {
+                        None
+                    } else {
+                        Some(stack)
+                    }
+                }
+                _ => Some(stack),
+            }
+        }
+
+        fn extract(
+            transfer: Transfer<'_>,
+            point: Point,
+            slot: u16,
+            amount: u8,
+        ) -> Option<ItemStack> {
+            // `SlicerItemHandler.extractItem` hands over the whole held tool, whatever amount.
+            if slot != 0 || amount == 0 {
+                return None;
+            }
+            let entity = transfer.host().block_entity(point.level, point.pos)?;
+            let taken = entity.item_slot(transfer.host(), TOOL).ok().flatten()?;
+            if let Transfer::Commit(host) = transfer {
+                if !write_arm_slot(host, entity, None) {
+                    return None;
+                }
+            }
+            Some(taken)
+        }
+
+        let point =
+            InteractionPoint::new(|_, _| true, insert).with_input(Input::new(|_, _| 1, extract));
+        if let Err(error) = arms::register_point(crate::ids::SLICER, point) {
+            log::error!("the slicer's arm point was refused: {error}");
+        }
         if let Err(e) =
             create::api::kinetics::register_part(r, crate::ids::SLICER, &kind, kinetic_part)
         {
@@ -77,6 +124,25 @@ pub fn register(r: &mut dyn Registrar, _cx: &RegistrationContext) {
     }
     #[cfg(test)]
     let _ = &kind;
+}
+
+fn slot_empty(host: &dyn Host, entity: mod_api::BlockEntityRef) -> bool {
+    matches!(entity.item_slot(host, TOOL), Ok(None))
+}
+
+fn write_arm_slot(
+    host: &mut dyn ServerHost,
+    entity: mod_api::BlockEntityRef,
+    stack: Option<ItemStack>,
+) -> bool {
+    let written = host.transaction(|host, tx| entity.set_item_slot(host, tx, TOOL, stack));
+    if matches!(written, Ok(true)) {
+        store_held_tool(host, entity);
+        let _ = entity.sync(host);
+        true
+    } else {
+        false
+    }
 }
 
 /// The Slicer's kinetic part for every state: a shaftless small cogwheel about Y.

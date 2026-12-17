@@ -5,11 +5,13 @@
 - **Modrinth:** https://modrinth.com/mod/create-crystal-clear
 - **Upstream Source:** https://github.com/Cyvack/Crystal-Clear-Arch
 - **Upstream Jar:** `2.1.0` (Fabric 1.20.1; the only build upstream has, so its code is older-era) referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and it was run in a game client (single player, 2026-12-10): the content loads, blocks place, encase and turn, the scaffolding stacks, loot drops and the jar's recipes load.
 
 ## What works
+
+- **Contraption carriage:** glass-encased shafts and cogwheels already use Create's normal alias capture and landing rules. Upstream registers no special moving actor, interaction or attachment for these blocks, its casings or scaffolding, so there is no PR9a callback to add. Not checked in game.
 
 - All 32 blocks of the jar, with their block items:
   - 8 glass casings (andesite, brass, copper and train, each in a glass and a clear glass form), as plain decorative blocks that skip their faces against another glass casing and let light through as glass does.
@@ -26,13 +28,13 @@ Checked in a single-player game client on 2026-12-10: the mod loads beside Creat
 
 ## What doesn't
 
-- **`create:casing` block and item tags** the jar adds to: a mod can only add to vanilla and convention tags, not to another mod's (`sunrise-mod-package` content rules). Create reads that tag for its casing recipes, not for encasing, which the port does natively.
+- **`create:casing` block and item tags**: shipped through a hidden, always-active built-in data pack (`data/crystal_clear/datapacks/glass_casings`); not checked in game. Create reads that tag for its casing recipes, not for encasing, which the port does natively.
 - **Connected textures of the encased cogwheels and the scaffolding** (`GlassEncasedCogCTBehaviour` with its separate side shifts, `MetalScaffoldingCTBehaviour` with three shifts): the data rules join by block, state, tag or height, not by "holds the same casing", and a rule has one sprite set and one table. The casings' and encased shafts' connected textures are ported.
 - **Recipe-book advancements** (14 `data/crystal_clear/advancements/recipes/...` files): 1.20.1 data paths that 26.3 does not load; they only unlock recipes in the recipe book.
 - **The dynamic encasing registry fixer** (`EncasingRegistryFixerEvent` and its mixin): upstream adds its variants to blocks registered after it, other mods' shaft-like blocks included. In Sunrise, encasing is handled for Create's own shaft, cogwheel and large cogwheel by the port's right-click; another mod's block acting as Create's takes no casing (Create's own rule for aliased blocks).
 - **The jar's `create_crystal_clear` data under `assets/`** (10 more recipes for steel casings that have no registered blocks): upstream never loads it either, and the steel casing is not a block of the jar.
 - **Ponder scenes, item tooltips and JEI**: upstream registers no ponder scenes; Create's tooltips are Create's own.
-- Not checked in game: how the connected textures look, behaviour on moving contraptions (which waits on `create::api` PR9a), and multiplayer or a dedicated server. The single-player run checked block states, encasing, kinetics, scaffolding, loot, the creative tab and the recipes.
+- Not checked in game: how the connected textures look, carriage on moving contraptions, and multiplayer or a dedicated server. The single-player run checked block states, encasing, kinetics, scaffolding, loot, the creative tab and the recipes.
 
 ## Licence
 

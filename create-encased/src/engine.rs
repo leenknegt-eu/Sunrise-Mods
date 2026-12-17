@@ -1,6 +1,6 @@
 //! Pure Rust rules for Create Encased (no game side-effects, unit-tested directly).
 
-use mod_api::{Compound, Direction, Tag};
+use mod_api::Direction;
 
 pub const CASINGS: [&str; 10] = [
     "andesite",
@@ -485,39 +485,6 @@ pub fn recaser_next_block(block_id: &str, exists: impl Fn(&str) -> bool) -> Opti
         }
     }
     None
-}
-
-pub fn read_first_tank(nbt: &Compound) -> (Option<String>, u32) {
-    let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
-        return (None, 0);
-    };
-    let Some(Tag::Compound(first)) = list.first() else {
-        return (None, 0);
-    };
-    let amount = match first.get(&"Amount".into()) {
-        Some(Tag::Int(a)) if *a > 0 => *a as u32,
-        _ => 0,
-    };
-    let fluid = (amount > 0)
-        .then(|| match first.get(&"Fluid".into()) {
-            Some(Tag::String(s)) => {
-                let id = s.to_string_lossy();
-                (id != "minecraft:empty").then_some(id)
-            }
-            _ => None,
-        })
-        .flatten();
-    (fluid, amount)
-}
-
-pub fn write_first_tank(fluid_id: Option<&str>, amount_mb: u32) -> Compound {
-    let mut t = Compound::new();
-    t.insert(
-        "Fluid".into(),
-        Tag::String(fluid_id.unwrap_or("minecraft:empty").into()),
-    );
-    t.insert("Amount".into(), Tag::Int(amount_mb as i32));
-    Compound::from([("fluids".into(), Tag::List(vec![Tag::Compound(t)]))])
 }
 
 #[cfg(test)]

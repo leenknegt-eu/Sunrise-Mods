@@ -3,12 +3,17 @@
 pub mod components;
 pub mod content;
 pub mod create_api;
+mod fan;
+mod fan_recipes;
 pub mod fluid_util;
 pub mod jar_recipes;
 pub mod radiation;
 pub mod reactor;
 
 use mod_api::{self, Flow, Hooks, HostSide};
+
+/// The fan processing recipe types (`CNRecipeTypes.ENRICHED`, `SNOW_POWDER`), one per fan type.
+const FAN_TYPES: [&str; 2] = ["createnuclear:enriched", "createnuclear:snow_powder"];
 
 #[derive(Default)]
 struct CreateNuclear;
@@ -19,6 +24,18 @@ impl Hooks for CreateNuclear {
         content::register(r, cx);
         content::register_attachment(r);
         reactor::blocks::register(r);
+        for id in FAN_TYPES {
+            r.register_recipe_type(id);
+            r.register_raw_recipe_serializer(id, id);
+        }
+        #[cfg(not(test))]
+        fan::register(r);
+    }
+
+    fn tags_updated(&self, cx: &dyn mod_api::ReloadContext, event: &mut mod_api::TagsUpdatedEvent) {
+        if matches!(event.cause, mod_api::TagsUpdateCause::ServerDataLoad { .. }) {
+            fan_recipes::load(cx, &FAN_TYPES);
+        }
     }
 
     fn component_types(

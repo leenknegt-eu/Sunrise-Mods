@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-ratatouille
 - **Upstream Source:** https://github.com/Neve133/RATATOUILLE
 - **Upstream Jar:** `1.4.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.1`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.1`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -38,7 +38,13 @@
   into Farmer's Delight's rich soil farmland, and farmland near a tower holding water or
   compost tea counts as watered (the `can_be_hydrated` hook carries the two upstream mixins).
   The conversion's 100 mB is drained from the tank's next block-entity tick, in compost tea
-  only.
+  only. **Goggle information** (`create::api::goggles::register_goggle_tooltip`, create-sunrise
+  #1078): Create's `containedFluidTooltip` for its tank, as upstream's
+  `IrrigationTowerBlockEntity.addToGoggleTooltip` (the "Fluid Container" header, the fluid's
+  name and `amount / 1,000 mB`, or the capacity line when it is empty). The tower now sends its
+  tank to clients (`Fluid`, `FluidAmount` in its update tag, and once per change from its tick)
+  so that the tooltip reads only synced data. Numbers use English grouping, where Create formats
+  them for the client's locale. Not tried in game.
 - **Thresher** (`src/blocks/thresher.rs`): a kinetic machine (shaft across its facing, 4 SU
   per RPM) with one input and four output slots. It threshes at
   `clamp(|speed| / 16, 1, 512)` ticks per tick, drops its outputs in the block in front
@@ -57,7 +63,10 @@
   click takes that output. The output slot is automation-extractable and refuses inserts, as
   upstream.
 - **Chef Hat / Chef Hat with Goggles**: worn in the head slot through vanilla's equippable
-  component.
+  component. The Chef Hat with Goggles worn there counts as Create's engineers' goggles
+  (`create::api::goggles::add_wearing_item`, create-sunrise #1078; upstream's
+  `ChefHatWithGogglesItem` predicate), so the goggle overlay and kinetic stats show. Not tried
+  in game.
 - **Compost Tea Bottle**: grows a block as bone meal does, then leaves a glass bottle.
 - **Bio Gas Bucket**: never places its fluid (upstream's `NoPlaceBucketItem`).
 - Farmer's Delight interactions that come from data: the addon's cutting-board recipe runs on
@@ -67,25 +76,24 @@
 ## What doesn't
 
 - **Oven and Oven Fan**: the oven sums `BoilerHeater.findHeat` over the blocks below it.
-  `create::api::boiler` (#837, PR7) now exists, but it registers heat for a mod's own block
-  (`register_heater`) and exposes `blaze_burner` only to a `HeaterFn`; `HeaterQuery` has no
-  public constructor, so there is still no public heat query to call. The oven is also a
-  Create multiblock container (`IMultiBlockEntityContainer`) with no equivalent in the mod
-  SDK or `create::api`, and the fan feeds Create's air current. The fan alone would turn but
-  do nothing.
+  The heat query now exists (`create::api::boiler::find_heat`, create-sunrise #1077), but the
+  oven itself is not ported: it is a Create multiblock container (`IMultiBlockEntityContainer`,
+  `OvenBlockEntity` and `BakeData`) with no equivalent in the mod SDK or `create::api`, so there
+  is no oven for the heat to drive. The fan also feeds Create's air current. The fan alone would
+  turn but do nothing.
 - **Compost Tower**: a Create multiblock fluid container (`IMultiBlockEntityContainer.Fluid`)
   whose tank holds several fluids at once with their own levels, whose item handler inserts
-  into that tank, and whose heat is `BoilerHeater.findHeat` (as the oven's, not reachable from
-  `create::api::boiler`'s registration-only surface). It is not ported in this release: the
+  into that tank, and whose heat is `BoilerHeater.findHeat` (now `create::api::boiler::find_heat`, #1077, but with no
+  tower to read it). It is not ported in this release: the
   mod SDK has a multiblock pattern matcher but no Create container/fluid-tank abstraction,
   and reimplementing the multi-fluid tank, its saved data and its renderer is a release of
   its own. The block, item, fluid and recipes are declared, and the block is inert.
 - **Squeeze Basin**: operates only with a Create mechanical press two blocks above it, reading
   the press's `PressingBehaviour` cycle and clearing the basin when the press is removed.
   `create::api::processing` (#833) covers a mod's own block over a belt or depot, not a press's
-  cycle over a basin, and `create::api` has no basin or pressing-behaviour surface; PR4a's
-  `acts_as` for machine families does not expose it either. The block, item and squeezing
-  recipes are declared, and the block is inert.
+  cycle over a basin, and `create::api` has no basin or pressing-behaviour surface (PR4a's
+  `acts_as` machine families are complete as scoped and do not cover a basin's processing).
+  The block, item and squeezing recipes are declared, and the block is inert.
 - **The Mechanical Demolder's sequenced-assembly demolding**: its `getRecipe` tries
   `SequencedAssemblyRecipe` before the demolding type, and sequenced assembly is not in
   `create::api`. Plain belt and depot demolding works.
@@ -99,8 +107,9 @@
   jar's client assets. Blocks and items therefore use vanilla template looks, and the
   machines' moving parts, the oven's cooking display, the fluid levels and the spreader's
   particles are not drawn. Names come from the player's own jar where its assets are mounted.
-- **Goggles tooltips** for the multiblock machines, and the Chef Hat with Goggles acting as
-  Create goggles: no goggle-tooltip or wearing-predicate API (roadmap "Goggles extras").
+- **Goggles tooltips for the oven, compost tower and squeeze basin**: the API (#1078) is there,
+  but those blocks are inert (above). Their upstream tooltips read the multiblock's bake or
+  compost data, or the basin's contents, none of which exists here, so the port registers none.
 - **Ponder scenes** (7) and **JEI** recipe categories (8): Java-only client integrations.
 - **Item cooldown** after using the compost tea bottle (20 ticks upstream): the mod API has no
   item cooldown.

@@ -352,7 +352,7 @@ impl BlockEntityPart for DataPart {
     ) -> Option<Compound> {
         // No level is lent here, so the block entity payload is the source: it holds
         // what was merged when the state changed.
-        let mut tag = Compound::new();
+        let mut tag = crate::create_kinetics::synced_keys(event.entity.nbt());
         for key in [
             "Connection",
             "Connection_version",

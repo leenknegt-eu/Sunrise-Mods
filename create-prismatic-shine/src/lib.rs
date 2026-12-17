@@ -10,13 +10,44 @@ mod kinetics;
 mod placement;
 mod scaffolding;
 
-use mod_api::{self, Flow, Hooks, HostSide, Registrar, RegistrationContext, RightClickBlockEvent};
+use mod_api::{
+    self, Flow, Hooks, HostSide, Identifier, PackPosition, PackRegistration, PackSource, PackType,
+    Registrar, RegistrationContext, RightClickBlockEvent, Text,
+};
 
 #[derive(Default)]
 struct PrismaticShine;
 
 #[mod_api::sunrise_mod]
 impl Hooks for PrismaticShine {
+    /// A hidden, always-active data pack adding the casings to `create:casing` and the
+    /// scaffolding to `create:wrench_pickup`: a mod may not ship files in Create's namespace
+    /// itself.
+    fn add_pack_finders(
+        &self,
+        _context: &mut dyn mod_api::PackDiscoveryContext,
+        event: &mut mod_api::AddPackFindersEvent<'_>,
+    ) {
+        if event.packs.pack_type() != PackType::ServerData {
+            return;
+        }
+        let Ok(location) = Identifier::parse(
+            "createprism:data/createprism/datapacks/casing_and_scaffolding",
+        ) else {
+            return;
+        };
+        let mut pack = PackRegistration::new(
+            location,
+            PackType::ServerData,
+            Text::literal("Casings and scaffolding as Create casings and wrench-pickup blocks"),
+        );
+        pack.source = PackSource::BuiltIn;
+        pack.always_active = true;
+        pack.position = PackPosition::Top;
+        pack.hidden = true;
+        let _ = event.packs.add_pack_finders(pack);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         placement::register(r);
         kinetics::register(r);

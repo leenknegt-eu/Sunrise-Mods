@@ -13,13 +13,43 @@ mod loot;
 mod placement;
 mod scaffolding;
 
-use mod_api::{self, Flow, Hooks, HostSide, Registrar, RegistrationContext, RightClickBlockEvent};
+use mod_api::{
+    self, Flow, Hooks, HostSide, Identifier, PackPosition, PackRegistration, PackSource, PackType,
+    Registrar, RegistrationContext, RightClickBlockEvent, Text,
+};
 
 #[derive(Default)]
 struct CrystalClear;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CrystalClear {
+    /// A hidden, always-active data pack adding the glass casings to `create:casing`: a mod
+    /// may not ship files in Create's namespace itself.
+    fn add_pack_finders(
+        &self,
+        _context: &mut dyn mod_api::PackDiscoveryContext,
+        event: &mut mod_api::AddPackFindersEvent<'_>,
+    ) {
+        if event.packs.pack_type() != PackType::ServerData {
+            return;
+        }
+        let Ok(location) =
+            Identifier::parse("crystal_clear:data/crystal_clear/datapacks/glass_casings")
+        else {
+            return;
+        };
+        let mut pack = PackRegistration::new(
+            location,
+            PackType::ServerData,
+            Text::literal("Glass casings as Create casings"),
+        );
+        pack.source = PackSource::BuiltIn;
+        pack.always_active = true;
+        pack.position = PackPosition::Top;
+        pack.hidden = true;
+        let _ = event.packs.add_pack_finders(pack);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         // The encased blocks act as Create's own, so Create's own placement rule is attached
         // first and wins; the shared placement helper stays the fallback for a context Create

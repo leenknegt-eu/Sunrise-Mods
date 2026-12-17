@@ -4,20 +4,19 @@ mod create_kinetics;
 mod engine;
 mod held;
 mod kinetics;
+mod machines;
 mod placement;
 
 use engine::{
     ChainDriveState, EncasedCogWrenchAction, configurable_gearbox_face_prop, cycle_axis,
-    is_fluid_bucket,
-    encased_cog_wrench_action, encasing_target, horizontal_facing, read_first_tank,
+    encased_cog_wrench_action, encasing_target, horizontal_facing,
     recaser_next_block, rotate_horizontal, vertical_gearbox_axis, vertical_gearbox_target,
-    write_first_tank,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockMetadata, BlockState, BlockUpdateFlags, Compound, Direction,
     Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult, ItemPart, LevelHost,
     LevelTickPostEvent, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag,
-    Text, UseOnEvent,
+    UseOnEvent,
 };
 use std::cell::RefCell;
 
@@ -37,7 +36,7 @@ const VERTICAL_GEARBOX_ITEMS: [&str; 9] = [
     "createcasing:vertical_zinc_gearbox",
 ];
 
-const TANK_CAPACITY_MB: u32 = 8_000;
+
 
 struct VerticalGearboxItem;
 
@@ -173,6 +172,7 @@ impl Hooks for CreateEncased {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         kinetics::register(r);
+        machines::register(r);
         for item in VERTICAL_GEARBOX_ITEMS {
             let key = r.item_key(item);
             r.item_part(key, VerticalGearboxItem);
@@ -373,79 +373,6 @@ impl Hooks for CreateEncased {
                     if sneaking { 0.85 } else { 1.1 },
                     None,
                 );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
-        }
-
-        // 3. Encased fluid tanks (`FLUIDS`): bucket fill/drain and bare-hand inspection.
-        if kinetics::FLUID_TANKS.contains(&block_id.as_str())
-            && held_id.as_deref() != Some("create:wrench")
-            && let Some(be) = host.block_entity(level, click.pos)
-        {
-            let data = be.data(&*host).unwrap_or_default();
-            let (cur_f, cur_amt) = read_first_tank(&data);
-            if let Some(ref item_id) = held_id {
-                if is_fluid_bucket(item_id) {
-                    let fid = item_id.trim_end_matches("_bucket");
-                    if (cur_f.is_none() || cur_f.as_deref() == Some(fid))
-                        && cur_amt + 1_000 <= TANK_CAPACITY_MB
-                        && held::empty_one(host, player, click.hand, item_id)
-                    {
-                        let next_amt = cur_amt + 1_000;
-                        let _ = be.merge_data(host, write_first_tank(Some(fid), next_amt));
-                        level.play_sound(
-                            host,
-                            "minecraft:item.bucket.empty",
-                            center(click.pos),
-                            SoundSource::Blocks,
-                            0.7,
-                            1.0,
-                            None,
-                        );
-                        *event.cancellation_result = InteractionResult::Success;
-                        return Flow::Cancel;
-                    }
-                } else if item_id == "minecraft:bucket"
-                    && let Some(ref fid) = cur_f
-                    && cur_amt >= 1_000
-                    && let Some(b_stack) = held::stack(&*host, &format!("{fid}_bucket"), 1)
-                    && held::use_one(host, player, click.hand)
-                {
-                    let _ = player.give_stack(host, b_stack);
-                    let rem = cur_amt - 1_000;
-                    let _ = be.merge_data(
-                        host,
-                        write_first_tank((rem > 0).then_some(fid.as_str()), rem),
-                    );
-                    level.play_sound(
-                        host,
-                        "minecraft:item.bucket.fill",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.7,
-                        1.0,
-                        None,
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            } else {
-                let msg = match cur_f.as_deref() {
-                    Some(fluid) => Text::translate(
-                        "createcasing.sunrise.fluid_tank",
-                        vec![
-                            Text::literal(fluid.to_owned()),
-                            Text::literal(cur_amt.to_string()),
-                            Text::literal(TANK_CAPACITY_MB.to_string()),
-                        ],
-                    ),
-                    None => Text::translate(
-                        "createcasing.sunrise.fluid_tank_empty",
-                        vec![Text::literal(TANK_CAPACITY_MB.to_string())],
-                    ),
-                };
-                let _ = player.action_bar(host, msg);
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }

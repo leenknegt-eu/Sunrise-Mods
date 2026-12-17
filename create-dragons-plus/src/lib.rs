@@ -1,6 +1,8 @@
 //! Create: Dragons Plus native mod for Sunrise, compatible with `create-sunrise`.
 
 mod engine;
+mod fan;
+mod fan_recipes;
 mod held;
 
 use engine::{
@@ -104,6 +106,8 @@ struct DragonsPlus;
 #[mod_api::sunrise_mod]
 impl Hooks for DragonsPlus {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        #[cfg(not(test))]
+        fan::register(r);
         let _ = WATER.set(r.fluid_key("minecraft:water"));
         let _ = CAULDRON_BLOCK.set(r.block_key(CAULDRON_ID));
         let _ = DRAGON_BREATH_KEY.set(r.fluid_key(DRAGON_BREATH_FLUID));
@@ -124,6 +128,17 @@ impl Hooks for DragonsPlus {
         }
         let be_type = r.block_entity_type("dragon_fluid_tank").blocks(&ids).build();
         let _ = r.block_entity_part(&be_type, FluidHatchPart);
+    }
+
+    /// `CDPBlocks`' tag datagen: dragon heads join `create:fan_transparent`, so air passes them.
+    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+        fan_recipes::contribute_transparency(event.files, &["minecraft:dragon_head", "minecraft:dragon_wall_head"]);
+    }
+
+    fn tags_updated(&self, cx: &dyn mod_api::ReloadContext, event: &mut mod_api::TagsUpdatedEvent) {
+        if matches!(event.cause, mod_api::TagsUpdateCause::ServerDataLoad { .. }) {
+            fan_recipes::load(cx, &CDP_RECIPE_TYPES);
+        }
     }
 
     fn register_cauldron_fluid_content(

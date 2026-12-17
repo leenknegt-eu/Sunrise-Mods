@@ -1,9 +1,9 @@
 //! Create Railways Navigator for Sunrise, beside `create-sunrise`.
 //!
 //! `engine` holds the timetable, delay prediction, layouts, and route tracking with no game types.
-//! `railway` reads the trains and stations Create saves with the world plus persisted routes/tags,
-//! `displays` is the boards and the station clock, and `navigator` is the item, lectern, screens,
-//! route HUD, and notifications.
+//! `railway` reads Create's live trains and stations (`create::api::trains`) and keeps the saved
+//! routes and station tags, `displays` is the boards and the station clock, and `navigator` is the
+//! item, lectern, screens, route HUD, and notifications.
 
 mod displays;
 mod engine;
@@ -47,7 +47,7 @@ impl Hooks for RailwaysNavigator {
         displays::block_changed(host, event);
     }
 
-    /// Create keeps the whole railway with the overworld.
+    /// Create ticks the whole railway with the overworld.
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
         let HostSide::Server(host) = host else {
             return;
@@ -61,7 +61,7 @@ impl Hooks for RailwaysNavigator {
         }
         let now = event.level.game_time(&*host).unwrap_or(0);
         if now % railway::REFRESH_TICKS == 0 {
-            railway::refresh(host, now);
+            railway::refresh(&*host, now);
             navigator::tick_tracking(host, event.level, now);
         }
     }

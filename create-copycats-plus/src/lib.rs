@@ -203,35 +203,44 @@ impl Hooks for CopycatsPlus {
             let ik = r.item_key(block_id);
             r.item_part(ik, CopycatItemPart);
         }
-        let be_type = r
-            .block_entity_type("copycat")
-            .blocks(&COPYCAT_BLOCKS)
-            .build();
+        // The fluid pipe has its own type so Create's pipe capabilities stay off other copycats.
+        let others: Vec<&str> = COPYCAT_BLOCKS
+            .iter()
+            .copied()
+            .filter(|id| *id != "copycats:copycat_fluid_pipe")
+            .collect();
+        let be_type = r.block_entity_type("copycat").blocks(&others).build();
         let _ = r.block_entity_part(&be_type, CopycatBlockPart);
+        let pipe_type = r
+            .block_entity_type("copycat_fluid_pipe")
+            .blocks(&["copycats:copycat_fluid_pipe"])
+            .build();
+        let _ = r.block_entity_part(&pipe_type, CopycatBlockPart);
         #[cfg(not(test))]
         {
-            use create::api::kinetics::{Axis, Cog, KineticPart, PartFn, PartQuery, register_part};
-            fn axis_of(q: &PartQuery<'_>) -> Axis {
-                q.property("axis")
-                    .and_then(create_kinetics::parse_axis)
-                    .unwrap_or(Axis::Y)
+            // Upstream's copycat fluid pipe extends Create's `FluidPipeBlock`.
+            if let Err(e) = create::api::blocks::acts_as(
+                r,
+                "copycats:copycat_fluid_pipe",
+                &pipe_type,
+                "create:fluid_pipe",
+            ) {
+                log::error!("the copycat fluid pipe was refused: {e:?}");
             }
-            fn shaft_part(q: &PartQuery<'_>) -> Option<KineticPart> {
-                Some(KineticPart::shaft(axis_of(q)))
-            }
-            fn small_cog_part(q: &PartQuery<'_>) -> Option<KineticPart> {
-                Some(KineticPart::shaft(axis_of(q)).with_cog(Cog::Small))
-            }
-            fn large_cog_part(q: &PartQuery<'_>) -> Option<KineticPart> {
-                Some(KineticPart::shaft(axis_of(q)).with_cog(Cog::Large))
-            }
-            for (block_id, part) in [
-                ("copycats:copycat_shaft", shaft_part as PartFn),
-                ("copycats:copycat_cogwheel", small_cog_part as PartFn),
-                ("copycats:copycat_large_cogwheel", large_cog_part as PartFn),
-            ] {
-                if let Err(e) = register_part(r, block_id, &be_type, part) {
-                    log::error!("{block_id} kinetic part refused: {e:?}");
+        }
+        #[cfg(not(test))]
+        {
+            use create::api::blocks::{AliasOptions, acts_as_with};
+            for block_id in KINETIC_COPYCATS {
+                let target = block_id.replacen("copycats:copycat_", "create:", 1);
+                if let Err(e) = acts_as_with(
+                    r,
+                    block_id,
+                    &be_type,
+                    &target,
+                    AliasOptions::new().keep_own_renderer(),
+                ) {
+                    log::error!("{block_id} cannot act as {target}: {e}");
                 }
             }
         }
@@ -870,8 +879,7 @@ impl BlockEntityPart for CopycatBlockPart {
                 .unwrap_or(create_kinetics::TurnAxis::Y);
             let large = event.block == "copycats:copycat_large_cogwheel";
             let rpm = create_kinetics::client_rpm(host, event.pos);
-            create_kinetics::spin(draw, event.pos, axis, large, rpm);
-            create_kinetics::flash_color(event.pos)
+            (axis, large, rpm, create_kinetics::flash_color(event.pos))
         });
 
         for rp in &render_parts {
@@ -882,6 +890,11 @@ impl BlockEntityPart for CopycatBlockPart {
                 continue;
             };
             for b in &rp.boxes {
+                if let Some((axis, large, rpm, _)) = turning {
+                    create_kinetics::spin(
+                        draw, event.pos, axis, large && is_cog_rim(b, axis), rpm,
+                    );
+                }
                 let from = [
                     b[0] as f32 - rp.over,
                     b[1] as f32 - rp.over,
@@ -907,7 +920,7 @@ impl BlockEntityPart for CopycatBlockPart {
                             0xFF_FFFF
                         };
                         let tint = match turning {
-                            Some(Some(flash)) => multiply_rgb(tint, flash),
+                            Some((_, _, _, Some(flash))) => multiply_rgb(tint, flash),
                             _ => tint,
                         };
                         draw.quad(&face.texture, corners, uv, tint & 0xFF_FFFF);
@@ -921,10 +934,19 @@ impl BlockEntityPart for CopycatBlockPart {
         }
         match turning {
             _ if !drew_any => {}
-            Some(Some(_)) => {} // flashing: drawn again next frame as the tint fades
+            Some((_, _, _, Some(_))) => {} // flashing: drawn again next frame as the tint fades
             _ => draw.keep(),
         }
     }
+}
+
+fn is_cog_rim(bounds: &[f64; 6], axis: create_kinetics::TurnAxis) -> bool {
+    let along = match axis {
+        create_kinetics::TurnAxis::X => 0,
+        create_kinetics::TurnAxis::Y => 1,
+        create_kinetics::TurnAxis::Z => 2,
+    };
+    bounds[along + 3] - bounds[along] < 1.0
 }
 
 /// The copycats that are Create's kinetic parts.
@@ -1023,6 +1045,51 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The copycat fluid pipe acts as Create's (`acts_as`), so its state carries every
+    /// property Create's fluid pipe writes; a missing one makes the block act as nothing.
+    #[test]
+    fn the_copycat_fluid_pipe_has_create_fluid_pipe_properties() {
+        let text = std::fs::read_to_string("data/copycats/sunrise/block/copycat_fluid_pipe.json")
+            .expect("the fluid pipe's block data");
+        for property in [
+            "down", "east", "north", "south", "up", "waterlogged", "west",
+        ] {
+            assert!(
+                text.contains(&format!("\"{property}\"")),
+                "the copycat fluid pipe has no `{property}` property"
+            );
+        }
+    }
+
+    #[test]
+    fn kinetic_copycats_have_create_shaft_and_cog_properties() {
+        for id in KINETIC_COPYCATS {
+            let name = id.strip_prefix("copycats:").unwrap();
+            let text = std::fs::read_to_string(format!("data/copycats/sunrise/block/{name}.json"))
+                .expect("kinetic block data");
+            for property in ["axis", "waterlogged"] {
+                assert!(text.contains(&format!("\"{property}\"")), "{id}: {property}");
+            }
+        }
+    }
+
+    #[test]
+    fn large_cog_rim_uses_a_different_phase_from_its_shaft_on_each_axis() {
+        use create_kinetics::TurnAxis;
+        for (along, axis) in [TurnAxis::X, TurnAxis::Y, TurnAxis::Z].into_iter().enumerate() {
+            let mut shaft = [0.375; 6];
+            shaft[3..].fill(0.625);
+            shaft[along] = 0.0;
+            shaft[along + 3] = 1.0;
+            let mut rim = [-0.125; 6];
+            rim[3..].fill(1.125);
+            rim[along] = 0.375;
+            rim[along + 3] = 0.625;
+            assert!(!is_cog_rim(&shaft, axis));
+            assert!(is_cog_rim(&rim, axis));
+        }
+    }
 
     #[test]
     fn saved_state_round_trips_multipart_and_reads_legacy() {

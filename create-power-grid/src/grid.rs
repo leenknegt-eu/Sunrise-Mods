@@ -966,6 +966,14 @@ impl WorldGrid {
         self.networks.get(*index)?.as_ref()?.try_get_value(node)
     }
 
+    /// The solved value of a device's own node by its index in the circuit: a voltage for a
+    /// plain node, the current through a voltage source coupling (`getCurrent`).
+    pub fn device_node_value(&self, pos: [i32; 3], index: usize) -> Option<f64> {
+        let node = self.device_node(pos, index)?;
+        let network = *self.node_network.get(&node)?;
+        self.networks.get(network)?.as_ref()?.try_get_value(node)
+    }
+
     /// A wire of a device's own circuit, by its index in the circuit.
     pub fn device_wire(&self, pos: [i32; 3], index: usize) -> Option<WireId> {
         self.devices.get(&pos)?.circuit.wires.get(index).copied()

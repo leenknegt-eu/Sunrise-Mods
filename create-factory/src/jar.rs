@@ -497,6 +497,71 @@ pub fn jar_update_tag(nbt: &Compound) -> Option<Compound> {
     Some(Compound::from([(JavaString::from(BLOCK_TANKS), fluids)]))
 }
 
+/// `text` in a named colour (`LangBuilder.style(ChatFormatting)`).
+fn colored(text: Text, color: &str) -> Text {
+    let mut style = mod_api::text::TextStyle::default();
+    style.color = Some(color.into());
+    text.with_style(style)
+}
+
+/// `CreateLang.number` for whole amounts (`LangNumberFormat`, en_us): grouped thousands.
+fn number(value: u32) -> String {
+    let digits = value.to_string();
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    grouped
+}
+
+/// `FluidStack.getHoverName`: vanilla's fluids by their block, others by `fluid.<mod>.<name>`,
+/// the key upstream's lang (and Create's Registrate fluids) name them by; the id when the key is
+/// missing.
+fn fluid_name(fluid: &str) -> Text {
+    let key = match fluid {
+        "minecraft:water" | "minecraft:flowing_water" => "block.minecraft.water".to_owned(),
+        "minecraft:lava" | "minecraft:flowing_lava" => "block.minecraft.lava".to_owned(),
+        _ => format!("fluid.{}", fluid.replacen(':', ".", 1).replace('/', ".")),
+    };
+    Text::translate_with_fallback(key, fluid, Vec::new())
+}
+
+/// `IHaveGoggleInformation.containedFluidTooltip` for the jar's single 4000 mB tank
+/// (`JarBlockEntity.addToGoggleTooltip`), from the synced client data.
+fn fluid_tooltip_lines(nbt: &Compound) -> Vec<(Text, u8)> {
+    let header = Text::translate("create.gui.goggles.fluid_container", Vec::new());
+    let tank = tank_of_block_entity(nbt);
+    let unit = || Text::translate("create.generic.unit.millibuckets", Vec::new());
+    let amount = |value: u32, color| colored(Text::literal(number(value)).append(unit()), color);
+    let Some(fluid) = tank.fluid.filter(|_| tank.amount > 0) else {
+        let capacity = Text::translate("create.gui.goggles.fluid_container.capacity", Vec::new())
+            .append(amount(CAPACITY, "gold"));
+        return vec![(header, 0), (colored(capacity, "gray"), 1)];
+    };
+    vec![
+        (header, 0),
+        (colored(fluid_name(&fluid), "gray"), 1),
+        (
+            Text::literal("")
+                .append(amount(tank.amount, "gold"))
+                .append(colored(Text::literal(" / "), "gray"))
+                .append(amount(CAPACITY, "dark_gray")),
+            1,
+        ),
+    ]
+}
+
+#[cfg(not(test))]
+fn fluid_tooltip(query: &create::api::goggles::TooltipQuery<'_>, lines: &mut Vec<Text>) -> bool {
+    lines.extend(fluid_tooltip_lines(query.data).into_iter().map(|(line, indent)| {
+        create::api::goggles::for_goggles(line, indent)
+    }));
+    true
+}
+
 /// The jar's inner tank box (upstream `JarRenderer.render`): 4.5..11.5 px wide and
 /// deep, from 0.5 px up, the fluid column rising to 8.85 px when full.
 pub fn fluid_bounds(fraction: f32) -> [f32; 6] {
@@ -716,6 +781,11 @@ pub fn register(r: &mut dyn Registrar, wax_on: ParticleKey) {
         .collect();
     // `blocks` reads the names for the call only.
     let names: Vec<&str> = owned.iter().map(String::as_str).collect();
+    #[cfg(not(test))]
+    for &name in &names {
+        create::api::goggles::register_goggle_tooltip(name, fluid_tooltip)
+            .expect("jar block id is valid");
+    }
     let jar_type = r.block_entity_type("jar").blocks(&names).build();
     for color in JAR_COLORS {
         let block = r.block_key(&format!("create_factory:{color}_jar"));
@@ -731,4 +801,33 @@ pub fn register(r: &mut dyn Registrar, wax_on: ParticleKey) {
         });
     }
     let _ = r.block_entity_part(&jar_type, JarEntityPart);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn goggles_read_fluid_and_capacity_from_the_client_update() {
+        let mut data = Compound::new();
+        Tank::of("create_factory:glow_berries_jam", 750).write_block(&mut data);
+        let full = fluid_tooltip_lines(&jar_update_tag(&data).unwrap());
+        let indents: Vec<u8> = full.iter().map(|(_, indent)| *indent).collect();
+        assert_eq!(indents, [0, 1, 1]);
+        assert_eq!(full[1].0.content, Text::translate_with_fallback(
+            "fluid.create_factory.glow_berries_jam", "create_factory:glow_berries_jam", Vec::new(),
+        ).content);
+        assert_eq!(full[1].0.style.color.as_deref(), Some("gray"));
+        // `750mB / 4,000mB`: gold amount, gray slash, dark gray capacity.
+        assert_eq!(full[2].0.children[0].content, Text::literal("750").content);
+        assert_eq!(full[2].0.children[0].style.color.as_deref(), Some("gold"));
+        assert_eq!(full[2].0.children[2].content, Text::literal("4,000").content);
+        assert_eq!(full[2].0.children[2].style.color.as_deref(), Some("dark_gray"));
+        let empty = fluid_tooltip_lines(&jar_update_tag(&Compound::new()).unwrap());
+        assert_eq!(empty.len(), 2);
+        assert_eq!(empty[1].0.children[0].content, Text::literal("4,000").content);
+        assert_eq!(fluid_name("minecraft:water").content, Text::translate_with_fallback(
+            "block.minecraft.water", "minecraft:water", Vec::new(),
+        ).content);
+    }
 }

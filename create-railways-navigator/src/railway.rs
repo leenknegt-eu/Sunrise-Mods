@@ -1,18 +1,14 @@
-//! Create's railway as this mod sees it: the `create:railway` attachment on the overworld, which
-//! Create writes when a train arrives or leaves and every 100 ticks while trains only move. It is
-//! only read here.
+//! Create's railway as this mod sees it, read live through `create::api::trains` every
+//! [`REFRESH_TICKS`], and the navigator's own saved routes and station tags.
 
 use crate::engine::{Phase, Stop, Train};
 use crate::saved;
-use mod_api::{AttachmentKey, Compound, Holder, Registrar, ServerHost, Tag};
+use mod_api::{Compound, Registrar, ServerHost, Tag, Text};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, HashMap};
 
 /// Ticks between two looks at the railway.
 pub const REFRESH_TICKS: i64 = 20;
-
-static RAILWAY: OnceLock<AttachmentKey<Compound>> = OnceLock::new();
 
 /// A saved origin-destination pair for a player.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,8 +29,17 @@ struct Persisted {
 struct Seen {
     trains: Vec<Train>,
     stations: Vec<String>,
-    /// When each train was first seen in the phase and entry it is in. Create saves neither.
-    since: HashMap<String, (Phase, usize, i64)>,
+    /// When each train, by its id, was first seen in the phase and entry it is in.
+    since: HashMap<u32, Since>,
+}
+
+/// Where a train was first seen, and when: a new schedule (an auto-schedule picked up at a
+/// station, a `go`) restarts the count even at the same phase and entry.
+struct Since {
+    phase: Phase,
+    current: usize,
+    stops: Vec<String>,
+    start: i64,
 }
 
 thread_local! {
@@ -42,14 +47,8 @@ thread_local! {
     static PERSISTED: RefCell<Persisted> = RefCell::new(Persisted::default());
 }
 
-/// Looks up Create's key and registers persistent navigator data.
+/// Registers persistent navigator data.
 pub fn register(r: &mut dyn Registrar) {
-    match r.attachment_key::<Compound>("create:railway") {
-        Ok(key) => {
-            let _ = RAILWAY.set(key);
-        }
-        Err(e) => log::error!("create:railway is not readable, no train is known: {e:?}"),
-    }
     saved::register(r, "createrailwaysnavigator:data");
 }
 
@@ -166,7 +165,8 @@ fn decode_persisted(data: &Compound) -> Persisted {
     if let Some(Tag::Compound(tags_map)) = get(data, "StationTags") {
         for (k, v) in tags_map {
             if let Tag::String(s) = v {
-                p.station_tags.insert(k.to_string_lossy(), s.to_string_lossy());
+                p.station_tags
+                    .insert(k.to_string_lossy(), s.to_string_lossy());
             }
         }
     }
@@ -181,27 +181,52 @@ pub fn stations() -> Vec<String> {
     SEEN.with_borrow(|s| s.stations.clone())
 }
 
-/// Reads the railway, from a tick of the overworld.
-pub fn refresh(host: &mut dyn ServerHost, now: i64) {
-    let Some(key) = RAILWAY.get() else {
-        return;
-    };
-    let read = key.get_existing(host, Holder::Level, |data| {
-        data.map(|data| (trains(data), station_names(data)))
-    });
-    let Ok(read) = read else {
-        return;
-    };
-    let (mut trains, stations) = read.unwrap_or_default();
+/// Reads the live railway, from a tick of the overworld.
+pub fn refresh(host: &dyn ServerHost, now: i64) {
+    let (mut read, stations) = read();
+    // `Train.name` is never empty in Create: an unnamed train is `train.unnamed`, as
+    // `Component.getString()` gives it on this side.
+    if read.iter().any(|r| r.name.is_empty()) {
+        let unnamed = host.text_string(&Text::translate("create.train.unnamed", Vec::new()));
+        for r in read.iter_mut().filter(|r| r.name.is_empty()) {
+            r.name.clone_from(&unnamed);
+        }
+    }
+    observe(read, stations, now);
+}
+
+/// Keeps what was read, timing how long each train has been in its phase and entry. A train
+/// waiting at a stop takes Create's own count of its delays (`waited`), which a reload keeps; on
+/// its way, the time is counted here from when it was first seen moving, as Create counts
+/// `ticksInTransit` (not saved either).
+fn observe(read: Vec<Read>, stations: Vec<String>, now: i64) {
+    let mut trains = Vec::with_capacity(read.len());
     SEEN.with_borrow_mut(|seen| {
-        let mut since = HashMap::with_capacity(trains.len());
-        for t in &mut trains {
-            let start = match seen.since.get(&t.name) {
-                Some(&(phase, entry, start)) if phase == t.phase && entry == t.current => start,
+        let mut since = HashMap::with_capacity(read.len());
+        for r in read {
+            let id = r.id;
+            let waited = waited(&r);
+            let Some(mut t) = train(r) else {
+                continue;
+            };
+            let stops: Vec<String> = t.stops.iter().map(|s| s.filter.clone()).collect();
+            let start = match seen.since.get(&id) {
+                Some(s) if s.phase == t.phase && s.current == t.current && s.stops == stops => {
+                    s.start
+                }
                 _ => now,
             };
-            t.elapsed = now - start;
-            since.insert(t.name.clone(), (t.phase, t.current, start));
+            t.elapsed = waited.unwrap_or(now - start);
+            since.insert(
+                id,
+                Since {
+                    phase: t.phase,
+                    current: t.current,
+                    stops,
+                    start,
+                },
+            );
+            trains.push(t);
         }
         *seen = Seen {
             trains,
@@ -209,6 +234,144 @@ pub fn refresh(host: &mut dyn ServerHost, now: i64) {
             since,
         };
     });
+}
+
+/// A train as `create::api::trains` reads it, with only what the navigator uses.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Read {
+    id: u32,
+    name: String,
+    derailed: bool,
+    cyclic: bool,
+    paused: bool,
+    /// Standing at its current entry's station (`POST_TRANSIT`).
+    waiting: bool,
+    /// While waiting, the ticks of the current entry's `dwell` already waited.
+    waited: Option<i32>,
+    current: usize,
+    entries: Vec<ReadEntry>,
+    /// The station it stands at.
+    at: Option<String>,
+    /// The station it drives to.
+    to: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct ReadEntry {
+    /// The station filter of a destination entry; `None` for any other instruction.
+    filter: Option<String>,
+    transit: Option<i32>,
+    dwell: Option<i32>,
+}
+
+/// The scheduled trains and the station names, sorted, from Create's live railway.
+#[cfg(not(test))]
+fn read() -> (Vec<Read>, Vec<String>) {
+    use create::api::trains::{self as api, Instruction, Phase as ApiPhase};
+    use std::collections::BTreeSet;
+    // `None` while no world is open or the railway can't be read yet: nothing to show.
+    let Some(api_trains) = api::trains() else {
+        return (Vec::new(), Vec::new());
+    };
+    let trains = api_trains
+        .into_iter()
+        .filter_map(|t| {
+            let s = t.schedule?;
+            Some(Read {
+                id: t.id,
+                name: t.name,
+                derailed: t.derailed,
+                cyclic: s.cyclic,
+                paused: s.paused,
+                waiting: s.phase == ApiPhase::AfterTransit,
+                waited: s.waited,
+                current: s.current,
+                entries: s
+                    .entries
+                    .into_iter()
+                    .map(|e| ReadEntry {
+                        filter: match e.instruction {
+                            Instruction::Destination(f) => Some(f),
+                            _ => None,
+                        },
+                        transit: e.transit,
+                        dwell: e.dwell,
+                    })
+                    .collect(),
+                at: t.station.map(|s| s.name),
+                to: t.destination.map(|s| s.name),
+            })
+        })
+        .collect();
+    let names: BTreeSet<String> = api::stations()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    (trains, names.into_iter().collect())
+}
+
+/// Unit tests have no Create to read.
+#[cfg(test)]
+fn read() -> (Vec<Read>, Vec<String>) {
+    (Vec::new(), Vec::new())
+}
+
+/// How long a train waiting at a stop has waited there, by Create's count: only at a destination
+/// entry, as another entry (a package entry) is passed through to the next stop.
+fn waited(r: &Read) -> Option<i64> {
+    let at_stop = r.entries.get(r.current).is_some_and(|e| e.filter.is_some());
+    (r.waiting && at_stop)
+        .then_some(r.waited)
+        .flatten()
+        .map(i64::from)
+}
+
+/// A train's stops: its schedule's destination entries. A title or throttle change, or a
+/// package entry (whose station is chosen by address), is passed through. `None` when it has no
+/// stop, or when it finished a schedule that doesn't repeat.
+fn train(r: Read) -> Option<Train> {
+    let mut stops = Vec::new();
+    let mut at = None;
+    for (i, e) in r.entries.into_iter().enumerate() {
+        if i == r.current {
+            at = Some(stops.len());
+        }
+        let Some(filter) = e.filter else {
+            continue;
+        };
+        stops.push(Stop {
+            filter,
+            transit: e.transit.map(i64::from),
+            dwell: e.dwell.map(i64::from),
+        });
+    }
+    if stops.is_empty() {
+        return None;
+    }
+    // Past the last stop: the entries after it, or the one tick `current` equals the entry count.
+    let mut at = at.unwrap_or(stops.len());
+    if at == stops.len() {
+        if !r.cyclic {
+            return None;
+        }
+        at = 0;
+    }
+    Some(Train {
+        name: r.name,
+        stops,
+        current: at,
+        phase: if r.waiting {
+            Phase::Waiting
+        } else {
+            Phase::Moving
+        },
+        cyclic: r.cyclic,
+        paused: r.paused,
+        derailed: r.derailed,
+        elapsed: 0,
+        station: if r.waiting { r.at } else { r.to },
+    })
 }
 
 fn get<'a>(c: &'a Compound, key: &str) -> Option<&'a Tag> {
@@ -222,288 +385,197 @@ pub fn text(c: &Compound, key: &str) -> Option<String> {
     }
 }
 
-fn int(c: &Compound, key: &str) -> Option<i32> {
-    match get(c, key) {
-        Some(Tag::Int(v)) => Some(*v),
-        Some(Tag::Byte(v)) => Some(i32::from(*v)),
-        _ => None,
-    }
-}
-
-fn ints<'a>(c: &'a Compound, key: &str) -> &'a [i32] {
-    match get(c, key) {
-        Some(Tag::IntArray(v)) => v,
-        _ => &[],
-    }
-}
-
-fn compounds<'a>(c: &'a Compound, key: &str) -> impl Iterator<Item = &'a Compound> {
-    let list = match get(c, key) {
-        Some(Tag::List(l)) => l.as_slice(),
-        _ => &[],
-    };
-    list.iter().filter_map(|t| match t {
-        Tag::Compound(c) => Some(c),
-        _ => None,
-    })
-}
-
-fn names(c: &Compound) -> Vec<String> {
-    match get(c, "Dimensions").or_else(|| get(c, "dimensions")) {
-        Some(Tag::List(l)) => l
-            .iter()
-            .map(|t| match t {
-                Tag::String(s) => s.to_string_lossy(),
-                _ => String::new(),
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
-/// Every station's name by its level and position.
-fn station_places(data: &Compound) -> HashMap<(String, [i32; 3]), String> {
-    let levels = names(data);
-    let mut out = HashMap::new();
-    for of_level in compounds(data, "Stations") {
-        let level = int(of_level, "Dim")
-            .and_then(|i| levels.get(usize::try_from(i).ok()?))
-            .cloned()
-            .unwrap_or_default();
-        for s in compounds(of_level, "Stations") {
-            if let (&[x, y, z], Some(name)) = (ints(s, "pos"), text(s, "name")) {
-                out.insert((level.clone(), [x, y, z]), name);
-            }
-        }
-    }
-    out
-}
-
-fn station_names(data: &Compound) -> Vec<String> {
-    let names: BTreeSet<String> = station_places(data).into_values().collect();
-    names.into_iter().collect()
-}
-
-fn trains(data: &Compound) -> Vec<Train> {
-    let stations = station_places(data);
-    compounds(data, "trains")
-        .filter_map(|t| train(t, &stations))
-        .collect()
-}
-
-/// `TimeUnit.ticksPer`: ticks, seconds, minutes.
-fn unit(ordinal: i32) -> i64 {
-    [1, 20, 1200].get(ordinal as usize).copied().unwrap_or(1)
-}
-
-/// How long an entry waits: its first group of nothing but delays, as Create's
-/// `estimateStayDuration`. Nothing else can be timed.
-fn dwell(entry: &Compound) -> Option<i64> {
-    let Some(Tag::List(groups)) = get(entry, "Conditions") else {
-        return None;
-    };
-    groups.iter().find_map(|group| {
-        let Tag::List(conditions) = group else {
-            return None;
-        };
-        conditions.iter().try_fold(0, |total, c| {
-            let Tag::Compound(c) = c else {
-                return None;
-            };
-            let Some(Tag::Compound(d)) = get(c, "Data") else {
-                return None;
-            };
-            (text(c, "Id").as_deref() == Some("create:delay")).then(|| {
-                total
-                    + i64::from(int(d, "Value").unwrap_or(0))
-                        * unit(int(d, "TimeUnit").unwrap_or(0))
-            })
-        })
-    })
-}
-
-fn train(t: &Compound, stations: &HashMap<(String, [i32; 3]), String>) -> Option<Train> {
-    let Some(Tag::Compound(schedule)) = get(t, "schedule2") else {
-        return None;
-    };
-    let transit = ints(t, "transit");
-    // `[auto, current, state, paused]`; the state is PRE_TRANSIT, IN_TRANSIT or POST_TRANSIT.
-    let &[_, current, state, paused] = ints(t, "runtime") else {
-        return None;
-    };
-    let mut stops = Vec::new();
-    let mut at = 0;
-    for (i, entry) in compounds(schedule, "Entries").enumerate() {
-        // Only destinations are stops: a title or throttle change is passed through.
-        if i == usize::try_from(current).ok()? {
-            at = stops.len();
-        }
-        let Some(Tag::Compound(instruction)) = get(entry, "Instruction") else {
-            continue;
-        };
-        if text(instruction, "Id").as_deref() != Some("create:destination") {
-            continue;
-        }
-        let Some(Tag::Compound(d)) = get(instruction, "Data") else {
-            continue;
-        };
-        stops.push(Stop {
-            filter: text(d, "Text").unwrap_or_default(),
-            transit: transit.get(i).filter(|t| **t >= 0).map(|t| i64::from(*t)),
-            dwell: dwell(entry),
-        });
-    }
-    if stops.is_empty() {
-        return None;
-    }
-    let cyclic = int(schedule, "Cyclic") == Some(1);
-    if at == stops.len() {
-        if !cyclic {
-            return None;
-        }
-        at = 0;
-    }
-    // `dims` ends with the levels of the station it stands at and the one it is bound for;
-    // `motion` holds them as a flag and a position, from 4 and from 8.
-    let (dims, motion, levels) = (ints(t, "dims"), ints(t, "motion"), names(t));
-    let place = |from_end: usize, flag: usize| {
-        if *motion.get(flag)? == 0 {
-            return None;
-        }
-        let level = usize::try_from(*dims.get(dims.len().checked_sub(from_end)?)?).ok()?;
-        let &[x, y, z] = motion.get(flag + 1..flag + 4)? else {
-            return None;
-        };
-        stations
-            .get(&(levels.get(level)?.clone(), [x, y, z]))
-            .cloned()
-    };
-    let waiting = state == 2;
-    Some(Train {
-        name: text(t, "name").unwrap_or_default(),
-        stops,
-        current: at,
-        phase: if waiting {
-            Phase::Waiting
-        } else {
-            Phase::Moving
-        },
-        cyclic,
-        paused: paused != 0,
-        derailed: int(t, "derailed") == Some(1),
-        elapsed: 0,
-        station: if waiting { place(2, 4) } else { place(1, 8) },
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn s(v: &str) -> Tag {
-        Tag::String(v.into())
+    fn stop(filter: &str, transit: Option<i32>, dwell: Option<i32>) -> ReadEntry {
+        ReadEntry {
+            filter: Some(filter.into()),
+            transit,
+            dwell,
+        }
     }
 
-    fn c<const N: usize>(entries: [(&str, Tag); N]) -> Compound {
-        entries.into_iter().map(|(k, v)| (k.into(), v)).collect()
+    fn other() -> ReadEntry {
+        ReadEntry::default()
     }
 
-    fn entry(id: &str, station: &str, condition: &str) -> Tag {
-        let wait = c([
-            ("Id", s(condition)),
-            (
-                "Data",
-                Tag::Compound(c([("Value", Tag::Int(5)), ("TimeUnit", Tag::Int(1))])),
-            ),
-        ]);
-        Tag::Compound(c([
-            (
-                "Instruction",
-                Tag::Compound(c([
-                    ("Id", s(id)),
-                    ("Data", Tag::Compound(c([("Text", s(station))]))),
-                ])),
-            ),
-            (
-                "Conditions",
-                Tag::List(vec![Tag::List(vec![Tag::Compound(wait)])]),
-            ),
-        ]))
-    }
-
-    /// The railway as `create-sunrise` writes it (`saved::structure_to_nbt`, `trains_to_nbt`).
-    fn railway() -> Compound {
-        let station = |x, name| {
-            Tag::Compound(c([
-                ("pos", Tag::IntArray(vec![x, 64, 0])),
-                ("name", s(name)),
-            ]))
-        };
-        let mut motion = vec![0; 14];
-        motion[8..12].copy_from_slice(&[1, 9, 64, 0]);
-        let train = c([
-            ("name", s("IC 1")),
-            ("motion", Tag::IntArray(motion)),
-            ("dimensions", Tag::List(vec![s("minecraft:overworld")])),
-            ("dims", Tag::IntArray(vec![0, 0, -1, 0])),
-            ("runtime", Tag::IntArray(vec![0, 2, 1, 0])),
-            ("transit", Tag::IntArray(vec![300, -1, 400])),
-            (
-                "schedule2",
-                Tag::Compound(c([
-                    ("Cyclic", Tag::Byte(1)),
-                    (
-                        "Entries",
-                        Tag::List(vec![
-                            entry("create:destination", "North", "create:delay"),
-                            entry("create:rename", "Title", "create:delay"),
-                            entry("create:destination", "South*", "create:powered"),
-                        ]),
-                    ),
-                ])),
-            ),
-        ]);
-        c([
-            ("Dimensions", Tag::List(vec![s("minecraft:overworld")])),
-            (
-                "Stations",
-                Tag::List(vec![Tag::Compound(c([
-                    ("Dim", Tag::Int(0)),
-                    (
-                        "Stations",
-                        Tag::List(vec![station(1, "North"), station(9, "South 2")]),
-                    ),
-                ]))]),
-            ),
-            ("trains", Tag::List(vec![Tag::Compound(train)])),
-        ])
+    /// IC 1 drives to `South*` (entry 2), past a rename (entry 1).
+    fn ic1() -> Read {
+        Read {
+            id: 7,
+            name: "IC 1".into(),
+            cyclic: true,
+            current: 2,
+            entries: vec![
+                stop("North", Some(300), Some(100)),
+                other(),
+                stop("South*", Some(400), None),
+            ],
+            at: Some("North".into()),
+            to: Some("South 2".into()),
+            ..Read::default()
+        }
     }
 
     #[test]
-    fn a_saved_train_reads_with_its_stops_and_station() {
-        let data = railway();
-        assert_eq!(station_names(&data), ["North", "South 2"]);
-        let trains = trains(&data);
-        let t = &trains[0];
+    fn a_train_reads_with_its_stops_and_station() {
+        let t = train(ic1()).unwrap();
         assert_eq!(
             (t.name.as_str(), t.current, t.phase),
             ("IC 1", 1, Phase::Moving)
         );
         assert_eq!(t.station.as_deref(), Some("South 2"));
-        assert_eq!(t.stops[0].dwell, Some(100));
-        assert_eq!((t.stops[1].transit, t.stops[1].dwell), (Some(400), None));
+        assert_eq!(
+            t.stops,
+            [
+                Stop {
+                    filter: "North".into(),
+                    transit: Some(300),
+                    dwell: Some(100)
+                },
+                Stop {
+                    filter: "South*".into(),
+                    transit: Some(400),
+                    dwell: None
+                },
+            ]
+        );
         assert!(t.cyclic && !t.paused && !t.derailed);
     }
 
     #[test]
-    fn a_train_without_a_schedule_is_left_out() {
-        let mut data = railway();
-        if let Some(Tag::List(l)) = data.get_mut(&"trains".into())
-            && let Tag::Compound(t) = &mut l[0]
-        {
-            t.remove(&"schedule2".into());
-        }
-        assert!(trains(&data).is_empty());
+    fn a_waiting_train_names_the_station_it_stands_at() {
+        let t = train(Read {
+            waiting: true,
+            current: 0,
+            ..ic1()
+        })
+        .unwrap();
+        assert_eq!((t.current, t.phase), (0, Phase::Waiting));
+        assert_eq!(t.station.as_deref(), Some("North"));
+    }
+
+    #[test]
+    fn a_rename_or_package_entry_is_passed_to_the_next_stop() {
+        let t = train(Read {
+            current: 1,
+            ..ic1()
+        })
+        .unwrap();
+        assert_eq!(t.current, 1);
+        // Entries after the last stop wrap to the first on a cyclic schedule.
+        let mut r = ic1();
+        r.entries.push(other());
+        r.current = 3;
+        assert_eq!(train(r).unwrap().current, 0);
+    }
+
+    #[test]
+    fn past_the_end_wraps_a_cyclic_schedule_and_ends_another() {
+        // `current` equals the entry count for one tick before Create wraps or stops.
+        let r = Read {
+            current: 3,
+            ..ic1()
+        };
+        assert_eq!(train(r.clone()).unwrap().current, 0);
+        assert_eq!(train(Read { cyclic: false, ..r }), None);
+    }
+
+    #[test]
+    fn a_schedule_without_a_destination_is_left_out() {
+        let r = Read {
+            entries: vec![other(), other()],
+            current: 0,
+            ..ic1()
+        };
+        assert_eq!(train(r), None);
+        assert_eq!(
+            train(Read {
+                entries: Vec::new(),
+                ..ic1()
+            }),
+            None
+        );
+    }
+
+    #[test]
+    fn time_in_a_phase_is_kept_per_train_id_and_restarts_on_a_change() {
+        forget();
+        let twin = Read { id: 8, ..ic1() };
+        observe(vec![ic1(), twin.clone()], vec!["North".into()], 100);
+        let moved = Read {
+            waiting: true,
+            ..twin
+        };
+        observe(vec![ic1(), moved], vec!["North".into()], 160);
+        with_trains(|t| {
+            // Two trains with one name keep their own times.
+            assert_eq!((t[0].elapsed, t[1].elapsed), (60, 0));
+            assert_eq!(t[1].phase, Phase::Waiting);
+        });
+        assert_eq!(stations(), ["North"]);
+        // A train no longer read is forgotten.
+        observe(Vec::new(), Vec::new(), 180);
+        with_trains(|t| assert!(t.is_empty()));
+        observe(vec![ic1()], Vec::new(), 200);
+        with_trains(|t| assert_eq!(t[0].elapsed, 0));
+        // A new schedule at the same phase and entry (seen in game: `go`, then an auto-schedule
+        // picked up on the way) is a new leg.
+        let swapped = Read {
+            entries: vec![
+                stop("Beta", None, Some(600)),
+                other(),
+                stop("Delta", None, None),
+            ],
+            ..ic1()
+        };
+        observe(vec![swapped.clone()], Vec::new(), 260);
+        with_trains(|t| assert_eq!((t[0].current, t[0].elapsed), (1, 0)));
+        observe(vec![swapped], Vec::new(), 300);
+        with_trains(|t| assert_eq!(t[0].elapsed, 40));
+        forget();
+    }
+
+    #[test]
+    fn a_waiting_train_takes_creates_count_of_its_delay_which_a_reload_keeps() {
+        forget();
+        // Create's count after a reload: 220 of the 600 ticks already waited at Beta.
+        let at_beta = Read {
+            waiting: true,
+            waited: Some(220),
+            current: 0,
+            entries: vec![
+                stop("Beta", Some(69), Some(600)),
+                stop("Delta", None, Some(40)),
+            ],
+            ..ic1()
+        };
+        observe(vec![at_beta.clone()], Vec::new(), 1000);
+        with_trains(|t| {
+            assert_eq!(t[0].elapsed, 220);
+            // It leaves in 380 ticks, not 600.
+            assert_eq!(t[0].calls()[0].departure, 380);
+        });
+        observe(
+            vec![Read {
+                waited: Some(240),
+                ..at_beta.clone()
+            }],
+            Vec::new(),
+            1020,
+        );
+        with_trains(|t| assert_eq!(t[0].elapsed, 240));
+        // Waiting at a package entry, its count is that entry's, not the next stop's: counted here.
+        let at_package = Read {
+            entries: vec![other(), stop("Delta", None, Some(40))],
+            ..at_beta
+        };
+        observe(vec![at_package.clone()], Vec::new(), 1040);
+        observe(vec![at_package], Vec::new(), 1060);
+        with_trains(|t| assert_eq!(t[0].elapsed, 20));
+        forget();
     }
 
     #[test]

@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createdieselgenerators`
 - **Modrinth:** https://modrinth.com/mod/create-diesel-generators
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 

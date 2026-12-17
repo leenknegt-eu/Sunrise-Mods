@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/numismatics
 - **Upstream Source:** https://github.com/Layers-of-Railways/CreateNumismatics
 - **Upstream Jar:** `1.1.0+neoforge-mc1.21.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.0"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -32,21 +32,21 @@ Each of the nine menus and six remaining blocks, with what is missing and why:
 
 | Content | Status | What is missing, and why |
 |---|---|---|
-| `andesite_depositor` menu | **Ported** | The trust-list screen is not: the block is owner-only, where upstream trusts listed players too. Goggle information has no SDK hook. |
-| `brass_depositor` menu | **Partially ported** | The price is set with +/- buttons instead of Create's scroll-value sliders and value box (`ScrollValueBehaviour`/`ValueBoxTransform` have no `create::api`). The goggle price breakdown is missing for the same reason. There is no ComputerCraft behaviour (ComputerCraft is a Java mod, absent in Sunrise). |
+| `andesite_depositor` menu | **Ported** | The trust-list screen is not: the block is owner-only, where upstream trusts listed players too. The price hover tooltip needs an ungated hover hook. |
+| `brass_depositor` menu | **Partially ported** | The price is set with +/- buttons instead of Create's scroll-value sliders and value box (`ScrollValueBehaviour`/`ValueBoxTransform` have no `create::api`). The hover price breakdown needs an ungated hover hook. There is no ComputerCraft behaviour (ComputerCraft is a Java mod, absent in Sunrise). |
 | `bank` menu | **Partially ported** | Coin withdraw/deposit, card switch, the balance line and the sub-account list button work, and admin mode is wired. The recipe-book/inventory labels and Create's VAR-INT data synchronizer for balances beyond a short are not ported (the SDK's data slots carry the balance as an `i32`). |
 | `trust_list` menu | **Ported** | The 27-slot ID-card list and its screen, opened from the trust button of the depositor, brass depositor, salepoint and vendor screens; the trusted UUIDs feed each block's access check. The block's item is not drawn beside the screen, and the blaze banker keeps its own trust slots in its menu. |
 | `blaze_banker` menu | **Ported** | The label text box is a mounted `TextField` (25 characters, applied on Enter and when the menu closes, as upstream's edit box); it saves the block's and the account's label. Its text colour (upstream's dark red) can't be set: the SDK's `TextField` has no text-colour option. The blaze head renderer, its particles and the goggles overlay are Create's blaze-burner client code, not ported. |
-| `vendor` menu | **Ported** | Create's special `FilterItem` filters (lists, attributes) are not: `create::api` has no filter API, so matching is by item and components. The goggle tooltip, the floating item renderer and the trust-list screen are missing (goggles: no SDK hook; the renderer is client drawing code). |
+| `vendor` menu | **Ported** | Create's special `FilterItem` filters (lists, attributes) are not: `create::api` has no filter API, so matching is by item and components. The hover tooltip, the floating item renderer and the trust-list screen are missing (the tooltip is upstream's ungated `IHaveHoveringInformation`, which `create::api::goggles` does not expose; the renderer is client drawing code). |
 | `sub_account_list` menu | **Partially ported** | Opened from the bank terminal's sub-account button: the alphabetized list, add/remove/select, authorization-type cycling, spending reset, limit +/-, the selected sub-account's 27-slot trust list, authorized-card writing and the way back to the bank menu. The new-sub-account name box and the label editor are mounted `TextField`s (25 characters; the label applies on Enter, and the name box feeds the add button), matching upstream's edit boxes except their text colour, which the SDK's `TextField` cannot set. Still missing from the screen: the triple-coin limit slider is replaced by +/- one-cog buttons, the authorization type cycles by button rather than upstream's scroll selector, and the card list pages with `<`/`>` buttons where upstream scrolls it. |
-| `salepoint_config` menu | **Partially ported** | Coin slots, card, filter and price buttons work. Create's special filters and the goggles tooltip are missing (as for the vendor). |
+| `salepoint_config` menu | **Partially ported** | Coin slots, card, filter and price buttons work. Create's special filters are missing (as for the vendor); the hover tooltip and custom overlay icon need separate hooks. |
 | `salepoint_purchase` menu | **Partially ported** | The card slot, display and instant purchase work. Upstream's timed multi-step transaction with progress is one step here, and there is no progress display. |
 
 Other gaps:
 
 - **`salepoint` energy and fluid target states**: only item targets are ported. The energy/fluid capabilities exist in the SDK; the states' wrapping buffers and the target-control protocol are the missing work. Upstream's `SalepointTargetBehaviour` attaches to other blocks' capabilities through a Create mixin, which a mod cannot do from the SDK; this port reads the target's item container directly.
 - **The three goal advancements** (`money_laundering`, `is_this_legal`, `questionable_investment`): their `numismatics:*_builtin` triggers fire from code paths a port could register, but the awards sit in the vendor's trade path, which is simplified here; they are shipped disabled, as are the jar's recipe-unlock advancements.
-- **Create's `IHaveHoveringInformation` goggles**: no goggle tooltip hook in `create::api` yet (the roadmap's "Goggles extras" item).
+- **Depositor, salepoint and vendor hover information**: upstream implements `IHaveHoveringInformation` (shown without goggles) on these block entities, not `IHaveGoggleInformation`, and the salepoint also sets its own overlay stack (`CustomGoggleOverlayStack`). `create::api::goggles` registers only goggle-gated lines (`register_goggle_tooltip`) and has no overlay-icon hook, so registering there would hide the lines from players without goggles. No substitute was added; these overlays stay unported.
 - **ComputerCraft peripherals** (bank terminal, brass depositor, salepoint, vendor): ComputerCraft is a Java mod, absent in Sunrise.
 - **JEI ghost-ingredient support**: JEI is a client-side Java mod.
 - **Ponder scenes**: Java scenes; their assets stay in the player's jar.

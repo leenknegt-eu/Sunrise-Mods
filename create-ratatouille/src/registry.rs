@@ -18,6 +18,13 @@ pub fn register(registrar: &mut dyn Registrar, recipes: &Arc<RecipeTables>) {
     crate::blocks::demolder::register(registrar, recipes);
     crate::blocks::irrigation::register(registrar);
 
+    // `ChefHatWithGogglesItem`: worn in the head slot it counts as Create's goggles
+    // (`GogglesItem.addIsWearingPredicate`).
+    #[cfg(not(test))]
+    if let Err(e) = create::api::goggles::add_wearing_item("ratatouille:chef_hat_with_goggles") {
+        log::error!("the chef hat with goggles was refused as goggles: {e}");
+    }
+
     let bottle = registrar.item_key("ratatouille:compost_tea_bottle");
     registrar.item_part(bottle, crate::items::CompostTeaBottle);
     // NoPlaceBucketItem: the buckets of cake batter, egg yolk, bio gas and melon juice.

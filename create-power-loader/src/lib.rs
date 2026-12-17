@@ -3,6 +3,7 @@
 mod create_kinetics;
 mod engine;
 mod held;
+mod moving;
 mod placement;
 mod saved;
 
@@ -221,6 +222,7 @@ impl Hooks for PowerLoader {
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
         placement::register(r);
         let _ = TICKETS.set(r.register_ticket_controller("loaders", None));
+        moving::register(r);
         saved::register(r, "create_power_loader:machines");
         for empty_item in [
             "create_power_loader:empty_andesite_chunk_loader",
@@ -291,8 +293,15 @@ impl Hooks for PowerLoader {
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
+        moving::forget();
         RELEASED.with_borrow_mut(Vec::clear);
         LOADERS.with_borrow_mut(HashMap::clear);
+    }
+
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut mod_api::ServerTickEvent<'_>) {
+        if let mod_api::ServerTickPhase::ServerTickEnd { world_running, .. } = event.phase {
+            moving::finish_tick(host, world_running);
+        }
     }
 
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
