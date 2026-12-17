@@ -33,6 +33,7 @@ pub fn is_xp_fluid_block(block_id: &str) -> bool {
 #[derive(Debug, Default)]
 pub struct XpStore {
     pools: HashMap<(String, [i32; 3]), u32>,
+    synced: HashMap<(String, [i32; 3]), u32>,
 }
 
 impl XpStore {
@@ -40,9 +41,56 @@ impl XpStore {
         self.pools.iter()
     }
 
+    pub fn track(&mut self, dim: &str, pos: [i32; 3]) {
+        self.synced.entry((dim.to_owned(), pos)).or_insert(0);
+    }
+
+    pub fn load(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32, synced_mb: u32, cap_mb: u32) {
+        let key = (dim.to_owned(), pos);
+        self.pools.insert(key.clone(), amount_mb.min(cap_mb));
+        self.synced.insert(key, synced_mb.min(cap_mb));
+    }
+
+    pub fn synced_amount(&self, dim: &str, pos: [i32; 3]) -> u32 {
+        self.synced
+            .get(&(dim.to_owned(), pos))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn tracked_in(&self, dim: &str) -> Vec<[i32; 3]> {
+        let mut ps: Vec<[i32; 3]> = self
+            .synced
+            .keys()
+            .filter(|(d, _)| d == dim)
+            .map(|(_, p)| *p)
+            .collect();
+        for (d, p) in self.pools.keys() {
+            if d == dim && !ps.contains(p) {
+                ps.push(*p);
+            }
+        }
+        ps
+    }
+
+    pub fn sync_tank(&mut self, dim: &str, pos: [i32; 3], local_mb: u32, cap_mb: u32) -> u32 {
+        let key = (dim.to_owned(), pos);
+        let prev = self.synced.get(&key).copied().unwrap_or(0);
+        if local_mb > prev {
+            self.deposit(dim, pos, local_mb - prev, cap_mb);
+        } else if local_mb < prev {
+            self.withdraw(dim, pos, prev - local_mb);
+        }
+        let store_mb = self.amount(dim, pos);
+        self.synced.insert(key, store_mb);
+        store_mb
+    }
+
     /// The block is gone: true when it held a tank.
     pub fn remove(&mut self, dim: &str, pos: [i32; 3]) -> bool {
-        self.pools.remove(&(dim.to_owned(), pos)).is_some()
+        let key = (dim.to_owned(), pos);
+        self.synced.remove(&key);
+        self.pools.remove(&key).is_some()
     }
 
     pub fn deposit(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32, cap_mb: u32) -> u32 {
@@ -68,6 +116,7 @@ impl XpStore {
 
     pub fn clear(&mut self) {
         self.pools.clear();
+        self.synced.clear();
     }
 }
 
@@ -491,5 +540,71 @@ mod tests {
         assert_eq!(printer_held(true, 1, 100, 0, -1), (PrintStep::Pass, -1));
         // A running timer holds before any other check, as onItemHeld does.
         assert_eq!(printer_held(false, 0, 0, 0, 20), (PrintStep::Hold, 19));
+    }
+
+    #[test]
+    fn reload_sync_preserves_xp_without_duplicating() {
+        let dim = "minecraft:overworld";
+        let enchanter = [-1, 200, 0];
+        let forger = [1, 200, 0];
+        let cap = 8000;
+
+        let mut store = XpStore::default();
+        store.load(dim, enchanter, 700, 700, cap);
+        store.load(dim, forger, 850, 850, cap);
+
+        assert_eq!(store.sync_tank(dim, enchanter, 700, cap), 700);
+        assert_eq!(store.sync_tank(dim, forger, 850, cap), 850);
+        assert_eq!(store.sync_tank(dim, enchanter, 700, cap), 700);
+        assert_eq!(store.sync_tank(dim, forger, 850, cap), 850);
+
+        // Pipe deltas on the first tick after reload still apply on top of the loaded amount.
+        let mut reloaded = XpStore::default();
+        reloaded.load(dim, enchanter, 700, 700, cap);
+        reloaded.load(dim, forger, 850, 850, cap);
+        assert_eq!(reloaded.sync_tank(dim, enchanter, 850, cap), 850);
+        assert_eq!(reloaded.sync_tank(dim, forger, 700, cap), 700);
+
+        // A save taken between a store mutation and the tick sync keeps the store amount.
+        let mut mid_tick = XpStore::default();
+        mid_tick.load(dim, enchanter, 1700, 700, cap);
+        mid_tick.load(dim, forger, 700, 850, cap);
+        assert_eq!(mid_tick.sync_tank(dim, enchanter, 700, cap), 1700);
+        assert_eq!(mid_tick.sync_tank(dim, forger, 850, cap), 700);
+        assert_eq!(mid_tick.synced_amount(dim, enchanter), 1700);
+        assert_eq!(mid_tick.synced_amount(dim, forger), 700);
+    }
+
+    #[test]
+    fn sync_handles_newly_placed_blocks_pipes_and_breaks() {
+        let dim = "minecraft:overworld";
+        let cap = 8000;
+        let mut store = XpStore::default();
+
+        // Newly placed empty block syncs pipe inflows and outflows.
+        let empty = [0, 64, 0];
+        store.track(dim, empty);
+        assert_eq!(store.sync_tank(dim, empty, 0, cap), 0);
+        assert_eq!(store.sync_tank(dim, empty, 250, cap), 250);
+        assert_eq!(store.sync_tank(dim, empty, 150, cap), 150);
+
+        // Newly placed block that already carries local fluid imports it on the first tick.
+        let prefilled = [1, 64, 0];
+        store.track(dim, prefilled);
+        assert_eq!(store.sync_tank(dim, prefilled, 500, cap), 500);
+        assert_eq!(store.amount(dim, prefilled), 500);
+
+        // A store deposit on an untracked block (e.g. empty reloaded machine fed by bucket) pushes out.
+        let fed = [2, 64, 0];
+        store.deposit(dim, fed, 1000, cap);
+        assert_eq!(store.sync_tank(dim, fed, 0, cap), 1000);
+        assert_eq!(store.synced_amount(dim, fed), 1000);
+
+        // Breaking clears both stored and synced state so a replacement starts clean.
+        assert!(store.remove(dim, prefilled));
+        assert_eq!(store.amount(dim, prefilled), 0);
+        assert_eq!(store.synced_amount(dim, prefilled), 0);
+        store.track(dim, prefilled);
+        assert_eq!(store.sync_tank(dim, prefilled, 0, cap), 0);
     }
 }

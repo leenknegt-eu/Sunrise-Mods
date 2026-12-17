@@ -28,9 +28,6 @@ const XP_FLUID_ID: &str = "create_enchantment_industry:experience";
 
 thread_local! {
     pub(crate) static XP: RefCell<XpStore> = RefCell::new(XpStore::default());
-    /// Last synced fluid tank amount per `(dim, pos)` so Create pump/pipe changes sync bidirectionally.
-    static LAST_SYNCED_XP: RefCell<std::collections::HashMap<(String, [i32; 3]), u32>> =
-        RefCell::new(std::collections::HashMap::new());
     /// Dropped XP nuggets from broken machines `(dim, pos, nugget_count)`.
     static XP_DROPS: RefCell<Vec<(String, [i32; 3], u32)>> = const { RefCell::new(Vec::new()) };
 }
@@ -59,9 +56,6 @@ impl Hooks for EnchantmentIndustry {
                 s.remove(dim, pos);
                 amt
             });
-            LAST_SYNCED_XP.with_borrow_mut(|m| {
-                m.remove(&(dim.to_owned(), pos));
-            });
             let nuggets = lost_xp / 3;
             if nuggets > 0 {
                 XP_DROPS.with_borrow_mut(|d| d.push((dim.to_owned(), pos, nuggets)));
@@ -70,9 +64,7 @@ impl Hooks for EnchantmentIndustry {
         if let Some(nb) = new
             && (is_xp_fluid_block(nb) || nb == grindstone::BLOCK)
         {
-            LAST_SYNCED_XP.with_borrow_mut(|m| {
-                m.entry((dim.to_owned(), pos)).or_insert(0);
-            });
+            XP.with_borrow_mut(|s| s.track(dim, pos));
         }
     }
 
@@ -97,21 +89,7 @@ impl Hooks for EnchantmentIndustry {
 
         // Bidirectional sync between `XP` store and Sunrise `FLUIDS` tanks so Create pipes/pumps
         // move `create_enchantment_industry:experience` into/out of every CEI machine.
-        let tracked: Vec<[i32; 3]> = LAST_SYNCED_XP.with_borrow(|m| {
-            let mut ps: Vec<[i32; 3]> = m
-                .keys()
-                .filter(|(d, _)| d == &dim)
-                .map(|(_, p)| *p)
-                .collect();
-            XP.with_borrow(|s| {
-                for ((d, p), _) in s.iter() {
-                    if *d == dim && !ps.contains(p) {
-                        ps.push(*p);
-                    }
-                }
-            });
-            ps
-        });
+        let tracked = XP.with_borrow(|s| s.tracked_in(&dim));
         for pos in tracked {
             let Some(be) = host.block_entity(event.level, pos) else {
                 continue;
@@ -120,21 +98,8 @@ impl Hooks for EnchantmentIndustry {
                 .data(&*host)
                 .map(|d| read_xp_tank(&d))
                 .unwrap_or(0);
-            let prev =
-                LAST_SYNCED_XP.with_borrow(|m| m.get(&(dim.clone(), pos)).copied().unwrap_or(0));
-            let store_mb = XP.with_borrow_mut(|s| {
-                if local_mb != prev {
-                    if local_mb > prev {
-                        s.deposit(&dim, pos, local_mb - prev, MACHINE_XP_CAP_MB);
-                    } else {
-                        s.withdraw(&dim, pos, prev - local_mb);
-                    }
-                }
-                s.amount(&dim, pos)
-            });
-            LAST_SYNCED_XP.with_borrow_mut(|m| {
-                m.insert((dim.clone(), pos), store_mb);
-            });
+            let store_mb =
+                XP.with_borrow_mut(|s| s.sync_tank(&dim, pos, local_mb, MACHINE_XP_CAP_MB));
             if store_mb != local_mb {
                 let mut t = Compound::new();
                 t.insert(
@@ -269,7 +234,6 @@ impl Hooks for EnchantmentIndustry {
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
         XP.with_borrow_mut(XpStore::clear);
-        LAST_SYNCED_XP.with_borrow_mut(std::collections::HashMap::clear);
         XP_DROPS.with_borrow_mut(Vec::clear);
     }
 
@@ -951,6 +915,11 @@ fn write_state() -> mod_api::Compound {
         saved::list(s.iter().map(|((dim, pos), amount)| {
             let mut c = saved::at(dim, *pos);
             saved::put(&mut c, "Amount", mod_api::Tag::Int(*amount as i32));
+            saved::put(
+                &mut c,
+                "Synced",
+                mod_api::Tag::Int(s.synced_amount(dim, *pos) as i32),
+            );
             c
         }))
     });
@@ -959,9 +928,16 @@ fn write_state() -> mod_api::Compound {
 
 fn read_state(data: &mod_api::Compound) {
     XP.with_borrow_mut(|s| {
+        s.clear();
         for c in saved::entries(data, "Tanks") {
             if let Some((dim, pos)) = saved::place(c) {
-                s.deposit(&dim, pos, saved::int(c, "Amount").max(0) as u32, u32::MAX);
+                let amount = saved::int(c, "Amount").max(0) as u32;
+                // Saves written before `Synced` existed already had the block entity tank synced to `Amount`.
+                let synced = match c.get(&"Synced".into()) {
+                    Some(Tag::Int(v)) => (*v).max(0) as u32,
+                    _ => amount,
+                };
+                s.load(&dim, pos, amount, synced, MACHINE_XP_CAP_MB);
             }
         }
     });
@@ -1026,5 +1002,54 @@ impl mod_api::BlockEntityPart for GrindstoneDrainDraw {
         if create_kinetics::draw_state_turning(host, draw, event.pos, &state, axis, false, rpm) {
             create_kinetics::keep_unless_flashing(draw, event.pos);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_state_roundtrip_and_legacy_reload_preserve_xp() {
+        let dim = "minecraft:overworld";
+        let enchanter = [-1, 200, 0];
+        let forger = [1, 200, 0];
+
+        // Legacy save (no `Synced` key) + reloaded block entity tanks must not double on first tick.
+        let mut e = saved::at(dim, enchanter);
+        saved::put(&mut e, "Amount", Tag::Int(700));
+        let mut f = saved::at(dim, forger);
+        saved::put(&mut f, "Amount", Tag::Int(850));
+        let legacy = Compound::from([("Tanks".into(), saved::list([e, f].into_iter()))]);
+
+        read_state(&legacy);
+        XP.with_borrow_mut(|s| {
+            assert_eq!(s.sync_tank(dim, enchanter, 700, MACHINE_XP_CAP_MB), 700);
+            assert_eq!(s.sync_tank(dim, forger, 850, MACHINE_XP_CAP_MB), 850);
+        });
+
+        // Saving and reloading repeatedly keeps the exact amounts.
+        for _ in 0..2 {
+            let saved = write_state();
+            XP.with_borrow_mut(XpStore::clear);
+            read_state(&saved);
+            XP.with_borrow_mut(|s| {
+                assert_eq!(s.sync_tank(dim, enchanter, 700, MACHINE_XP_CAP_MB), 700);
+                assert_eq!(s.sync_tank(dim, forger, 850, MACHINE_XP_CAP_MB), 850);
+            });
+        }
+
+        // Saving after a store deposit before the tick sync runs preserves the deposit on reload.
+        XP.with_borrow_mut(|s| {
+            s.deposit(dim, enchanter, 1000, MACHINE_XP_CAP_MB);
+        });
+        let mid_tick = write_state();
+        XP.with_borrow_mut(XpStore::clear);
+        read_state(&mid_tick);
+        XP.with_borrow_mut(|s| {
+            assert_eq!(s.sync_tank(dim, enchanter, 700, MACHINE_XP_CAP_MB), 1700);
+            assert_eq!(s.sync_tank(dim, forger, 850, MACHINE_XP_CAP_MB), 850);
+            s.clear();
+        });
     }
 }
