@@ -1,6 +1,6 @@
 # `create::api`: feeding a blaze burner, and boiler heaters
 
-> Plan for a later PR, not written yet. Needs PR1 only. Names and signatures are sketches until the code exists.
+> Landed as #837 (PR7): `create::api::boiler`. The text below is the plan it was built from.
 
 Two parts of this already work through data, with no API:
 - **Fuel items.** Create reads the item tags `create:blaze_burner_fuel/regular` and `.../special`

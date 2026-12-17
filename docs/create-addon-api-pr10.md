@@ -1,7 +1,7 @@
 # `create::api`: railway reads, then trains
 
-> Plan for later PRs, not written yet. The reads need PR1 only and could come early. Names and signatures are
-> sketches until the code exists.
+> The railway reads landed as #829 (PR10a); the later train rounds (schedule entries, bogeys, track) are still
+> plans. The text below is the plan they are built from.
 
 Railways Navigator reads Create's trains today by decoding the compound in the `create:railway` attachment
 (`create-railways-navigator/src/railway.rs`). That ties it to Create's saved format, which may change. Steam 'n' Rails

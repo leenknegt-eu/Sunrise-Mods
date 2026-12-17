@@ -96,6 +96,30 @@ They run in parallel with the queue; each implementation still waits its turn.
 
 - None open: basin heat merged as #835, backtanks by `#create:pressurized_air_sources` merged as #978.
 
+## Blockers not on the #814 queue
+
+Gaps the ports hit in the 2026-12-17 adoption round that the #814 roadmap does not list yet
+(bead `dop` and its children record the work; the issue comment was not edited):
+
+- **Air current sources.** No API lets a mod's own fan block run Create's `AirCurrent`: Power
+  Grid's electric fan is driven by current, not a shaft, and Ratatouille's spreader rides a fan.
+  Acting as Create's encased fan would take shaft speed instead. Bead filed 2026-12-17.
+- **Fan catalyst air-flow direction.** The catalyst a `FanProcessingType` receives carries no
+  flow direction, so Dragons Plus's dragon heads cannot count as ending catalysts (upstream
+  requires the head to face the flow).
+- **Goggles overlay icon and un-gated hovering information.** `create::api::goggles` offers
+  goggle-gated tooltip lines only. Numismatics' depositors, salepoint and vendor use
+  `IHaveHoveringInformation` (shown without goggles) and the salepoint sets its own overlay
+  icon, so registering there would hide the lines from players without goggles.
+- **Mounted wireless interfaces and menus.** Utilities' void blocks would need mounted item,
+  energy, fluid and kinetic interfaces (and a menu); mounted storage alone would take items
+  from the chest's shared pool.
+- **Exact arm interaction offset.** `create::api::arms` offers the centre or the top face, not
+  an arbitrary offset; Central Kitchen's cutting board and skillet claw aims 1/16 above the
+  bottom.
+- **Gamepad and joystick input** (an SDK gap, not `create::api`): Tweaked Controllers' server
+  side is done, but nothing can send controller input, the controller's main input.
+
 ## Waiting for a port to ask
 
 - Kinetic parts declared as data (every kinetic port already calls `register_part` in code).
