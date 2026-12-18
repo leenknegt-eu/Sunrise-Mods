@@ -9,7 +9,7 @@ homepage = "https://modrinth.com/mod/create-copper-zinc"
 side = "both"
 
 [dependencies]
-create = "=6.0.11-0.2.2"
+create = "=6.0.11-0.2.3"
 
 [native]
 game = "26.3"
