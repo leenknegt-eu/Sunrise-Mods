@@ -117,6 +117,22 @@ Gaps the ports hit in the 2026-12-17 adoption round that the #814 roadmap does n
 - **Exact arm interaction offset.** `create::api::arms` offers the centre or the top face, not
   an arbitrary offset; Central Kitchen's cutting board and skillet claw aims 1/16 above the
   bottom.
+- **Press over an addon's basin-like block.** `create::api::basin` answers only for a real
+  `create:basin`, and exposes no press cycle, no way to start the press over another block and
+  no way to clear its basin link; Ratatouille's Squeeze Basin needs all three. It also drops
+  non-standard recipe fields and has no per-recipe check, so Diesel Generators' mold
+  requirement can't be enforced (registering its type would run mold-less recipes that
+  differ only by mold).
+- **Basin slot access for addon machines.** `create::api::basin` runs only recipes it has
+  loaded in Create's JSON shape and gives no access to a basin's inventory, so Delightful
+  Creators converts Farmer's Delight cutting recipes into a basin type at data load (its own
+  documented design call) instead of reading the basin's slots as upstream does.
+- **Spouting on Create's own basin**: `create::api::spouting` refuses `create:` targets, and
+  the basin API can't be filled from a spout (Diesel Generators' casting).
+- **Spout filling of items on a belt or depot**, and **belt/depot pressing that accepts addon
+  recipes matching an item by its contents**: Some Assembly Required's sandwich spouting and
+  pressing recipes. `addon-spouting.md` says item filling stays Create's own, and the basin
+  press API is for a basin.
 - **Gamepad and joystick input** (an SDK gap, not `create::api`): Tweaked Controllers' server
   side is done, but nothing can send controller input, the controller's main input.
 
