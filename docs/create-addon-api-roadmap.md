@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-16 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1087, and the roadmap
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-18 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1140, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -51,12 +51,14 @@ those ports are, and how large the piece is.
 | [#1077](https://github.com/OlaHulleberg/create-sunrise/pull/1077) | Boiler heat query: read a block's heat without a boiler | Central Kitchen, Ratatouille |
 | [#1078](https://github.com/OlaHulleberg/create-sunrise/pull/1078) | Goggles wearing predicates and items, and addon goggle tooltips | Create Goggles, Trading Floor, Factory, Hypertubes, Numismatics, Power Grid, Ratatouille, Slice & Dice |
 | [#1079](https://github.com/OlaHulleberg/create-sunrise/pull/1079) | Redstone Link participants for addon blocks | Connected, Tweaked Controllers |
+| [#1089](https://github.com/OlaHulleberg/create-sunrise/pull/1089) | Addon basin recipe types and basin processing | Diesel Generators, Slice & Dice, Delightful Creators, Ratatouille, Some Assembly Required, Factory, Encased |
+| [#1095](https://github.com/OlaHulleberg/create-sunrise/pull/1095) | Addon spouting targets for blocks and block entities | Diesel Generators, Some Assembly Required |
+| [#1112](https://github.com/OlaHulleberg/create-sunrise/pull/1112) | Addon belt casings on Create's belt | Alloyed |
+| [#1135](https://github.com/OlaHulleberg/create-sunrise/pull/1135) | Copy a source stack's components in mechanical crafting | Jetpack |
 
 ## In review
 
-| PR | What | Ports it serves |
-|---|---|---|
-| [#1089](https://github.com/OlaHulleberg/create-sunrise/pull/1089) | Addon basin recipe types and basin processing (the spout follows) | Diesel Generators, Slice & Dice, Delightful Creators, Ratatouille, Some Assembly Required, Factory, Encased |
+None API: [#1141](https://github.com/OlaHulleberg/create-sunrise/pull/1141) (a bearing-carried parts test, item 11) and [#1133](https://github.com/OlaHulleberg/create-sunrise/pull/1133) (a belt click-count fix) are open.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -69,7 +71,6 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 
 | Item | Plan | What | Ports waiting | Size |
 |---|---|---|---|---|
-| 10 | Basin/press and spout (in review as #1089 for basin) | Basin/press and spout | Register a basin recipe type, let the press accept it, and a `BlockSpoutingBehaviour` registry, in two slices | Diesel Generators (#7) per #814; also (tier-list audit) Slice & Dice basin cutting, Delightful Creators basin mode, Ratatouille's squeeze basin, Some Assembly Required's spout/pressing recipes, Factory's spout-click filling, Encased's spout casing | Medium |
 | 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
 | 12 | PR8 | Display link targets, and sources for addon blocks | Railways Navigator (#25), Trading Floor (#30); also Nuclear, Power Grid, Slice & Dice sources and Bits 'n' Bobs' nixie text | Medium |
 | 13 | Filter and settings API | Create's item filtering (`FilterItem` lists and attributes) and the settings widgets addons reuse (`ScrollValueBehaviour`, `ValueBoxTransform`) | Numismatics (#35), Trading Floor (#30), Structures (#14), Ore Excavation (#17); also Food's cloth filters | Small to medium |
@@ -99,7 +100,7 @@ They run in parallel with the queue; each implementation still waits its turn.
 ## Blockers not on the #814 queue
 
 Gaps the ports hit in the 2026-12-17 adoption round that the #814 roadmap does not list yet
-(bead `dop` and its children record the work; the issue comment was not edited):
+(bead `dop` and its children record the work; the #814 comment lists them too, without queue numbers):
 
 - **Air current sources.** No API lets a mod's own fan block run Create's `AirCurrent`: Power
   Grid's electric fan is driven by current, not a shaft, and Ratatouille's spreader rides a fan.
