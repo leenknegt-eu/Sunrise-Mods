@@ -8,6 +8,10 @@
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-09; its machines were not tried.
 
+## XP save migration
+
+Older saves lack a `Synced` value. If the machine's saved XP and block entity tank disagree, the machine amount wins so a paid deposit or recipe is not undone. A pipe transfer made before that legacy save but not yet reflected in the machine amount cannot be distinguished from a pending machine change. Pipe changes after attachment count normally. Machines missing from the old save import their block entity tank.
+
 ## What works
 
 - 16 blocks, experience fluid, and 14 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages. Bookshelves give enchanting power (+3 / +15).
