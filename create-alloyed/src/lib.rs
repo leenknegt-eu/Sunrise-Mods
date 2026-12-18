@@ -3,10 +3,11 @@
 //!
 //! The blocks and items are content declarations under `data/`; this crate is
 //! the behaviour: the Forge machine and its menu, the Bronze Bell, the plain
-//! Steel Door's hand opening, and encasing Create's shafts and cogwheels with
-//! the two casings.
+//! Steel Door's hand opening, encasing Create's shafts and cogwheels with
+//! the two casings, and casing Create's belts in them.
 
 mod bell;
+mod belt;
 mod door;
 mod encasing;
 mod forge;
@@ -31,6 +32,7 @@ impl Hooks for Alloyed {
         bell::register(r);
         door::register(r);
         encasing::register(r);
+        belt::register(r);
         metal::register(r);
         tools::register(r);
         placement::register(r);

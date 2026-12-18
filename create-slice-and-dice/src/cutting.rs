@@ -254,6 +254,13 @@ pub fn matching(host: &dyn Host, stack: &ItemStack, tool: Option<&ItemStack>) ->
     Some(Found { recipes, index })
 }
 
+/// The loaded recipe `id`, for the basin's tool check (`hasRequiredTool`).
+pub fn by_id(host: &dyn Host, id: &str) -> Option<Found> {
+    let recipes = recipes(host);
+    let index = recipes.iter().position(|recipe| recipe.id == id)?;
+    Some(Found { recipes, index })
+}
+
 /// `IRotate.SpeedLevel.MEDIUM` check: `isSpeedRequirementFulfilled`, the absolute speed at
 /// least the medium speed.
 pub fn speed_requirement_met(speed: f32) -> bool {
@@ -292,6 +299,9 @@ pub struct PressState {
     pub last_tick: i64,
     /// Whether this cycle has already made its item.
     pub converted: bool,
+    /// Whether the cycle presses a basin (`PressingBehaviour.Mode.BASIN`) rather than a belt
+    /// or depot item (`Mode.BELT`).
+    pub basin: bool,
 }
 
 impl PressState {
@@ -301,6 +311,13 @@ impl PressState {
         self.ticks = 0;
         self.last_tick = game_time;
         self.converted = false;
+        self.basin = false;
+    }
+
+    /// Starts a cycle over the basin below (`startProcessingBasin`, `start(Mode.BASIN)`).
+    pub fn start_basin(&mut self, game_time: i64) {
+        self.start(game_time);
+        self.basin = true;
     }
 
     /// The press's ticks up to `game_time` at `speed`: returns true when the head reached
@@ -340,6 +357,10 @@ const RUNNING: &str = "Running";
 const TICKS: &str = "Ticks";
 const LAST_TICK: &str = "LastTick";
 const CONVERTED: &str = "Converted";
+/// `PressingBehaviour`'s saved `Mode` ordinal: 1 for `BELT`, 2 for `BASIN`.
+const MODE: &str = "Mode";
+const MODE_BELT: i32 = 1;
+const MODE_BASIN: i32 = 2;
 
 impl PressState {
     /// Reads the state from a block entity's saved compound.
@@ -361,6 +382,7 @@ impl PressState {
             ticks: int(TICKS),
             last_tick: long(LAST_TICK),
             converted: boolean(CONVERTED),
+            basin: int(MODE) == MODE_BASIN,
         }
     }
 
@@ -374,14 +396,30 @@ impl PressState {
                 CONVERTED.into(),
                 mod_api::Tag::Byte(i8::from(self.converted)),
             ),
+            (
+                MODE.into(),
+                mod_api::Tag::Int(if self.basin { MODE_BASIN } else { MODE_BELT }),
+            ),
         ])
     }
 }
 
-/// Registers the cutting recipe type and its serializer.
+/// Registers the cutting recipe type and its raw serializer.
+///
+/// In the game Create registers both (`create::api::basin::register_recipe_type`), so its
+/// basin queries can match and apply `sliceanddice:cutting` recipes on a basin: the type is
+/// not added to Create's own press. The belt and depot matching keeps reading the same files
+/// through `recipes_of_type`. A plain `cargo test` has no `create` crate.
 pub fn register(r: &mut dyn Registrar) {
-    r.register_recipe_type("cutting");
-    r.register_raw_recipe_serializer("cutting", TYPE);
+    #[cfg(not(test))]
+    if let Err(e) = create::api::basin::register_recipe_type(r, TYPE) {
+        log::error!("sliceanddice: the cutting recipe type was refused: {e}");
+    }
+    #[cfg(test)]
+    {
+        r.register_recipe_type("cutting");
+        r.register_raw_recipe_serializer("cutting", TYPE);
+    }
 }
 
 /// The belt/depot processing, Create's `BeltPressingCallbacks` with the Slicer's
@@ -474,22 +512,22 @@ fn convert(
     let rolled = level.with_random(q.host_mut(), |random| roll_counts(&recipe.results, random))?;
     let input = q.item().clone();
     let outputs = stacks(&*q.host_mut(), rolled, &input);
-    consume_durability(q, entity, level);
+    wear_tool(q.host_mut(), entity, level);
     let left = q.item().clone().shrink(1);
     Some(Process::convert(left, outputs))
 }
 
 /// `SlicerBlockEntity.consumeDurability`: one point off the held tool, cleared when it breaks.
+/// Belt, depot and basin cutting all wear it.
 #[cfg(not(test))]
-fn consume_durability(
-    q: &mut create::api::processing::ProcessingQuery<'_>,
+pub fn wear_tool(
+    host: &mut dyn mod_api::ServerHost,
     entity: mod_api::BlockEntityRef,
     level: mod_api::LevelRef,
 ) {
     if !crate::config::consume_tool_durability() {
         return;
     }
-    let host = q.host_mut();
     let Some(tool) = entity.item_slot(&*host, crate::slicer::TOOL).ok().flatten() else {
         return;
     };
@@ -578,8 +616,22 @@ mod tests {
             ticks: 77,
             last_tick: 1234,
             converted: true,
+            basin: false,
         };
         assert_eq!(PressState::read(&press.to_data()), press);
+        let basin = PressState {
+            basin: true,
+            ..press
+        };
+        assert_eq!(PressState::read(&basin.to_data()), basin);
+        assert_eq!(
+            basin.to_data().get(&"Mode".into()),
+            Some(&mod_api::Tag::Int(2))
+        );
+        // A cycle saved before the mode was kept is a belt cycle.
+        let mut old = press.to_data();
+        old.remove(&"Mode".into());
+        assert!(!PressState::read(&old).basin);
         assert_eq!(
             PressState::read(&mod_api::Compound::new()),
             PressState::default()

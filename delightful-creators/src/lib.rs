@@ -4,11 +4,14 @@
 //! The mod is mostly data: 19 world fluids (declared in
 //! `data/delightfulcreators/sunrise/fluid/`, with their liquid blocks and buckets), 30
 //! incomplete meal items (`data/delightfulcreators/sunrise/item/`), the Mechanical Cutter
-//! (`cutter`, whose belt and depot cutting runs on `create::api::processing`), the Create and
+//! (`cutter`, whose belt and depot cutting runs on `create::api::processing` and whose basin
+//! cutting runs on `create::api::basin`, see `basin`), the Create and
 //! Farmer's Delight processing recipes, three advancements and a creative tab. The code
 //! registers the fluids' flowing and overlay sprites and adds one item to vanilla's Food &
 //! Drinks tab, as upstream's `ClientModEvents` and `addCreative` do.
 
+mod basin;
+mod config;
 #[cfg(not(test))]
 mod cutter;
 mod cutting;
@@ -17,8 +20,8 @@ mod fluids;
 mod press;
 
 use mod_api::{
-    self, BuildCreativeModeTabContentsEvent, CreativeTabPlacement, CreativeTabVisibility, Hooks,
-    Host, HostSide, Identifier, ItemStack,
+    self, BuildCreativeModeTabContentsEvent, CreativeTabPlacement, CreativeTabVisibility,
+    DataPackFilesEvent, Hooks, Host, HostSide, Identifier, ItemStack, ServerHost,
 };
 
 /// Vanilla's Food & Drinks tab (`CreativeModeTabs.FOOD_AND_DRINKS`).
@@ -32,10 +35,18 @@ struct DelightfulCreators;
 #[mod_api::sunrise_mod]
 impl Hooks for DelightfulCreators {
     fn register(&self, _r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
+        config::register(_r);
         // `create::api` is a library injected by `cargo sunrise-mod`; a plain `cargo test`
         // has it not, so the Create glue is left out of the test build.
         #[cfg(not(test))]
         cutter::register(_r);
+    }
+
+    /// The Farmer's Delight cutting recipes as basin recipes, for the Cutter's basin mode
+    /// (see `basin`).
+    fn data_pack_files(&self, host: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
+        let recipes = basin::read_recipes(host);
+        event.files.extend(basin::pack_files(&recipes));
     }
 
     /// `ClientModEvents.onClientSetup` registering each fluid type's textures.

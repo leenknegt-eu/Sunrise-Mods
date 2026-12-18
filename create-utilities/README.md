@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createutilities`
 - **Modrinth:** https://modrinth.com/mod/create-utilities
 - **Upstream Source:** https://github.com/Duqueeee/create-utilities
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): the void motor carried 16 RPM to a receiver and its fan's stress back, the void chests shared a hopper's items, the void tanks a bucket of water, the wrench moved a receiver to channel #1 (it stopped), and the gearcube and L-shaped gearbox turned their shafts. That run found and fixed two bugs: the bars and scaffolding declared their template's properties, which stopped the game loading, and the goggles showed nothing on a void motor.
 

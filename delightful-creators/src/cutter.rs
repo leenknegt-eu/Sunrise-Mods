@@ -5,7 +5,8 @@
 //! `PressingBehaviour`. Create's `create::api::processing` now lets another mod's block process
 //! items over belts and depots, so that part runs here: the press cycle (`PressingBehaviour`),
 //! Farmer's Delight cutting-board matching (`getRecipe`) and the merged, chance-rolled results
-//! (`rollRecipeResults`). What still needs Create internals is listed in the README.
+//! (`rollRecipeResults`). Its basin mode runs on `create::api::basin` (`crate::basin`, driven
+//! from the block entity tick). What still needs Create internals is listed in the README.
 
 use crate::cutting::{BoardRecipe, ResultEntry};
 use crate::press::{self, Mode, Press};
@@ -13,8 +14,8 @@ use create::api::kinetics::{self, Axis, KineticPart, PartQuery};
 use create::api::processing::{self, Process, ProcessingQuery};
 use mod_api::serde_json::Value;
 use mod_api::{
-    BlockEntityRef, BlockPart, BlockState, CanSurviveEvent, Compound, Host, Identifier, ItemStack,
-    LevelSide, Registrar, ServerHost, StateForPlacementEvent,
+    BlockEntityPart, BlockEntityRef, BlockPart, BlockState, CanSurviveEvent, Compound, Host,
+    Identifier, ItemStack, LevelRef, LevelSide, Registrar, ServerHost, StateForPlacementEvent,
 };
 
 /// Farmer's Delight's cutting-board recipe type.
@@ -30,6 +31,12 @@ pub fn register(r: &mut dyn Registrar) {
     let block = r.block_key(ID);
     let kind = r.block_entity_type(ID).blocks(&[ID]).build();
     r.block_part(block, CutterBlock);
+    if let Err(error) = r.block_entity_part(&kind, CutterEntity) {
+        log::error!("{ID} has no basin mode: {error:?}");
+    }
+    if let Err(error) = create::api::basin::register_recipe_type(r, crate::basin::TYPE) {
+        log::error!("{ID} has no basin recipes: {error}");
+    }
     if let Err(error) = kinetics::register_part(r, ID, &kind, kinetic_part) {
         log::error!("{ID} is no kinetic part: {error}");
     }
@@ -130,11 +137,7 @@ pub fn board_recipe(host: &dyn Host, item: &ItemStack) -> Option<BoardRecipe> {
     if item.count() == 0 {
         return None;
     }
-    let knife = {
-        let id = Identifier::parse(KNIFE).ok()?;
-        let key = host.item_key(&id)?;
-        ItemStack::new(key, 1)?
-    };
+    let knife = knife(host)?;
     for recipe in host.recipes_of_type(CUTTING).iter() {
         let json: &Value = &recipe.json;
         let Some(input_json) = json["ingredients"].get(0) else {
@@ -174,6 +177,32 @@ pub fn board_recipe(host: &dyn Host, item: &ItemStack) -> Option<BoardRecipe> {
     None
 }
 
+/// The iron knife upstream stands in for a tool (`KnifeCuttingRecipes.KNIFE_STAND_IN`).
+fn knife(host: &dyn Host) -> Option<ItemStack> {
+    let id = Identifier::parse(KNIFE).ok()?;
+    let key = host.item_key(&id)?;
+    ItemStack::new(key, 1)
+}
+
+/// `KnifeCuttingRecipes.isKnifeRecipe` for the `farmersdelight:cutting` recipe `id`: its
+/// tool takes an iron knife.
+fn is_knife_recipe(host: &dyn Host, id: &str) -> bool {
+    let Some(knife) = knife(host) else {
+        return false;
+    };
+    let recipes = host.recipes_of_type(CUTTING);
+    let Some(recipe) = recipes.iter().find(|recipe| recipe.id == id) else {
+        return false;
+    };
+    let Some(tool_json) = recipe.json.get("tool") else {
+        return false;
+    };
+    matches!(
+        host.recipe_ingredient(&tool_json.to_string()),
+        Ok(Some(tool)) if tool.test(host, &knife)
+    )
+}
+
 /// The recipe's `result` list: each entry's item (a result JSON) and chance (1 when unset).
 fn read_results(host: &dyn Host, json: &Value) -> BoardRecipe {
     let entries = json["result"].as_array().map(Vec::as_slice).unwrap_or(&[]);
@@ -198,6 +227,97 @@ fn read_results(host: &dyn Host, json: &Value) -> BoardRecipe {
 }
 
 struct CutterBlock;
+
+/// The block-entity side: the basin mode's tick.
+struct CutterEntity;
+
+#[mod_api::sunrise_part]
+impl BlockPart for CutterEntity {}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for CutterEntity {
+    /// `BasinOperatingBlockEntity.tick` with the press's basin mode (`crate::basin::tick`),
+    /// over the basin two blocks below through `create::api::basin`.
+    fn block_entity_tick(&self, event: &mut mod_api::BlockEntityTickEvent<'_>) {
+        let Some((pos, level, mut state)) = event.subject.with_view(|view| {
+            (
+                view.position(),
+                view.level(),
+                crate::basin::BasinState::read(view.nbt()),
+            )
+        }) else {
+            return;
+        };
+        let host = event.subject.host();
+        let Some(entity) = host.block_entity(level, pos) else {
+            return;
+        };
+        let inputs = crate::basin::Inputs {
+            speed: kinetics::speed(&*host, level, pos).unwrap_or(0.0),
+            enabled: crate::config::basin_processing(),
+            game_time: level.game_time(&*host).unwrap_or(0),
+        };
+        let mut machine = GameBasin {
+            host,
+            level,
+            below: [pos[0], pos[1] - 2, pos[2]],
+        };
+        if crate::basin::tick(&mut state, inputs, &mut machine) {
+            let _ = entity.merge_data_quiet(machine.host, state.to_data());
+        }
+    }
+}
+
+/// The basin two below a Cutter, as `crate::basin` asks for it.
+struct GameBasin<'h> {
+    host: &'h mut dyn ServerHost,
+    level: LevelRef,
+    below: [i32; 3],
+}
+
+impl crate::basin::Machine for GameBasin<'_> {
+    fn is_basin(&mut self) -> bool {
+        create::api::basin::is_basin(&*self.host, self.level, self.below)
+    }
+
+    fn can_continue(&mut self) -> Option<bool> {
+        create::api::basin::can_continue(&*self.host, self.level, self.below)
+    }
+
+    fn matching(&mut self) -> Option<Vec<String>> {
+        let found = create::api::basin::matching_recipes(
+            self.host,
+            self.level,
+            self.below,
+            &[crate::basin::TYPE],
+        )?;
+        Some(found.into_iter().map(|recipe| recipe.id).collect())
+    }
+
+    fn matches(&mut self, recipe: &str) -> Option<bool> {
+        create::api::basin::recipe_matches(
+            self.host,
+            self.level,
+            self.below,
+            crate::basin::TYPE,
+            recipe,
+        )
+    }
+
+    fn apply(&mut self, recipe: &str) -> Option<bool> {
+        create::api::basin::apply_recipe(
+            self.host,
+            self.level,
+            self.below,
+            crate::basin::TYPE,
+            recipe,
+        )
+    }
+
+    fn knife_recipe(&mut self, recipe: &str) -> bool {
+        crate::basin::source_id(recipe).is_some_and(|source| is_knife_recipe(&*self.host, &source))
+    }
+}
 
 #[mod_api::sunrise_part]
 impl BlockPart for CutterBlock {

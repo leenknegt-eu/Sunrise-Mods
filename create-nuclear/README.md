@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/createnuclear
 - **Upstream Source:** https://github.com/Create-Nuclear-Team/CreateNuclearNeoForge (the 2.0.2 release commit)
 - **Upstream Jar:** `2.0.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 

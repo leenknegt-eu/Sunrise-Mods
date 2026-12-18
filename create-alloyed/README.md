@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-alloyed
 - **Upstream Source:** https://github.com/cassiancc/Alloyed
 - **Upstream Jar:** `3.0.12+1.21.1-neoforge`, referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; run in a client on 2026-12-10 (create-sunrise `main`, SDK `814d486`) for the items below.
 
@@ -20,6 +20,7 @@
 - **Steel Shears** (`src/tools.rs`) perform every shears action (mobs, beehives, pumpkins, cobwebs and leaves, tripwires, armour, plant tips), as upstream's mixins make them do.
 - **In-world encasing** (`src/encasing.rs`): right-clicking Create's shaft, cogwheel or large cogwheel with a bronze or steel casing swaps it for the matching encased block (axis kept, one casing used, nothing in creative), as upstream's mixins do. An encased cogwheel keeps a shaft end toward each neighbour that has a shaft facing back (`face_speed`), as Create's `EncasedCogwheelBlock.handleEncasing` sets `top_shaft`/`bottom_shaft`.
 - **Create behaviours of the encased kinetics**: the bronze/steel encased shafts and cogwheels act as Create's own encased forms (`create::api::blocks::acts_as`, PR4), so they join kinetic networks, follow Create's wrench rules and ride contraptions.
+- **Belt casings** (`src/belt.rs`): a bronze or steel casing used on a Create belt cases the clicked segment and the belt keeps it (`create::api::blocks::register_belt_casing`, as upstream's `BeltBlockMixin`/`BeltBlockEntityMixin`/`BeltModelMixin`): Create's casing models draw the metal's `block/<metal>_belt_casing` sprite (`ModSpriteShifts`), and a covered horizontal belt takes the jar's own `belt_cover/<metal>_belt_cover_x`/`_z` model. As Create's, nothing is used up, and the wrench takes it off giving nothing back. `assets/minecraft/atlases/blocks.json` puts the two sprites (and the cover textures) in the block atlas, since no model of the jar uses them. Unlike upstream, Create's place sound plays and switching metals shows the old casing's particles (Sunrise's Create plays both for every casing); a schematicannon prints the segments uncased, as upstream does. **Not seen in a game yet**: casing a belt, the sprites and covers drawing, and a cased belt through a save and reload; only the unit tests and `cargo sunrise-mod check` ran.
 - **Steel ladder and scaffolding** (`src/metal.rs`) restore Create's metal-ladder hang-from-above and non-falling, non-breaking scaffolding with its `bottom` update.
 - **Honeycomb waxing and axe scraping** of the weathering bronze family come from the jar's own data maps, as does one-stage oxidation on a random tick.
 - **Placement**: the Forge faces the player and the bronze pillars take the clicked axis or look direction.
@@ -28,7 +29,6 @@
 
 ## What doesn't
 
-- **Belt casings**: upstream lets bronze and steel casings cover a Create belt (its own belt cover models and a stored casing type). Sunrise's Create has no belt-cover or belt block-entity API to reach a belt's casing from an addon; this waits on the belt/depot work in [`docs/create-addon-api-roadmap.md`](../docs/create-addon-api-roadmap.md) (PR4a and the belt/depot processing item).
 - **Connected textures**: the bronze pillar caps, the casings, the steel sheet metal and the scaffolding's connected spans are drawn by Create's connected-texture system, which the addon API doesn't expose. The blocks use their plain models.
 - **Ponder scenes** for the Bronze Bell: Create's ponder system and the scenes are upstream client assets and Java scenes; the jar's ponder assets are not loaded by Sunrise.
 - **Foxes sitting on a lit Forge**: upstream adds a fox AI goal. The API has no entity-goal registration.

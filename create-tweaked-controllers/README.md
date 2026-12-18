@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-tweaked-controllers
 - **Upstream Source:** https://github.com/getItemFromBlock/Create-Tweaked-Controllers
 - **Upstream Jar:** `1.21.1-1.2.7` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-10: a lectern started being used by the player (its saved `User` and the player's `IsUsingLecternController` flag), turned back into a lectern on a sneaking click with the controller dropped, took a controller from a clicked plain lectern, swapped controllers on a sneaking click, and dropped its controller when broken; the frequency menu opened, copied a carried stack into a ghost slot without consuming it, cleared it with an empty hand, filled the first empty slot on a shift-click, and saved to the item on close.
 

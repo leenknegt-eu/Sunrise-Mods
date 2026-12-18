@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createaddition`
 - **Modrinth:** https://modrinth.com/mod/createaddition
 - **Upstream Source:** https://github.com/mrh0/createaddition
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-09; its machines were not tried.
 

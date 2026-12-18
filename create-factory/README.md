@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-factory
 - **Upstream Source:** https://github.com/Antop90fr1/CreateFactory/tree/1.21.1-dev
 - **Upstream Jar:** `0.7b-1.21.1` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; smoke-tested in a game client (see below), not every feature exercised.
 
@@ -51,8 +51,15 @@
   those mods do not exist for Sunrise: caramel, ruby, white and dark chocolate
   rolls, apples and waffles, and the spread ones. Their 16 recipes are not
   shipped.
-- Filling a held item by clicking a jar with it (Create's `FillingBySpout`);
-  only the generic fluid-handler interaction is ported.
+- Filling a held item by clicking a jar with it (upstream's
+  `JarBlock.tryFillHeldItem`, using Create's `FillingBySpout` item filling and
+  `create:filling` recipes); only the generic fluid-handler interaction is
+  ported. Blocked on `create::api`: `create::api::spouting` (6.0.11-0.2.3)
+  covers only a spout filling a *block* two below it, and says item filling
+  (`FillingBySpout`/`GenericItemFilling`) stays Create's own, with no query for
+  "can this item be filled, how much does it need, what does it become". The
+  jar is not registered as a spouting target either: upstream's jar takes no
+  fluid from a spout above it, so that would add behaviour upstream lacks.
 - The jar item draws the jar's block model, not the fluid inside it
   (upstream's item model is `builtin/entity`), and there is no JEI jar-dipping
   category.

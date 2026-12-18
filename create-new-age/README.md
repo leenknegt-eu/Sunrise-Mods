@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `create_new_age`
 - **Modrinth:** https://modrinth.com/mod/create-new-age
 - **Upstream Source:** https://gitlab.com/antarcticgardens/create-new-age
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): a generator coil inside a ring of 24 magnetite blocks turned with a creative motor (48 SU/RPM), carbon brushes passed its FE to a basic electric motor, which turned while the coil did and stopped with it, and at 256 RPM the motor's buffer filled at about 180 FE/t up to its 16,000 FE. Magnetite and thorium ore generate.
 

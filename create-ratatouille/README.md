@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-ratatouille
 - **Upstream Source:** https://github.com/Neve133/RATATOUILLE
 - **Upstream Jar:** `1.4.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -88,12 +88,22 @@
   mod SDK has a multiblock pattern matcher but no Create container/fluid-tank abstraction,
   and reimplementing the multi-fluid tank, its saved data and its renderer is a release of
   its own. The block, item, fluid and recipes are declared, and the block is inert.
-- **Squeeze Basin**: operates only with a Create mechanical press two blocks above it, reading
-  the press's `PressingBehaviour` cycle and clearing the basin when the press is removed.
-  `create::api::processing` (#833) covers a mod's own block over a belt or depot, not a press's
-  cycle over a basin, and `create::api` has no basin or pressing-behaviour surface (PR4a's
-  `acts_as` machine families are complete as scoped and do not cover a basin's processing).
-  The block, item and squeezing recipes are declared, and the block is inert.
+- **Squeeze Basin**: operates only with a Create mechanical press two blocks above it: each
+  tick it reads the press's `PressingBehaviour` (`runningTicks`, `running`,
+  `getRunningTickSpeed`), squeezes at half the cycle, starts the press with
+  `pressingBehaviour.start(Mode.BASIN)`, and sets the press's `basinRemoved` when it is emptied or
+  removed. `create::api::basin` (create-sunrise 6.0.11-0.2.3) was checked for this and does not
+  cover it: its queries (`is_basin`, `can_continue`, `heat_level`, `matching_recipes`,
+  `recipe_matches`, `apply_recipe`) answer only for a `create:basin` block entity, and
+  `register_press_recipe_type` makes Create's press accept a recipe type over a `create:basin`
+  only. No call reads a press's cycle, starts it over another block, or clears its basin, and
+  `create:basin` is not an `acts_as` target, so the squeeze basin cannot stand in for one.
+  Registering `ratatouille:squeezing` through `create::api::basin` would also give Create a
+  second registration of the recipe type the port already registers (`src/recipes.rs`). The
+  `create::api::processing` belt/depot hook (#833) is for a mod's own press-like block over a belt,
+  not Create's press over a mod's block. **Blocked** until create-sunrise exposes a press
+  operator read and start for another mod's basin-like block. The block, item and squeezing
+  recipes are declared, and the block is inert.
 - **The Mechanical Demolder's sequenced-assembly demolding**: its `getRecipe` tries
   `SequencedAssemblyRecipe` before the demolding type, and sequenced assembly is not in
   `create::api`. Plain belt and depot demolding works.

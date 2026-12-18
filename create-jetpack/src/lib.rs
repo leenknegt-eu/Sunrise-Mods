@@ -1181,4 +1181,45 @@ mod tests {
             "create:part_copper_backtank_cogs[facing=west]"
         );
     }
+
+    /// `copy_components_mechanical_crafting`: the jetpack takes the backtank's
+    /// own components (its `create:backtank_air` and enchantments, Capacity
+    /// among them) through Create's `copy_from`. Create leaves a recipe out
+    /// unless the symbol is one non-space character of `key`, in the pattern
+    /// exactly once, and the result is one item (docs/addon-api.md section 13).
+    #[test]
+    fn the_mechanical_crafting_recipes_copy_the_backtank() {
+        use mod_api::serde_json::{self, Value};
+        for (json, backtank, result) in [
+            (
+                include_str!("../data/create_jetpack/recipe/jetpack.json"),
+                "create:copper_backtank",
+                "create_jetpack:jetpack",
+            ),
+            (
+                include_str!("../data/create_jetpack/recipe/netherite_jetpack.json"),
+                "create:netherite_backtank",
+                "create_jetpack:netherite_jetpack",
+            ),
+        ] {
+            let recipe: Value = serde_json::from_str(json).unwrap();
+            assert_eq!(recipe["type"], "create:mechanical_crafting");
+            let symbol = recipe["copy_from"].as_str().expect("copy_from");
+            let mut chars = symbol.chars();
+            let c = chars.next().unwrap();
+            assert!(chars.next().is_none() && c != ' ', "{symbol:?}");
+            assert_eq!(recipe["key"][symbol], backtank);
+            let cells: usize = recipe["pattern"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| row.as_str().unwrap().matches(c).count())
+                .sum();
+            assert_eq!(cells, 1, "{result}: the backtank's symbol must be in one cell");
+            assert_eq!(recipe["result"]["id"], result);
+            assert_eq!(recipe["result"]["count"], 1);
+        }
+        // What the copied air lands under is what the jetpack reads.
+        assert_eq!(ITEM_AIR_KEY, "create:backtank_air");
+    }
 }

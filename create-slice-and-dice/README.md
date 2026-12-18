@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/slice-and-dice
 - **Upstream Source:** https://github.com/pssbletrngle/sliceanddice (read at tag `4.3.4`)
 - **Upstream Jar:** `4.3.4` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the mod loads and runs in a Sunrise client (26.3, the pinned SDK): its blocks, items and fluid register, the Slicer swaps and takes back its tool, the Sprinkler's wrench, comparator and the fertilizer and damage actions work, and the converted Farmer's Delight recipes and advancements load. The Slicer cuts on belts and depots (checked on a depot: a log was cut into its results and the tool wore); cutting over a basin is still blocked on Create's processing API.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the mod loads and runs in a Sunrise client (26.3, the pinned SDK): its blocks, items and fluid register, the Slicer swaps and takes back its tool, the Sprinkler's wrench, comparator and the fertilizer and damage actions work, and the converted Farmer's Delight recipes and advancements load. The Slicer cuts on belts and depots (checked on a depot: a log was cut into its results and the tool wore). Cutting over a basin now runs through `create::api::basin`, but it has only been unit-tested and checked: it has not been run in game.
 
 ## What works
 
@@ -25,6 +25,16 @@
   - the block's shapes: the processor outline, and the 14-pixel casing for a player (`AllShapes.CASING_14PX[DOWN]`, computed from Catnip's rotation);
   - it cannot be placed on a basin (`canSurvive`), is not pathfindable, and is mined with an axe or a pickaxe;
   - **cutting on belts and depots** (`create::api::processing`): an item arriving under the Slicer is taken when a `sliceanddice:cutting` recipe matches it and the held tool, held while the press runs, cut at the head's lowest point (its outputs rolled by chance, merged, with the input's crafting remainder), the tool worn by one (`slicer.consume_tool_durability`), and let go when the cycle ends. The press's timing is Create's: ticks advance with game time at the speed's tick rate, and the Slicer needs `SpeedLevel.MEDIUM` and the correct rotation direction (`slicer.ignore_rotation` turns that off).
+- **Cutting over a basin** (`create::api::basin`; upstream's `SlicerBlockEntity` as a `BasinOperatingBlockEntity`, its press in `Mode.BASIN`). Not run in game: unit tests drive the decisions through a fake basin, and `cargo sunrise-mod check` builds the code against create-sunrise.
+  - `sliceanddice:cutting` is registered through `basin::register_recipe_type`, so Create registers the recipe type and its raw serializer and loads the recipes into a basin book. It is not added to Create's own press. The belt and depot matching still reads the same files.
+  - **Starting a cycle** (`updateBasin`, `getMatchingRecipes`). An idle Slicer turning in the correct direction at medium speed looks at the basin two blocks below. If nothing waits in the basin's spout buffers (`can_continue`) and the held item is in `#sliceanddice:allowed_tools`, it takes the first `matching_recipes` result whose tool ingredient the held item passes. Create's matching covers the basin's filter, heat, ingredients and output room.
+  - **Cutting** (`tryProcessInBasin`). At the head's lowest point the Slicer applies the recipe (`apply_recipe`) and wears the tool (`slicer.consume_tool_durability`). The tool wears even when the basin no longer takes the recipe, as upstream's `consumeDurability` follows `applyBasinRecipe` unconditionally.
+  - **Repeating** (`tryContinueWithPreviousRecipe`). The press goes back to tick 100 while `recipe_matches` still holds, nothing waits at the spout and the tool still fits.
+  - **Ending a cycle** (`onPressingCompleted`). When a cycle ends, the Slicer looks at the basin again at once.
+  - **A removed basin** (`onBasinRemoved`) stops the cycle.
+  - Create does not wake another mod's block when a basin's contents change, so an idle Slicer polls every 10 game ticks.
+  - The press's mode is saved in Create's `Mode` key: 1 for belt, 2 for basin. Older saves have no `Mode` key and read as belt.
+  - Upstream keeps the running recipe only in memory. The port saves its id as `BasinRecipe`, so a cycle reloaded mid-way still cuts.
 - **The Slicer's mechanical arm point** (`SlicerArmInteractionType`, through `create::api::arms::register_point`, #1055): any Slicer state is a point, an input and an output. An arm delivers a `#sliceanddice:allowed_tools` stack only while the tool slot is empty, and takes the whole held tool from it, as upstream's `SlicerItemHandler.insertItem`/`extractItem` do (the default `ArmInteractionPoint` uses that handler). Not tried in game.
 - **The Sprinkler's goggle information** (`create::api::goggles::register_goggle_tooltip`, #1078): Create's `containedFluidTooltip` for its one tank, as upstream's `SprinklerBlockEntity.addToGoggleTooltip`: the "Fluid Container" header, then the fluid's name (its type's description id) and `amount / 300 mB`, or the capacity line when it is empty. It reads only the synced tank. Numbers use English grouping, where Create formats them for the client's locale. Not tried in game.
 - **Liquid Fertilizer**: the `fertilizer` fluid (source and flowing), its block and its `fertilizer_bucket`, in the `sliceanddice:fertilizer` fluid tag.
@@ -38,7 +48,7 @@
 
 ## What doesn't
 
-- **The Slicer's basin processing**: the press's basin mode and matching a basin's contents against an addon recipe type. This waits on the basin/press and spout API (roadmap queue item 10) in [the roadmap](../docs/create-addon-api-roadmap.md); belt and depot cutting work through #833.
+- **The basin cutting's particles**: upstream adds the basin's input stacks to the press's particle items, which belong to the head animation. The head animation is not ported (see below).
 - **The sequenced-assembly branch** of upstream's recipe lookup in `recipeFor`: Create's sequenced assembly recipes are not in `create::api`.
 - **The Slicer's head animation and cutting sounds** while it cuts: they are Create's pressing behaviour, which the port drives its own state machine in place of (the head stays at its rest offset).
 - **JEI's Slicer cutting category** (`slicer.jei_show_converted_recipes` does nothing): the cutting recipes run on belts now, but the category is not ported; the converted cooking recipes appear under Create's own mixing category.

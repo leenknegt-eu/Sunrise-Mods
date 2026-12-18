@@ -4,6 +4,7 @@
 //! The Slicer, a kinetic cutting machine with a tool slot, and the Sprinkler, a fluid-powered
 //! block that applies an area action for the fluid in its tank.
 
+mod basin;
 mod client;
 mod compat;
 mod config;

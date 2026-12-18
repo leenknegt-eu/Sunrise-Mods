@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-crystal-clear
 - **Upstream Source:** https://github.com/Cyvack/Crystal-Clear-Arch
 - **Upstream Jar:** `2.1.0` (Fabric 1.20.1; the only build upstream has, so its code is older-era) referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and it was run in a game client (single player, 2026-12-10): the content loads, blocks place, encase and turn, the scaffolding stacks, loot drops and the jar's recipes load.
 

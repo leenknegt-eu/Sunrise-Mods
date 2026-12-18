@@ -4,8 +4,8 @@
 //! `BasinOperatingBlockEntity` with a `PressingBehaviour`) and `SlicerItemHandler`. This
 //! port keeps the block, its kinetic part, the tool slot and its automation, the tool swap
 //! on use and the tool drop on removal. Belt and depot cutting runs through
-//! `create::api::processing` (`crate::cutting::belt_process`); basin cutting still waits on
-//! a basin processing API.
+//! `create::api::processing` (`crate::cutting::belt_process`), and basin cutting through
+//! `create::api::basin` (`crate::basin`, driven from the block entity tick).
 
 use mod_api::{
     BlockEntityPart, BlockPart, Compound, Hand, Host, HostSide, HostTransaction, InteractionResult,
@@ -155,6 +155,118 @@ fn kinetic_part(
         .with_impact(4.0);
     part.shafts = [false; 6];
     Some(part)
+}
+
+/// The Slicer's basin mode for one server tick (`crate::basin::tick`), over the basin two
+/// blocks below through `create::api::basin`.
+#[cfg(not(test))]
+fn basin_tick(event: &mut mod_api::BlockEntityTickEvent<'_>) {
+    let Some((pos, level, mut state)) = event.subject.with_view(|view| {
+        (
+            view.position(),
+            view.level(),
+            crate::basin::BasinState::read(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    let host = event.subject.host();
+    let Some(entity) = host.block_entity(level, pos) else {
+        return;
+    };
+    let inputs = crate::basin::Inputs {
+        speed: create::api::kinetics::speed(&*host, level, pos).unwrap_or(0.0),
+        ignore_rotation: crate::config::ignore_rotation(),
+        game_time: level.game_time(&*host).unwrap_or(0),
+    };
+    let mut machine = GameBasin {
+        host,
+        level,
+        below: [pos[0], pos[1] - 2, pos[2]],
+        entity,
+    };
+    if crate::basin::tick(&mut state, inputs, &mut machine) {
+        let _ = entity.merge_data_quiet(machine.host, state.to_data());
+    }
+}
+
+/// The basin two below a Slicer and the Slicer's tool, as `crate::basin` asks for them.
+#[cfg(not(test))]
+struct GameBasin<'h> {
+    host: &'h mut dyn ServerHost,
+    level: LevelRef,
+    below: [i32; 3],
+    entity: mod_api::BlockEntityRef,
+}
+
+#[cfg(not(test))]
+impl GameBasin<'_> {
+    fn tool(&self) -> Option<ItemStack> {
+        self.entity.item_slot(&*self.host, TOOL).ok().flatten()
+    }
+}
+
+#[cfg(not(test))]
+impl crate::basin::Machine for GameBasin<'_> {
+    fn is_basin(&mut self) -> bool {
+        create::api::basin::is_basin(&*self.host, self.level, self.below)
+    }
+
+    fn can_continue(&mut self) -> Option<bool> {
+        create::api::basin::can_continue(&*self.host, self.level, self.below)
+    }
+
+    fn matching(&mut self) -> Option<Vec<String>> {
+        let found = create::api::basin::matching_recipes(
+            self.host,
+            self.level,
+            self.below,
+            &[crate::cutting::TYPE],
+        )?;
+        Some(found.into_iter().map(|recipe| recipe.id).collect())
+    }
+
+    fn matches(&mut self, recipe: &str) -> Option<bool> {
+        create::api::basin::recipe_matches(
+            self.host,
+            self.level,
+            self.below,
+            crate::cutting::TYPE,
+            recipe,
+        )
+    }
+
+    fn apply(&mut self, recipe: &str) -> Option<bool> {
+        create::api::basin::apply_recipe(
+            self.host,
+            self.level,
+            self.below,
+            crate::cutting::TYPE,
+            recipe,
+        )
+    }
+
+    fn tool_allowed(&mut self) -> bool {
+        self.tool().is_some_and(|tool| allowed(&*self.host, &tool))
+    }
+
+    fn has_tool(&mut self, recipe: &str) -> bool {
+        let Some(tool) = self.tool() else {
+            return false;
+        };
+        let host: &dyn Host = &*self.host;
+        crate::cutting::by_id(host, recipe).is_some_and(|found| {
+            found
+                .recipe()
+                .tool
+                .as_ref()
+                .is_some_and(|ingredient| ingredient.test(host, &tool))
+        })
+    }
+
+    fn wear_tool(&mut self) {
+        crate::cutting::wear_tool(self.host, self.entity, self.level);
+    }
 }
 
 /// The block-side behaviour.
@@ -343,6 +455,8 @@ impl BlockEntityPart for SlicerEntityPart {
     /// as well as the block's own interactions (upstream's `SlicerItemHandler` calls
     /// `sendData` on every write).
     fn block_entity_tick(&self, event: &mut mod_api::BlockEntityTickEvent<'_>) {
+        #[cfg(not(test))]
+        basin_tick(event);
         let Some((pos, level, saved, saved_present)) = event.subject.with_view(|view| {
             let tag = view.nbt().get(&HELD_TOOL.into());
             (

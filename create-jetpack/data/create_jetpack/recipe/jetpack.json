@@ -19,5 +19,6 @@
   "result": {
     "count": 1,
     "id": "create_jetpack:jetpack"
-  }
+  },
+  "copy_from": "X"
 }

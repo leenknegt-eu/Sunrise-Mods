@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createrailwaysnavigator`
 - **Modrinth:** https://modrinth.com/mod/create-railways-navigator
 - **Upstream Source:** https://github.com/MisterJulsen/Create-Train-Navigator (LGPL-3.0-or-later, as is this port)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial port. Unit tests and `cargo sunrise-mod check` pass. Run in game on 2026-12-09 (single player,
   headless, against create-sunrise's `addon-api-railway` branch): the game starts with it, the live train reads,

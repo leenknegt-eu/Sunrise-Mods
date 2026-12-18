@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createcasing`
 - **Modrinth:** https://modrinth.com/mod/create-encased
 - **Upstream Source:** https://github.com/Iglee42/Create-Encased
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`), as below.
 
@@ -32,6 +32,7 @@
   - Chain drives and chain gearshifts, automatic clutches, configurable gearboxes and the creative cogwheel ride on a contraption as plain blocks with their block entity data, as upstream, which registers no movement or moving-interaction behaviour for them (nor for the valve handles beyond their attachment); a turning network doesn't run on a moving structure in Create either. What `create::api::contraptions` (#1061) can't do for them: draw their turning parts on the moving structure (it has no custom moving draw, so they show only their block models there). Not checked in game.
   - **Configurable gearbox turned by a bearing:** upstream's `ConfigurableGearboxBlock` is a `TransformableBlock` that turns its six shaft-end properties with the structure. `create::api::contraptions` has no transform callback, so a configurable gearbox that lands turned need not have its shaft ends turned with it (not checked in game).
   - **Cased drills, saws and portable storage interfaces on a moving structure:** upstream's `BlockMovementChecksImplMixin` makes them push nothing on their facing (`isNotSupportiveFallback`), as Create's own. Here they act as Create's but Create's rule names only its own blocks (`docs/addon-api.md`), and `create::api::contraptions` can add attachment faces but not unsupportive ones, so they should push the block they face (not checked in game).
+- **Cased spouts draw Create's copper nozzle:** upstream's `SpoutRendererMixin` swaps the spout's bottom nozzle for one in the casing's material. Here Create draws the nozzle of every block acting as `create:spout`, and `create::api` has no hook to replace that part model. Spouting itself needs nothing more: the casings fill items and blocks as Create's spout does through `acts_as` (create-sunrise #989), and `create::api::spouting` is for targets below a spout, not spouts. Not checked in game.
 - `mldeg_shaft` and the `*_encased_mldeg_shaft` blocks pass rotation as shafts; this port has no crafting recipe for them, so they come from the creative tab.
 
 ## Licence

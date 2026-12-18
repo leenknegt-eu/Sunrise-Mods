@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createdieselgenerators`
 - **Modrinth:** https://modrinth.com/mod/create-diesel-generators
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
 
@@ -21,7 +21,9 @@
 
 ## What doesn't
 
-- Compression molding & casting via `create:mechanical_press` on a basin (`mold` pressing hook) waits on a later `create::api` PR.
+- **Compression molding and casting, blocked on `create::api` (create-sunrise `6.0.11-0.2.3`):** the recipes are loaded as raw recipe types, but no machine runs them.
+  - *Compression molding* (`create:mechanical_press` over a basin): `create::api::basin::register_press_recipe_type` would let the press run `compression_molding`, but upstream's `BasinRecipeMixin` also refuses a recipe unless the basin holds a `mold` item of the recipe's mold type. The basin API reads only standard `BasinRecipe` JSON (it drops `mold`) and has no per-recipe match hook. Without that check the press would turn any iron plate in a basin into a bucket or a sheet metal panel, and four wood chips into a bowl or sticks (these recipes differ only by mold), so the type is not registered with the press.
+  - *Casting* (a spout over a basin holding a mold, upstream's `BasinSpoutCasting`): upstream registers a `BlockSpoutingBehaviour` for Create's own basin. `create::api::spouting` refuses `create:` targets (`create:basin`), and the basin API has no fill-from-spout path, so casting can't be registered.
 - The Huge Diesel Engine's pistons are not drawn.
 
 ## Licence

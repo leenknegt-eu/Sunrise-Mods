@@ -1,0 +1,20 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "alloyed:block/bronze_belt_casing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "alloyed:block/steel_belt_casing"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "alloyed:block/bronze_belt_cover"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "alloyed:block/steel_belt_cover"
+    }
+  ]
+}

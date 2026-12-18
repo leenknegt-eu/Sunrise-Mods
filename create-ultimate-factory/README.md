@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-ultimate-factory
 - **Upstream Source:** See Modrinth page
 - **Upstream Jar:** `2.2.4` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.2"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; the recipe conversion was checked in a game client on 2026-12-10 (all 37 recipes convert at world load and after `/reload`, the originals stay filtered, and a compat recipe is absent while its mod is not installed).
 
