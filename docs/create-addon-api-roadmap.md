@@ -74,16 +74,19 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
 | 12 | PR8 | Display link targets, and sources for addon blocks | Railways Navigator (#25), Trading Floor (#30); also Nuclear, Power Grid, Slice & Dice sources and Bits 'n' Bobs' nixie text | Medium |
 | 13 | Filter and settings API | Create's item filtering (`FilterItem` lists and attributes) and the settings widgets addons reuse (`ScrollValueBehaviour`, `ValueBoxTransform`) | Numismatics (#35), Trading Floor (#30), Structures (#14), Ore Excavation (#17); also Food's cloth filters | Small to medium |
-| 14 | Schematics API | Registering what an addon block or item requires of a schematic, and applying a pattern schematic to connected blocks on a contraption | Pattern Schematics (#27, its whole point), Tweaked Controllers (#38, schematic requirement) | Medium |
+| 14 | Schematics API | Registering what an addon block or item requires of a schematic, and applying a pattern schematic to connected blocks on a contraption | Pattern Schematics (#27, its whole point), Tweaked Controllers (#38, schematic requirement), Prismatic Shine, Power Grid | Medium |
 | 15 | Wrench behaviour API | An addon item behaving as Create's wrench: turning, dismantling, picking up blocks, the radial menu | Extended Wrenches (#50), Hypertubes (#42) | Small |
 | 16 | More block internals | Chain pulley and rope machinery, girder and bracket connection behaviour, piston extension poles, belt cover models and stored casings | Bits 'n' Bobs (#26), Alloyed (#43) | Medium, design note first |
 | 17 | PR10 | Trains, later rounds: schedule entries, then edge points, bogeys and track; each round needs a design note first, the first starting now | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each |
 | 18 | Fan air current sources and catalyst flow direction | A non-kinetic block can run Create's `AirCurrent`, and a fan type's catalyst carries the current's flow direction | Power Grid, Ratatouille, Dragons Plus | Small (bead `uts`) |
 | 19 | Goggles round 2 | Un-gated hovering information and an overlay icon of the block's own, beside #1078's lines and predicates | Numismatics | Small (bead `5c9.24`) |
-| 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces and a menu, not just storage | Utilities | Large, design note first (bead `5c9.23`) |
+| 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces, shared storage and a menu, not just simple storage | Utilities, Slice & Dice (moving Sprinkler: shared fluid storage and per-actor state) | Large, design note first (bead `5c9.23`) |
 | 21 | Arm interaction point offset | An explicit offset beside the centre and top face | Central Kitchen | Small (bead `5c9.26`) |
 | 22 | Basin round 2 | Press cycles over addon basin-like blocks, slot access, unknown recipe fields, per-recipe checks | Ratatouille, Delightful Creators, Diesel Generators | Medium (bead `5c9.22`) |
 | 23 | Spout round 2 | A spout on Create's own basin, and filling items on a belt or depot with press recipes matched by contents | Diesel Generators, Some Assembly Required | Medium (bead `5c9.25`) |
+| 24 | Addon recipe types for Create's processing machines | Register an addon recipe type in Create's saw/deployer books with its serializer, a deployer recipe search hook, and a processing recipe type an addon block runs | Central Kitchen, Power Grid | Medium (bead `5c9.27`) |
+| 25 | Package unpacking handlers | A registry so an addon inventory can atomically accept a package's contents with its address and order context | Central Kitchen | Small to medium (bead `5c9.28`) |
+| 26 | Sequenced assembly reads | Read a stack's assembly progress and the recipe's next step for a machine type | Ratatouille, Slice & Dice, Extended Wrenches | Medium (bead `5c9.29`) |
 
 Items 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
 #26-#50); the tier list in [`docs/blocker-tier-list.md`](blocker-tier-list.md) has the full weights. Item numbers
