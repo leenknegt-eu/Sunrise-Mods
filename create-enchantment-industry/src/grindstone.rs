@@ -246,6 +246,10 @@ impl BlockPart for Grindstone {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for Grindstone {
+    fn block_entity_on_load(&self, event: &mut mod_api::BlockEntityOnLoadEvent<'_>) {
+        crate::attach_xp_tank(event);
+    }
+
     /// `KineticBlockEntityRenderer`: the grindstone's own model turning about its axis (the chunk
     /// doesn't draw it: `ENTITYBLOCK_ANIMATED`).
     fn block_entity_submit(

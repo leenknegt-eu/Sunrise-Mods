@@ -32,69 +32,71 @@ pub fn is_xp_fluid_block(block_id: &str) -> bool {
 /// Liquid experience stored in mB per machine/tank position (1 XP point = 1 mB in CEI).
 #[derive(Debug, Default)]
 pub struct XpStore {
-    pools: HashMap<(String, [i32; 3]), u32>,
-    synced: HashMap<(String, [i32; 3]), u32>,
+    tanks: HashMap<(String, [i32; 3]), XpTank>,
+}
+
+#[derive(Debug)]
+pub struct XpTank {
+    pub amount: u32,
+    pub synced: Option<u32>,
+}
+
+impl Default for XpTank {
+    fn default() -> Self {
+        Self {
+            amount: 0,
+            synced: Some(0),
+        }
+    }
 }
 
 impl XpStore {
-    pub fn iter(&self) -> impl Iterator<Item = (&(String, [i32; 3]), &u32)> {
-        self.pools.iter()
+    pub fn iter(&self) -> impl Iterator<Item = (&(String, [i32; 3]), &XpTank)> {
+        self.tanks.iter()
     }
 
-    pub fn track(&mut self, dim: &str, pos: [i32; 3]) {
-        self.synced.entry((dim.to_owned(), pos)).or_insert(0);
+    pub fn track(&mut self, dim: &str, pos: [i32; 3]) -> &mut XpTank {
+        self.tanks.entry((dim.to_owned(), pos)).or_default()
     }
 
-    pub fn load(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32, synced_mb: u32, cap_mb: u32) {
-        let key = (dim.to_owned(), pos);
-        self.pools.insert(key.clone(), amount_mb.min(cap_mb));
-        self.synced.insert(key, synced_mb.min(cap_mb));
+    pub fn attach(&mut self, dim: &str, pos: [i32; 3], local_mb: u32) {
+        self.track(dim, pos).synced.get_or_insert(local_mb);
     }
 
-    pub fn synced_amount(&self, dim: &str, pos: [i32; 3]) -> u32 {
-        self.synced
-            .get(&(dim.to_owned(), pos))
-            .copied()
-            .unwrap_or(0)
+    pub fn load(&mut self, dim: &str, pos: [i32; 3], amount: u32, synced: Option<u32>, cap: u32) {
+        *self.track(dim, pos) = XpTank {
+            amount: amount.min(cap),
+            synced: synced.map(|value| value.min(cap)),
+        };
     }
 
     pub fn tracked_in(&self, dim: &str) -> Vec<[i32; 3]> {
-        let mut ps: Vec<[i32; 3]> = self
-            .synced
+        self.tanks
             .keys()
-            .filter(|(d, _)| d == dim)
-            .map(|(_, p)| *p)
-            .collect();
-        for (d, p) in self.pools.keys() {
-            if d == dim && !ps.contains(p) {
-                ps.push(*p);
-            }
-        }
-        ps
+            .filter(|(dimension, _)| dimension == dim)
+            .map(|(_, pos)| *pos)
+            .collect()
     }
 
     pub fn sync_tank(&mut self, dim: &str, pos: [i32; 3], local_mb: u32, cap_mb: u32) -> u32 {
-        let key = (dim.to_owned(), pos);
-        let prev = self.synced.get(&key).copied().unwrap_or(0);
-        if local_mb > prev {
-            self.deposit(dim, pos, local_mb - prev, cap_mb);
-        } else if local_mb < prev {
-            self.withdraw(dim, pos, prev - local_mb);
-        }
-        let store_mb = self.amount(dim, pos);
-        self.synced.insert(key, store_mb);
-        store_mb
+        let tank = self.track(dim, pos);
+        let prev = tank.synced.unwrap_or(local_mb);
+        tank.amount = if local_mb > prev {
+            tank.amount.saturating_add(local_mb - prev).min(cap_mb)
+        } else {
+            tank.amount.saturating_sub(prev - local_mb)
+        };
+        tank.synced = Some(tank.amount);
+        tank.amount
     }
 
     /// The block is gone: true when it held a tank.
     pub fn remove(&mut self, dim: &str, pos: [i32; 3]) -> bool {
-        let key = (dim.to_owned(), pos);
-        self.synced.remove(&key);
-        self.pools.remove(&key).is_some()
+        self.tanks.remove(&(dim.to_owned(), pos)).is_some()
     }
 
     pub fn deposit(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32, cap_mb: u32) -> u32 {
-        let entry = self.pools.entry((dim.to_owned(), pos)).or_insert(0);
+        let entry = &mut self.track(dim, pos).amount;
         let space = cap_mb.saturating_sub(*entry);
         let added = amount_mb.min(space);
         *entry += added;
@@ -102,21 +104,22 @@ impl XpStore {
     }
 
     pub fn withdraw(&mut self, dim: &str, pos: [i32; 3], amount_mb: u32) -> u32 {
-        let Some(entry) = self.pools.get_mut(&(dim.to_owned(), pos)) else {
+        let Some(tank) = self.tanks.get_mut(&(dim.to_owned(), pos)) else {
             return 0;
         };
-        let taken = amount_mb.min(*entry);
-        *entry -= taken;
+        let taken = amount_mb.min(tank.amount);
+        tank.amount -= taken;
         taken
     }
 
     pub fn amount(&self, dim: &str, pos: [i32; 3]) -> u32 {
-        self.pools.get(&(dim.to_owned(), pos)).copied().unwrap_or(0)
+        self.tanks
+            .get(&(dim.to_owned(), pos))
+            .map_or(0, |tank| tank.amount)
     }
 
     pub fn clear(&mut self) {
-        self.pools.clear();
-        self.synced.clear();
+        self.tanks.clear();
     }
 }
 
@@ -550,8 +553,8 @@ mod tests {
         let cap = 8000;
 
         let mut store = XpStore::default();
-        store.load(dim, enchanter, 700, 700, cap);
-        store.load(dim, forger, 850, 850, cap);
+        store.load(dim, enchanter, 700, Some(700), cap);
+        store.load(dim, forger, 850, Some(850), cap);
 
         assert_eq!(store.sync_tank(dim, enchanter, 700, cap), 700);
         assert_eq!(store.sync_tank(dim, forger, 850, cap), 850);
@@ -560,19 +563,21 @@ mod tests {
 
         // Pipe deltas on the first tick after reload still apply on top of the loaded amount.
         let mut reloaded = XpStore::default();
-        reloaded.load(dim, enchanter, 700, 700, cap);
-        reloaded.load(dim, forger, 850, 850, cap);
+        reloaded.load(dim, enchanter, 700, Some(700), cap);
+        reloaded.load(dim, forger, 850, Some(850), cap);
+        reloaded.attach(dim, enchanter, 850);
+        reloaded.attach(dim, forger, 700);
         assert_eq!(reloaded.sync_tank(dim, enchanter, 850, cap), 850);
         assert_eq!(reloaded.sync_tank(dim, forger, 700, cap), 700);
 
         // A save taken between a store mutation and the tick sync keeps the store amount.
         let mut mid_tick = XpStore::default();
-        mid_tick.load(dim, enchanter, 1700, 700, cap);
-        mid_tick.load(dim, forger, 700, 850, cap);
+        mid_tick.load(dim, enchanter, 1700, Some(700), cap);
+        mid_tick.load(dim, forger, 700, Some(850), cap);
         assert_eq!(mid_tick.sync_tank(dim, enchanter, 700, cap), 1700);
         assert_eq!(mid_tick.sync_tank(dim, forger, 850, cap), 700);
-        assert_eq!(mid_tick.synced_amount(dim, enchanter), 1700);
-        assert_eq!(mid_tick.synced_amount(dim, forger), 700);
+        assert_eq!(mid_tick.sync_tank(dim, enchanter, 1700, cap), 1700);
+        assert_eq!(mid_tick.sync_tank(dim, forger, 700, cap), 700);
     }
 
     #[test]
@@ -598,12 +603,12 @@ mod tests {
         let fed = [2, 64, 0];
         store.deposit(dim, fed, 1000, cap);
         assert_eq!(store.sync_tank(dim, fed, 0, cap), 1000);
-        assert_eq!(store.synced_amount(dim, fed), 1000);
+        assert_eq!(store.sync_tank(dim, fed, 1000, cap), 1000);
 
         // Breaking clears both stored and synced state so a replacement starts clean.
         assert!(store.remove(dim, prefilled));
         assert_eq!(store.amount(dim, prefilled), 0);
-        assert_eq!(store.synced_amount(dim, prefilled), 0);
+        assert!(!store.tracked_in(dim).contains(&prefilled));
         store.track(dim, prefilled);
         assert_eq!(store.sync_tank(dim, prefilled, 0, cap), 0);
     }

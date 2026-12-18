@@ -64,7 +64,9 @@ impl Hooks for EnchantmentIndustry {
         if let Some(nb) = new
             && (is_xp_fluid_block(nb) || nb == grindstone::BLOCK)
         {
-            XP.with_borrow_mut(|s| s.track(dim, pos));
+            XP.with_borrow_mut(|store| {
+                store.track(dim, pos);
+            });
         }
     }
 
@@ -94,10 +96,12 @@ impl Hooks for EnchantmentIndustry {
             let Some(be) = host.block_entity(event.level, pos) else {
                 continue;
             };
-            let local_mb = be
-                .data(&*host)
-                .map(|d| read_xp_tank(&d))
-                .unwrap_or(0);
+            let Some(data) = be.data(&*host) else {
+                continue;
+            };
+            let Some(local_mb) = read_xp_tank(&data) else {
+                continue;
+            };
             let store_mb =
                 XP.with_borrow_mut(|s| s.sync_tank(&dim, pos, local_mb, MACHINE_XP_CAP_MB));
             if store_mb != local_mb {
@@ -114,10 +118,14 @@ impl Hooks for EnchantmentIndustry {
                     ),
                 );
                 t.insert("Amount".into(), Tag::Int(store_mb as i32));
-                let _ = be.merge_data(
+                if be.merge_data(
                     host,
                     Compound::from([("fluids".into(), Tag::List(vec![Tag::Compound(t)]))]),
-                );
+                ) != Ok(true)
+                {
+                    XP.with_borrow_mut(|store| store.track(&dim, pos).synced = Some(local_mb));
+                    continue;
+                }
             }
             if let Some(state) = event.level.block_state(&*host, pos) {
                 let bid = state.block().id(&*host).map(str::to_owned);
@@ -912,14 +920,12 @@ impl BlockPart for CeiBookshelfPart {
 
 fn write_state() -> mod_api::Compound {
     let tanks = XP.with_borrow(|s| {
-        saved::list(s.iter().map(|((dim, pos), amount)| {
+        saved::list(s.iter().map(|((dim, pos), tank)| {
             let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Amount", mod_api::Tag::Int(*amount as i32));
-            saved::put(
-                &mut c,
-                "Synced",
-                mod_api::Tag::Int(s.synced_amount(dim, *pos) as i32),
-            );
+            saved::put(&mut c, "Amount", Tag::Int(tank.amount as i32));
+            if let Some(synced) = tank.synced {
+                saved::put(&mut c, "Synced", Tag::Int(synced as i32));
+            }
             c
         }))
     });
@@ -932,10 +938,9 @@ fn read_state(data: &mod_api::Compound) {
         for c in saved::entries(data, "Tanks") {
             if let Some((dim, pos)) = saved::place(c) {
                 let amount = saved::int(c, "Amount").max(0) as u32;
-                // Saves written before `Synced` existed already had the block entity tank synced to `Amount`.
                 let synced = match c.get(&"Synced".into()) {
-                    Some(Tag::Int(v)) => (*v).max(0) as u32,
-                    _ => amount,
+                    Some(Tag::Int(value)) => Some((*value).max(0) as u32),
+                    _ => None,
                 };
                 s.load(&dim, pos, amount, synced, MACHINE_XP_CAP_MB);
             }
@@ -951,12 +956,16 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
     ]
 }
 
-fn read_xp_tank(nbt: &Compound) -> u32 {
+fn read_xp_tank(nbt: &Compound) -> Option<u32> {
     let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
-        return 0;
+        return Some(0);
     };
     let Some(Tag::Compound(first)) = list.first() else {
-        return 0;
+        return Some(0);
+    };
+    let amount = match first.get(&"Amount".into()) {
+        Some(Tag::Int(amount)) if *amount > 0 => (*amount as u32).min(MACHINE_XP_CAP_MB),
+        _ => return Some(0),
     };
     let is_xp = match first.get(&"Fluid".into()) {
         Some(Tag::String(s)) => {
@@ -965,12 +974,20 @@ fn read_xp_tank(nbt: &Compound) -> u32 {
         }
         _ => false,
     };
-    if !is_xp {
-        return 0;
-    }
-    match first.get(&"Amount".into()) {
-        Some(Tag::Int(a)) if *a > 0 => (*a as u32).min(MACHINE_XP_CAP_MB),
-        _ => 0,
+    is_xp.then_some(amount)
+}
+
+fn attach_xp_tank(event: &mut mod_api::BlockEntityOnLoadEvent<'_>) {
+    let mod_api::BlockEntitySideScope::Server(scope) = &mut event.subject else {
+        return;
+    };
+    let Some((level, pos, local)) =
+        scope.with_view(|view| (view.level(), view.position(), read_xp_tank(view.nbt())))
+    else {
+        return;
+    };
+    if let Some(dim) = level.dimension().id(&*scope.host()) {
+        XP.with_borrow_mut(|store| store.attach(dim, pos, local.unwrap_or(0)));
     }
 }
 
@@ -982,6 +999,10 @@ impl mod_api::BlockPart for GrindstoneDrainDraw {}
 
 #[mod_api::sunrise_part]
 impl mod_api::BlockEntityPart for GrindstoneDrainDraw {
+    fn block_entity_on_load(&self, event: &mut mod_api::BlockEntityOnLoadEvent<'_>) {
+        attach_xp_tank(event);
+    }
+
     fn block_entity_submit(
         &self,
         host: &dyn mod_api::ClientHost,
@@ -1008,6 +1029,66 @@ impl mod_api::BlockEntityPart for GrindstoneDrainDraw {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_non_xp_fluid_is_not_an_empty_tank() {
+        let water = Compound::from([
+            ("Fluid".into(), Tag::String("minecraft:water".into())),
+            ("Amount".into(), Tag::Int(250)),
+        ]);
+        let data = Compound::from([("fluids".into(), Tag::List(vec![Tag::Compound(water)]))]);
+        assert_eq!(read_xp_tank(&data), None);
+        assert_eq!(read_xp_tank(&Compound::new()), Some(0));
+    }
+
+    #[test]
+    fn empty_tanks_survive_reload_and_missing_tanks_are_discovered() {
+        let dim = "minecraft:overworld";
+        let printer = [0, 64, 0];
+        let omitted = [1, 64, 0];
+        XP.with_borrow_mut(|store| {
+            store.track(dim, printer);
+            store.sync_tank(dim, printer, 0, MACHINE_XP_CAP_MB);
+        });
+        read_state(&write_state());
+        XP.with_borrow_mut(|store| {
+            assert_eq!(store.tracked_in(dim), vec![printer]);
+            assert_eq!(store.sync_tank(dim, printer, 250, MACHINE_XP_CAP_MB), 250);
+            store.attach(dim, omitted, 150);
+            assert!(store.tracked_in(dim).contains(&omitted));
+            assert_eq!(store.sync_tank(dim, omitted, 150, MACHINE_XP_CAP_MB), 150);
+            store.clear();
+        });
+    }
+
+    #[test]
+    fn legacy_store_wins_until_attachment_then_pipe_deltas_apply() {
+        let dim = "minecraft:overworld";
+        let deposit = [0, 64, 0];
+        let spent = [1, 64, 0];
+        let tanks = [(deposit, 1000), (spent, 400)]
+            .into_iter()
+            .map(|(pos, amount)| {
+                let mut entry = saved::at(dim, pos);
+                saved::put(&mut entry, "Amount", Tag::Int(amount));
+                entry
+            });
+        read_state(&Compound::from([("Tanks".into(), saved::list(tanks))]));
+        read_state(&write_state());
+        XP.with_borrow_mut(|store| {
+            store.attach(dim, deposit, 0);
+            store.attach(dim, spent, 700);
+        });
+        read_state(&write_state());
+        XP.with_borrow_mut(|store| {
+            assert_eq!(store.sync_tank(dim, deposit, 0, MACHINE_XP_CAP_MB), 1000);
+            assert_eq!(store.sync_tank(dim, spent, 700, MACHINE_XP_CAP_MB), 400);
+            store.load(dim, deposit, 1000, None, MACHINE_XP_CAP_MB);
+            store.attach(dim, deposit, 0);
+            assert_eq!(store.sync_tank(dim, deposit, 250, MACHINE_XP_CAP_MB), 1250);
+            store.clear();
+        });
+    }
 
     #[test]
     fn saved_state_roundtrip_and_legacy_reload_preserve_xp() {
