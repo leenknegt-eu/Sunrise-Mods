@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-18 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1140, and the roadmap
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-19 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1191, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -55,10 +55,14 @@ those ports are, and how large the piece is.
 | [#1095](https://github.com/OlaHulleberg/create-sunrise/pull/1095) | Addon spouting targets for blocks and block entities | Diesel Generators, Some Assembly Required |
 | [#1112](https://github.com/OlaHulleberg/create-sunrise/pull/1112) | Addon belt casings on Create's belt | Alloyed |
 | [#1135](https://github.com/OlaHulleberg/create-sunrise/pull/1135) | Copy a source stack's components in mechanical crafting | Jetpack |
+| [#1146](https://github.com/OlaHulleberg/create-sunrise/pull/1146) | Addon girder families and brackets | Bits 'n' Bobs, Alloyed |
+| [#1152](https://github.com/OlaHulleberg/create-sunrise/pull/1152) | Addon rope pulley families | Bits 'n' Bobs |
+| [#1158](https://github.com/OlaHulleberg/create-sunrise/pull/1158) (PR10, first slice) | Safe schedules, TrainKey and detailed schedule reads | Steam 'n' Rails, Railways Navigator |
+| [#1179](https://github.com/OlaHulleberg/create-sunrise/pull/1179) | Addon wrench items | Extended Wrenches, Hypertubes |
 
 ## In review
 
-None API: [#1141](https://github.com/OlaHulleberg/create-sunrise/pull/1141) (a bearing-carried parts test, item 11) and [#1133](https://github.com/OlaHulleberg/create-sunrise/pull/1133) (a belt click-count fix) are open.
+[#1186](https://github.com/OlaHulleberg/create-sunrise/pull/1186): encased piston extension poles (item 16).
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -75,9 +79,8 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 12 | PR8 | Display link targets, and sources for addon blocks | Railways Navigator (#25), Trading Floor (#30); also Nuclear, Power Grid, Slice & Dice sources and Bits 'n' Bobs' nixie text | Medium |
 | 13 | Filter and settings API | Create's item filtering (`FilterItem` lists and attributes) and the settings widgets addons reuse (`ScrollValueBehaviour`, `ValueBoxTransform`) | Numismatics (#35), Trading Floor (#30), Structures (#14), Ore Excavation (#17); also Food's cloth filters | Small to medium |
 | 14 | Schematics API | Registering what an addon block or item requires of a schematic, and applying a pattern schematic to connected blocks on a contraption | Pattern Schematics (#27, its whole point), Tweaked Controllers (#38, schematic requirement), Prismatic Shine, Power Grid | Medium |
-| 15 | Wrench behaviour API | An addon item behaving as Create's wrench: turning, dismantling, picking up blocks, the radial menu | Extended Wrenches (#50), Hypertubes (#42) | Small |
-| 16 | More block internals | Chain pulley and rope machinery, girder and bracket connection behaviour, piston extension poles, belt cover models and stored casings | Bits 'n' Bobs (#26), Alloyed (#43) | Medium, design note first |
-| 17 | PR10 | Trains, later rounds: schedule entries, then edge points, bogeys and track; each round needs a design note first, the first starting now | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each |
+| 16 | Block families | Belt casings (#1112), girder families and brackets (#1146) and rope pulley families (#1152) merged; encased piston extension poles are in review as #1186 | Bits n' Bobs, Alloyed | Medium (bead `5c9.21`) |
+| 17 | PR10 - trains, later rounds | The first slice merged as #1158 (safe schedule data, TrainKey, detailed reads); next rounds are waits, then edge points, bogeys and track, each with a design note | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each (bead `5c9.19`) |
 | 18 | Fan air current sources and catalyst flow direction | A non-kinetic block can run Create's `AirCurrent`, and a fan type's catalyst carries the current's flow direction | Power Grid, Ratatouille, Dragons Plus | Small (bead `uts`) |
 | 19 | Goggles round 2 | Un-gated hovering information and an overlay icon of the block's own, beside #1078's lines and predicates | Numismatics | Small (bead `5c9.24`) |
 | 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces, shared storage and a menu, not just simple storage | Utilities, Slice & Dice (moving Sprinkler: shared fluid storage and per-actor state) | Large, design note first (bead `5c9.23`) |
