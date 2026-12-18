@@ -78,6 +78,12 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 15 | Wrench behaviour API | An addon item behaving as Create's wrench: turning, dismantling, picking up blocks, the radial menu | Extended Wrenches (#50), Hypertubes (#42) | Small |
 | 16 | More block internals | Chain pulley and rope machinery, girder and bracket connection behaviour, piston extension poles, belt cover models and stored casings | Bits 'n' Bobs (#26), Alloyed (#43) | Medium, design note first |
 | 17 | PR10 | Trains, later rounds: schedule entries, then edge points, bogeys and track; each round needs a design note first, the first starting now | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Large each |
+| 18 | Fan air current sources and catalyst flow direction | A non-kinetic block can run Create's `AirCurrent`, and a fan type's catalyst carries the current's flow direction | Power Grid, Ratatouille, Dragons Plus | Small (bead `uts`) |
+| 19 | Goggles round 2 | Un-gated hovering information and an overlay icon of the block's own, beside #1078's lines and predicates | Numismatics | Small (bead `5c9.24`) |
+| 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces and a menu, not just storage | Utilities | Large, design note first (bead `5c9.23`) |
+| 21 | Arm interaction point offset | An explicit offset beside the centre and top face | Central Kitchen | Small (bead `5c9.26`) |
+| 22 | Basin round 2 | Press cycles over addon basin-like blocks, slot access, unknown recipe fields, per-recipe checks | Ratatouille, Delightful Creators, Diesel Generators | Medium (bead `5c9.22`) |
+| 23 | Spout round 2 | A spout on Create's own basin, and filling items on a belt or depot with press recipes matched by contents | Diesel Generators, Some Assembly Required | Medium (bead `5c9.25`) |
 
 Items 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
 #26-#50); the tier list in [`docs/blocker-tier-list.md`](blocker-tier-list.md) has the full weights. Item numbers
@@ -97,45 +103,10 @@ They run in parallel with the queue; each implementation still waits its turn.
 
 - None open: basin heat merged as #835, backtanks by `#create:pressurized_air_sources` merged as #978.
 
-## Blockers not on the #814 queue
+## Not create::api
 
-Gaps the ports hit in the 2026-12-17 adoption round that the #814 roadmap does not list yet
-(bead `dop` and its children record the work; the #814 comment lists them too, without queue numbers):
-
-- **Air current sources.** No API lets a mod's own fan block run Create's `AirCurrent`: Power
-  Grid's electric fan is driven by current, not a shaft, and Ratatouille's spreader rides a fan.
-  Acting as Create's encased fan would take shaft speed instead. Bead filed 2026-12-17.
-- **Fan catalyst air-flow direction.** The catalyst a `FanProcessingType` receives carries no
-  flow direction, so Dragons Plus's dragon heads cannot count as ending catalysts (upstream
-  requires the head to face the flow).
-- **Goggles overlay icon and un-gated hovering information.** `create::api::goggles` offers
-  goggle-gated tooltip lines only. Numismatics' depositors, salepoint and vendor use
-  `IHaveHoveringInformation` (shown without goggles) and the salepoint sets its own overlay
-  icon, so registering there would hide the lines from players without goggles.
-- **Mounted wireless interfaces and menus.** Utilities' void blocks would need mounted item,
-  energy, fluid and kinetic interfaces (and a menu); mounted storage alone would take items
-  from the chest's shared pool.
-- **Exact arm interaction offset.** `create::api::arms` offers the centre or the top face, not
-  an arbitrary offset; Central Kitchen's cutting board and skillet claw aims 1/16 above the
-  bottom.
-- **Press over an addon's basin-like block.** `create::api::basin` answers only for a real
-  `create:basin`, and exposes no press cycle, no way to start the press over another block and
-  no way to clear its basin link; Ratatouille's Squeeze Basin needs all three. It also drops
-  non-standard recipe fields and has no per-recipe check, so Diesel Generators' mold
-  requirement can't be enforced (registering its type would run mold-less recipes that
-  differ only by mold).
-- **Basin slot access for addon machines.** `create::api::basin` runs only recipes it has
-  loaded in Create's JSON shape and gives no access to a basin's inventory, so Delightful
-  Creators converts Farmer's Delight cutting recipes into a basin type at data load (its own
-  documented design call) instead of reading the basin's slots as upstream does.
-- **Spouting on Create's own basin**: `create::api::spouting` refuses `create:` targets, and
-  the basin API can't be filled from a spout (Diesel Generators' casting).
-- **Spout filling of items on a belt or depot**, and **belt/depot pressing that accepts addon
-  recipes matching an item by its contents**: Some Assembly Required's sandwich spouting and
-  pressing recipes. `addon-spouting.md` says item filling stays Create's own, and the basin
-  press API is for a basin.
-- **Gamepad and joystick input** (an SDK gap, not `create::api`): Tweaked Controllers' server
-  side is done, but nothing can send controller input, the controller's main input.
+Gamepad and joystick input (Tweaked Controllers' main input) is an SDK gap, not `create::api`: bead `hq4`,
+with `rzu` for analog movement values.
 
 ## Waiting for a port to ask
 
