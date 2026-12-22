@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/create-liquid-fuel
 - **Upstream Source:** https://github.com/Forsteri123/CreateLiquidFuel
 - **Upstream Jar:** `3.0.0-1.21.1` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; **not yet run in game**. The burner's liquid tank and the data map work; turning the liquid into burn time and heat is blocked on `create::api`.
+- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game. The burner's liquid tank and the data map work; turning the liquid into burn time and heat is blocked on `create::api`.
 
 ## What works
 
@@ -18,7 +18,7 @@
 
 ## What doesn't
 
-- **Burning the liquid.** The upstream sets the burner's heat (seething for a superheating fuel, fading otherwise), adds `burnTime` to its remaining burn time and drinks `amountConsumedPerTick` each tick. In Sunrise that state lives in create-sunrise's engine world, and `create::api` (version 1) exposes only kinetics: there is no burner or heat accessor, and no mod API hook for it either. The tank therefore fills and drains by hand but never fuels the burner. This is blocked on `create::api`; nothing here works around it.
+- **Burning the liquid.** The upstream sets `create:blaze_burner`'s heat (seething for a superheating fuel, fading otherwise), adds `burnTime` to its remaining burn time and drinks `amountConsumedPerTick` each tick. `create::api::boiler` (`6.0.11-0.2.6`) provides `register_heater` (which explicitly refuses `create:blaze_burner` with `RegisterHeaterError::ReservedNamespace`), `find_heat` (read-only), and `blaze_burner` (a helper `HeaterFn` for another mod's own burner block). There is no API to mutate `create:blaze_burner`'s burn time or heat level, or to override its boiler heater. The tank therefore fills and drains by hand and pipes but never fuels the burner. Nothing here works around it.
 - The deprecated `data/<namespace>/compat/` JSON format the upstream still reads; only the current data map format is.
 - No game client was run, so in-world behaviour is unverified.
 
