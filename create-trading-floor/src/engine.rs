@@ -55,18 +55,104 @@ impl Offer {
     }
 }
 
-/// Whether a depot's filter lets an offer's result through: an empty filter takes all,
-/// and a set one takes the same item (`FilteringBehaviour.test`, without filter items'
-/// attribute matching).
-pub fn filter_accepts(filter: Option<&ItemStack>, result: &ItemStack) -> bool {
-    filter.is_none_or(|filter| filter.same_item(result))
+/// How a depot's filter answers. The rules of Create's filter items come from
+/// `create::api::filter`, which this module leaves to its caller.
+pub trait FilterRules {
+    /// Whether `filter` is one of Create's filter items (`instanceof FilterItem`).
+    fn is_filter_item(&self, filter: &ItemStack) -> bool;
+    /// `FilteringBehaviour.test`: `FilterItemStack.test(level, stack)`.
+    fn test(&self, filter: &ItemStack, stack: &ItemStack) -> bool;
+}
+
+/// Whether the trading depot's own filter lets an offer's result through
+/// (`TradingDepotBlockEntity.tryTradeWith`): no filter takes all, a filter item is asked, and
+/// any other stack wants the same item with the same components (`isRequiredItem`).
+pub fn own_filter_accepts(
+    rules: &dyn FilterRules,
+    filter: Option<&ItemStack>,
+    result: &ItemStack,
+) -> bool {
+    filter.is_none_or(|filter| {
+        if rules.is_filter_item(filter) {
+            rules.test(filter, result)
+        } else {
+            filter.same_item(result) && filter.same_components(result)
+        }
+    })
+}
+
+/// Whether another depot at the workstation may pay for an offer
+/// (`TradingDepotBehaviour.canBeUsedFor`).
+pub fn other_filter_accepts(
+    rules: &dyn FilterRules,
+    filter: Option<&ItemStack>,
+    result: &ItemStack,
+) -> bool {
+    filter.is_none_or(|filter| rules.test(filter, result))
+}
+
+/// What a click with a stack on the filter does with items (`FilteringBehaviour.onShortInteract`):
+/// Create's filter items are really put in and given back, any other stack is only copied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FilterClick {
+    /// One of the held stack goes into the depot.
+    pub take_held: bool,
+    /// The filter item that was there goes back to the player.
+    pub give_old: bool,
+}
+
+/// `held_is_filter_item`: the clicked stack is a filter item. `old_was_put_in`: the depot holds
+/// a filter item a player put in. A creative player keeps what is in hand.
+pub fn filter_click(held_is_filter_item: bool, old_was_put_in: bool, creative: bool) -> FilterClick {
+    FilterClick {
+        take_held: held_is_filter_item && !creative,
+        give_old: old_was_put_in && !creative,
+    }
+}
+
+/// `TradingDepotItemHandler.insertItem`: the input after `offered` is put on it, and what did
+/// not fit. `max` is the item's stack size. `None` when nothing goes in.
+pub fn merge_input(
+    current: Option<&ItemStack>,
+    offered: &ItemStack,
+    max: u32,
+) -> Option<(ItemStack, Option<ItemStack>)> {
+    let held = match current {
+        Some(held) if !held.is_stackable_with(offered) => return None,
+        Some(held) => held.count(),
+        None => 0,
+    };
+    let put = max.saturating_sub(held).min(offered.count());
+    if put == 0 {
+        return None;
+    }
+    let mut next = offered.clone();
+    next.set_count(held + put).ok()?;
+    Some((next, offered.clone().shrink(put)))
+}
+
+/// The two display link lines (`CurrentTradeCompletedCountDisplaySource`,
+/// `TradeProductSumDisplaySource`) before any trade
+/// (`display_link.trading_depot.no_trade`).
+pub const NO_TRADE: &str = "No Trade";
+
+/// `CurrentTradeCompletedCountDisplaySource.provideLine`.
+pub fn completed_line(traded: bool, completed: i32) -> String {
+    if traded { completed.to_string() } else { NO_TRADE.to_owned() }
+}
+
+/// `TradeProductSumDisplaySource.provideLine`: the summed count right before the product's name
+/// (`TFLang.itemStackAlt` puts no space between them).
+pub fn products_line(product: Option<&str>, sum: i32) -> String {
+    product.map_or_else(|| NO_TRADE.to_owned(), |name| format!("{sum}{name}"))
 }
 
 /// Plans one work cycle, or `None` when no offer could be traded.
 ///
 /// `offers` is the working villager's offer list, `me` this depot, `others` every
 /// other depot attached to the same workstation, and `outputs` this depot's output
-/// slots. `max_stack` is a traded result's stack limit, for merging outputs.
+/// slots. `max_stack` is a traded result's stack limit, for merging outputs, and `rules` how
+/// the depots' filters answer.
 pub fn plan(
     offers: &[mod_api::MerchantOffer],
     me: &Depot,
@@ -74,6 +160,7 @@ pub fn plan(
     outputs: &[Option<ItemStack>],
     max_trades: u32,
     max_stack: &dyn Fn(ItemKey) -> u32,
+    rules: &dyn FilterRules,
 ) -> Option<Plan> {
     // `TradingDepotBlockEntity.tryTradeWith` first requires an empty output.
     if outputs.iter().any(Option::is_some) {
@@ -88,12 +175,12 @@ pub fn plan(
     let mut last: Option<Offer> = None;
 
     'offers: for offer in offers {
-        if !filter_accepts(me.filter.as_ref(), &offer.result) {
+        if !own_filter_accepts(rules, me.filter.as_ref(), &offer.result) {
             continue;
         }
         // The other depots this offer may take from: their filters must accept its result.
         let usable: Vec<usize> = (0..others.len())
-            .filter(|&i| filter_accepts(others[i].filter.as_ref(), &offer.result))
+            .filter(|&i| other_filter_accepts(rules, others[i].filter.as_ref(), &offer.result))
             .collect();
         loop {
             if trades >= max_trades {
@@ -396,6 +483,30 @@ mod tests {
         )
     }
 
+    /// Create's rule for a stack that is no filter item: the same item.
+    struct Plain;
+
+    impl FilterRules for Plain {
+        fn is_filter_item(&self, _: &ItemStack) -> bool {
+            false
+        }
+        fn test(&self, filter: &ItemStack, stack: &ItemStack) -> bool {
+            filter.same_item(stack)
+        }
+    }
+
+    /// Paper stands for a Create filter item that lets anything but bread through.
+    struct NoBread<'a>(&'a FakeHost);
+
+    impl FilterRules for NoBread<'_> {
+        fn is_filter_item(&self, filter: &ItemStack) -> bool {
+            filter.item().id(self.0) == Some("minecraft:paper")
+        }
+        fn test(&self, _: &ItemStack, stack: &ItemStack) -> bool {
+            stack.item().id(self.0) != Some("minecraft:bread")
+        }
+    }
+
     fn empty_outputs() -> Vec<Option<ItemStack>> {
         vec![None; OUTPUT_SLOTS]
     }
@@ -414,13 +525,13 @@ mod tests {
             ("minecraft:bread", 6),
         )];
         // Not enough wheat for the 20 the offer wants.
-        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64), None);
+        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain), None);
 
         let me = Depot {
             input: Some(stack(&host, "minecraft:wheat", 30)),
             ..me
         };
-        let plan = plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64).unwrap();
+        let plan = plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain).unwrap();
         assert_eq!(plan.trades, 1);
         assert_eq!(plan.input, Some(stack(&host, "minecraft:wheat", 10)));
         assert_eq!(plan.outputs[0], Some(stack(&host, "minecraft:bread", 6)));
@@ -450,7 +561,7 @@ mod tests {
         )];
         // Only 3 emeralds beside it: no trade.
         assert_eq!(
-            plan(&offers, &me, &[other.clone()], &empty_outputs(), 4, &|_| 64),
+            plan(&offers, &me, &[other.clone()], &empty_outputs(), 4, &|_| 64, &Plain),
             None
         );
 
@@ -458,7 +569,7 @@ mod tests {
             input: Some(stack(&host, "minecraft:emerald", 5)),
             ..other
         };
-        let plan = plan(&offers, &me, &[other], &empty_outputs(), 4, &|_| 64).unwrap();
+        let plan = plan(&offers, &me, &[other], &empty_outputs(), 4, &|_| 64, &Plain).unwrap();
         assert_eq!(plan.trades, 1);
         assert_eq!(plan.input, None);
         assert_eq!(plan.others, vec![(0, None)]);
@@ -494,6 +605,7 @@ mod tests {
             &empty_outputs(),
             4,
             &|_| 64,
+            &Plain,
         )
         .unwrap();
         // Upstream charges the depot holding the cost, never the paper beside it.
@@ -516,7 +628,7 @@ mod tests {
             ("minecraft:paper", 1),
         )];
         // Same item, different components: upstream's isSameItemSameComponents refuses it.
-        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64), None);
+        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain), None);
     }
 
     #[test]
@@ -532,14 +644,14 @@ mod tests {
             None,
             ("minecraft:paper", 3),
         )];
-        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64), None);
+        assert_eq!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain), None);
         let offers = [offer(
             &host,
             ("minecraft:wheat", 20),
             None,
             ("minecraft:bread", 6),
         )];
-        assert!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64).is_some());
+        assert!(plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain).is_some());
     }
 
     #[test]
@@ -558,7 +670,7 @@ mod tests {
         let mut outputs = empty_outputs();
         outputs[3] = Some(stack(&host, "minecraft:bread", 1));
         assert_eq!(
-            plan(&offers, &me, &[], &outputs, 4, &|_| 64),
+            plan(&offers, &me, &[], &outputs, 4, &|_| 64, &Plain),
             None,
             "outputs wait"
         );
@@ -566,7 +678,7 @@ mod tests {
         let mut outputs = empty_outputs();
         outputs[7] = Some(stack(&host, "minecraft:paper", 64));
         assert_eq!(
-            plan(&offers, &me, &[], &outputs, 4, &|_| 64),
+            plan(&offers, &me, &[], &outputs, 4, &|_| 64, &Plain),
             None,
             "outputs wait"
         );
@@ -585,10 +697,78 @@ mod tests {
             None,
             ("minecraft:bread", 6),
         )];
-        let plan = plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64).unwrap();
+        let plan = plan(&offers, &me, &[], &empty_outputs(), 4, &|_| 64, &Plain).unwrap();
         assert_eq!(plan.trades, 4);
         assert_eq!(plan.input, Some(stack(&host, "minecraft:wheat", 20)));
         assert_eq!(plan.outputs[0], Some(stack(&host, "minecraft:bread", 24)));
         assert_eq!(plan.xp, 20);
+    }
+
+    #[test]
+    fn a_filter_item_decides_by_its_own_rules() {
+        let host = host();
+        let me = Depot {
+            input: Some(stack(&host, "minecraft:wheat", 40)),
+            filter: Some(stack(&host, "minecraft:paper", 1)),
+        };
+        let offers = [
+            offer(&host, ("minecraft:wheat", 20), None, ("minecraft:bread", 6)),
+            offer(&host, ("minecraft:wheat", 20), None, ("minecraft:book", 1)),
+        ];
+        let plan = plan(&offers, &me, &[], &empty_outputs(), 1, &|_| 64, &NoBread(&host)).unwrap();
+        assert_eq!(plan.last.unwrap().result, stack(&host, "minecraft:book", 1));
+    }
+
+    #[test]
+    fn a_plain_filter_tells_components_apart_only_on_the_depot_itself() {
+        let host = host();
+        let mut worn = stack(&host, "minecraft:book", 1);
+        worn.set_damage(3);
+        let book = stack(&host, "minecraft:book", 1);
+        // `isRequiredItem` on the trading depot, `FilterItemStack.test` on the others.
+        assert!(!own_filter_accepts(&Plain, Some(&book), &worn));
+        assert!(own_filter_accepts(&Plain, Some(&book), &book));
+        assert!(other_filter_accepts(&Plain, Some(&book), &worn));
+        assert!(own_filter_accepts(&Plain, None, &worn));
+    }
+
+    #[test]
+    fn only_filter_items_change_hands() {
+        let click = |held, old, creative| {
+            let click = filter_click(held, old, creative);
+            (click.take_held, click.give_old)
+        };
+        // An ordinary stack is only copied, so there is nothing to give back or drop.
+        assert_eq!(click(false, false, false), (false, false));
+        assert_eq!(click(true, false, false), (true, false));
+        assert_eq!(click(true, true, false), (true, true));
+        assert_eq!(click(false, true, false), (false, true));
+        assert_eq!(click(true, true, true), (false, false));
+    }
+
+    #[test]
+    fn the_input_merges_up_to_a_stack() {
+        let host = host();
+        let wheat = |n| stack(&host, "minecraft:wheat", n);
+        assert_eq!(merge_input(None, &wheat(10), 64), Some((wheat(10), None)));
+        assert_eq!(
+            merge_input(Some(&wheat(60)), &wheat(10), 64),
+            Some((wheat(64), Some(wheat(6))))
+        );
+        assert_eq!(merge_input(Some(&wheat(64)), &wheat(1), 64), None);
+        assert_eq!(
+            merge_input(Some(&stack(&host, "minecraft:book", 1)), &wheat(1), 64),
+            None
+        );
+        // An unstackable item goes in one at a time.
+        assert_eq!(merge_input(None, &wheat(3), 1), Some((wheat(1), Some(wheat(2)))));
+    }
+
+    #[test]
+    fn display_links_read_the_trades() {
+        assert_eq!(completed_line(false, 0), "No Trade");
+        assert_eq!(completed_line(true, 7), "7");
+        assert_eq!(products_line(None, 0), "No Trade");
+        assert_eq!(products_line(Some("Bread"), 24), "24Bread");
     }
 }

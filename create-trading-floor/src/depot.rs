@@ -8,13 +8,14 @@
 //! this depot faces trades with it, where upstream's `WorkAtPoi` mixin runs its trades
 //! when the villager works at that workstation.
 
-use crate::engine::{self, Depot, Offer, Plan};
+use crate::engine::{self, Depot, FilterRules, Offer, Plan};
 use mod_api::{
     BlockEntityPart, BlockEntityRef, BlockEntitySubmitEvent, BlockEntityTickEvent,
     BlockEntityUpdateTagEvent, BlockPart,
-    BlockState, BlockUpdateFlags, ClientHost, Compound, Hand, Host, HostBlockStates, HostSide,
+    BlockState, BlockUpdateFlags, ClientHost, Compound, ContentsChangedEvent, Hand, Host, HostBlockStates, HostSide,
     HostTransaction, Identifier, InteractionResult, ItemDisplayContext, ItemKey, ItemStack,
-    LevelRef, MerchantRef, ModContainer, ModContainerInsertRule, ParticleOptions, PlayerRef,
+    LevelRandomHost, LevelRef, MerchantRef, ModContainer, ModContainerInsertRule, ParticleOptions,
+    PlayerRef, PreRemoveSideEffectsEvent,
     Registrar, ServerHost, SoundSource, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::ops::ControlFlow;
@@ -38,6 +39,10 @@ const LAST_TRADE: &str = "LastTrade";
 const LAST_TRADES: &str = "LastTradeCount";
 const OUTPUT_TOTAL: &str = "TradeOutputSum";
 const TRADED: &str = "CurrentTradeCompletedCount";
+/// A copy of the input and results for the client, whose block entity has no item slots.
+const SHOWN: &str = "Shown";
+/// Set when the filter slot holds a filter item a player put in, not a copy of a held stack.
+const FILTER_PUT_IN: &str = "FilterPutIn";
 
 const MONEY_MONEY_MONEY: &str = "trading_floor:money_money_money_builtin";
 const DROP_SHIPPER: &str = "trading_floor:drop_shipper_builtin";
@@ -50,6 +55,8 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(error) = create::api::goggles::register_goggle_tooltip(BLOCK, depot_tooltip) {
         log::error!("the trading depot's goggle tooltip was refused: {error}");
     }
+    #[cfg(not(test))]
+    register_logistics();
     crate::placement::register(r);
     let _ = HAPPY_VILLAGER.set(r.particle_key("minecraft:happy_villager"));
     let key = r.block_key(BLOCK);
@@ -73,7 +80,6 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, DepotPart) {
         log::error!("the trading depot's block entity was refused: {e:?}");
     }
-    r.block_part(key, DepotPart);
 }
 
 struct DepotPart;
@@ -129,7 +135,7 @@ impl BlockPart for DepotPart {
 
         // A wrench turns the depot, or sneaking takes it, as Create's IWrenchable does.
         if let Some(stack) = click.stack
-            && stack.item().id(&*host) == Some("create:wrench")
+            && is_wrench(&*host, stack)
         {
             let done = if sneaking {
                 level
@@ -150,8 +156,16 @@ impl BlockPart for DepotPart {
 
         // Sneaking with an item sets the trade filter.
         if sneaking && click.hand == Hand::Main {
+            // `FilteringBehaviour.canShortInteract`: an arm picks its points instead.
+            if click
+                .stack
+                .is_some_and(|stack| stack.item().id(&*host) == Some("create:mechanical_arm"))
+            {
+                return None;
+            }
             let held = click.stack.cloned();
-            return set_filter(host, depot, held).then_some(InteractionResult::Success);
+            return set_filter(host, level, depot, player, click.hand, held)
+                .then_some(InteractionResult::Success);
         }
 
         let held = click.stack?.clone();
@@ -179,7 +193,8 @@ impl BlockPart for DepotPart {
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         // Sneaking with an empty hand clears the trade filter.
         if sneaking && click.hand == Hand::Main {
-            return set_filter(host, depot, None).then_some(InteractionResult::Success);
+            return set_filter(host, level, depot, player, click.hand, None)
+                .then_some(InteractionResult::Success);
         }
         take_out(host, depot, player, click.pos).then_some(InteractionResult::Success)
     }
@@ -203,6 +218,66 @@ impl BlockPart for DepotPart {
         let data = Saved::with_owner(uuid).to_data(&*host);
         let _ = depot.merge_data_quiet(host, data);
     }
+
+    /// Hoppers, funnels and arms move stacks through the item capability: show the result.
+    fn contents_changed(&self, host: &mut dyn ServerHost, event: &mut ContentsChangedEvent) {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if event.observer.is_none()
+            && let Some(depot) = host.block_entity(event.level, pos)
+        {
+            show_contents(host, depot);
+        }
+    }
+}
+
+/// The input and results as the client reads them back with [`shown`]. Both keys are always
+/// there: an update tag leaves a missing key as the client had it.
+fn shown_tag(
+    host: &dyn Host,
+    input: Option<&ItemStack>,
+    outputs: &[ItemStack],
+) -> Compound {
+    let input = input.and_then(|stack| stack.to_nbt(host)).unwrap_or_default();
+    let outputs = outputs
+        .iter()
+        .filter_map(|stack| stack.to_nbt(host).map(Tag::Compound))
+        .collect();
+    Compound::from([
+        ("Input".into(), Tag::Compound(input)),
+        ("Outputs".into(), Tag::List(outputs)),
+    ])
+}
+
+/// The input and results a depot's data carries for the client.
+fn shown(nbt: &Compound, host: &dyn Host) -> (Option<ItemStack>, Vec<ItemStack>) {
+    let Some(Tag::Compound(tag)) = nbt.get(&SHOWN.into()) else {
+        return (None, Vec::new());
+    };
+    let stack = |tag: &Tag| match tag {
+        Tag::Compound(tag) if !tag.is_empty() => ItemStack::from_nbt(host, tag),
+        _ => None,
+    };
+    let outputs = match tag.get(&"Outputs".into()) {
+        Some(Tag::List(list)) => list.iter().filter_map(stack).collect(),
+        _ => Vec::new(),
+    };
+    (tag.get(&"Input".into()).and_then(stack), outputs)
+}
+
+/// Copies the depot's stacks into the data the client gets, and sends it when they changed.
+fn show_contents(host: &mut dyn ServerHost, depot: BlockEntityRef) {
+    let slot = |slot| depot.item_slot(&*host, slot).ok().flatten();
+    let input = slot(INPUT);
+    let outputs: Vec<ItemStack> = OUTPUTS.filter_map(slot).collect();
+    let tag = Tag::Compound(shown_tag(&*host, input.as_ref(), &outputs));
+    let Some(mut data) = depot.data(&*host) else {
+        return;
+    };
+    if data.get(&SHOWN.into()) == Some(&tag) {
+        return;
+    }
+    data.insert(SHOWN.into(), tag);
+    let _ = depot.replace_data(host, data);
 }
 
 /// The depot's saved counters, as upstream's block entity keeps them:
@@ -272,6 +347,15 @@ impl Saved {
     }
 }
 
+/// `data` with the saved fields written over it. The old `LastTrade` goes as a whole: merged
+/// into it, a trade without a second cost would keep the previous trade's.
+fn written(mut data: Compound, saved: &Saved, host: &dyn Host) -> Compound {
+    for (key, value) in saved.to_data(host) {
+        data.insert(key, value);
+    }
+    data
+}
+
 /// A UUID as vanilla's `NbtUtils.createUUID` saves it: four ints, the high and low
 /// words of each half.
 fn uuid_tag(uuid: u128) -> Tag {
@@ -331,7 +415,7 @@ fn offer_from_nbt(tag: &Compound, host: &dyn Host) -> Option<Offer> {
 }
 
 fn trade_update_tag(nbt: &Compound) -> Compound {
-    [LAST_TRADE, LAST_TRADES]
+    [LAST_TRADE, LAST_TRADES, SHOWN]
         .into_iter()
         .filter_map(|key| nbt.get(&key.into()).map(|value| (key.into(), value.clone())))
         .collect()
@@ -413,10 +497,7 @@ fn depot_tooltip(query: &create::api::goggles::TooltipQuery<'_>, lines: &mut Vec
     let host = query.host();
     let level = query.level();
     let pos = query.pos();
-    let Some(entity) = host.block_entity(level, pos) else {
-        return false;
-    };
-    let slot = |index| entity.item_slot(host, index).ok().flatten();
+    let (input, outputs) = shown(query.data, host);
     let others = query.property("facing").map_or(0, |facing| {
         let poi = engine::offset(pos, engine::offset_of(engine::opposite(facing)));
         attached_depots(host, level, poi)
@@ -424,12 +505,181 @@ fn depot_tooltip(query: &create::api::goggles::TooltipQuery<'_>, lines: &mut Vec
             .filter(|(at, _)| *at != pos)
             .count()
     });
-    let tooltip = depot_tooltip_lines(host, slot(INPUT), OUTPUTS.filter_map(slot).collect(), query.data, others, |stack| {
+    let tooltip = depot_tooltip_lines(host, input, outputs, query.data, others, |stack| {
         host.hover_name(stack)
             .unwrap_or_else(|_| Text::literal(stack.item().id(host).unwrap_or("")))
     });
     lines.extend(tooltip.into_iter().map(|(line, indent)| create::api::goggles::for_goggles(line, indent)));
     true
+}
+
+/// Whether a held stack is a wrench, Create's or one an addon registered.
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench_stack(host, stack);
+    #[cfg(test)]
+    return stack.item().id(host) == Some("create:wrench");
+}
+
+/// Whether a stack is one of Create's filter items.
+fn is_filter_item(host: &dyn Host, stack: &ItemStack) -> bool {
+    #[cfg(not(test))]
+    return create::api::filter::is_filter_stack(host, stack);
+    #[cfg(test)]
+    return stack
+        .item()
+        .id(host)
+        .is_some_and(|id| id.starts_with("create:") && id.ends_with("filter"));
+}
+
+/// The attached depots' filters, compiled once for a work cycle.
+struct Filters<'a> {
+    host: &'a dyn Host,
+    #[cfg(not(test))]
+    compiled: Vec<(ItemStack, create::api::filter::CompiledFilter)>,
+}
+
+impl<'a> Filters<'a> {
+    fn compile<'s>(host: &'a dyn Host, stacks: impl Iterator<Item = &'s ItemStack>) -> Self {
+        #[cfg(not(test))]
+        let compiled = stacks
+            .map(|stack| {
+                let filter = create::api::filter::CompiledFilter::compile(host, stack);
+                (stack.clone(), filter)
+            })
+            .collect();
+        #[cfg(test)]
+        drop(stacks);
+        Self {
+            host,
+            #[cfg(not(test))]
+            compiled,
+        }
+    }
+}
+
+impl FilterRules for Filters<'_> {
+    fn is_filter_item(&self, filter: &ItemStack) -> bool {
+        is_filter_item(self.host, filter)
+    }
+
+    fn test(&self, filter: &ItemStack, stack: &ItemStack) -> bool {
+        #[cfg(not(test))]
+        return self
+            .compiled
+            .iter()
+            .find(|(of, _)| of == filter)
+            .is_some_and(|(_, compiled)| compiled.test(self.host, stack));
+        #[cfg(test)]
+        return filter.same_item(stack);
+    }
+}
+
+/// The depot's display link sources and its mechanical arm point.
+#[cfg(not(test))]
+fn register_logistics() {
+    use create::api::arms::{Input, InteractionPoint, register_point};
+    use create::api::display::{DisplaySource, SourceQuery, register_source};
+
+    fn saved(query: &SourceQuery<'_>) -> Option<Saved> {
+        let depot = query.host.block_entity(query.level, query.pos)?;
+        Some(Saved::read(&depot.data(query.host)?, query.host))
+    }
+    let sources = [
+        // `CurrentTradeCompletedCountDisplaySource`.
+        DisplaySource::new(
+            "trading_floor:trade_completed_count",
+            "Trades Completed Count",
+            |query| {
+                saved(query)
+                    .map(|saved| engine::completed_line(saved.last_trade.is_some(), saved.traded))
+                    .into_iter()
+                    .collect()
+            },
+        ),
+        // `TradeProductSumDisplaySource`.
+        DisplaySource::new(
+            "trading_floor:trade_product_sum",
+            "Trade Products Total",
+            |query| {
+                let host = query.host;
+                saved(query)
+                    .map(|saved| {
+                        let product = saved.last_trade.map(|trade| {
+                            host.hover_name(&trade.result).map_or_else(
+                                |_| trade.result.item().id(host).unwrap_or("").to_owned(),
+                                |name| host.text_string(&name),
+                            )
+                        });
+                        engine::products_line(product.as_deref(), saved.output_total)
+                    })
+                    .into_iter()
+                    .collect()
+            },
+        ),
+    ];
+    for source in sources {
+        if let Err(error) = register_source(BLOCK, source) {
+            log::error!("a trading depot display source was refused: {error}");
+        }
+    }
+
+    // `AllArmInteractionPointTypesDepotTypeMixin`: an arm takes it for a depot.
+    let point = InteractionPoint::new(|_, _| true, arm_insert)
+        .with_input(Input::new(|_, _| SLOTS as u16 - 1, arm_extract))
+        .with_top_face();
+    if let Err(error) = register_point(BLOCK, point) {
+        log::error!("the trading depot's arm point was refused: {error}");
+    }
+}
+
+#[cfg(not(test))]
+fn arm_insert(
+    transfer: create::api::arms::Transfer<'_>,
+    point: create::api::arms::Point,
+    stack: ItemStack,
+) -> Option<ItemStack> {
+    use create::api::arms::Transfer;
+    let host = transfer.host();
+    let Some(depot) = host.block_entity(point.level, point.pos) else {
+        return Some(stack);
+    };
+    let current = depot.item_slot(host, INPUT).ok().flatten();
+    let max = host.max_stack_size(stack.item()).unwrap_or(64);
+    let Some((_, rest)) = engine::merge_input(current.as_ref(), &stack, max) else {
+        return Some(stack);
+    };
+    match transfer {
+        Transfer::Simulate(_) => rest,
+        Transfer::Commit(host) => insert_input(host, depot, stack),
+    }
+}
+
+/// `TradingDepotItemHandler.extractItem`: only the results come out.
+#[cfg(not(test))]
+fn arm_extract(
+    transfer: create::api::arms::Transfer<'_>,
+    point: create::api::arms::Point,
+    slot: u16,
+    amount: u8,
+) -> Option<ItemStack> {
+    use create::api::arms::Transfer;
+    let slot = u32::from(slot);
+    if !OUTPUTS.contains(&slot) {
+        return None;
+    }
+    let host = transfer.host();
+    let depot = host.block_entity(point.level, point.pos)?;
+    let held = depot.item_slot(host, slot).ok().flatten()?;
+    let mut taken = held.clone();
+    taken.set_count(held.count().min(u32::from(amount))).ok()?;
+    if let Transfer::Commit(host) = transfer {
+        let rest = held.shrink(taken.count());
+        host.transaction(|host, tx| depot.set_item_slot(host, tx, slot, rest))
+            .ok()?;
+        show_contents(host, depot);
+    }
+    Some(taken)
 }
 
 /// `MerchantOfferInfo.equals`: the same items with the same components, counts aside.
@@ -467,6 +717,8 @@ impl BlockEntityPart for DepotPart {
             if !engine::cycle_due(game_time, pos) {
                 return;
             }
+            // Worlds saved before the client's copy existed get it here.
+            show_contents(host, me);
             let Some(day_time) = level.day_time(&*host) else {
                 return;
             };
@@ -535,8 +787,16 @@ impl BlockEntityPart for DepotPart {
                     .find(|(key, _)| *key == item)
                     .map_or(64, |(_, max)| *max)
             };
-            let Some(plan) = engine::plan(&offers, &mine, &others, &outputs, MAX_TRADES, &max_of)
-            else {
+            let plan = {
+                let filters = Filters::compile(
+                    &*host,
+                    std::iter::once(&mine)
+                        .chain(&others)
+                        .filter_map(|depot| depot.filter.as_ref()),
+                );
+                engine::plan(&offers, &mine, &others, &outputs, MAX_TRADES, &max_of, &filters)
+            };
+            let Some(plan) = plan else {
                 return;
             };
             let applied = host
@@ -563,13 +823,35 @@ impl BlockEntityPart for DepotPart {
             if !applied {
                 return;
             }
+            for (index, _) in &plan.others {
+                show_contents(host, others_be[*index]);
+            }
             traded(saved, &plan, host)
         };
         {
             let host = event.subject.host();
-            let data = outcome.to_data(&*host);
-            let _ = me.merge_data(host, data);
+            if let Some(data) = me.data(&*host) {
+                let data = written(data, &outcome, &*host);
+                let _ = me.replace_data(host, data);
+            }
+            show_contents(host, me);
             celebrate(host, level, pos);
+        }
+    }
+
+    /// `ItemHelper.dropContents` and `FilteringBehaviour.destroy`: the stacks drop, and a filter
+    /// item a player put in. A filter that is a copy of a held stack drops nothing.
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        event.effects.set_keep_contents(true);
+        let filter = put_in_filter(event.entity.nbt()).then_some(FILTER);
+        for slot in (INPUT..=*OUTPUTS.end()).chain(filter) {
+            if let Some(stack) = event.entity.copy_item_slot(slot) {
+                let _ = event.effects.drop_slot(Some(stack));
+            }
         }
     }
 
@@ -580,18 +862,16 @@ impl BlockEntityPart for DepotPart {
     /// `TradingDepotRenderer`: the input stack on the depot's tray, and its results.
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let facing = facing(event.state, host).unwrap_or_else(|| "north".into());
+        let (input, outputs) = shown(event.entity.nbt(), host);
         let draw = &mut *event.draw;
         draw.push();
         draw.translate([0.5, 0.5625, 0.5]);
         draw.rotate_about([0.0, 1.0, 0.0], tray_rotation(&facing), [0.0, 0.0, 0.0]);
-        if let Some(input) = event.entity.copy_item_slot(INPUT) {
+        if let Some(input) = input {
             let _ = draw.item(&input, ItemDisplayContext::Fixed, None, 0);
         }
         draw.pop();
-        for (i, stack) in OUTPUTS
-            .filter_map(|slot| event.entity.copy_item_slot(slot))
-            .enumerate()
-        {
+        for (i, stack) in outputs.into_iter().enumerate() {
             let i = i as f32;
             let at = [
                 0.5 + (i % 3.0 - 1.0) * 0.25,
@@ -866,31 +1146,19 @@ fn insert_input(
     depot: BlockEntityRef,
     stack: ItemStack,
 ) -> Option<ItemStack> {
-    let original = stack.clone();
     let current = depot.item_slot(&*host, INPUT).ok().flatten();
     let max = host.max_stack_size(stack.item()).unwrap_or(64);
-    let (put, rest) = match current {
-        Some(mut held) if held.same_item(&stack) && held.same_components(&stack) => {
-            let n = max.saturating_sub(held.count()).min(stack.count());
-            if n == 0 {
-                (None, Some(stack))
-            } else {
-                if held.grow(n).is_err() {
-                    return Some(stack);
-                }
-                (Some(held), stack.shrink(n))
-            }
-        }
-        None => (Some(stack), None),
-        Some(_) => (None, Some(stack)),
-    };
-    let Some(put) = put else {
-        return rest;
+    let Some((put, rest)) = engine::merge_input(current.as_ref(), &stack, max) else {
+        return Some(stack);
     };
     let wrote = host
         .transaction(|host, tx| depot.set_item_slot(host, tx, INPUT, Some(put)))
         .is_ok();
-    if wrote { rest } else { Some(original) }
+    if !wrote {
+        return Some(stack);
+    }
+    show_contents(host, depot);
+    rest
 }
 
 /// The block's `facing` property.
@@ -972,14 +1240,64 @@ pub fn tray_rotation(facing: &str) -> f32 {
     (90 - 90 * data) as f32
 }
 
-/// Sets (or clears) the filter slot. False when nothing was written.
-fn set_filter(host: &mut dyn ServerHost, depot: BlockEntityRef, filter: Option<ItemStack>) -> bool {
-    let filter = filter.and_then(|stack| {
-        let mut one = stack;
-        one.set_count(1).ok().map(|()| one)
-    });
-    host.transaction(|host, tx| depot.set_item_slot(host, tx, FILTER, filter))
-        .is_ok()
+/// Whether the filter slot holds a filter item a player put in.
+fn put_in_filter(nbt: &Compound) -> bool {
+    matches!(nbt.get(&FILTER_PUT_IN.into()), Some(Tag::Byte(1)))
+}
+
+/// Sets (or clears) the filter slot (`FilteringBehaviour.onShortInteract`): a filter item
+/// leaves the hand and the one that was there comes back, any other stack is copied. False
+/// when nothing was written.
+fn set_filter(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    depot: BlockEntityRef,
+    player: PlayerRef,
+    hand: Hand,
+    held: Option<ItemStack>,
+) -> bool {
+    let Some(data) = depot.data(&*host) else {
+        return false;
+    };
+    let Some(living) = host.living(player.entity()) else {
+        return false;
+    };
+    let creative = player.is_creative(&*host) == Some(true);
+    let held_is_filter_item = held
+        .as_ref()
+        .is_some_and(|stack| is_filter_item(&*host, stack));
+    let click = engine::filter_click(held_is_filter_item, put_in_filter(&data), creative);
+    let old = depot.item_slot(&*host, FILTER).ok().flatten();
+    let filter = held.clone().and_then(|mut one| one.set_count(1).ok().map(|()| one));
+    let done = host
+        .transaction(|host, tx| -> Result<(), ()> {
+            depot
+                .set_item_slot(host, tx, FILTER, filter)
+                .map_err(drop)?;
+            if click.take_held
+                && let Some(held) = held
+            {
+                living
+                    .set_hand_item(host, hand, held.shrink(1))
+                    .map_err(drop)?;
+            }
+            // Only a filter item that left a hand comes back when the depot breaks.
+            let mut marker = Compound::new();
+            marker.insert(FILTER_PUT_IN.into(), Tag::Byte(i8::from(click.take_held)));
+            depot.merge_data_quiet(host, marker).map_err(drop)?;
+            Ok(())
+        })
+        .is_ok();
+    if done
+        && click.give_old
+        && let Some(old) = old
+    {
+        let pos = depot.position(&*host).unwrap_or([0, 0, 0]);
+        if let Ok(Some(left)) = player.give_stack(host, old) {
+            let _ = level.pop_resource(host, pos, left);
+        }
+    }
+    done
 }
 
 /// Puts the held stack in the input slot, giving back what was there.
@@ -1016,6 +1334,7 @@ fn put_in(
     if !done {
         return false;
     }
+    show_contents(host, depot);
     let pos = depot.position(&*host).unwrap_or([0, 0, 0]);
     if let Some(old) = old {
         match player.give_stack(host, old) {
@@ -1051,6 +1370,9 @@ fn take_out(
     }
     if !any {
         any = take_slot(host, depot, player, pos, INPUT);
+    }
+    if any {
+        show_contents(host, depot);
     }
     any
 }
@@ -1143,6 +1465,53 @@ mod tests {
         assert_eq!(lines[9].0.children[0].content, Text::literal(" 1 ").content);
         assert_eq!(lines[9].0.style.color.as_deref(), Some("dark_gray"));
         assert_eq!(depot_tooltip_lines(&host, None, Vec::new(), &Compound::new(), 0, name_of).len(), 1);
+    }
+
+    #[test]
+    fn the_client_gets_the_stacks_and_their_absence() {
+        let host = host();
+        let wheat = stack(&host, "minecraft:wheat", 20);
+        let bread = stack(&host, "minecraft:bread", 6);
+        let data = |input: Option<&ItemStack>, outputs: &[ItemStack]| {
+            let mut data = Compound::new();
+            data.insert(SHOWN.into(), Tag::Compound(shown_tag(&host, input, outputs)));
+            data.insert("Items".into(), Tag::List(Vec::new()));
+            trade_update_tag(&data)
+        };
+        let sent = data(Some(&wheat), std::slice::from_ref(&bread));
+        assert_eq!(shown(&sent, &host), (Some(wheat), vec![bread]));
+        assert_eq!(sent.len(), 1, "nothing but what the client reads");
+        // An emptied depot says so: an update tag leaves a missing key as it was.
+        let emptied = data(None, &[]);
+        assert_eq!(emptied.len(), 1);
+        assert_eq!(shown(&emptied, &host), (None, Vec::new()));
+    }
+
+    #[test]
+    fn a_trade_without_a_second_cost_forgets_the_last_ones() {
+        let host = host();
+        let save = |cost_b| Saved {
+            last_trade: Some(Offer {
+                cost_a: stack(&host, "minecraft:emerald", 1),
+                cost_b,
+                result: stack(&host, "minecraft:bread", 6),
+            }),
+            ..Saved::default()
+        };
+        let mut data = save(Some(stack(&host, "minecraft:book", 1))).to_data(&host);
+        data.insert("Items".into(), Tag::List(Vec::new()));
+        let next = save(None);
+        let data = written(data, &next, &host);
+        assert_eq!(Saved::read(&data, &host), next);
+        assert!(data.contains_key(&"Items".into()), "the depot's stacks stay");
+    }
+
+    #[test]
+    fn only_a_filter_item_put_in_drops() {
+        assert!(!put_in_filter(&Compound::new()), "an old world's filter is a copy");
+        let marked = |value| Compound::from([(FILTER_PUT_IN.into(), Tag::Byte(value))]);
+        assert!(put_in_filter(&marked(1)));
+        assert!(!put_in_filter(&marked(0)));
     }
 
     #[test]
