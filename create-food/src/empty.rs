@@ -9,7 +9,7 @@
 
 use crate::content_data::{self, DisplayDef};
 use crate::display::{self, DisplayKind};
-use crate::util;
+use crate::{convert, util};
 use mod_api::{
     BlockPart, Host, HostBlockStates, HostSide, InteractionResult, ItemStack, Registrar,
     ServerHost, SoundSource, UseItemOnEvent, UseWithoutItemEvent,
@@ -105,6 +105,12 @@ impl BlockPart for EmptyPart {
                     return Some(InteractionResult::Pass);
                 };
                 let id = held_id(&*h, stack);
+                if self.kind == EmptyKind::LargeBowl
+                    && single
+                    && convert::holds_drink(&*h, Some(stack))
+                {
+                    return Some(InteractionResult::Success);
+                }
                 if single && display_for(&id, accepted(self.kind)).is_some() {
                     Some(InteractionResult::Success)
                 } else {
@@ -168,7 +174,8 @@ impl BlockPart for EmptyPart {
                         level,
                         click.pos,
                         side,
-                    ) {
+                    ) || convert::exchange(host, click)
+                    {
                         return Some(InteractionResult::Success);
                     }
                 }

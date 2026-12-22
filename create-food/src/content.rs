@@ -49,10 +49,11 @@ pub fn register(r: &mut dyn Registrar) {
     placement::register(r, generic::BOWL, false);
     // A lone large bowl holds four buckets of one fluid.
     let large_bowl = r.block_key("createfood:large_bowl_block");
-    let _ = r
+    let bowl_type = r
         .block_entity_type("large_bowl")
         .blocks(&["large_bowl_block"])
         .build();
+    let _ = r.block_entity_part(&bowl_type, crate::large_bowl::LargeBowlEntity);
     let mut tanks = ModFluidTanks::default();
     tanks.tanks = vec![4000];
     tanks.faces = std::array::from_fn(|_| vec![0]);

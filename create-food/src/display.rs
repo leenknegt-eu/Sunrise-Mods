@@ -8,7 +8,7 @@
 //! whole block when it is full. Each family then names the empty container it
 //! leaves behind when its last serving goes.
 
-use crate::util;
+use crate::{convert, util};
 use mod_api::{
     BlockPart, BlockUpdateFlags, ClientHost, Host, HostBlockStates, HostSide, InteractionResult, ItemStack,
     LevelRef, Registrar, ServerHost, SoundSource, UseItemOnEvent,
@@ -189,7 +189,16 @@ impl BlockPart for DisplayPart {
                     }
                     Some(Action::Pickup) => InteractionResult::Success,
                     Some(_) => InteractionResult::Fail,
-                    None => InteractionResult::Pass,
+                    None => {
+                        let works = !wrench
+                            && ItemStack::new(self.item_key(host)?, 1)
+                                .is_some_and(|shown| convert::would_transform(host, click, shown, cur));
+                        if works {
+                            InteractionResult::Success
+                        } else {
+                            InteractionResult::Pass
+                        }
+                    }
                 }
             }
             HostSide::Server(host) => {
@@ -251,7 +260,17 @@ impl BlockPart for DisplayPart {
                         return Some(InteractionResult::Success);
                     }
                     Some(_) => return Some(InteractionResult::Fail),
-                    None => return Some(InteractionResult::Pass),
+                    None => {
+                        let done = !wrench
+                            && ItemStack::new(self.item_key(host)?, 1).is_some_and(|shown| {
+                                convert::transform(host, click, event.state, self.kind, shown, cur)
+                            });
+                        return Some(if done {
+                            InteractionResult::Success
+                        } else {
+                            InteractionResult::Pass
+                        });
+                    }
                 }
             }
         };
@@ -275,9 +294,22 @@ impl BlockPart for DisplayPart {
                 == Some(true),
         };
         let action = hand_action(sneaking);
+        // The displayed item in the offhand is added, not taken back.
+        let offhand_adds = |host: &dyn Host| {
+            !sneaking
+                && util::stack_size(host, event.state) < i32::from(self.max_stack)
+                && host
+                    .player(click.player)
+                    .and_then(|player| convert::in_offhand(host, player))
+                    .is_some_and(|held| self.item_key(host) == Some(held.item()))
+        };
         match host {
+            HostSide::Client(host) if offhand_adds(&*host) => Some(InteractionResult::Pass),
             HostSide::Client(_) => Some(InteractionResult::Success),
             HostSide::Server(host) => {
+                if offhand_adds(&*host) {
+                    return Some(InteractionResult::Pass);
+                }
                 let level = host.level(click.dimension.key().id())?;
                 let facts = host.block_states();
                 let cur = event

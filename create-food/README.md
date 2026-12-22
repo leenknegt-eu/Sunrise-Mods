@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-food
 - **Upstream Source:** https://github.com/AverageAnime/create-food-multiloader
 - **Upstream Jar:** `3.2.0` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Run in a Sunrise 26.3 client on
   2026-12-10: the world opens with the whole data set loaded (1,987 block states, 2,854 items). Verified
@@ -83,6 +83,15 @@
 - **The generic display blocks** (`generic_display_plate_block`, `generic_display_bowl_block`): their block
   entity stores one item (right-click with an item, empty hand or right-click again to take it back), draws
   it at half size, and reverts to an empty plate or bowl when it goes.
+- **Working on placed food, dipping, cutting and large bowls** (`convert.rs`, `recipes.rs`, `large_bowl.rs`):
+  transforming display blocks and whole food blocks (`create:filling`, `create:emptying`, `create:deploying`
+  and crafting recipes read at data load), working food on a plate with a cutting-board tool or a rolling pin
+  (single unheated pressing/compacting recipes), emptying drinks into or dipping items from a large bowl or
+  Create's basin, and syncing/rendering the fluid standing in a lone large bowl. Not checked in game.
+- **Cloth filter squeezing and thrown egg remainders** (`filter.rs`, `lib.rs`): right-clicking in the air with
+  a cloth filter in the main hand and its container in the offhand (or empty offhand for solids) squeezes egg
+  whites/yolks and cacao butter/pressed cocoa; throwing an egg spawns an eggshell where it breaks. Not checked
+  in game.
 - **Placement facing** for every block with a `facing` property, taken from the placer's yaw as
   `Direction.fromYRot`, reversed for the storage blocks.
 
@@ -91,21 +100,14 @@
 - **Eating a placed serving with shift-left-click.** `FoodBlock.tryEat` is reached from a left-click
   handler, but `left_click_block` in the Sunrise SDK gives no player (only position, face and state), so the
   eater, their hunger and their inventory cannot be read. The slice can still be taken by a knife.
-- **Display interactions that transform placed food** (pouring a fluid in, applying an ingredient, taking a
-  drink out, deploying recipes, grouping servings). These match ordinary recipes at runtime
-  (`create:filling`/`create:emptying`, crafting, deploying) and convert one display block into another;
-  the port has no runtime recipe matcher or block-conversion registry, and the adapted-recipe system that
-  copies other mods' recipes onto `createfood:adapted_*` types is not ported either.
-- **Dipping food into a large bowl's fluid** and the bowl's fluid rendering: a lone large bowl is a
-  4,000 mB tank and a bucket or bottle pours in or takes out through it, but converting food by dipping
-  needs the runtime recipe matching above, and the bowl does not draw its fluid.
+- **Adapted recipes and component-typed fluid recipes**: the adapted-recipe system that copies other mods'
+  recipes onto `createfood:adapted_*` types is not ported, and fluid recipes requiring components (such as
+  potions) are skipped when reading `create:filling`/`create:emptying` recipes for placed-food conversions.
 - **The storage items' own menu**: right-clicking a cloth sack *item* with an inventory open does not
   open its four-slot menu (the placed block's menu works); an item's menu would need a blockless owned
   menu whose slots are read from and written back to the carried stack.
-- **Cloth filter interactions** (`cloth_filter` + offhand item), **campfire cooking** near heat sources
-  and the **egg impact remainder**. Campfire cooking is off by default; the others need offhand item
-  handling and runtime recipe matching. The crafting remainders reach crafting, fuel and brewing but not
-  a furnace's or campfire's output (no hook changes a cooking result).
+- **Campfire cooking near heat sources** (off by default upstream). Crafting remainders reach crafting,
+  fuel and brewing but not a furnace's or campfire's output (no hook changes a cooking result).
 - **The config system** (`createfood-client/common/server.toml`) and the custom content it can register.
   The port uses the upstream defaults; nothing is configurable.
 - **Addon packs beyond the defaults**: `createfoodplus` items are declared but hidden as upstream hides
