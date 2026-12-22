@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/create-prismatic-shine
 - **Upstream Source:** none published (the README says "See Modrinth page"); ported from the jar
 - **Upstream Jar:** `1.2.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: a sneaking wrench picks up the scaffolding. Its other features have not been tried in game.
 
 ## What works
 
@@ -19,6 +19,7 @@
 - The encased shafts and cogwheels **act as Create's own encased forms** (`create::api::blocks::acts_as`, `create::api` #818): they join Create's kinetic network, take stress, follow Create's wrench rules (turning the axis, toggling the shaft ends, taking the casing off), and Create draws their turning shafts and cogs inside the port's casing models. On contraptions they are carried and put back as themselves.
 - **In-world encasing** (upstream's `EncasingRegistry` variants): right-clicking a Create shaft, cogwheel or large cogwheel with a matching casing item replaces it with the port's encased block, keeping the axis (and, for cogs, a shaft end toward each neighbour with a shaft facing back). As in Create 6.0.11 nothing is used up, a sneaking player or one who may not build passes, and the client predicts success so the casing is not placed. Copper casings have no encased forms upstream and do nothing.
 - **Metal scaffolding behaviour**: it never falls or breaks, `bottom` follows what holds it, it is scaffolding to a sneaking player, and a scaffolding item clicked on itself stacks a column (up, or the way the click points) to the first replaceable block.
+- **Schematic requirements** (`create::api::schematics::register_item_requirement`): the 27 encased shafts, cogwheels and large cogwheels charge their bare Create part (`create:shaft`, `create:cogwheel`, `create:large_cogwheel`), matching upstream's `EncasedShaftBlock` / `EncasedCogwheelBlock` inheritance and loot tables.
 - The jar's data, converted to 26.3 by `tools/upgrade-jar-data`: 20 recipes (13 `create:item_application`, 7 stonecutting), 45 loot tables (encased forms drop Create's shaft/cogwheel, casings and scaffolding drop themselves), and the `minecraft` block tags it adds to (`climbable`, `mineable/axe`, `mineable/pickaxe`).
 - Item definitions this port authors (`assets/createprism/items/*.json`) pointing at the jar's own item models.
 
@@ -26,12 +27,12 @@
 
 - **Connected textures** (upstream's `GlassEncasedCTBehaviour`, `GlassEncasedCogCTBehaviour`, `IlluminationEncasedCTBehaviour`, `IlluminationEncasedCogCTBehaviour`, the sprite shifts and casing connectivity): Sunrise's content and model API has no connected-texture support, so every texture renders in its plain, non-connected form. Cosmetic.
 - **Render layers** (upstream puts casings and encased blocks on `translucent` and scaffolding on `cutout`): the mod API has no render-layer declaration; the game picks by template and model.
-- **`create:casing` block/item tags**: shipped through a hidden, always-active built-in data pack (`data/createprism/datapacks/casing_and_scaffolding`). No Create behaviour depends on them here, since the encasing variants are ported natively.
-- **Wrench pickup of the scaffolding**: the port's scaffolding is in `create:wrench_pickup` through the same hidden data pack, so Create's wrench pickup sees it (not checked in game).
+- **`create:casing` block/item tags**: added as the world's data loads (`src/create_tags.rs`). No Create behaviour depends on them here, since the encasing variants are ported natively.
+- **Wrench pickup of the scaffolding**: the port's scaffolding is in `create:wrench_pickup` the same way, so Create's wrench pickup sees it (checked in a client on 2026-12-22).
 - **Middle-click pick block** of an encased block (upstream gives the shaft/cogwheel on a shaft end and the casing on the side): the SDK notes `native_block_clone_item` but exposes no part for a mod to answer it.
 - **Item tooltips** with Create's kinetic stats (upstream's `TooltipModifier`): no item-tooltip API.
 - The scaffolding outline while holding the item (upstream shows a full cube) and the "build too high" message when stacking: no declaration or hook for them.
-- **Schematic requirements** (`SpecialBlockItemRequirement`) and ponder scenes: upstream's ponder plugin registers no scenes.
+- **Ponder scenes**: upstream's ponder plugin registers no scenes.
 - No game client was run, so in-world behaviour is unverified.
 
 ## Licence

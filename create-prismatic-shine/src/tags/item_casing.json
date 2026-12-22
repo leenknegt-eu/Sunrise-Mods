@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "#crystal_clear:create/casing",
+      "required": false
+    },
+    {
+      "id": "#createprism:create/casing",
+      "required": false
+    }
+  ]
+}
