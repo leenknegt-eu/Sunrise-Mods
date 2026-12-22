@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-alloyed
 - **Upstream Source:** https://github.com/cassiancc/Alloyed
 - **Upstream Jar:** `3.0.12+1.21.1-neoforge`, referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; run in a client on 2026-12-10 (create-sunrise `main`, SDK `814d486`) for the items below.
 

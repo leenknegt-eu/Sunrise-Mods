@@ -104,6 +104,10 @@ struct BellPart;
 
 /// The wrench answer: whether the held stack counts as a wrench here.
 fn wrench(host: &dyn Host, stack: &mod_api::ItemStack) -> bool {
+    #[cfg(not(test))]
+    if create::api::wrench::is_wrench_stack(host, stack) {
+        return true;
+    }
     let Ok(id) = mod_api::Identifier::parse(WRENCH_TAG) else {
         return true;
     };
