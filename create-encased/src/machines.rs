@@ -35,6 +35,26 @@ pub fn controlled_items() -> impl Iterator<Item = &'static str> {
     })
 }
 
+/// What Create's wrench makes of a pipe instead of Create's own: a cased pipe of the port's
+/// comes out as that pipe (`EncasedCustomPipeBlock`), and its plain and glass pipes turn into
+/// each other (`CustomFluidPipeBlock`, `CustomGlassFluidPipeBlock`). A cased `create:fluid_pipe`
+/// comes out as Create's.
+pub fn replacement(create_block: &str, id: &str) -> Option<String> {
+    let name = id.strip_prefix("createcasing:")?;
+    let metal = |suffix: &str| name.strip_suffix(suffix);
+    match create_block {
+        "create:encased_fluid_pipe" => {
+            let (_, pipe) = name.split_once("_encased_")?;
+            (pipe != "fluid_pipe").then(|| format!("createcasing:{pipe}"))
+        }
+        "create:fluid_pipe" => Some(format!("createcasing:{}_glass_fluid_pipe", metal("_fluid_pipe")?)),
+        "create:glass_fluid_pipe" => {
+            Some(format!("createcasing:{}_fluid_pipe", metal("_glass_fluid_pipe")?))
+        }
+        _ => None,
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
     let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
     for line in MACHINES.lines() {
@@ -54,7 +74,12 @@ pub fn register(r: &mut dyn Registrar) {
         let kind = r.block_entity_type(type_name).blocks(ids).build();
         for id in ids {
             // A refusal leaves the block a plain block; the game's log says why.
-            let _ = create::api::blocks::acts_as(r, id, &kind, create_block);
+            use create::api::blocks::{AliasOptions, acts_as_with};
+            let mut options = AliasOptions::new();
+            if let Some(block) = replacement(create_block, id) {
+                options = options.with_replacement(block);
+            }
+            let _ = acts_as_with(r, id, &kind, create_block, options);
         }
     }
     // Contraption controls turn an actor off by its block's own item, so opt the casings' items
@@ -72,7 +97,7 @@ pub fn register(r: &mut dyn Registrar) {
 
 #[cfg(test)]
 mod tests {
-    use super::{MACHINES, controlled_items};
+    use super::{MACHINES, controlled_items, replacement};
     use std::collections::BTreeMap;
 
     /// A casing that keeps the port's own block instead of acting as Create's.
@@ -199,6 +224,31 @@ mod tests {
                 seen.push(*id);
             }
         }
+    }
+
+    /// The wrench leaves the port's own pipes, each a declared block, and Create's only where
+    /// Create's was cased.
+    #[test]
+    fn the_wrench_keeps_a_pipes_own_metal() {
+        let mut own = 0;
+        for line in MACHINES.lines() {
+            let parts: Vec<&str> = line.splitn(3, ' ').collect();
+            let Some(block) = replacement(parts[0], parts[2]) else {
+                let pipe = parts[2].ends_with("fluid_pipe") && !parts[2].contains("_smart_");
+                assert!(!pipe || parts[1] == "_encased_fluid_pipe", "{line}");
+                continue;
+            };
+            own += 1;
+            let name = block.strip_prefix("createcasing:").expect("one of the port's");
+            let file = format!("data/createcasing/sunrise/block/{name}.json");
+            assert!(std::path::Path::new(&file).is_file(), "{line}: {block}");
+        }
+        assert_eq!(own, 30 + 3 + 3);
+        assert_eq!(
+            replacement("create:encased_fluid_pipe", "createcasing:copper_encased_zinc_fluid_pipe")
+                .as_deref(),
+            Some("createcasing:zinc_fluid_pipe")
+        );
     }
 
     /// The items opted into contraption controls are upstream's tagged casings, each a

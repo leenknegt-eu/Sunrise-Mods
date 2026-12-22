@@ -5,11 +5,12 @@
 use crate::create_kinetics;
 #[cfg(not(test))]
 use crate::engine::{
-    chain_drive_faces, chain_gearshift_modifier, chain_sides, connection_axis, valve_rpm,
+    chain_drive_faces, chain_gearshift_modifier, chain_sides, connection_axis,
 };
 use mod_api::{
-    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
-    ClientHost, Compound, Direction, HostBlockStates, Registrar, Tag,
+    BlockEntityPart, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityUpdateTagEvent,
+    BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound, Direction, HostBlockStates,
+    LevelSide, PlacementSource, Registrar, StateForPlacementEvent, Tag,
 };
 
 const KINETIC_LIST: &str = include_str!("kinetic_blocks.txt");
@@ -211,24 +212,16 @@ impl BlockEntityPart for RedstoneKineticPart {
             return;
         };
 
-        // 1. Valve handles: count down SpinTicks and refresh kinetics when returning to rest.
-        if id.ends_with("_valve_handle") {
-            let Some(be) = host.block_entity(level, pos) else {
-                return;
-            };
-            let ticks = match be.data(&*host).and_then(|d| d.get(&"SpinTicks".into()).cloned()) {
-                Some(Tag::Int(t)) if t > 0 => t,
-                _ => return,
-            };
-            let next_ticks = ticks - 1;
-            let _ = be.merge_data(host, Compound::from([("SpinTicks".into(), Tag::Int(next_ticks))]));
-            if next_ticks == 0 {
-                let _ = create_kinetics::refresh(host, level, pos);
-            }
+        if crate::valve::is_valve(&id) {
+            crate::valve::tick(host, level, pos);
+            return;
+        }
+        if crate::clutch::is_clutch(&id) {
+            crate::clutch::tick(host, level, pos, state);
             return;
         }
 
-        // 2. Adjustable chain gearshifts: track 0..=15 redstone signal + `powered` property.
+        // Adjustable chain gearshifts: track 0..=15 redstone signal + `powered` property.
         if id.ends_with("_adjustable_chain_gearshift") {
             let sig = level.best_neighbor_signal(&*host, pos).unwrap_or(0).clamp(0, 15);
             let want_powered = if sig > 0 { "true" } else { "false" };
@@ -261,27 +254,60 @@ impl BlockEntityPart for RedstoneKineticPart {
             }
             return;
         }
+    }
 
-        // 3. Automatic clutches: active when receiving a redstone signal.
-        if id.ends_with("_automatic_clutch") {
-            let sig = level.has_neighbor_signal(&*host, pos);
-            let want = if sig { "true" } else { "false" };
-            let next = {
-                let facts = host.block_states();
-                if state.property(&facts, "active").ok().flatten() != Some(want) {
-                    state.with(&facts, "active", want).ok()
-                } else {
-                    None
-                }
-            };
-            if let Some(u) = next {
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let _ = level.set_block(host, pos, u, flags);
-                let _ = create_kinetics::refresh(host, level, pos);
-            }
-            return;
-        }
+    /// The clutch's screen opens with the settings the server last sent.
+    fn block_entity_update_tag(&self, event: &mut BlockEntityUpdateTagEvent<'_>) -> Option<Compound> {
+        let data = event.entity.nbt();
+        let own = crate::clutch::synced(data)?;
+        Some(create_kinetics::with_synced_keys(data, own))
+    }
+}
 
+/// The creative cogwheel (`CreativeCogwheelBlock.getStateForPlacement`): along the small cogwheel
+/// it is put on, else along the look. (`RotatedPillarKineticBlock` first looks for a shaft end
+/// beside it, which a placement can't read here.)
+struct CreativeCog;
+
+fn is_small_cog(id: &str) -> bool {
+    matches!(
+        id,
+        "create:cogwheel" | "create:andesite_encased_cogwheel" | "create:brass_encased_cogwheel"
+    ) || matches!(kind_of(id), Some("cog" | "encased_cog"))
+}
+
+/// `Direction.orderedByNearest`: the axis nearest to the look.
+fn look_axis(yaw: f32, pitch: f32) -> &'static str {
+    let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
+    let (x, y, z) = (yaw.sin() * pitch.cos(), pitch.sin(), yaw.cos() * pitch.cos());
+    if y.abs() > x.abs().max(z.abs()) {
+        "y"
+    } else if x.abs() > z.abs() {
+        "x"
+    } else {
+        "z"
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockPart for CreativeCog {
+    fn state_for_placement(
+        &self,
+        level: LevelSide,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
+        let PlacementSource::Player { yaw, pitch, .. } = event.context.source else {
+            return None;
+        };
+        let (at, to) = (event.context.pos, event.context.face.normal());
+        let facts = level.block_states();
+        let on = level.block_state([at.x - to[0], at.y - to[1], at.z - to[2]]);
+        let axis = on
+            .filter(|on| level.state_block(*on).is_some_and(is_small_cog))
+            .and_then(|on| on.property(&facts, "axis").ok().flatten())
+            .unwrap_or_else(|| look_axis(yaw, pitch));
+        Some(Some(level.state_with_property(event.state, "axis", axis)?))
     }
 }
 
@@ -323,6 +349,19 @@ pub fn register(r: &mut dyn Registrar) {
         .filter(|(kind, _)| !is_ticked_kinetic(kind))
         .map(|(_, id)| *id)
         .collect();
+
+    let of_kind = |kind: &str| -> Vec<&'static str> {
+        KINETIC_LIST
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter(|(k, _)| *k == kind)
+            .map(|(_, id)| id)
+            .collect()
+    };
+    crate::valve::register(r, &of_kind("valve_handle"));
+    crate::clutch::register(r, &of_kind("auto_clutch"));
+    let creative = r.block_key("createcasing:creative_cogwheel");
+    r.block_part(creative, CreativeCog);
 
     let passive_be = r
         .block_entity_type("encased_kinetic")
@@ -438,7 +477,11 @@ fn register_parts(
                     .property("axis")
                     .and_then(create_kinetics::parse_axis)
                     .unwrap_or(Axis::Y);
-                Some(KineticPart::shaft(axis).with_cog(Cog::Small))
+                // `CreativeCogwheelBlockEntity`: Create's creative motor as a cogwheel, 16 RPM
+                // until set, with no shaft end.
+                let mut part = KineticPart::shaft(axis).with_cog(Cog::Small);
+                part.shafts = [false; 6];
+                Some(part.generating(16.0, 16384.0))
             }),
             "configurable_gearbox" => register_part(r, block_id, be, |q| {
                 let mut p = KineticPart::gearbox(Axis::Y);
@@ -458,11 +501,7 @@ fn register_parts(
                     .and_then(create_kinetics::parse_axis)
                     .unwrap_or(Axis::X);
                 let active = q.property("active") == Some("true");
-                let rot = if active {
-                    Rotation::Straight
-                } else {
-                    Rotation::Split(0.0)
-                };
+                let rot = if active { Rotation::Split(0.0) } else { Rotation::Straight };
                 Some(KineticPart::shaft(axis).with_rotation(rot))
             }),
             "chain_drive" => register_part(r, block_id, be, |q| chain_part(q, 0)),
@@ -479,20 +518,9 @@ fn register_parts(
                     .property("facing")
                     .and_then(create_kinetics::parse_direction)
                     .unwrap_or(mod_api::Direction::Up);
-                let spin_ticks = match q.data.get(&"SpinTicks".into()) {
-                    Some(Tag::Int(t)) => *t,
-                    _ => 0,
-                };
-                let spin_dir = match q.data.get(&"SpinDir".into()) {
-                    Some(Tag::Int(d)) => *d,
-                    _ => 1,
-                };
                 let part = KineticPart::half(create_kinetics::opposite(face));
-                if spin_ticks > 0 {
-                    Some(part.generating(valve_rpm(spin_ticks, spin_dir, face), 8.0))
-                } else {
-                    Some(part)
-                }
+                let rpm = crate::valve::Turn::read(q.data).rpm(face);
+                Some(if rpm == 0.0 { part } else { part.generating(rpm, 8.0) })
             }),
             _ => Ok(()),
         };
@@ -600,6 +628,20 @@ mod tests {
                 .count(),
             9
         );
+    }
+
+    #[test]
+    fn the_creative_cogwheel_follows_the_cog_it_is_put_on_or_the_look() {
+        assert!(is_small_cog("create:cogwheel"));
+        assert!(is_small_cog("createcasing:oak_cogwheel"));
+        assert!(is_small_cog("createcasing:creative_cogwheel"));
+        assert!(is_small_cog("createcasing:brass_encased_oak_cogwheel"));
+        assert!(!is_small_cog("create:large_cogwheel"));
+        assert!(!is_small_cog("createcasing:oak_large_cogwheel"));
+        assert_eq!(look_axis(0.0, 0.0), "z");
+        assert_eq!(look_axis(90.0, 30.0), "x");
+        assert_eq!(look_axis(-90.0, -80.0), "y");
+        assert_eq!(look_axis(45.0, 40.0), "y");
     }
 
     #[test]

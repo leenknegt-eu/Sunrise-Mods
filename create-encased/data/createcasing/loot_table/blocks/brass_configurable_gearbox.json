@@ -13,6 +13,98 @@
       "condition": {
         "type": "minecraft:survives_explosion"
       }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "create:shaft",
+          "modifier": [
+            {
+              "add": false,
+              "count": 0.0,
+              "type": "minecraft:set_count"
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "down": "true"
+                }
+              }
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "up": "true"
+                }
+              }
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "north": "true"
+                }
+              }
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "south": "true"
+                }
+              }
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "west": "true"
+                }
+              }
+            },
+            {
+              "add": true,
+              "type": "minecraft:set_count",
+              "count": 1.0,
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "createcasing:brass_configurable_gearbox",
+                "state": {
+                  "east": "true"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
     }
   ],
   "random_sequence": "createcasing:blocks/brass_configurable_gearbox"

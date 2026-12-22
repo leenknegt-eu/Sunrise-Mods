@@ -7,7 +7,36 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createcasing:brass_gearbox"
+          "name": "createcasing:brass_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:brass_gearbox",
+            "state": {
+              "axis": "y"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_brass_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:brass_gearbox",
+            "state": {
+              "axis": "x"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_brass_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:brass_gearbox",
+            "state": {
+              "axis": "z"
+            }
+          }
         }
       ],
       "condition": {

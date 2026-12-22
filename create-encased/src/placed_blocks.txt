@@ -51,7 +51,6 @@ createcasing:andesite_portable_fluid_interface
 createcasing:andesite_smart_fluid_pipe
 createcasing:andesite_steam_engine
 createcasing:andesite_steam_whistle
-createcasing:andesite_valve_handle
 createcasing:brass_adjustable_chain_gearshift
 createcasing:brass_automatic_clutch
 createcasing:brass_deployer
@@ -116,7 +115,6 @@ createcasing:brass_press
 createcasing:brass_smart_fluid_pipe
 createcasing:brass_steam_engine
 createcasing:brass_steam_whistle
-createcasing:brass_valve_handle
 createcasing:copper_adjustable_chain_gearshift
 createcasing:copper_automatic_clutch
 createcasing:copper_deployer
@@ -175,7 +173,6 @@ createcasing:copper_portable_storage_interface
 createcasing:copper_press
 createcasing:creative_adjustable_chain_gearshift
 createcasing:creative_automatic_clutch
-createcasing:creative_cogwheel
 createcasing:creative_deployer
 createcasing:creative_encased_acacia_cogwheel
 createcasing:creative_encased_acacia_large_cogwheel
@@ -574,4 +571,3 @@ createcasing:zinc_press
 createcasing:zinc_smart_fluid_pipe
 createcasing:zinc_steam_engine
 createcasing:zinc_steam_whistle
-createcasing:zinc_valve_handle

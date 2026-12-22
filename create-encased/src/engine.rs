@@ -15,23 +15,6 @@ pub const CASINGS: [&str; 10] = [
     "creative",
 ];
 
-pub fn cycle_axis(axis: &str) -> &'static str {
-    match axis {
-        "y" => "x",
-        "x" => "z",
-        _ => "y",
-    }
-}
-
-pub fn rotate_horizontal(facing: &str) -> &'static str {
-    match facing {
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        _ => "north",
-    }
-}
-
 /// Maps `createcasing:vertical_<mat>_gearbox` item ID to `createcasing:<mat>_gearbox` block ID.
 pub fn vertical_gearbox_target(item_id: &str) -> Option<String> {
     let rest = item_id.strip_prefix("createcasing:vertical_")?;
@@ -244,48 +227,6 @@ impl ChainDriveState {
         .filter(|&d| dir_axis(d) != start.axis)
         .fold(start, |s, d| s.update_shape(d, neighbour(d)))
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EncasedCogWrenchAction {
-    ToggleTopShaft,
-    ToggleBottomShaft,
-    CycleAxis,
-}
-
-/// Wrenching an end face of an encased cogwheel toggles `top_shaft` / `bottom_shaft`;
-/// wrenching any side face cycles `axis`.
-pub fn encased_cog_wrench_action(axis: &str, clicked_face: Direction) -> EncasedCogWrenchAction {
-    match (axis, clicked_face) {
-        ("x", Direction::East) | ("y", Direction::Up) | ("z", Direction::South) => {
-            EncasedCogWrenchAction::ToggleTopShaft
-        }
-        ("x", Direction::West) | ("y", Direction::Down) | ("z", Direction::North) => {
-            EncasedCogWrenchAction::ToggleBottomShaft
-        }
-        _ => EncasedCogWrenchAction::CycleAxis,
-    }
-}
-
-pub fn configurable_gearbox_face_prop(face: Direction) -> &'static str {
-    match face {
-        Direction::Down => "down",
-        Direction::Up => "up",
-        Direction::North => "north",
-        Direction::South => "south",
-        Direction::West => "west",
-        Direction::East => "east",
-    }
-}
-
-/// Signed RPM for a `*_valve_handle` while spinning (`spin_ticks > 0`).
-pub fn valve_rpm(spin_ticks: i32, spin_dir: i32, facing: Direction) -> f32 {
-    if spin_ticks <= 0 {
-        return 0.0;
-    }
-    let dir_sign = if spin_dir < 0 { -1.0 } else { 1.0 };
-    let face_sign = if dir_positive(facing) { 1.0 } else { -1.0 };
-    16.0 * dir_sign * face_sign
 }
 
 pub fn casing_from_item(item_id: &str) -> Option<&'static str> {
@@ -592,38 +533,6 @@ mod tests {
         let a2 = a.update_shape(Direction::South, Some(b));
         assert_eq!(a2.part, "start");
         assert!(!a2.along_first);
-    }
-
-    #[test]
-    fn encased_cog_wrenches_end_shafts_or_rotates_axis() {
-        assert_eq!(
-            encased_cog_wrench_action("y", Direction::Up),
-            EncasedCogWrenchAction::ToggleTopShaft
-        );
-        assert_eq!(
-            encased_cog_wrench_action("y", Direction::Down),
-            EncasedCogWrenchAction::ToggleBottomShaft
-        );
-        assert_eq!(
-            encased_cog_wrench_action("y", Direction::North),
-            EncasedCogWrenchAction::CycleAxis
-        );
-        assert_eq!(
-            encased_cog_wrench_action("z", Direction::South),
-            EncasedCogWrenchAction::ToggleTopShaft
-        );
-        assert_eq!(
-            encased_cog_wrench_action("z", Direction::North),
-            EncasedCogWrenchAction::ToggleBottomShaft
-        );
-    }
-
-    #[test]
-    fn valve_handle_generates_16_rpm_while_spinning() {
-        assert_eq!(valve_rpm(0, 1, Direction::Up), 0.0);
-        assert_eq!(valve_rpm(40, 1, Direction::Up), 16.0);
-        assert_eq!(valve_rpm(40, -1, Direction::Up), -16.0);
-        assert_eq!(valve_rpm(40, 1, Direction::Down), -16.0);
     }
 
     #[test]

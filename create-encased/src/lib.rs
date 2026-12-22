@@ -1,22 +1,27 @@
 //! Create Encased native mod for Sunrise, compatible with `create-sunrise`.
 
+mod arms;
+mod belts;
+mod clicks;
+mod clutch;
 mod create_kinetics;
 mod engine;
 mod held;
 mod kinetics;
 mod machines;
 mod placement;
+mod schematics;
+mod valve;
 
 use engine::{
-    ChainDriveState, EncasedCogWrenchAction, configurable_gearbox_face_prop, cycle_axis,
-    encased_cog_wrench_action, encasing_target, horizontal_facing,
-    recaser_next_block, rotate_horizontal, vertical_gearbox_axis, vertical_gearbox_target,
+    ChainDriveState, horizontal_facing, recaser_next_block, vertical_gearbox_axis,
+    vertical_gearbox_target,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockMetadata, BlockState, BlockUpdateFlags, Compound, Direction,
-    Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult, ItemPart, LevelHost,
-    LevelTickPostEvent, RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag,
-    UseOnEvent,
+    self, BlockChangedEvent, BlockMetadata, BlockState, BlockUpdateFlags, ClientHost, Direction,
+    Flow, Hooks, HostBlockStates, HostSide, InteractionResult, ItemPart, LevelHost,
+    LevelTickPostEvent, RightClickBlockEvent, ScreenInitPostEvent, ScreenRenderPostEvent,
+    ServerHost, ServerStoppedEvent, SoundSource, UseOnEvent,
 };
 use std::cell::RefCell;
 
@@ -143,8 +148,7 @@ impl ItemPart for RecaserItem {
         let cur_state = level.block_state(&*host, event.pos)?;
         let cur_id = cur_state.block().id(&*host).map(str::to_owned)?;
         let next_id = recaser_next_block(&cur_id, |id| host.block_key(id).is_some())?;
-        let next_key = host.block_key(&next_id)?;
-        let next_state = copy_shared_properties(&*host, cur_state, next_key)?;
+        let next_state = clicks::copied(&*host, cur_state, &next_id)?;
 
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
         if level.set_block(host, event.pos, next_state, flags) != Ok(true) {
@@ -173,6 +177,9 @@ impl Hooks for CreateEncased {
         placement::register(r);
         kinetics::register(r);
         machines::register(r);
+        schematics::register();
+        arms::register();
+        belts::register(r);
         for item in VERTICAL_GEARBOX_ITEMS {
             let key = r.item_key(item);
             r.item_part(key, VerticalGearboxItem);
@@ -283,171 +290,19 @@ impl Hooks for CreateEncased {
         }
     }
 
-    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
-        let HostSide::Server(host) = host else {
-            return Flow::Continue;
-        };
-        let click = event.click;
-        if click.hand != Hand::Main {
-            return Flow::Continue;
+    fn right_click_block(&self, mut host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+        match valve::right_click(host.reborrow(), event) {
+            Flow::Continue => clicks::right_click(host, event),
+            cancelled => cancelled,
         }
-        let dim = click.dimension.key().id().to_owned();
-        let Some(level) = host.level(&dim) else {
-            return Flow::Continue;
-        };
-        let Some(player) = host.player(click.player) else {
-            return Flow::Continue;
-        };
-        let Some(state) = level.block_state(&*host, click.pos) else {
-            return Flow::Continue;
-        };
-        let block_id = state
-            .block()
-            .id(&*host)
-            .map(str::to_owned)
-            .unwrap_or_default();
-        let held_id = click
-            .stack
-            .and_then(|s| s.item().id(&*host).map(str::to_owned));
-        let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+    }
 
-        // 1. In-world encasing when clicking a shaft, cogwheel, or fluid pipe with a casing item.
-        if let Some(ref item_id) = held_id
-            && let Some(encased_id) =
-                encasing_target(&block_id, item_id, |id| host.block_key(id).is_some())
-            && player.may_build(&*host) == Some(true)
-            && let Some(target_key) = host.block_key(&encased_id)
-            && let Some(next_state) = copy_shared_properties(&*host, state, target_key)
-        {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            if level.set_block(host, click.pos, next_state, flags) == Ok(true) {
-                // The casing is used up (nothing in creative); without it the player could
-                // encase for free and the encased block would drop its inner block.
-                if !held::use_one(host, player, click.hand) {
-                    let _ = level.set_block(host, click.pos, state, flags);
-                    return Flow::Continue;
-                }
-                let _ = create_kinetics::refresh(host, level, click.pos);
-                level.play_sound(
-                    host,
-                    "minecraft:block.wood.place",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.8,
-                    1.0,
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
-        }
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        clutch::screen_init(host, event);
+    }
 
-        if !block_id.starts_with("createcasing:") {
-            return Flow::Continue;
-        }
-
-        // 2. Valve handles: click to spin at 16 RPM for 40 ticks.
-        if block_id.ends_with("_valve_handle") {
-            if sneaking && held_id.as_deref() == Some("create:wrench") {
-                return Flow::Continue;
-            }
-            if player.may_build(&*host) != Some(true) {
-                return Flow::Continue;
-            }
-            if let Some(be) = host.block_entity(level, click.pos) {
-                let spin_dir = if sneaking { -1 } else { 1 };
-                let _ = be.merge_data(
-                    host,
-                    Compound::from([
-                        ("SpinTicks".into(), Tag::Int(40)),
-                        ("SpinDir".into(), Tag::Int(spin_dir)),
-                    ]),
-                );
-                let _ = create_kinetics::refresh(host, level, click.pos);
-                level.play_sound(
-                    host,
-                    "minecraft:block.wooden_button.click_on",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.7,
-                    if sneaking { 0.85 } else { 1.1 },
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
-        }
-
-        // 4. Wrench interactions on Create Encased blocks. Those acting as Create's take Create's
-        // wrench rules.
-        if held_id.as_deref() != Some("create:wrench")
-            || sneaking
-            || kinetics::acts_as_create(&block_id)
-        {
-            return Flow::Continue;
-        }
-
-        let next_state = {
-            let facts = host.block_states();
-            if block_id.ends_with("_configurable_gearbox") {
-                let prop = configurable_gearbox_face_prop(face_direction(click.hit.face));
-                let cur = state.property(&facts, prop).ok().flatten() == Some("true");
-                let next_val = if cur { "false" } else { "true" };
-                state.with(&facts, prop, next_val).ok()
-            } else if is_encased_cog_block(&block_id) {
-                let axis = state.property(&facts, "axis").ok().flatten().unwrap_or("y");
-                match encased_cog_wrench_action(axis, face_direction(click.hit.face)) {
-                    EncasedCogWrenchAction::ToggleTopShaft => {
-                        let cur = state.property(&facts, "top_shaft").ok().flatten() == Some("true");
-                        state
-                            .with(&facts, "top_shaft", if cur { "false" } else { "true" })
-                            .ok()
-                    }
-                    EncasedCogWrenchAction::ToggleBottomShaft => {
-                        let cur =
-                            state.property(&facts, "bottom_shaft").ok().flatten() == Some("true");
-                        state
-                            .with(&facts, "bottom_shaft", if cur { "false" } else { "true" })
-                            .ok()
-                    }
-                    EncasedCogWrenchAction::CycleAxis => {
-                        state.with(&facts, "axis", cycle_axis(axis)).ok()
-                    }
-                }
-            } else if let Ok(Some(axis)) = state.property(&facts, "axis") {
-                if matches!(axis, "x" | "y" | "z") {
-                    state.with(&facts, "axis", cycle_axis(axis)).ok()
-                } else {
-                    None
-                }
-            } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
-                if matches!(facing, "north" | "south" | "east" | "west") {
-                    state.with(&facts, "facing", rotate_horizontal(facing)).ok()
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        };
-
-        if let Some(next_state) = next_state {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, click.pos, next_state, flags);
-            let _ = create_kinetics::refresh(host, level, click.pos);
-            level.play_sound(
-                host,
-                "minecraft:block.wood.place",
-                center(click.pos),
-                SoundSource::Blocks,
-                0.7,
-                1.15,
-                None,
-            );
-            *event.cancellation_result = InteractionResult::Success;
-            return Flow::Cancel;
-        }
-        Flow::Continue
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        clutch::screen_render(host, event);
     }
 }
 
@@ -488,66 +343,12 @@ fn is_any_chain_drive_block(id: &str) -> bool {
     is_chain_drive_block(id) || is_create_chain_drive_block(id)
 }
 
-fn is_encased_cog_block(id: &str) -> bool {
-    id.starts_with("createcasing:")
-        && id.contains("_encased_")
-        && (id.ends_with("_cogwheel") || id.ends_with("_large_cogwheel"))
-}
-
 fn read_chain_drive(host: &dyn ServerHost, state: BlockState) -> Option<ChainDriveState> {
     let facts = host.block_states();
     let axis = state.property(&facts, "axis").ok().flatten()?;
     let part = state.property(&facts, "part").ok().flatten()?;
     let along_first = state.property(&facts, "axis_along_first").ok().flatten() == Some("true");
     ChainDriveState::parse(axis, part, along_first)
-}
-
-fn copy_shared_properties(
-    host: &dyn ServerHost,
-    source: BlockState,
-    target_key: mod_api::BlockKey,
-) -> Option<BlockState> {
-    let facts = host.block_states();
-    let mut dst = facts.default_state(target_key).ok()?;
-    for prop in [
-        "axis",
-        "facing",
-        "face",
-        "powered",
-        "active",
-        "top_shaft",
-        "bottom_shaft",
-        "north",
-        "south",
-        "east",
-        "west",
-        "up",
-        "down",
-        "axis_along_first",
-        "part",
-        "flipped",
-        "enabled",
-        "alt",
-        "waterlogged",
-    ] {
-        if let Ok(Some(val)) = source.property(&facts, prop)
-            && let Ok(updated) = dst.with(&facts, prop, val)
-        {
-            dst = updated;
-        }
-    }
-    Some(dst)
-}
-
-fn face_direction(face: [i32; 3]) -> Direction {
-    match face {
-        [0, -1, 0] => Direction::Down,
-        [0, 1, 0] => Direction::Up,
-        [0, 0, -1] => Direction::North,
-        [0, 0, 1] => Direction::South,
-        [-1, 0, 0] => Direction::West,
-        _ => Direction::East,
-    }
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {
@@ -560,15 +361,7 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::engine::{cycle_axis, rotate_horizontal};
     use super::{is_any_chain_drive_block, is_chain_drive_block, is_create_chain_drive_block};
-
-    #[test]
-    fn cycles_encased_axes_and_facings() {
-        assert_eq!(cycle_axis("y"), "x");
-        assert_eq!(cycle_axis("z"), "y");
-        assert_eq!(rotate_horizontal("east"), "south");
-    }
 
     #[test]
     fn create_and_encased_chain_drives_are_recognised() {
@@ -596,5 +389,23 @@ mod tests {
         }
         assert!(!is_any_chain_drive_block("create:shaft"));
         assert!(!is_any_chain_drive_block("createcasing:andesite_shaft"));
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createcasing", Box::new(super::CreateEncased))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

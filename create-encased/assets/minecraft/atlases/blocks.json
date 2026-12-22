@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/belt_casing/creative"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/belt_cover/creative"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/funnel_frame/creative"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/belt_casing/zinc"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/belt_cover/zinc"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "createcasing:block/funnel_frame/zinc"
+    }
+  ]
+}

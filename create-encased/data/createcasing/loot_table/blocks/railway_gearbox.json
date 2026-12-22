@@ -7,7 +7,36 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createcasing:railway_gearbox"
+          "name": "createcasing:railway_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:railway_gearbox",
+            "state": {
+              "axis": "y"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_railway_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:railway_gearbox",
+            "state": {
+              "axis": "x"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_railway_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:railway_gearbox",
+            "state": {
+              "axis": "z"
+            }
+          }
         }
       ],
       "condition": {

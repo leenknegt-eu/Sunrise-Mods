@@ -7,7 +7,36 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createcasing:shadow_steel_gearbox"
+          "name": "createcasing:shadow_steel_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:shadow_steel_gearbox",
+            "state": {
+              "axis": "y"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_shadow_steel_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:shadow_steel_gearbox",
+            "state": {
+              "axis": "x"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_shadow_steel_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:shadow_steel_gearbox",
+            "state": {
+              "axis": "z"
+            }
+          }
         }
       ],
       "condition": {

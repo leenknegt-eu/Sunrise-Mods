@@ -7,7 +7,36 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createcasing:refined_radiance_gearbox"
+          "name": "createcasing:refined_radiance_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:refined_radiance_gearbox",
+            "state": {
+              "axis": "y"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_refined_radiance_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:refined_radiance_gearbox",
+            "state": {
+              "axis": "x"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_refined_radiance_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:refined_radiance_gearbox",
+            "state": {
+              "axis": "z"
+            }
+          }
         }
       ],
       "condition": {

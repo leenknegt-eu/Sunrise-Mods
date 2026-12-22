@@ -7,7 +7,36 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createcasing:zinc_gearbox"
+          "name": "createcasing:zinc_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:zinc_gearbox",
+            "state": {
+              "axis": "y"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_zinc_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:zinc_gearbox",
+            "state": {
+              "axis": "x"
+            }
+          }
+        },
+        {
+          "type": "minecraft:item",
+          "name": "createcasing:vertical_zinc_gearbox",
+          "condition": {
+            "type": "minecraft:match_block",
+            "blocks": "createcasing:zinc_gearbox",
+            "state": {
+              "axis": "z"
+            }
+          }
         }
       ],
       "condition": {
