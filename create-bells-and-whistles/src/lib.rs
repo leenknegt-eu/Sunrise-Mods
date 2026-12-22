@@ -5,10 +5,20 @@ mod placement;
 
 use engine::{headlight_placement, wrench_target};
 use mod_api::{
-    self, BlockPart, BlockState, BlockUpdateFlags, Direction, Flow, Hand, Hooks, HostBlockStates,
-    HostSide, InteractionResult, LevelSide, PlacementSource, RightClickBlockEvent, SoundSource,
-    StateForPlacementEvent,
+    self, BlockPart, BlockState, BlockUpdateFlags, Direction, Flow, Hand, Hooks, Host,
+    HostBlockStates, HostSide, InteractionResult, ItemStack, LevelSide, PlacementSource,
+    RightClickBlockEvent, SoundSource, StateForPlacementEvent,
 };
+
+#[cfg(not(test))]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
 
 struct HeadlightPart;
 
@@ -108,10 +118,7 @@ impl Hooks for BellsAndWhistles {
         if click.hand != Hand::Main {
             return Flow::Continue;
         }
-        let held_id = click
-            .stack
-            .and_then(|s| s.item().id(&*host).map(str::to_owned));
-        if held_id.as_deref() != Some("create:wrench") {
+        if !click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             return Flow::Continue;
         }
         let dim = click.dimension.key().id().to_owned();
@@ -160,5 +167,23 @@ impl Hooks for BellsAndWhistles {
             return Flow::Cancel;
         }
         Flow::Continue
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("bellsandwhistles", Box::new(super::BellsAndWhistles))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
