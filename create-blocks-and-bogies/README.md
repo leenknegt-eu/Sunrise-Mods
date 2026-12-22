@@ -5,27 +5,30 @@
 - **Modrinth:** https://modrinth.com/mod/blocks-bogies
 - **Upstream Source:** https://github.com/WeidosOddities/Blocks-And-Bogies
 - **Upstream Jar:** `1.0.8` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: the wrench goes to the next style, with its block and message. No train has been assembled on them in game.
 
 ## What works
 
 - 31 bogie blocks (`create_bb:l_020` … `create_bb:s_020_offset`), declared with upstream's properties: gold-block hardness 3 and explosion resistance 6, netherite block sounds, no occlusion, podzol map colour, a horizontal `axis` (`x`/`z`) and `waterlogged`, no block item (upstream registers none either), and Create's railway casing as the pick item.
 - Their shared `create_bb:bogey` block entity, which keeps upstream's `BogeyData`: the block's default `BogeyStyle`, `UpsideDown=false`, and the `IsForwards`/`AssemblyDirection` the rotation writes. It is saved with the block entity, sent to clients, and its render box is the block inflated by two as upstream's `createRenderBoundingBox` is.
 - The 12 rotatable blocks (the 11 `*_rot` variants and `s_020_offset`): right-clicking with an empty main hand flips `IsForwards` (a new bogie takes its first direction from `AssemblyDirection`, defaulting it to `SOUTH`), plays Create's `create:wrench_rotate` at a random pitch and shows the `create_bb.tooltips.rotation` action bar line, as `BogieFunctionality.rotateBogie` does.
+- **Train bogies.** Every bogie is registered with Create's bogey API (`create::api::trains::bogeys`), with upstream's wheel radius for its class (6.5, 12.5 or 16.5 sixteenths) and wheel points 2 blocks apart, so a station assembles a train on it as on Create's own. The bogie rides with the train and lands back with its `BogeyData`.
+- **The 56 styles**, in upstream's order and in Create's `create:standard` group. The jar also translates a 57th, `single_axle_rodless`, which upstream never registers.
+- **The wrench goes through the styles** (`AbstractBogeyBlock.useItemOn`): not sneaking, it gives a bogie the next style of its group, sets that style's block where it differs (keeping `axis`, `waterlogged` and the rest of the `BogeyData`), changes the size when the style lacks the bogie's, names the style on the action bar and waits a second. It works on Create's small and large bogeys too, which is how a bogie is made: none has an item. The round starts and ends at Create's own style.
+- A schematic asks a railway casing for each bogie (`AbstractBogeyBlock.getRequiredItems`).
 - A sneaking wrench picks a bogie up as Create's wrench does for any block in `create:wrench_pickup`, which the player's jar supplies; the jar's loot table drops railway casing.
 - Textures, blockstates, models and translations are read from the player's jar; the blockstate of every bogie is the jar's `create_bb:block/bogie/top`.
 
 ## What doesn't
 
-- **Being a train bogie.** A bogie is Create's `AbstractBogeyBlock`, assembled onto a station's track and carried by a carriage; Sunrise's assembly only recognizes Create's own `small_bogey` and `large_bogey`, and there is no `BogeyStyle`/`BogeySizes`/`AbstractBogeyBlock` API. This waits on `create::api` PR10 (edge points, bogeys and track).
-- **The style selection menu** (crouch and right-click): upstream's `BogieStyleSelectionScreen` and the `BogieMenuPacket`/`BogieStylePacket` payloads need Create's `BogeyStyle` registry and a client screen; `create::api` has neither (PR10). Sneaking with an empty hand does nothing here.
-- **The 57 bogey styles and their renderers/visuals** (Walschaerts, Scotch yoke, pistonless, gearless, rodless, standard and trailing bogies, with the valve gear, rods and wheels drawn from OBJ models): client drawing of a carriage's bogeys, which needs the bogey API (PR10) and Create's client visual API.
-- **The mixins** into Create's `AbstractBogeyBlock`, `BogeyMenuScreen`, `CarriageContraptionVisual`, `StationBlockEntity` and `TrackBlock`, which integrate the menu with assembly and track placement: PR10, as they change Create's own classes.
-- **Steam 'n' Rails compatibility** (`MenuSwitchButton`, `RailwaysSelectionOverride`): the Steam 'n' Rails menu is not in this port's dependency and its integration needs the same bogey API (PR10).
+- **The look of the styles.** A moving carriage draws a bogie as its block's own model, and all 31 blocks have the same one in the jar (`create_bb:block/bogie/top`), so the wheels, rods and valve gear are missing and two styles look alike. Create's bogey API has no renderer for a style and size (`BogeyRenderer`, `BogeyVisual`), and no sounds or particles for a style.
+- **The style selection menu** (sneak and right-click with an empty hand), `BogieMenuPacket` and `BogieStylePacket`: left out while the styles look alike; the wrench goes through them instead.
+- **The coupling's place.** Upstream's `getConnectorAnchorOffset` puts it further out on longer bogies; the bogey API hangs every coupling one block out.
+- **`IsForwards` and `AssemblyDirection`** are kept, but turn nothing that is drawn, for the same missing renderer. The carriage and station mixins that set and read them have no counterpart in the API.
+- **Upstream's mixins into Create's bogey menu and track placement**, and the Steam 'n' Rails menu buttons (`MenuSwitchButton`, `RailwaysSelectionOverride`), which belong to the menu.
 - **The bundled `brassless_bogies` resource pack:** it is upstream material and is never shipped; it is a client resource pack, not content of the port.
-- Upstream's wrench style cycling (`AbstractBogeyBlock.useItemOn`) does nothing: there is no `BogeyStyle` registry to cycle (PR10).
 - Upstream adds no items, entities, recipes, advancements, worldgen, commands or sounds of its own, so none are missing. The jar's loot tables and block tags are not committed (licence); they load from the player's own jar.
 
 ## Licence

@@ -2,12 +2,12 @@
 //! subclasses), their table, and their registration.
 //!
 //! Each block is Create's `AbstractBogeyBlock` upstream: a train bogie with a
-//! `BBBogieBlockEntity`. Everything that makes it a bogie - the style menu,
-//! assembly onto a track, rendering - waits on Create's bogey API (`create::api`
-//! PR10); what this port keeps is the block itself, its block entity data and the
-//! rotation interaction of the rotatable variants.
+//! `BBBogieBlockEntity`. This module keeps the block, its block entity data and the
+//! rotation interaction of the rotatable variants; [`crate::styles`] makes it a bogey a
+//! station assembles.
 
 use crate::data;
+use crate::style_cycle::{STANDARD, Size, standard_size};
 use mod_api::{
     BlockEntityEvent, BlockEntityOnLoadEvent, BlockEntityPart, BlockEntityRenderBoundingBoxEvent,
     BlockEntitySideScope, BlockEntityUpdateTagEvent, BlockPart, BlockState, ClientHost, Compound,
@@ -160,17 +160,28 @@ fn at(state: BlockState, host: &dyn Host) -> Option<&'static BogieBlock> {
     by_id(name.split('[').next().unwrap_or(&name))
 }
 
-/// Register the shared block entity type and attach the mod's part to the blocks.
+/// Register the shared block entity type, whose part is every bogie's, and the bogies as
+/// Create's bogeys.
 pub fn register(r: &mut dyn Registrar) {
     let ids: Vec<&str> = BLOCKS.iter().map(|block| block.id).collect();
     let kind = r.block_entity_type(BLOCK_ENTITY).blocks(&ids).build();
     if let Err(e) = r.block_entity_part(&kind, BogiePart) {
         log::error!("create_bb: the bogie block entity was refused: {e:?}");
     }
-    for block in &BLOCKS {
-        let key = r.block_key(block.id);
-        r.block_part(key, BogiePart);
+    crate::styles::register(r, &kind);
+}
+
+/// A bogie's or one of Create's bogeys' size and starting style, by block id.
+pub fn wrenched(id: &str) -> Option<(Size, String)> {
+    if let Some(size) = standard_size(id) {
+        return Some((size, STANDARD.to_owned()));
     }
+    let block = by_id(id)?;
+    let size = match block.size {
+        BogeySize::Small => Size::Small,
+        BogeySize::Large => Size::Large,
+    };
+    Some((size, style_id(block.default_style)))
 }
 
 /// The block and block entity part shared by every bogie block.
@@ -204,7 +215,8 @@ impl BlockPart for BogiePart {
                     .player(click.player)
                     .and_then(|player| player.entity().is_shift_key_down(&*host));
                 if shift == Some(true) {
-                    // The menu is not ported; see below.
+                    // The menu is not ported: the bogey API draws no style of its own, so
+                    // its styles would look alike. A wrench goes through them.
                     return None;
                 }
                 // `rotateBogie` answers FAIL on the client.
@@ -216,9 +228,7 @@ impl BlockPart for BogiePart {
                 host.block_entity(level, click.pos)?;
                 let player = host.player(click.player)?;
                 if player.entity().is_shift_key_down(&*host) == Some(true) {
-                    // Upstream opens the style selection screen here. It needs
-                    // Create's `BogeyStyle` registry and a client screen
-                    // (create::api PR10).
+                    // Upstream opens the style selection screen here.
                     return None;
                 }
                 turn(host, level, click.pos, event.state, player);
@@ -354,7 +364,7 @@ impl BlockEntityPart for BogiePart {
         }
     }
 
-    /// The client needs the bogie data for its (unported) rendering: send it with the
+    /// The client reads the bogie's style and direction: send its data with the
     /// block entity's update tag.
     fn block_entity_update_tag(
         &self,
@@ -516,6 +526,22 @@ mod tests {
             by_id("create_bb:l_0120_rot").unwrap().default_style,
             by_id("create_bb:l_0100_rot").unwrap().default_style
         );
+    }
+
+    #[test]
+    fn a_wrench_works_on_the_mods_bogies_and_on_creates() {
+        let of = |id| wrenched(id).unwrap();
+        assert_eq!(of("create:large_bogey"), (Size::Large, STANDARD.to_owned()));
+        assert_eq!(
+            of("create_bb:xl_020"),
+            (Size::Large, "create_bb:single_axle_pistonless".to_owned())
+        );
+        // A large bogie is its styles' small one.
+        assert_eq!(
+            of("create_bb:l_0120"),
+            (Size::Small, "create_bb:quintuple_axle_pistonless".to_owned())
+        );
+        assert_eq!(wrenched("create:track"), None);
     }
 
     #[test]
