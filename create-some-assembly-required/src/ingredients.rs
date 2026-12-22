@@ -323,8 +323,8 @@ pub fn food_of(host: &dyn Host, stack: &ItemStack) -> FoodValue {
         return food;
     }
     if stack.item().id(host).is_some_and(is_potion) {
-        // `PotionProperties.getFood`: no nutrition, and a glass bottle comes back. Its
-        // effects are not read (the SDK has no potion effect read).
+        // `PotionProperties.getFood`: no nutrition, all the potion's effects for certain, and
+        // a glass bottle comes back.
         return FoodValue {
             nutrition: 0,
             saturation_modifier: 0.0,
@@ -334,7 +334,15 @@ pub fn food_of(host: &dyn Host, stack: &ItemStack) -> FoodValue {
                 ("id".into(), Tag::String("minecraft:glass_bottle".into())),
                 ("count".into(), Tag::Int(1)),
             ]))),
-            effects: Vec::new(),
+            effects: component_of(host, stack, "minecraft:potion_contents")
+                .map(|contents| crate::potions::effects_of(&contents))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|effect| PossibleEffect {
+                    effect,
+                    probability: 1.0,
+                })
+                .collect(),
         };
     }
     let nutrition = tag_int(component_of(host, stack, "minecraft:food").and_then(

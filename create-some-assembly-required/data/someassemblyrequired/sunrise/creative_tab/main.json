@@ -1,0 +1,21 @@
+{
+  "title": "someassemblyrequired.creative_tab",
+  "icon": "someassemblyrequired:bread_slice",
+  "items": [
+    "someassemblyrequired:sandwiching_station",
+    "someassemblyrequired:bread_slice",
+    "someassemblyrequired:toasted_bread_slice",
+    "someassemblyrequired:raw_burger_bun",
+    "someassemblyrequired:burger_bun",
+    "someassemblyrequired:burger_bun_bottom",
+    "someassemblyrequired:burger_bun_top",
+    "someassemblyrequired:apple_slices",
+    "someassemblyrequired:golden_apple_slices",
+    "someassemblyrequired:enchanted_golden_apple_slices",
+    "someassemblyrequired:chopped_carrot",
+    "someassemblyrequired:chopped_golden_carrot",
+    "someassemblyrequired:chopped_beetroot",
+    "someassemblyrequired:tomato_slices",
+    "someassemblyrequired:sliced_onion"
+  ]
+}

@@ -14,74 +14,14 @@ pub fn register(registrar: &mut dyn Registrar) {
     registrar.item_part(sandwich, SandwichItemPart);
     let spread = registrar.item_key(ids::SPREAD);
     registrar.item_part(spread, SpreadItemPart);
-    let keys = KEYS.get_or_init(|| std::sync::Mutex::new(Vec::new()));
-    if let Ok(mut keys) = keys.lock() {
-        keys.push((ids::SANDWICH_ITEM.to_owned(), sandwich));
-        keys.push((
-            ids::SANDWICHING_STATION.to_owned(),
-            registrar.item_key(ids::SANDWICHING_STATION),
-        ));
-        for id in OWN_ITEMS {
-            keys.push(((*id).to_owned(), registrar.item_key(id)));
-        }
-    }
+    let _ = SANDWICH_KEY.set(sandwich);
 }
 
-/// Every item the mod declares itself, in creative order (all but spread and sandwich).
-pub const OWN_ITEMS: &[&str] = &[
-    ids::BREAD_SLICE,
-    ids::TOASTED_BREAD_SLICE,
-    ids::RAW_BURGER_BUN,
-    ids::BURGER_BUN,
-    ids::BURGER_BUN_BOTTOM,
-    ids::BURGER_BUN_TOP,
-    ids::APPLE_SLICES,
-    ids::GOLDEN_APPLE_SLICES,
-    ids::ENCHANTED_GOLDEN_APPLE_SLICES,
-    ids::CHOPPED_CARROT,
-    ids::CHOPPED_GOLDEN_CARROT,
-    ids::CHOPPED_BEETROOT,
-    ids::TOMATO_SLICES,
-    ids::SLICED_ONION,
-];
+/// The sandwich item's key, kept from registration for the creative tab, which lends no host.
+static SANDWICH_KEY: std::sync::OnceLock<ItemKey> = std::sync::OnceLock::new();
 
-static KEYS: std::sync::OnceLock<std::sync::Mutex<Vec<(String, ItemKey)>>> =
-    std::sync::OnceLock::new();
-
-/// The key of one of the mod's items, kept from registration.
-pub fn key(id: &str) -> Option<ItemKey> {
-    let keys = KEYS.get()?.lock().ok()?;
-    keys.iter()
-        .find(|(name, _)| name == id)
-        .map(|(_, key)| *key)
-}
-
-/// The mod's own creative tab contents: its items and two example sandwiches, as
-/// `ModItems.fillCreativeTab` fills them (minus the spread and the plain sandwich).
-pub fn build_creative(tab: &str, output: &mut dyn CreativeTabOutput) {
-    if tab == "minecraft:functional_blocks" {
-        if let Some(key) = key(ids::SANDWICHING_STATION)
-            && let Some(stack) = ItemStack::new(key, 1)
-        {
-            let _ = output.insert(
-                CreativeTabPlacement::Last,
-                stack,
-                CreativeTabVisibility::Both,
-            );
-        }
-        return;
-    }
-    for id in OWN_ITEMS {
-        if let Some(key) = key(id)
-            && let Some(stack) = ItemStack::new(key, 1)
-        {
-            let _ = output.insert(
-                CreativeTabPlacement::Last,
-                stack,
-                CreativeTabVisibility::Both,
-            );
-        }
-    }
+/// The sandwiches `FarmersDelightCompat.populateCreativeTab` adds to the mod's tab.
+pub fn add_example_sandwiches(output: &mut dyn CreativeTabOutput) {
     // Farmer's Delight's BLT and burger, the sandwiches upstream's tab shows.
     for layers in [
         vec![
@@ -100,10 +40,7 @@ pub fn build_creative(tab: &str, output: &mut dyn CreativeTabOutput) {
             ids::BURGER_BUN_TOP,
         ],
     ] {
-        let Some(key) = key(ids::SANDWICH_ITEM) else {
-            continue;
-        };
-        let Some(mut stack) = ItemStack::new(key, 1) else {
+        let Some(mut stack) = SANDWICH_KEY.get().and_then(|key| ItemStack::new(*key, 1)) else {
             continue;
         };
         let _ = stack.set_components(Compound::from_iter([(

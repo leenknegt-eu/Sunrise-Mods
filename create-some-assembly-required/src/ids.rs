@@ -2,6 +2,9 @@
 
 pub const NAMESPACE: &str = "someassemblyrequired";
 
+/// `ModItems.CREATIVE_TAB`, declared in `sunrise/creative_tab/main.json`.
+pub const CREATIVE_TAB: &str = "someassemblyrequired:main";
+
 // Blocks and block entities.
 pub const SANDWICH: &str = "someassemblyrequired:sandwich";
 pub const SANDWICHING_STATION: &str = "someassemblyrequired:sandwiching_station";

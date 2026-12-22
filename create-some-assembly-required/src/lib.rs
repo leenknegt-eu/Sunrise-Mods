@@ -16,8 +16,10 @@ mod items;
 mod json;
 mod loot;
 mod names;
+mod potions;
 mod recipe_files;
 mod sounds;
+mod spouting;
 mod tags;
 mod util;
 
@@ -36,6 +38,7 @@ impl Hooks for SomeAssembly {
         blocks::register(registrar);
         items::register(registrar);
         loot::register(registrar);
+        spouting::register(registrar);
     }
 
     fn component_types(&self, _context: &RegistrationContext, event: &mut ComponentTypesEvent<'_>) {
@@ -43,8 +46,12 @@ impl Hooks for SomeAssembly {
         event.register(ComponentType::new(ids::SPREAD_COLOR));
     }
 
-    fn tags_updated(&self, context: &dyn ReloadContext, _event: &mut TagsUpdatedEvent) {
+    fn tags_updated(&self, context: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
         tags::refresh(context);
+        // The integrated client sees fewer recipes than the server it shares this table with.
+        if event.cause.should_update_static_data() {
+            spouting::reload(context);
+        }
     }
 
     fn add_server_reload_listeners(
@@ -55,14 +62,15 @@ impl Hooks for SomeAssembly {
         ingredients::register_reload_listener(event.listeners);
     }
 
-    /// The mod's items in the vanilla tabs, since a mod cannot register a tab of its own.
+    /// The two example sandwiches after the tab's declared items: an item declaration cannot
+    /// name a stack with components.
     fn build_creative_mode_tab_contents(
         &self,
         _host: HostSide<'_>,
         event: &mut BuildCreativeModeTabContentsEvent<'_>,
     ) {
-        if event.tab == "minecraft:food_and_drinks" || event.tab == "minecraft:functional_blocks" {
-            items::build_creative(event.tab, event.output);
+        if event.tab == ids::CREATIVE_TAB {
+            items::add_example_sandwiches(event.output);
         }
     }
 
@@ -99,5 +107,23 @@ impl Hooks for SomeAssembly {
             behaviors::apply_eaten(host, event.stack, living);
         }
         foods::finish(host, event.stack, player, living);
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("someassemblyrequired", Box::new(super::SomeAssembly))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

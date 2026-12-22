@@ -64,10 +64,17 @@ pub fn item_key_in_tag(host: &dyn Host, item: ItemKey, tag: &str) -> bool {
     item.id(host).is_some_and(|id| item_in_tag(id, tag))
 }
 
-/// The snapshot, for tests.
+/// Runs `test` with `snapshot` as the tags. One at a time: the snapshot is the process's.
 #[cfg(test)]
-pub fn set(snapshot: ItemTags) {
-    *TAGS.write().unwrap() = snapshot;
+pub fn with_tags(snapshot: ItemTags, test: impl FnOnce()) {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *TAGS
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = snapshot;
+    test();
 }
 
 #[cfg(test)]
@@ -76,16 +83,18 @@ mod tests {
 
     #[test]
     fn membership_reads_the_refreshed_sets() {
-        set(ItemTags {
+        let snapshot = ItemTags {
             sandwich_bread: ["a:bread".to_owned()].into_iter().collect(),
             burger_buns: ["a:bun".to_owned()].into_iter().collect(),
+        };
+        with_tags(snapshot, || {
+            assert!(item_in_tag("a:bread", ids::SANDWICH_BREAD));
+            assert!(!item_in_tag("a:bun", ids::SANDWICH_BREAD));
+            assert!(item_in_tag("a:bun", ids::BURGER_BUNS));
+            assert!(!item_in_tag("a:other", ids::BURGER_BUNS));
+            assert!(!item_in_tag("a:bread", "a:unknown"));
+            assert!(tag_has_members(ids::SANDWICH_BREAD));
+            assert!(!tag_has_members("a:unknown"));
         });
-        assert!(item_in_tag("a:bread", ids::SANDWICH_BREAD));
-        assert!(!item_in_tag("a:bun", ids::SANDWICH_BREAD));
-        assert!(item_in_tag("a:bun", ids::BURGER_BUNS));
-        assert!(!item_in_tag("a:other", ids::BURGER_BUNS));
-        assert!(!item_in_tag("a:bread", "a:unknown"));
-        assert!(tag_has_members(ids::SANDWICH_BREAD));
-        assert!(!tag_has_members("a:unknown"));
     }
 }

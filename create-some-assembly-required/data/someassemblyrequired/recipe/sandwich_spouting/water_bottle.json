@@ -1,9 +1,4 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:never"
-    }
-  ],
   "type": "someassemblyrequired:sandwich_spouting",
   "fluid": {
     "amount": 250,
