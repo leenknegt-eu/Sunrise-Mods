@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/extended-wrenches
 - **Upstream Source:** https://github.com/vercte/extended-wrenches/
 - **Upstream Jar:** `2.0.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game.
 
 ## What works
 
@@ -15,14 +15,14 @@
 - The datapack registry `extendedwrenches:wrench_material` (synced, declared in `src/lib.rs`) with all 65 upstream entries, each `{"part": ..., "texture": ...}`, committed under `data/extendedwrenches/extendedwrenches/wrench_material/`.
 - The data component `extendedwrenches:wrench_material`, upstream's id and NBT shape (`{"parts": {"head": "extendedwrenches:iron_head", ...}}`), registered as a custom component type. `src/material.rs` is `ExtendedWrenchItem`'s helpers: `hasMaterial` (including the shipped default look: gold head, dark oak handle, spruce cog, andesite axis), `getMaterialHolder`/texture, `withChangedMaterial`, and `convertWrench` (Create's wrench becomes a fresh extended wrench and loses its components, as upstream).
 - The smithing-table material swap: the smithing slots accept the augments, both wrenches and the material additions (`menu_slot_rules`, plus the template/base recipe property sets), and when the vanilla result is empty `prepare_smithing` reads the menu's template, base and addition, matches the loaded `extendedwrenches:wrench_material_swap` recipes (template, addition, part, and not already applied), checks the material registry entry, and proposes the swapped wrench. Taking it consumes the three inputs through vanilla's own `SmithingMenu.onTake`, as upstream's `SmithingRecipe` does. Both Create's wrench and the extended wrench are accepted as the base.
-- Dyeing: the extended wrench is in `minecraft:dyeable`, and a water cauldron cleans it as vanilla's `dyedItemIteration` does (remove `minecraft:dyed_color`, award `minecraft:clean_armor`, lower the cauldron level).
+- The extended wrench is registered with `create::api::wrench::register_wrench` and listed in the `c:tools/wrench` item tag, so Create treats it as its wrench (rotating, dismantling, picking up `create:wrench_pickup` blocks, instant minecart pickup, held-wrench checks, and chain conveyor riding/removal via the tag).
+- Dyeing: the extended wrench is in `minecraft:dyeable`, both `dye_extended_wrench.json` and `dye_create_wrench.json` (`minecraft:crafting_dye`) convert into a dyed extended wrench, and a water cauldron cleans it as vanilla's `dyedItemIteration` does (remove `minecraft:dyed_color`, award `minecraft:clean_armor`, lower the cauldron level).
 - The client look: the grip is tinted with the dyed colour (upstream's `DEFAULT_GRIP_COLOR`, `0xFFC74F47`, when undyed), and a custom item model type draws one layer per part, each layer inheriting the jar's wrench model (or gear model for the cog) and overriding that part's texture with the material chosen on the stack.
 - The data converted from the jar: 65 material-swap recipes, 4 augment recipes, the head augment's sequenced assembly, the `wrench_dye` recipe (loaded read-only; upstream registers no serializer for it, so it does nothing there too), and the blocked recipe-unlock advancements.
 
 ## What doesn't
 
-- **The extended wrench is not a Create wrench.** It does not turn, dismantle or pick up blocks, has no radial wrench menu, and does not instantly break minecarts. `create::api` exposes no wrench behaviour, and an addon item cannot extend Create's `WrenchItem` class; there is no API PR for it on [`docs/create-addon-api-roadmap.md`](../docs/create-addon-api-roadmap.md) yet.
-- Dyeing **Create's** wrench does not convert it into the extended wrench. Upstream mixins into vanilla's `ArmorDyeRecipe`; a mod cannot replace a vanilla recipe's assemble step here. Dyeing the extended wrench itself works.
+- The radial wrench menu (`RadialWrenchHandler`/`RadialWrenchMenu`) is not in `create-sunrise` yet (#893), including for `create:wrench`.
 - The cog does not turn with the scroll value: that is the custom item renderer, and the item model API has no scroll value.
 - JEI's wrench-smithing category (`WrenchSmithingCategory`): JEI is a Java client mod, and there is no JEI for Sunrise.
 - Every Compat / WoodGood support: it needs the optional Every Compat mod, and only adds wood materials for other mods' woods.

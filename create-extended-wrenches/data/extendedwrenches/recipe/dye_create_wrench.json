@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_dye",
+  "dye": "#minecraft:dyes",
+  "group": "dyed_wrench",
+  "result": {
+    "id": "extendedwrenches:extended_wrench"
+  },
+  "target": "create:wrench"
+}

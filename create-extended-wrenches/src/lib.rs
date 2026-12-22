@@ -2,9 +2,8 @@
 //!
 //! Upstream turns Create's wrench into a customizable tool: a per-part material component
 //! (`extendedwrenches:wrench_material`), a datapack registry of materials, smithing recipes that
-//! swap a part's material, augments, and a custom item renderer. This port keeps the item, the
-//! component, the registry, the data and the smithing swap; what needs Create's wrench class or
-//! the client's custom item renderer is listed in the README.
+//! swap a part's material, augments, and a custom item renderer. The item is a wrench to Create
+//! (`create::api::wrench`); what needs the client's custom item renderer is listed in the README.
 
 mod cauldron;
 mod material;
@@ -85,6 +84,10 @@ impl Hooks for ExtendedWrenches {
         }
         r.item_key(INCOMPLETE_HEAD_AUGMENT);
         r.item_part(wrench, WrenchName);
+        // `ExtendedWrenchItem extends WrenchItem`, and `ItemProviderEntryMixin`, which makes
+        // Create's own `AllItems.WRENCH.isIn` checks take it too.
+        #[cfg(not(test))]
+        create::api::wrench::register_wrench(r, WRENCH).expect("the wrench id is valid");
         r.menu_part("minecraft:smithing", smithing::SmithingSlots);
         let _ = WRENCH_KEY.set(wrench);
         let _ = CREATE_WRENCH_KEY.set(r.item_key(CREATE_WRENCH));
@@ -267,6 +270,31 @@ mod tests {
         );
     }
 
+    fn data(path: &str) -> serde_json::Value {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join(path);
+        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    }
+
+    /// `create::api::wrench` leaves the chain conveyor's checks to the tag.
+    #[test]
+    fn the_wrench_is_in_the_convention_tag() {
+        let tag = data("c/tags/item/tools/wrench.json");
+        assert!(tag["values"].as_array().unwrap().iter().any(|v| v == WRENCH));
+    }
+
+    /// `ArmorDyeRecipeMixin`: dyeing either wrench makes an extended wrench. Since 26.x the game
+    /// dyes by recipe, one an item, and no longer by the `minecraft:dyeable` tag.
+    #[test]
+    fn both_wrenches_are_dyed_into_an_extended_wrench() {
+        for (file, target) in [("dye_extended_wrench", WRENCH), ("dye_create_wrench", CREATE_WRENCH)] {
+            let recipe = data(&format!("extendedwrenches/recipe/{file}.json"));
+            assert_eq!(recipe["type"], "minecraft:crafting_dye", "{file}");
+            assert_eq!(recipe["dye"], "#minecraft:dyes", "{file}");
+            assert_eq!(recipe["target"], target, "{file}");
+            assert_eq!(recipe["result"]["id"], WRENCH, "{file}");
+        }
+    }
+
     #[test]
     fn every_material_entry_names_a_known_part_and_a_texture() {
         let materials = materials();
@@ -306,5 +334,24 @@ mod tests {
             let key = crate::model::model_key(part, &id);
             assert!(models.contains_key(&key), "{id}: {key}");
         }
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("extendedwrenches", Box::new(ExtendedWrenches))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
