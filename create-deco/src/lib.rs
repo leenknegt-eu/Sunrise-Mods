@@ -12,10 +12,21 @@ use engine::{
     next_coinstack_layer, should_apply_lamp_redstone, wrench_deco,
 };
 use mod_api::{
-    self, BlockPart, BlockUpdateFlags, DataPackFilesEvent, Flow, Hand, Hooks, HostBlockStates,
-    HostSide, InteractionResult, LevelWriteHost, ModContainer, NeighborChangedEvent, OnPlaceEvent,
-    RightClickBlockEvent, ServerHost, SoundSource, Text, UseWithoutItemEvent,
+    self, BlockPart, BlockUpdateFlags, DataPackFilesEvent, Flow, Hand, Hooks, Host,
+    HostBlockStates, HostSide, InteractionResult, ItemStack, LevelWriteHost, ModContainer,
+    NeighborChangedEvent, OnPlaceEvent, RightClickBlockEvent, ServerHost, SoundSource, Text,
+    UseWithoutItemEvent,
 };
+
+#[cfg(not(test))]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -289,6 +300,8 @@ impl Hooks for CreateDeco {
                 },
             );
             r.block_part(key, ContainerPart);
+            #[cfg(not(test))]
+            let _ = create::api::contraptions::register_simple_storage(r, block_id);
         }
         let _ = r
             .block_entity_type("shipping_container")
@@ -409,7 +422,7 @@ impl Hooks for CreateDeco {
         }
 
         // 3. Create Wrench interactions on Create Deco blocks.
-        if held_id.as_deref() == Some("create:wrench") {
+        if click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             let powered = level.has_neighbor_signal(&*host, click.pos);
             let (next_state, feedback) = {
                 let facts = host.block_states();
@@ -471,5 +484,23 @@ mod overrides_tests {
                 .iter()
                 .all(|(key, _)| key.contains('/') && key.contains(':'))
         );
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createdeco", Box::new(super::CreateDeco))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
