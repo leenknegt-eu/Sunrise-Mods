@@ -6,9 +6,19 @@
 mod placement;
 
 use mod_api::{
-    self, BlockUpdateFlags, Flow, Hand, Hooks, HostBlockStates, HostSide, InteractionResult,
-    RightClickBlockEvent, SoundSource,
+    self, BlockUpdateFlags, Flow, Hand, Hooks, Host, HostBlockStates, HostSide, InteractionResult,
+    ItemStack, RightClickBlockEvent, SoundSource,
 };
+
+#[cfg(not(test))]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
 
 pub fn rotate_horizontal(facing: &str) -> &'static str {
     match facing {
@@ -71,10 +81,7 @@ impl Hooks for CreateFramed {
         if click.hand != Hand::Main {
             return Flow::Continue;
         }
-        let held_id = click
-            .stack
-            .and_then(|s| s.item().id(&*host).map(str::to_owned));
-        if held_id.as_deref() != Some("create:wrench") {
+        if !click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             return Flow::Continue;
         }
         let dim = click.dimension.key().id().to_owned();
@@ -239,5 +246,23 @@ mod overrides_tests {
                 .iter()
                 .all(|(key, _)| key.contains('/') && key.contains(':'))
         );
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createframed", Box::new(super::CreateFramed))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
