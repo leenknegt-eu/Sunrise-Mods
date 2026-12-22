@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `interiors`
 - **Modrinth:** https://modrinth.com/mod/interiors
 - **Upstream Source:** https://github.com/sudolev/CreateInteriorsMod
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Functional. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): blue dye turned a red chair blue in place, a click sat the player on it (walking then did nothing), sneaking got them off, the wrench took off an armrest, and chairs, floor chairs, kelp seats, cushions and wall-mounted tables drew with their models. Unit tests and `cargo sunrise-mod check` pass; moving seats have not been tested in game.
 
