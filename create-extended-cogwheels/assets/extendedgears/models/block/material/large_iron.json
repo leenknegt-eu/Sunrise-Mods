@@ -1,0 +1,7 @@
+{
+  "parent": "create:block/large_cogwheel_shaftless",
+  "textures": {
+    "4": "extendedgears:block/large_iron_cogwheel",
+    "particle": "extendedgears:block/large_iron_cogwheel"
+  }
+}

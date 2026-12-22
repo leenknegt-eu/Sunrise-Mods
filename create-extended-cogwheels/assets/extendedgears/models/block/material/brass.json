@@ -1,0 +1,8 @@
+{
+  "parent": "extendedgears:block/chunky_cogwheel",
+  "textures": {
+    "4": "extendedgears:block/brass_cogwheel",
+    "missing": "extendedgears:block/brass_cogwheel",
+    "particle": "extendedgears:block/brass_cogwheel"
+  }
+}
