@@ -137,7 +137,10 @@ pub fn client_fields(contents: &(Option<String>, i32)) -> Compound {
     if let Some(fluid) = &contents.0 {
         tag.insert(CLIENT_FLUID.into(), Tag::String(fluid.as_str().into()));
     }
-    tag.insert(CLIENT_AMOUNT.into(), Tag::Int(contents.1.clamp(0, CAPACITY)));
+    tag.insert(
+        CLIENT_AMOUNT.into(),
+        Tag::Int(contents.1.clamp(0, CAPACITY)),
+    );
     tag
 }
 
@@ -637,7 +640,10 @@ mod tests {
         }
         assert_eq!(client_tank(&merged), Some((None, 0)));
         // A saved amount past the capacity is clamped.
-        assert_eq!(client_fields(&(None, 5000)).get(&CLIENT_AMOUNT.into()), Some(&Tag::Int(1000)));
+        assert_eq!(
+            client_fields(&(None, 5000)).get(&CLIENT_AMOUNT.into()),
+            Some(&Tag::Int(1000))
+        );
     }
 
     #[test]
@@ -647,7 +653,11 @@ mod tests {
         assert!(note_synced(level, [7, 64, -3], &contents));
         assert!(!note_synced(level, [7, 64, -3], &contents));
         assert!(note_synced(level, [8, 64, -3], &contents));
-        assert!(note_synced(level, [7, 64, -3], &(Some(WATER.to_owned()), 150)));
+        assert!(note_synced(
+            level,
+            [7, 64, -3],
+            &(Some(WATER.to_owned()), 150)
+        ));
     }
 
     #[test]

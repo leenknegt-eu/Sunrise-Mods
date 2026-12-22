@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/create-ratatouille
 - **Upstream Source:** https://github.com/Neve133/RATATOUILLE
 - **Upstream Jar:** `1.4.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. The jar's recipes load. The machines have not been tried.
 
 ## What works
 
@@ -52,7 +52,8 @@
   handler reaches all sides: only the input takes inserts, only the outputs leave.
 - **Placement and wrench parts** for the inert machines (`src/blocks/declared.rs`): the oven
   fan, squeeze basin, demolder and spreader get upstream's placement facing, and the oven, oven
-  fan and compost tower get Create's `IWrenchable` rotation and sneak pickup where upstream's
+  fan and compost tower get Create's `IWrenchable` rotation and sneak pickup (recognising any
+  wrench registered through `create::api::wrench::is_wrench_stack`) where upstream's
   own item-click handling lets the wrench through.
 - **Mechanical Demolder** (`src/blocks/demolder.rs`): a kinetic press (shaft along its facing,
   8 SU/RPM) over a belt or depot, registered through `create::api::processing`. It runs
@@ -92,12 +93,12 @@
   tick it reads the press's `PressingBehaviour` (`runningTicks`, `running`,
   `getRunningTickSpeed`), squeezes at half the cycle, starts the press with
   `pressingBehaviour.start(Mode.BASIN)`, and sets the press's `basinRemoved` when it is emptied or
-  removed. `create::api::basin` (create-sunrise 6.0.11-0.2.3) was checked for this and does not
-  cover it: its queries (`is_basin`, `can_continue`, `heat_level`, `matching_recipes`,
-  `recipe_matches`, `apply_recipe`) answer only for a `create:basin` block entity, and
-  `register_press_recipe_type` makes Create's press accept a recipe type over a `create:basin`
-  only. No call reads a press's cycle, starts it over another block, or clears its basin, and
-  `create:basin` is not an `acts_as` target, so the squeeze basin cannot stand in for one.
+  removed. `create::api::basin` (create-sunrise 6.0.11-0.2.6) was checked for this and still does not
+  cover it: its queries (`is_basin`, `can_continue`, `heat_level`, `contents`, `matching_recipes`,
+  `recipe_matches`, `apply_recipe`, `register_recipe_predicate`) answer only for a `create:basin`
+  block entity, and `register_press_recipe_type` makes Create's press accept a recipe type over a
+  `create:basin` only. No call reads a press's cycle, starts it over another block, or clears its
+  basin, and `create:basin` is not an `acts_as` target, so the squeeze basin cannot stand in for one.
   Registering `ratatouille:squeezing` through `create::api::basin` would also give Create a
   second registration of the recipe type the port already registers (`src/recipes.rs`). The
   `create::api::processing` belt/depot hook (#833) is for a mod's own press-like block over a belt,

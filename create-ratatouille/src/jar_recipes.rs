@@ -63,8 +63,9 @@ impl ServerReloadListener for JarRecipes {
             .filter(|id| self.converts(id))
             .filter_map(|id| {
                 let recipe = convert(context.read(id)?)?;
-                Some((self.converted(id), recipe))
+                Some(files(id, self.converted(id), recipe))
             })
+            .flatten()
             .collect();
         log::info!(
             "{}: {} of the jar's recipes converted",
@@ -123,6 +124,25 @@ pub fn listen(
 pub fn contribute(event: &mut DataPackFilesEvent<'_>) {
     let converted = CONVERTED.lock().unwrap_or_else(PoisonError::into_inner);
     event.files.extend(converted.iter().cloned());
+}
+
+/// What a converted recipe adds to the load: the recipe under the port's own id, and a smelting
+/// recipe under its original id too. The game's loot reader (what smelts a drop) reads every
+/// `minecraft:smelting` recipe without looking at recipe filters, and a world doesn't open over
+/// one in the old form. The filter still keeps that second copy out of the furnaces.
+fn files(id: &Identifier, own: String, recipe: Vec<u8>) -> Vec<(String, Vec<u8>)> {
+    let smelting = from_slice::<Value>(&recipe).is_ok_and(|recipe| {
+        recipe.get("type").and_then(Value::as_str) == Some("minecraft:smelting")
+    });
+    let mut files = Vec::new();
+    if smelting {
+        files.push((
+            format!("recipe/{}:{}", id.namespace(), id.path()),
+            recipe.clone(),
+        ));
+    }
+    files.push((own, recipe));
+    files
 }
 
 /// A recipe in 26.3's form; `None` when it isn't JSON.
@@ -335,5 +355,31 @@ mod tests {
             listener.converted(&Identifier::parse("ratatouille:freezing/packed_ice").unwrap()),
             listener.converted(&Identifier::parse("create:freezing/packed_ice").unwrap())
         );
+    }
+}
+
+#[cfg(test)]
+mod smelting_tests {
+    use super::*;
+
+    #[test]
+    fn a_smelting_recipe_also_replaces_its_original() {
+        let id = Identifier::parse("ratatouille:smelting/x").unwrap();
+        let of = |json: &str| {
+            let recipe = convert(json.as_bytes()).unwrap();
+            files(&id, "recipe/own:jar/x".into(), recipe)
+        };
+        let smelted = of(
+            r#"{"type":"minecraft:smelting","ingredient":{"tag":"c:ores"},"result":{"id":"a:b"}}"#,
+        );
+        assert_eq!(smelted.len(), 2);
+        assert_eq!(smelted[0].0, "recipe/ratatouille:smelting/x");
+        let recipe: Value = from_slice(&smelted[0].1).unwrap();
+        assert_eq!(recipe["ingredient"], "#c:ores");
+        assert_eq!(smelted[1].0, "recipe/own:jar/x");
+        let blasted = of(
+            r#"{"type":"minecraft:blasting","ingredient":{"item":"a:c"},"result":{"id":"a:b"}}"#,
+        );
+        assert_eq!(blasted.len(), 1);
     }
 }

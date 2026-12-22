@@ -123,6 +123,13 @@ pub fn placement_facing(
     }
 }
 
+fn is_wrench_stack(host: &dyn Host, stack: &ItemStack) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench_stack(host, stack);
+    #[cfg(test)]
+    return stack.item().id(host) == Some("create:wrench");
+}
+
 /// `IWrenchable` for a block of ours: a sneaking wrench gives the block back and removes it;
 /// any other wrench turns a horizontal `facing` when the clicked face is the top or bottom,
 /// and otherwise answers like upstream (used, nothing turned).
@@ -241,7 +248,7 @@ impl BlockPart for Declared {
         match self.click {
             ClickPolicy::Wrench => {
                 let stack = click.stack?;
-                if stack.item().id(&*host) != Some("create:wrench") {
+                if !is_wrench_stack(&*host, stack) {
                     return None;
                 }
                 wrench(host, &click, self.facing)
@@ -252,7 +259,7 @@ impl BlockPart for Declared {
                     return Some(InteractionResult::Success);
                 }
                 let stack = click.stack?;
-                if stack.item().id(&*host) != Some("create:wrench") {
+                if !is_wrench_stack(&*host, stack) {
                     return None;
                 }
                 wrench(host, &click, self.facing)

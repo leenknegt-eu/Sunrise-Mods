@@ -61,3 +61,24 @@ impl Hooks for Ratatouille {
         blocks::irrigation::clear_pending();
     }
 }
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new(
+            "create_ratatouille",
+            Box::new(super::Ratatouille::default()),
+        )]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
+}
