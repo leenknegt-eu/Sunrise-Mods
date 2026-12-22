@@ -5,8 +5,92 @@
     "explosion_resistance": 6.0,
     "requires_tool": true,
     "sounds": "minecraft:iron_block",
-    "occludes": false,
-    "light": 12
+    "occludes": false
   },
-  "item": false
+  "item": false,
+  "state_light": {
+    "properties": [
+      "blaze"
+    ],
+    "values": {
+      "none": 0,
+      "smouldering": 8,
+      "fading": 15,
+      "kindled": 15,
+      "seething": 15
+    },
+    "default": 0
+  },
+  "state_properties": {
+    "blaze": {
+      "type": "enum",
+      "values": [
+        "none",
+        "smouldering",
+        "fading",
+        "kindled",
+        "seething"
+      ]
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "south",
+        "west",
+        "east"
+      ]
+    }
+  },
+  "default_state": {
+    "blaze": "smouldering",
+    "facing": "north"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.875,
+          0.9375
+        ]
+      ],
+      "south": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.875,
+          0.9375
+        ]
+      ],
+      "west": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.875,
+          0.9375
+        ]
+      ],
+      "east": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.875,
+          0.9375
+        ]
+      ]
+    }
+  }
 }

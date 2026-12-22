@@ -2,14 +2,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-/// Wire specifications for Create Crafts & Additions spools.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WireSpec {
-    pub kind: WireKind,
-    pub max_length: i32,
-    pub max_transfer_fe: u64,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WireKind {
     Copper,
@@ -18,43 +10,15 @@ pub enum WireKind {
     Festive,
 }
 
-impl WireSpec {
-    pub fn from_spool_item(item_id: &str) -> Option<Self> {
-        match item_id {
-            "createaddition:copper_spool" => Some(Self {
-                kind: WireKind::Copper,
-                max_length: 12,
-                max_transfer_fe: 256,
-            }),
-            "createaddition:gold_spool" => Some(Self {
-                kind: WireKind::Gold,
-                max_length: 16,
-                max_transfer_fe: 1024,
-            }),
-            "createaddition:electrum_spool" => Some(Self {
-                kind: WireKind::Electrum,
-                max_length: 24,
-                max_transfer_fe: 4096,
-            }),
-            "createaddition:festive_spool" => Some(Self {
-                kind: WireKind::Festive,
-                max_length: 16,
-                max_transfer_fe: 256,
-            }),
-            _ => None,
-        }
-    }
-}
-
-/// Connector transfer mode (`mode` blockstate property).
+/// Connector transfer mode (`ConnectorMode`), for the block on its `facing`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ConnectorMode {
-    /// Passive relay (bidirectional with adjacent machines).
+    /// Joins its wires only.
     #[default]
     None,
-    /// Pushes energy out of the attached machine onto the wire network only.
+    /// Gives the wire network's energy to the block it is on.
     Push,
-    /// Pulls energy from the wire network into the attached machine only.
+    /// Takes energy from the block it is on into the wire network.
     Pull,
 }
 
@@ -201,15 +165,63 @@ impl NodeKind {
         )
     }
 
+    /// The config defaults: `accumulator_capacity` a block, `generator_capacity`,
+    /// `motor_capacity`, `pump_capacity` and `tesla_coil_capacity`.
     pub fn capacity_fe(self) -> u64 {
         match self {
             Self::CreativeEnergy => 100_000_000,
-            Self::ModularAccumulator => 4_000_000,
-            Self::Alternator => 20_000,
-            Self::ElectricMotor | Self::ServoMotor | Self::ElectricPump => 20_000,
+            Self::ModularAccumulator => 2_000_000,
+            Self::Alternator | Self::ElectricMotor | Self::ServoMotor | Self::ElectricPump => 5_000,
             Self::TeslaCoil => 40_000,
-            Self::LightConnector => 1_000,
             _ => 0,
+        }
+    }
+
+    /// Whether other blocks may take its energy (`canExtract`).
+    pub fn gives(self) -> bool {
+        matches!(
+            self,
+            Self::CreativeEnergy | Self::Alternator | Self::ModularAccumulator
+        )
+    }
+
+    /// How much it takes in a tick from one side (`*_max_input`).
+    pub fn max_input_fe(self) -> u64 {
+        match self {
+            Self::ModularAccumulator
+            | Self::ElectricMotor
+            | Self::ServoMotor
+            | Self::ElectricPump => 5_000,
+            Self::TeslaCoil => 10_000,
+            _ => 0,
+        }
+    }
+
+    /// How much a connector moves each way in a tick (`small_connector_max_input`,
+    /// `large_connector_max_input` and their outputs).
+    pub fn connector_rate_fe(self) -> u64 {
+        match self {
+            Self::Connector | Self::LightConnector => 1_000,
+            Self::LargeConnector => 5_000,
+            _ => 0,
+        }
+    }
+
+    /// The longest wire it takes (`small_connector_wire_length`, `large_connector_wire_length`);
+    /// a wire is held to the shorter of its ends'.
+    pub fn max_wire_length(self) -> i32 {
+        match self {
+            Self::LargeConnector => 32,
+            _ => 16,
+        }
+    }
+
+    /// How many wires it takes (`getNodeCount`).
+    pub fn wire_slots(self) -> usize {
+        match self {
+            Self::LargeConnector => 6,
+            Self::RedstoneRelay => 8,
+            _ => 4,
         }
     }
 }
@@ -222,6 +234,10 @@ pub struct EnergyNode {
     pub generation_fe_per_tick: u64,
     pub enabled: bool,
     pub connector_mode: ConnectorMode,
+    /// The way a connector faces: towards the block it is on.
+    pub facing: [i32; 3],
+    /// The FE its wire network moved last tick, for goggles.
+    pub flow_fe: u64,
     /// Target RPM for `ElectricMotor` / `ServoMotor` (-256..=256, default 32).
     pub motor_target_rpm: i32,
     /// `ElectricMotorBlockEntity.active` / `ServoMotorBlockEntity.active`: whether it generates
@@ -231,6 +247,8 @@ pub struct EnergyNode {
     pub motor_powered: bool,
     /// True after reload/placement until BE NBT and Create kinetic part have been synced.
     pub motor_sync_pending: bool,
+    /// A light whose block may not show its state yet.
+    pub light_sync_pending: bool,
 }
 
 impl EnergyNode {
@@ -247,10 +265,13 @@ impl EnergyNode {
             // RedstoneRelay only conducts when powered by redstone.
             enabled: kind != NodeKind::RedstoneRelay,
             connector_mode: ConnectorMode::None,
+            facing: [0, -1, 0],
+            flow_fe: 0,
             motor_target_rpm: 32,
             motor_running: false,
             motor_powered: false,
             motor_sync_pending: kind.is_motor(),
+            light_sync_pending: kind == NodeKind::LightConnector,
         }
     }
 }
@@ -285,6 +306,27 @@ pub fn electric_motor_fe_per_tick(rpm: i32) -> u64 {
 pub const FE_AT_MAX_RPM: i32 = 480;
 /// `motor_min_consumption`'s default.
 pub const MOTOR_MIN_CONSUMPTION: i32 = 8;
+/// `pump_fe_at_max_rpm`'s default: the FE/t of an Electric Pump at 256 RPM.
+const PUMP_FE_AT_MAX_RPM: f64 = 120.0;
+
+/// `ElectricPumpBlockEntity.getEnergyConsumptionRate`: by the RPM, which counts as at least 32.
+pub fn pump_fe_per_tick(rpm: i32) -> u64 {
+    if rpm == 0 {
+        return 0;
+    }
+    let rpm = f64::from(rpm.unsigned_abs().max(32));
+    (PUMP_FE_AT_MAX_RPM * rpm / 256.0).round().max(1.0) as u64
+}
+
+/// What a pump at `rpm` moves in a tick, in millibuckets: half its pressure, which is its speed
+/// (`FluidNetwork.transferSpeed`), and at least one.
+pub fn pump_mb_per_tick(rpm: i32) -> u32 {
+    match rpm.unsigned_abs() {
+        0 => 0,
+        rpm => (rpm / 2).max(1),
+    }
+}
+
 /// `generator_efficiency`'s default.
 pub const ALTERNATOR_EFFICIENCY: f64 = 0.75;
 /// `max_stress`'s default (SU at 256 RPM) over 256: the Alternator's impact and the motors'
@@ -326,7 +368,16 @@ pub fn liquid_burner_fuel(fluid_id: &str) -> Option<(u32, bool)> {
 pub struct WireLink {
     pub a: [i32; 3],
     pub b: [i32; 3],
-    pub spec: WireSpec,
+    pub kind: WireKind,
+}
+
+/// Another mod's energy block a connector is on, as its `ENERGY` capability answered this tick.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Foreign {
+    /// What it would give.
+    pub supply_fe: u64,
+    /// What it would take.
+    pub room_fe: u64,
 }
 
 /// Per-dimension electrical grid storing nodes and wire links.
@@ -334,6 +385,39 @@ pub struct WireLink {
 pub struct EnergyGrid {
     pub nodes: HashMap<[i32; 3], EnergyNode>,
     pub links: Vec<WireLink>,
+    /// The foreign block each connector is on, by the connector's position. Set before each tick.
+    pub foreign: BTreeMap<[i32; 3], Foreign>,
+    /// What the last tick moved into (+) or out of (-) each connector's foreign block.
+    pub foreign_moves: BTreeMap<[i32; 3], i64>,
+    /// Which accumulator each accumulator block belongs to; rebuilt when a block comes or goes.
+    accumulators: Option<Accumulators>,
+}
+
+#[derive(Debug, Default)]
+struct Accumulators {
+    of: HashMap<[i32; 3], usize>,
+    blocks: Vec<Vec<[i32; 3]>>,
+}
+
+/// A place energy is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pool {
+    Machine([i32; 3]),
+    Accumulator(usize),
+    Foreign([i32; 3]),
+}
+
+const SIDES: [[i32; 3]; 6] = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+];
+
+pub fn add(a: [i32; 3], b: [i32; 3]) -> [i32; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,28 +425,30 @@ pub enum ConnectError {
     SamePosition,
     TooFar { dist_sq: i64, max: i32 },
     AlreadyConnected,
-}
-
-#[derive(Clone, Copy)]
-struct EdgeRef {
-    to: [i32; 3],
-    link_idx: Option<usize>,
+    /// One end has no free place for a wire.
+    Full,
+    /// Two large connectors take only gold or electrum wire.
+    WrongWire,
 }
 
 impl EnergyGrid {
     pub fn ensure_node(&mut self, pos: [i32; 3], kind: NodeKind) -> &mut EnergyNode {
+        if kind == NodeKind::ModularAccumulator && !self.nodes.contains_key(&pos) {
+            self.accumulators = None;
+        }
         self.nodes
             .entry(pos)
             .or_insert_with(|| EnergyNode::new(kind))
     }
 
-    /// Remove a node and return the `WireKind` of every wire link detached from it (so spools drop).
-    pub fn remove_node(&mut self, pos: [i32; 3]) -> Vec<WireKind> {
+    /// Removes a node, and returns the wires it had.
+    pub fn remove_node(&mut self, pos: [i32; 3]) -> Vec<WireLink> {
+        self.accumulators = None;
         self.nodes.remove(&pos);
         let mut dropped = Vec::new();
         self.links.retain(|l| {
             if l.a == pos || l.b == pos {
-                dropped.push(l.spec.kind);
+                dropped.push(l.clone());
                 false
             } else {
                 true
@@ -418,438 +504,377 @@ impl EnergyGrid {
         (stored, cap, blocks.len())
     }
 
-    /// Drain `amount` FE from `pos` first, then from any connected accumulators/creative sources in
-    /// the same electrical component (so Tesla Coils can pay recipes larger than their 40k buffer).
-    pub fn drain_component(&mut self, pos: [i32; 3], amount: u64) -> bool {
-        let comp = self.component(pos);
-        let has_creative = comp.iter().any(|p| {
-            self.nodes
-                .get(p)
-                .is_some_and(|n| n.kind == NodeKind::CreativeEnergy)
-        });
-        if has_creative {
-            return true;
-        }
-        let mut total = self.nodes.get(&pos).map_or(0, |n| n.stored_fe);
-        for &p in &comp {
-            if p != pos
-                && let Some(n) = self.nodes.get(&p)
-                && matches!(n.kind, NodeKind::ModularAccumulator | NodeKind::Alternator)
-            {
-                total = total.saturating_add(n.stored_fe);
-            }
-        }
-        if total < amount {
-            return false;
-        }
-        let mut left = amount;
-        if let Some(n) = self.nodes.get_mut(&pos) {
-            let take = n.stored_fe.min(left);
-            n.stored_fe -= take;
-            left -= take;
-        }
-        for p in comp {
-            if left == 0 {
-                break;
-            }
-            if p != pos
-                && let Some(n) = self.nodes.get_mut(&p)
-                && matches!(n.kind, NodeKind::ModularAccumulator | NodeKind::Alternator)
-            {
-                let take = n.stored_fe.min(left);
-                n.stored_fe -= take;
-                left -= take;
-            }
-        }
-        true
+    /// Takes `amount` from the Tesla Coil at `pos`, or what it holds: how much came
+    /// (`internalConsumeEnergy`).
+    pub fn consume(&mut self, pos: [i32; 3], amount: u64) -> u64 {
+        self.nodes.get_mut(&pos).map_or(0, |n| {
+            let took = n.stored_fe.min(amount);
+            n.stored_fe -= took;
+            took
+        })
     }
 
-    /// Connect two connector positions with a wire spool, validating distance & duplicates.
+    /// Connects two connectors with `kind`, by upstream's rules (`IWireNode.connect`,
+    /// `isConnectionValid`).
     pub fn connect(
         &mut self,
         a: [i32; 3],
         b: [i32; 3],
-        spec: WireSpec,
+        kind: WireKind,
     ) -> Result<(), ConnectError> {
         if a == b {
             return Err(ConnectError::SamePosition);
         }
-        let dx = i64::from(a[0] - b[0]);
-        let dy = i64::from(a[1] - b[1]);
-        let dz = i64::from(a[2] - b[2]);
-        let dist_sq = dx * dx + dy * dy + dz * dz;
-        let max_sq = i64::from(spec.max_length) * i64::from(spec.max_length);
-        if dist_sq > max_sq {
-            return Err(ConnectError::TooFar {
-                dist_sq,
-                max: spec.max_length,
-            });
-        }
-        let exists = self
-            .links
-            .iter()
-            .any(|l| (l.a == a && l.b == b) || (l.a == b && l.b == a));
-        if exists {
+        if self.linked(a, b) {
             return Err(ConnectError::AlreadyConnected);
         }
-        self.links.push(WireLink { a, b, spec });
+        let end = |pos| self.nodes.get(&pos).map_or(NodeKind::Connector, |n| n.kind);
+        let max = end(a).max_wire_length().min(end(b).max_wire_length());
+        let d = std::array::from_fn::<i64, 3, _>(|i| i64::from(a[i]) - i64::from(b[i]));
+        let dist_sq = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if dist_sq > i64::from(max) * i64::from(max) {
+            return Err(ConnectError::TooFar { dist_sq, max });
+        }
+        if end(a) == NodeKind::LargeConnector
+            && end(b) == NodeKind::LargeConnector
+            && !matches!(kind, WireKind::Gold | WireKind::Electrum)
+        {
+            return Err(ConnectError::WrongWire);
+        }
+        if [a, b].into_iter().any(|p| self.wires_at(p) >= end(p).wire_slots()) {
+            return Err(ConnectError::Full);
+        }
+        self.links.push(WireLink { a, b, kind });
         Ok(())
     }
 
-    /// Collect all positions reachable from `start` via wire links and direct 6-neighbor adjacency.
-    pub fn component(&self, start: [i32; 3]) -> Vec<[i32; 3]> {
-        let mut visited = HashSet::new();
-        let mut queue = VecDeque::new();
-        if self.nodes.contains_key(&start) {
-            visited.insert(start);
-            queue.push_back(start);
-        }
-        while let Some(cur) = queue.pop_front() {
-            if let Some(node) = self.nodes.get(&cur)
-                && node.kind == NodeKind::RedstoneRelay
-                && !node.enabled
-            {
-                continue;
-            }
-            for link in &self.links {
-                let next = if link.a == cur {
-                    Some(link.b)
-                } else if link.b == cur {
-                    Some(link.a)
-                } else {
-                    None
-                };
-                if let Some(n) = next
-                    && self.nodes.contains_key(&n)
-                    && visited.insert(n)
-                {
-                    queue.push_back(n);
-                }
-            }
-            for [dx, dy, dz] in [
-                [1, 0, 0],
-                [-1, 0, 0],
-                [0, 1, 0],
-                [0, -1, 0],
-                [0, 0, 1],
-                [0, 0, -1],
-            ] {
-                let nb = [cur[0] + dx, cur[1] + dy, cur[2] + dz];
-                if self.nodes.contains_key(&nb) && visited.insert(nb) {
-                    queue.push_back(nb);
-                }
-            }
-        }
-        visited.into_iter().collect()
-    }
-
-    fn can_step_direct(from: &EnergyNode, to: &EnergyNode) -> bool {
-        if (from.kind == NodeKind::RedstoneRelay && !from.enabled)
-            || (to.kind == NodeKind::RedstoneRelay && !to.enabled)
-        {
+    /// Puts back a wire that was there before, whatever today's limits. False when both ends are
+    /// one place or are already linked.
+    pub fn restore_link(&mut self, a: [i32; 3], b: [i32; 3], kind: WireKind) -> bool {
+        if a == b || self.linked(a, b) {
             return false;
         }
-        // Attached machine -> connector: connector in `Pull` mode refuses extraction from the machine.
-        if !from.kind.is_wire_endpoint() && to.kind.is_connector() {
-            return to.connector_mode != ConnectorMode::Pull;
-        }
-        // Connector -> attached machine: connector in `Push` mode refuses insertion into the machine.
-        if from.kind.is_connector() && !to.kind.is_wire_endpoint() {
-            return from.connector_mode != ConnectorMode::Push;
-        }
+        self.links.push(WireLink { a, b, kind });
         true
     }
 
-    fn find_supply_path(
-        &self,
-        adj: &BTreeMap<[i32; 3], Vec<EdgeRef>>,
-        link_rem: &[u64],
-        supply: &BTreeMap<[i32; 3], u64>,
-        target: [i32; 3],
-    ) -> Option<([i32; 3], u64, Vec<usize>)> {
-        // BFS backwards along directed supply edges: we start at `target` and follow reverse edges
-        // `u -> cur` (i.e. check `adj[u]` has edge to `cur`). Since graph is small, forward BFS
-        // from all active suppliers in deterministic order is simple and exact!
-        let mut parent: HashMap<[i32; 3], ([i32; 3], Option<usize>)> = HashMap::new();
-        let mut queue = VecDeque::new();
-        let mut source_of: HashMap<[i32; 3], [i32; 3]> = HashMap::new();
-
-        for (&src, &avail) in supply {
-            if avail > 0 && src != target {
-                parent.insert(src, (src, None));
-                source_of.insert(src, src);
-                queue.push_back(src);
-            }
-        }
-
-        while let Some(cur) = queue.pop_front() {
-            if cur == target {
-                let src = source_of[&target];
-                let mut links_used = Vec::new();
-                let mut bottleneck = supply[&src];
-                let mut node = target;
-                while node != src {
-                    let (prev, link_idx) = parent[&node];
-                    if let Some(idx) = link_idx {
-                        bottleneck = bottleneck.min(link_rem[idx]);
-                        links_used.push(idx);
-                    }
-                    node = prev;
-                }
-                if bottleneck > 0 {
-                    return Some((src, bottleneck, links_used));
-                }
-            }
-            if let Some(edges) = adj.get(&cur) {
-                for edge in edges {
-                    if let Some(idx) = edge.link_idx
-                        && link_rem[idx] == 0
-                    {
-                        continue;
-                    }
-                    if !parent.contains_key(&edge.to) {
-                        parent.insert(edge.to, (cur, edge.link_idx));
-                        source_of.insert(edge.to, source_of[&cur]);
-                        queue.push_back(edge.to);
-                    }
-                }
-            }
-        }
-        None
+    fn linked(&self, a: [i32; 3], b: [i32; 3]) -> bool {
+        self.links
+            .iter()
+            .any(|l| (l.a == a && l.b == b) || (l.a == b && l.b == a))
     }
 
-    /// Advance one tick: generators produce FE, then energy is distributed along adjacency and
-    /// wire links (respecting `WireSpec::max_transfer_fe`, `ConnectorMode`, and `RedstoneRelay` power).
+    fn wires_at(&self, pos: [i32; 3]) -> usize {
+        self.links.iter().filter(|l| l.a == pos || l.b == pos).count()
+    }
+
+    fn group_accumulators(&mut self) {
+        if self.accumulators.is_some() {
+            return;
+        }
+        let mut groups = Accumulators::default();
+        let mut positions: Vec<[i32; 3]> = self
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.kind == NodeKind::ModularAccumulator)
+            .map(|(&p, _)| p)
+            .collect();
+        positions.sort_unstable();
+        for pos in positions {
+            if groups.of.contains_key(&pos) {
+                continue;
+            }
+            let mut blocks = self.accumulator_multiblock(pos);
+            blocks.sort_unstable();
+            for &b in &blocks {
+                groups.of.insert(b, groups.blocks.len());
+            }
+            groups.blocks.push(blocks);
+        }
+        self.accumulators = Some(groups);
+    }
+
+    fn accumulator(&self, group: usize) -> &[[i32; 3]] {
+        self.accumulators
+            .as_ref()
+            .and_then(|a| a.blocks.get(group))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// The accumulator the block at `pos` is part of, else the machine there.
+    fn pool_at(&self, pos: [i32; 3]) -> Option<Pool> {
+        if let Some(&group) = self.accumulators.as_ref().and_then(|a| a.of.get(&pos)) {
+            return Some(Pool::Accumulator(group));
+        }
+        let kind = self.nodes.get(&pos)?.kind;
+        kind.is_energy_buffer().then_some(Pool::Machine(pos))
+    }
+
+    /// What the connector at `pos` is on.
+    fn attached_pool(&self, pos: [i32; 3]) -> Option<Pool> {
+        let node = self.nodes.get(&pos)?;
+        self.pool_at(add(pos, node.facing))
+            .or_else(|| self.foreign.contains_key(&pos).then_some(Pool::Foreign(pos)))
+    }
+
+    /// What `pool` lets out: only sources and accumulators let anything (`getMaxOut`).
+    fn supply(&self, pool: Pool) -> u64 {
+        match pool {
+            Pool::Machine(pos) => match self.nodes.get(&pos) {
+                Some(n) if n.kind == NodeKind::CreativeEnergy => u64::from(u32::MAX),
+                Some(n) if n.kind == NodeKind::Alternator => n.stored_fe,
+                _ => 0,
+            },
+            Pool::Accumulator(group) => self
+                .accumulator(group)
+                .iter()
+                .filter_map(|p| self.nodes.get(p))
+                .map(|n| n.stored_fe)
+                .sum(),
+            Pool::Foreign(pos) => self.foreign.get(&pos).map_or(0, |f| f.supply_fe),
+        }
+    }
+
+    /// What `pool` still takes, at most its input rate.
+    fn room(&self, pool: Pool) -> u64 {
+        let free = |n: &EnergyNode| n.kind.capacity_fe().saturating_sub(n.stored_fe);
+        match pool {
+            Pool::Machine(pos) => self
+                .nodes
+                .get(&pos)
+                .map_or(0, |n| free(n).min(n.kind.max_input_fe())),
+            Pool::Accumulator(group) => self
+                .accumulator(group)
+                .iter()
+                .filter_map(|p| self.nodes.get(p))
+                .map(free)
+                .sum::<u64>()
+                .min(NodeKind::ModularAccumulator.max_input_fe()),
+            Pool::Foreign(pos) => self.foreign.get(&pos).map_or(0, |f| f.room_fe),
+        }
+    }
+
+    /// Moves `amount` out of (`out`) or into `pool`, which `supply` or `room` said it could.
+    fn change(&mut self, pool: Pool, amount: u64, out: bool) {
+        match pool {
+            Pool::Machine(pos) => {
+                if let Some(n) = self.nodes.get_mut(&pos)
+                    && n.kind != NodeKind::CreativeEnergy
+                {
+                    n.stored_fe = if out {
+                        n.stored_fe.saturating_sub(amount)
+                    } else {
+                        n.stored_fe + amount
+                    };
+                }
+            }
+            Pool::Accumulator(group) => {
+                let mut left = amount;
+                for pos in self.accumulator(group).to_vec() {
+                    let Some(n) = self.nodes.get_mut(&pos) else {
+                        continue;
+                    };
+                    let part = if out {
+                        n.stored_fe
+                    } else {
+                        n.kind.capacity_fe().saturating_sub(n.stored_fe)
+                    }
+                    .min(left);
+                    n.stored_fe = if out { n.stored_fe - part } else { n.stored_fe + part };
+                    left -= part;
+                }
+            }
+            Pool::Foreign(pos) => {
+                if let Some(f) = self.foreign.get_mut(&pos) {
+                    let side = if out { &mut f.supply_fe } else { &mut f.room_fe };
+                    *side = side.saturating_sub(amount);
+                }
+                let moved = self.foreign_moves.entry(pos).or_default();
+                *moved += if out { -(amount as i64) } else { amount as i64 };
+            }
+        }
+    }
+
+    /// Moves up to `limit` from one pool to another: how much went.
+    fn transfer(&mut self, from: Pool, to: Pool, limit: u64) -> u64 {
+        if from == to {
+            return 0;
+        }
+        let amount = limit.min(self.supply(from)).min(self.room(to));
+        if amount > 0 {
+            self.change(from, amount, true);
+            self.change(to, amount, false);
+        }
+        amount
+    }
+
+    /// The wire networks: connectors and relays joined by wires. A relay without a signal joins
+    /// none.
+    fn wire_networks(&self) -> Vec<Vec<[i32; 3]>> {
+        let conducts = |pos: &[i32; 3]| {
+            self.nodes.get(pos).is_some_and(|n| {
+                n.kind.is_connector() || (n.kind == NodeKind::RedstoneRelay && n.enabled)
+            })
+        };
+        let mut wires: HashMap<[i32; 3], Vec<[i32; 3]>> = HashMap::new();
+        for l in &self.links {
+            if conducts(&l.a) && conducts(&l.b) {
+                wires.entry(l.a).or_default().push(l.b);
+                wires.entry(l.b).or_default().push(l.a);
+            }
+        }
+        let mut starts: Vec<[i32; 3]> = self.nodes.keys().copied().filter(conducts).collect();
+        starts.sort_unstable();
+        let mut seen = HashSet::new();
+        let mut networks = Vec::new();
+        for start in starts {
+            if !seen.insert(start) {
+                continue;
+            }
+            let mut network = vec![start];
+            let mut next = 0;
+            while let Some(&pos) = network.get(next) {
+                next += 1;
+                for &other in wires.get(&pos).into_iter().flatten() {
+                    if seen.insert(other) {
+                        network.push(other);
+                    }
+                }
+            }
+            network.sort_unstable();
+            networks.push(network);
+        }
+        networks
+    }
+
+    /// One tick: alternators make FE, sources give theirs to the machines beside them, connectors
+    /// move theirs through the wires, then lights and motors take what they run on. Answers the
+    /// lights and motors that changed.
+    #[allow(clippy::type_complexity)]
     pub fn tick(&mut self) -> (Vec<([i32; 3], bool)>, Vec<([i32; 3], bool, i32)>) {
+        self.group_accumulators();
+        self.foreign_moves.clear();
         let mut light_updates = Vec::new();
         let mut motor_updates = Vec::new();
-
-        // 1. Track previous light states and generate alternator FE.
-        let mut prev_lights: BTreeMap<[i32; 3], bool> = BTreeMap::new();
         let mut positions: Vec<[i32; 3]> = self.nodes.keys().copied().collect();
         positions.sort_unstable();
 
         for &pos in &positions {
-            if let Some(node) = self.nodes.get_mut(&pos) {
-                match node.kind {
-                    NodeKind::Alternator => {
-                        node.stored_fe = node
-                            .stored_fe
-                            .saturating_add(node.generation_fe_per_tick)
-                            .min(node.kind.capacity_fe());
-                    }
-                    NodeKind::LightConnector => {
-                        prev_lights.insert(pos, node.stored_fe > 0);
-                        node.stored_fe = 0;
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        // 2. Build directed adjacency graph respecting ConnectorMode & RedstoneRelay state.
-        let mut adj: BTreeMap<[i32; 3], Vec<EdgeRef>> = BTreeMap::new();
-        for &pos in &positions {
-            let Some(from_node) = self.nodes.get(&pos) else {
+            let Some(node) = self.nodes.get_mut(&pos) else {
                 continue;
             };
-            let mut edges = Vec::new();
-            for [dx, dy, dz] in [
-                [1, 0, 0],
-                [-1, 0, 0],
-                [0, 1, 0],
-                [0, -1, 0],
-                [0, 0, 1],
-                [0, 0, -1],
-            ] {
-                let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                if let Some(to_node) = self.nodes.get(&nb)
-                    && Self::can_step_direct(from_node, to_node)
-                {
-                    edges.push(EdgeRef {
-                        to: nb,
-                        link_idx: None,
-                    });
-                }
+            node.flow_fe = 0;
+            if node.kind == NodeKind::Alternator {
+                node.stored_fe = node
+                    .stored_fe
+                    .saturating_add(node.generation_fe_per_tick)
+                    .min(node.kind.capacity_fe());
             }
-            adj.insert(pos, edges);
         }
-        let mut link_rem: Vec<u64> = self
-            .links
-            .iter()
-            .map(|l| l.spec.max_transfer_fe)
-            .collect();
-        for (idx, link) in self.links.iter().enumerate() {
-            let a_ok = self
-                .nodes
-                .get(&link.a)
-                .is_some_and(|n| !(n.kind == NodeKind::RedstoneRelay && !n.enabled));
-            let b_ok = self
-                .nodes
-                .get(&link.b)
-                .is_some_and(|n| !(n.kind == NodeKind::RedstoneRelay && !n.enabled));
-            if a_ok && b_ok {
-                if let Some(e) = adj.get_mut(&link.a) {
-                    e.push(EdgeRef {
-                        to: link.b,
-                        link_idx: Some(idx),
-                    });
-                }
-                if let Some(e) = adj.get_mut(&link.b) {
-                    e.push(EdgeRef {
-                        to: link.a,
-                        link_idx: Some(idx),
-                    });
+
+        // The machines beside a source: a creative source and an alternator give on every side, an
+        // accumulator through its top and bottom (`tickOutput`).
+        for &pos in &positions {
+            let (sides, limit): (&[[i32; 3]], u64) = match self.nodes[&pos].kind {
+                NodeKind::CreativeEnergy => (&SIDES, u64::MAX),
+                NodeKind::Alternator => (&SIDES, 5_000),
+                NodeKind::ModularAccumulator => (&SIDES[2..4], 5_000),
+                _ => continue,
+            };
+            for &side in sides {
+                if let (Some(from), Some(to)) = (self.pool_at(pos), self.pool_at(add(pos, side))) {
+                    self.transfer(from, to, limit);
                 }
             }
         }
 
-        // 3. Build supply budgets (generators first, then accumulators for consumers).
-        let mut gen_supply: BTreeMap<[i32; 3], u64> = BTreeMap::new();
-        let mut acc_supply: BTreeMap<[i32; 3], u64> = BTreeMap::new();
-        for &pos in &positions {
-            if let Some(node) = self.nodes.get(&pos) {
-                match node.kind {
-                    NodeKind::CreativeEnergy => {
-                        gen_supply.insert(pos, 100_000);
-                    }
-                    NodeKind::Alternator if node.stored_fe > 0 => {
-                        gen_supply.insert(pos, node.stored_fe);
-                    }
-                    NodeKind::ModularAccumulator if node.stored_fe > 0 => {
-                        acc_supply.insert(pos, node.stored_fe);
-                    }
+        // The wire networks: from the blocks under connectors that pull to those under connectors
+        // that push, each at most its connector's rate. A light takes 1 FE of its network.
+        let mut lit = HashSet::new();
+        for network in self.wire_networks() {
+            let mut pulls: Vec<(Pool, u64)> = Vec::new();
+            let mut pushes: Vec<(Pool, u64)> = Vec::new();
+            let mut lights = Vec::new();
+            for &pos in &network {
+                let node = &self.nodes[&pos];
+                let end = self
+                    .attached_pool(pos)
+                    .map(|pool| (pool, node.kind.connector_rate_fe()));
+                match (node.connector_mode, end) {
+                    (ConnectorMode::Pull, Some(end)) => pulls.push(end),
+                    (ConnectorMode::Push, Some(end)) => pushes.push(end),
                     _ => {}
                 }
-            }
-        }
-
-        // 4. Feed consumers (LightConnector, TeslaCoil, ElectricMotor, ServoMotor, ElectricPump).
-        let mut consumer_needs: Vec<([i32; 3], u64)> = Vec::new();
-        for &pos in &positions {
-            if let Some(node) = self.nodes.get(&pos) {
-                let want = match node.kind {
-                    NodeKind::LightConnector => 4,
-                    NodeKind::TeslaCoil
-                    | NodeKind::ElectricMotor
-                    | NodeKind::ServoMotor
-                    | NodeKind::ElectricPump => {
-                        node.kind.capacity_fe().saturating_sub(node.stored_fe).min(2048)
-                    }
-                    _ => 0,
-                };
-                if want > 0 {
-                    consumer_needs.push((pos, want));
-                }
-            }
-        }
-
-        for (target, mut need) in consumer_needs {
-            for is_gen in [true, false] {
-                while need > 0 {
-                    let supply_map = if is_gen { &mut gen_supply } else { &mut acc_supply };
-                    let Some((src, bottleneck, links_used)) =
-                        self.find_supply_path(&adj, &link_rem, supply_map, target)
-                    else {
-                        break;
-                    };
-                    let take = need.min(bottleneck);
-                    if take == 0 {
-                        break;
-                    }
-                    *supply_map.get_mut(&src).unwrap() -= take;
-                    if !is_gen
-                        && let Some(src_node) = self.nodes.get_mut(&src)
-                    {
-                        src_node.stored_fe -= take;
-                    } else if is_gen
-                        && let Some(src_node) = self.nodes.get_mut(&src)
-                        && src_node.kind == NodeKind::Alternator
-                    {
-                        src_node.stored_fe -= take;
-                    }
-                    for idx in links_used {
-                        link_rem[idx] -= take;
-                    }
-                    if let Some(dst_node) = self.nodes.get_mut(&target) {
-                        dst_node.stored_fe = dst_node
-                            .stored_fe
-                            .saturating_add(take)
-                            .min(dst_node.kind.capacity_fe());
-                    }
-                    need -= take;
-                }
-            }
-        }
-
-        // 5. Push excess generator FE into ModularAccumulators.
-        for &target in &positions {
-            let cap_room = self
-                .nodes
-                .get(&target)
-                .filter(|n| n.kind == NodeKind::ModularAccumulator)
-                .map(|n| n.kind.capacity_fe().saturating_sub(n.stored_fe))
-                .unwrap_or(0);
-            let mut need = cap_room;
-            while need > 0 {
-                let Some((src, bottleneck, links_used)) =
-                    self.find_supply_path(&adj, &link_rem, &gen_supply, target)
-                else {
-                    break;
-                };
-                let take = need.min(bottleneck);
-                if take == 0 {
-                    break;
-                }
-                *gen_supply.get_mut(&src).unwrap() -= take;
-                if let Some(src_node) = self.nodes.get_mut(&src)
-                    && src_node.kind == NodeKind::Alternator
-                {
-                    src_node.stored_fe -= take;
-                }
-                for idx in links_used {
-                    link_rem[idx] -= take;
-                }
-                if let Some(dst_node) = self.nodes.get_mut(&target) {
-                    dst_node.stored_fe = dst_node
-                        .stored_fe
-                        .saturating_add(take)
-                        .min(dst_node.kind.capacity_fe());
-                }
-                need -= take;
-            }
-        }
-
-        // 6. Run LightConnector updates & Electric/Servo Motor FE consumption.
-        for &pos in &positions {
-            if let Some(node) = self.nodes.get_mut(&pos) {
                 if node.kind == NodeKind::LightConnector {
-                    let now_powered = node.stored_fe > 0;
-                    if prev_lights.get(&pos).copied() != Some(now_powered) {
-                        light_updates.push((pos, now_powered));
+                    lights.push(pos);
+                }
+            }
+            let mut flow = 0;
+            for light in lights {
+                for (from, rate) in &mut pulls {
+                    if *rate > 0 && self.supply(*from) > 0 {
+                        self.change(*from, 1, true);
+                        *rate -= 1;
+                        flow += 1;
+                        lit.insert(light);
+                        break;
                     }
-                } else if node.kind.is_motor() {
-                    let cost = electric_motor_fe_per_tick(node.motor_target_rpm);
-                    let now_running = if node.kind == NodeKind::ServoMotor {
-                        // `ServoMotorBlockEntity.tick`: ready while it holds a tick's FE, and no FE
-                        // is taken until a bearing contraption is assembled (never, here).
-                        cost > 0 && node.stored_fe >= cost
-                    } else if node.motor_running {
-                        // `ElectricMotorBlockEntity.tick`: takes what it can each tick it runs (an
-                        // overstressed network doesn't stop that), and stops when it can't pay in
-                        // full or a redstone signal reaches it.
-                        let taken = cost.min(node.stored_fe);
-                        node.stored_fe -= taken;
-                        taken >= cost && !node.motor_powered
-                    } else {
-                        // It starts with more than two ticks' FE buffered and no signal.
-                        cost > 0 && node.stored_fe > cost * 2 && !node.motor_powered
-                    };
-                    if now_running != node.motor_running || node.motor_sync_pending {
-                        node.motor_running = now_running;
-                        node.motor_sync_pending = false;
-                        motor_updates.push((pos, now_running, node.motor_target_rpm));
-                    }
+                }
+            }
+            for (to, mut rate_in) in pushes {
+                for (from, rate_out) in &mut pulls {
+                    let moved = self.transfer(*from, to, rate_in.min(*rate_out));
+                    rate_in -= moved;
+                    *rate_out -= moved;
+                    flow += moved;
+                }
+            }
+            for pos in network {
+                if let Some(node) = self.nodes.get_mut(&pos) {
+                    node.flow_fe = flow;
+                }
+            }
+        }
+
+        for &pos in &positions {
+            let Some(node) = self.nodes.get_mut(&pos) else {
+                continue;
+            };
+            if node.kind == NodeKind::LightConnector {
+                let powered = lit.contains(&pos);
+                if (node.stored_fe > 0) != powered || node.light_sync_pending {
+                    node.stored_fe = u64::from(powered);
+                    node.light_sync_pending = false;
+                    light_updates.push((pos, powered));
+                }
+            } else if node.kind == NodeKind::ElectricPump {
+                // `ElectricPumpBlockEntity.tick`.
+                let cost = pump_fe_per_tick(node.motor_target_rpm);
+                node.motor_running = !node.motor_powered && cost > 0 && node.stored_fe >= cost;
+                if node.motor_running {
+                    node.stored_fe -= cost;
+                }
+            } else if node.kind.is_motor() {
+                let cost = electric_motor_fe_per_tick(node.motor_target_rpm);
+                let now_running = if node.kind == NodeKind::ServoMotor {
+                    // `ServoMotorBlockEntity.tick`: ready while it holds a tick's FE, and no FE is
+                    // taken until a bearing contraption is assembled (never, here).
+                    cost > 0 && node.stored_fe >= cost
+                } else if node.motor_running {
+                    // `ElectricMotorBlockEntity.tick`: takes what it can each tick it runs (an
+                    // overstressed network doesn't stop that), and stops when it can't pay in full
+                    // or a redstone signal reaches it.
+                    let taken = cost.min(node.stored_fe);
+                    node.stored_fe -= taken;
+                    taken >= cost && !node.motor_powered
+                } else {
+                    // It starts with more than two ticks' FE buffered and no signal.
+                    cost > 0 && node.stored_fe > cost * 2 && !node.motor_powered
+                };
+                if now_running != node.motor_running || node.motor_sync_pending {
+                    node.motor_running = now_running;
+                    node.motor_sync_pending = false;
+                    motor_updates.push((pos, now_running, node.motor_target_rpm));
                 }
             }
         }
@@ -869,25 +894,13 @@ impl EnergyGrid {
         }
         for link in &self.links {
             if let Some(list) = by_node.get_mut(&link.a) {
-                list.push((link.b, link.spec.kind));
+                list.push((link.b, link.kind));
             }
             if let Some(list) = by_node.get_mut(&link.b) {
-                list.push((link.a, link.spec.kind));
+                list.push((link.a, link.kind));
             }
         }
         by_node.into_iter().collect()
-    }
-
-    /// Consume `amount` FE from a Tesla Coil at `pos` if available.
-    #[allow(dead_code)]
-    pub fn drain(&mut self, pos: [i32; 3], amount: u64) -> bool {
-        if let Some(node) = self.nodes.get_mut(&pos)
-            && node.stored_fe >= amount
-        {
-            node.stored_fe -= amount;
-            return true;
-        }
-        false
     }
 }
 
@@ -898,11 +911,11 @@ pub fn alternator_fe_from_rpm(rpm: f32) -> u64 {
     (f64::from(FE_AT_MAX_RPM) * (whole / 256.0) * ALTERNATOR_EFFICIENCY) as u64
 }
 
-/// Cycle connector mode (`none -> push -> pull -> none`).
+/// `ConnectorMode.getNext`: what a wrench changes the mode to.
 pub fn next_connector_mode(current: &str) -> &'static str {
     match current {
-        "none" => "push",
-        "push" => "pull",
+        "none" => "pull",
+        "pull" => "push",
         _ => "none",
     }
 }
@@ -1093,97 +1106,210 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wire_connect_validates_distance_and_duplicates() {
+    fn a_wire_is_held_to_its_ends_length_places_and_kind() {
         let mut grid = EnergyGrid::default();
-        let copper = WireSpec::from_spool_item("createaddition:copper_spool").unwrap();
+        let copper = WireKind::Copper;
+        let small = [0, 64, 0];
+        let large = [0, 64, 5];
+        grid.ensure_node(small, NodeKind::Connector);
+        grid.ensure_node(large, NodeKind::LargeConnector);
+        assert_eq!(grid.connect(small, small, copper), Err(ConnectError::SamePosition));
+        // Every spool reaches as far; the shorter of the two ends' lengths is the limit.
+        grid.ensure_node([17, 64, 0], NodeKind::LargeConnector);
         assert_eq!(
-            grid.connect([0, 64, 0], [0, 64, 0], copper),
-            Err(ConnectError::SamePosition)
+            grid.connect(small, [17, 64, 0], WireKind::Electrum),
+            Err(ConnectError::TooFar { dist_sq: 289, max: 16 })
         );
-        assert!(matches!(
-            grid.connect([0, 64, 0], [20, 64, 0], copper),
-            Err(ConnectError::TooFar { .. })
-        ));
-        assert!(grid.connect([0, 64, 0], [8, 64, 0], copper).is_ok());
+        grid.ensure_node([16, 64, 0], NodeKind::Connector);
+        assert_eq!(grid.connect(small, [16, 64, 0], copper), Ok(()));
         assert_eq!(
-            grid.connect([8, 64, 0], [0, 64, 0], copper),
+            grid.connect([16, 64, 0], small, copper),
             Err(ConnectError::AlreadyConnected)
         );
-    }
-
-    #[test]
-    fn energy_flows_from_creative_source_through_wires_to_tesla_coil_and_light() {
-        let mut grid = EnergyGrid::default();
-        let electrum = WireSpec::from_spool_item("createaddition:electrum_spool").unwrap();
-
-        grid.ensure_node([0, 64, 0], NodeKind::CreativeEnergy);
+        // Two large connectors reach 32 blocks, with gold or electrum only.
+        grid.ensure_node([0, 64, 37], NodeKind::LargeConnector);
+        assert_eq!(grid.connect(large, [0, 64, 37], copper), Err(ConnectError::WrongWire));
+        assert_eq!(grid.connect(large, [0, 64, 37], WireKind::Gold), Ok(()));
+        // A small connector takes four wires.
+        for z in 1..4 {
+            grid.ensure_node([0, 64, -z], NodeKind::Connector);
+            assert_eq!(grid.connect(small, [0, 64, -z], copper), Ok(()));
+        }
         grid.ensure_node([0, 65, 0], NodeKind::Connector);
-        grid.ensure_node([10, 65, 0], NodeKind::LightConnector);
-        grid.ensure_node([10, 64, 0], NodeKind::TeslaCoil);
-        grid.ensure_node([11, 64, 0], NodeKind::ModularAccumulator);
-        grid.connect([0, 65, 0], [10, 65, 0], electrum).unwrap();
+        assert_eq!(grid.connect(small, [0, 65, 0], copper), Err(ConnectError::Full));
+        // A saved wire goes back whatever today's limits.
+        assert!(grid.restore_link(small, [0, 65, 0], copper));
+        assert!(!grid.restore_link([0, 65, 0], small, copper));
+    }
 
-        let (light_updates, _) = grid.tick();
-        assert_eq!(light_updates, vec![([10, 65, 0], true)]);
-        assert!(grid.nodes[&[10, 64, 0]].stored_fe > 0);
-        assert!(grid.nodes[&[11, 64, 0]].stored_fe > 0);
-        assert!(grid.drain([10, 64, 0], 100));
-        assert!(grid.drain_component([10, 64, 0], 100_000));
-        let (_, cap, count) = grid.accumulator_stats([11, 64, 0]);
-        assert_eq!(count, 1);
-        assert_eq!(cap, 4_000_000);
-        let dropped = grid.remove_node([0, 65, 0]);
-        assert_eq!(dropped, vec![WireKind::Electrum]);
+    /// Two connectors in `modes` standing on `from` and `to`, joined by a copper wire.
+    fn wired(from: NodeKind, to: NodeKind, modes: [ConnectorMode; 2]) -> EnergyGrid {
+        let mut grid = EnergyGrid::default();
+        grid.ensure_node([0, 64, 0], from);
+        grid.ensure_node([0, 65, 0], NodeKind::Connector).connector_mode = modes[0];
+        grid.ensure_node([6, 64, 0], to);
+        grid.ensure_node([6, 65, 0], NodeKind::Connector).connector_mode = modes[1];
+        grid.connect([0, 65, 0], [6, 65, 0], WireKind::Copper).unwrap();
+        grid
+    }
+
+    const COIL: [i32; 3] = [6, 64, 0];
+
+    #[test]
+    fn pull_feeds_the_wires_from_its_block_and_push_feeds_its_block_from_them() {
+        use ConnectorMode::{None, Pull, Push};
+        let coil = |modes| {
+            let mut grid = wired(NodeKind::CreativeEnergy, NodeKind::TeslaCoil, modes);
+            grid.tick();
+            (grid.nodes[&COIL].stored_fe, grid.nodes[&[0, 65, 0]].flow_fe)
+        };
+        // A small connector moves 1000 FE/t, whatever its wire.
+        assert_eq!(coil([Pull, Push]), (1_000, 1_000));
+        for modes in [[Push, Pull], [None, Push], [Pull, None], [None, None]] {
+            assert_eq!(coil(modes), (0, 0), "{modes:?}");
+        }
     }
 
     #[test]
-    fn wire_tier_caps_and_connector_modes_are_enforced() {
+    fn a_connector_serves_only_the_block_it_is_on() {
+        use ConnectorMode::{Pull, Push};
+        let mut grid = wired(NodeKind::CreativeEnergy, NodeKind::TeslaCoil, [Pull, Push]);
+        // Turned away from the coil, the connector only passes beside it.
+        grid.nodes.get_mut(&[6, 65, 0]).unwrap().facing = [1, 0, 0];
+        grid.tick();
+        assert_eq!(grid.nodes[&COIL].stored_fe, 0);
+        // Nor does a connector conduct to one beside it without a wire.
         let mut grid = EnergyGrid::default();
-        let copper = WireSpec::from_spool_item("createaddition:copper_spool").unwrap();
-
         grid.ensure_node([0, 64, 0], NodeKind::CreativeEnergy);
-        grid.ensure_node([0, 65, 0], NodeKind::Connector).connector_mode = ConnectorMode::Push;
-        grid.ensure_node([6, 65, 0], NodeKind::Connector).connector_mode = ConnectorMode::Pull;
-        grid.ensure_node([6, 64, 0], NodeKind::TeslaCoil);
-        grid.connect([0, 65, 0], [6, 65, 0], copper).unwrap();
-
+        grid.ensure_node([0, 65, 0], NodeKind::Connector).connector_mode = Pull;
+        grid.ensure_node([1, 65, 0], NodeKind::Connector).connector_mode = Push;
+        grid.ensure_node([1, 64, 0], NodeKind::Connector);
+        grid.ensure_node([2, 64, 0], NodeKind::TeslaCoil);
         grid.tick();
-        // Copper wire caps transfer at 256 FE/t!
-        assert_eq!(grid.nodes[&[6, 64, 0]].stored_fe, 256);
+        assert_eq!(grid.nodes[&[2, 64, 0]].stored_fe, 0);
+    }
 
-        // If consumer connector is switched to `Push`, it refuses to insert into TeslaCoil.
-        grid.nodes.get_mut(&[6, 65, 0]).unwrap().connector_mode = ConnectorMode::Push;
+    #[test]
+    fn large_connectors_move_five_thousand_fe_a_tick() {
+        let mut grid = EnergyGrid::default();
+        for (x, kind, mode) in [
+            (0, NodeKind::CreativeEnergy, ConnectorMode::Pull),
+            (6, NodeKind::TeslaCoil, ConnectorMode::Push),
+        ] {
+            grid.ensure_node([x, 64, 0], kind);
+            grid.ensure_node([x, 65, 0], NodeKind::LargeConnector).connector_mode = mode;
+        }
+        grid.connect([0, 65, 0], [6, 65, 0], WireKind::Gold).unwrap();
         grid.tick();
-        assert_eq!(grid.nodes[&[6, 64, 0]].stored_fe, 256);
+        assert_eq!(grid.nodes[&COIL].stored_fe, 5_000);
+    }
 
-        // If source connector is switched to `Pull` (with consumer back to `Pull`), it refuses to extract from CreativeEnergy.
-        grid.nodes.get_mut(&[6, 65, 0]).unwrap().connector_mode = ConnectorMode::Pull;
-        grid.nodes.get_mut(&[0, 65, 0]).unwrap().connector_mode = ConnectorMode::Pull;
+    #[test]
+    fn a_foreign_energy_block_gives_and_takes_through_its_connector() {
+        use ConnectorMode::{Pull, Push};
+        let mut grid = wired(NodeKind::CreativeEnergy, NodeKind::TeslaCoil, [Pull, Push]);
+        grid.remove_node([0, 64, 0]);
+        grid.foreign.insert([0, 65, 0], Foreign { supply_fe: 300, room_fe: 50 });
         grid.tick();
-        assert_eq!(grid.nodes[&[6, 64, 0]].stored_fe, 256);
+        assert_eq!(grid.nodes[&COIL].stored_fe, 300);
+        assert_eq!(grid.foreign_moves[&[0, 65, 0]], -300);
+
+        let mut grid = wired(NodeKind::CreativeEnergy, NodeKind::TeslaCoil, [Pull, Push]);
+        grid.remove_node(COIL);
+        grid.foreign.insert([6, 65, 0], Foreign { supply_fe: 0, room_fe: 70 });
+        grid.tick();
+        assert_eq!(grid.foreign_moves[&[6, 65, 0]], 70);
+        // The block is gone: nothing moves.
+        grid.foreign.clear();
+        grid.tick();
+        assert!(grid.foreign_moves.is_empty());
+    }
+
+    #[test]
+    fn sources_give_to_the_machines_beside_them_and_machines_pass_nothing_on() {
+        let mut grid = EnergyGrid::default();
+        grid.ensure_node([0, 64, 0], NodeKind::CreativeEnergy);
+        grid.ensure_node([1, 64, 0], NodeKind::TeslaCoil);
+        grid.ensure_node([2, 64, 0], NodeKind::ElectricMotor);
+        grid.tick();
+        assert_eq!(grid.nodes[&[1, 64, 0]].stored_fe, 10_000, "tesla_coil_max_input");
+        assert_eq!(grid.nodes[&[2, 64, 0]].stored_fe, 0);
+
+        // An accumulator gives through its top and bottom only.
+        let mut grid = EnergyGrid::default();
+        grid.ensure_node([0, 64, 0], NodeKind::ModularAccumulator).stored_fe = 700;
+        grid.ensure_node([0, 65, 0], NodeKind::ModularAccumulator);
+        grid.ensure_node([1, 64, 0], NodeKind::TeslaCoil);
+        grid.ensure_node([0, 66, 0], NodeKind::TeslaCoil);
+        grid.tick();
+        assert_eq!(grid.nodes[&[1, 64, 0]].stored_fe, 0);
+        assert_eq!(grid.nodes[&[0, 66, 0]].stored_fe, 700, "one store for both blocks");
+        assert_eq!(grid.accumulator_stats([0, 65, 0]), (0, 4_000_000, 2));
+    }
+
+    #[test]
+    fn an_accumulator_is_one_store_for_the_connectors_on_it_and_never_feeds_itself() {
+        use ConnectorMode::{Pull, Push};
+        let mut grid = wired(NodeKind::ModularAccumulator, NodeKind::TeslaCoil, [Pull, Push]);
+        grid.ensure_node([0, 63, 0], NodeKind::ModularAccumulator).stored_fe = 5_000;
+        grid.tick();
+        assert_eq!(grid.nodes[&COIL].stored_fe, 1_000);
+        assert_eq!(grid.accumulator_stats([0, 64, 0]).0, 4_000);
+
+        let mut grid = wired(
+            NodeKind::ModularAccumulator,
+            NodeKind::ModularAccumulator,
+            [Pull, Push],
+        );
+        for x in 1..6 {
+            grid.ensure_node([x, 64, 0], NodeKind::ModularAccumulator);
+        }
+        grid.nodes.get_mut(&[0, 64, 0]).unwrap().stored_fe = 5_000;
+        grid.tick();
+        assert_eq!(grid.accumulator_stats([0, 64, 0]).0, 5_000);
+        assert_eq!(grid.nodes[&[0, 65, 0]].flow_fe, 0);
+    }
+
+    #[test]
+    fn a_light_takes_one_fe_of_its_network_and_goes_out_without() {
+        let mut grid = EnergyGrid::default();
+        let light = [6, 65, 0];
+        grid.ensure_node([0, 64, 0], NodeKind::Alternator).stored_fe = 1;
+        grid.ensure_node([0, 65, 0], NodeKind::Connector).connector_mode = ConnectorMode::Pull;
+        grid.ensure_node(light, NodeKind::LightConnector);
+        grid.connect([0, 65, 0], light, WireKind::Festive).unwrap();
+        assert_eq!(grid.tick().0, vec![(light, true)]);
+        assert_eq!(grid.nodes[&[0, 64, 0]].stored_fe, 0);
+        assert_eq!(grid.tick().0, vec![(light, false)]);
+        assert!(grid.tick().0.is_empty());
+        let cut = grid.remove_node(light);
+        assert_eq!(cut.iter().map(|w| w.kind).collect::<Vec<_>>(), [WireKind::Festive]);
+        assert!(grid.links.is_empty());
     }
 
     #[test]
     fn redstone_relay_gates_energy_transfer_on_enabled_state() {
-        let mut grid = EnergyGrid::default();
-        let copper = WireSpec::from_spool_item("createaddition:copper_spool").unwrap();
-
-        grid.ensure_node([0, 64, 0], NodeKind::CreativeEnergy);
-        grid.ensure_node([0, 65, 0], NodeKind::Connector);
-        grid.ensure_node([5, 65, 0], NodeKind::RedstoneRelay);
-        grid.ensure_node([10, 65, 0], NodeKind::Connector);
-        grid.ensure_node([10, 64, 0], NodeKind::TeslaCoil);
-        grid.connect([0, 65, 0], [5, 65, 0], copper).unwrap();
-        grid.connect([5, 65, 0], [10, 65, 0], copper).unwrap();
+        let mut grid = wired(
+            NodeKind::CreativeEnergy,
+            NodeKind::TeslaCoil,
+            [ConnectorMode::Pull, ConnectorMode::Push],
+        );
+        grid.links.clear();
+        let relay = [3, 65, 0];
+        grid.ensure_node(relay, NodeKind::RedstoneRelay);
+        grid.connect([0, 65, 0], relay, WireKind::Copper).unwrap();
+        grid.connect(relay, [6, 65, 0], WireKind::Copper).unwrap();
 
         // Relay defaults to disabled -> blocks transfer
         grid.tick();
-        assert_eq!(grid.nodes[&[10, 64, 0]].stored_fe, 0);
+        assert_eq!(grid.nodes[&COIL].stored_fe, 0);
 
         // Enable relay -> energy flows!
-        grid.nodes.get_mut(&[5, 65, 0]).unwrap().enabled = true;
+        grid.nodes.get_mut(&relay).unwrap().enabled = true;
         grid.tick();
-        assert_eq!(grid.nodes[&[10, 64, 0]].stored_fe, 256);
+        assert_eq!(grid.nodes[&COIL].stored_fe, 1_000);
+        assert_eq!(grid.consume(COIL, 600), 600);
+        assert_eq!(grid.consume(COIL, 600), 400, "no more than it holds");
     }
 
     #[test]
@@ -1256,6 +1382,24 @@ mod tests {
         grid.nodes.get_mut(&[0, 64, 0]).unwrap().motor_powered = true;
         let (_, still) = grid.tick();
         assert!(still.is_empty());
+    }
+
+    #[test]
+    fn a_pump_takes_fe_by_its_speed_while_it_can_pay_and_has_no_signal() {
+        assert_eq!([0, 1, 32, 128, 256].map(pump_fe_per_tick), [0, 15, 15, 60, 120]);
+        assert_eq!([0, 1, 32, 256].map(pump_mb_per_tick), [0, 1, 16, 128]);
+        let mut grid = EnergyGrid::default();
+        let at = [0, 64, 0];
+        grid.ensure_node(at, NodeKind::ElectricPump).stored_fe = 40;
+        let mut runs = |signal| {
+            grid.nodes.get_mut(&at).unwrap().motor_powered = signal;
+            grid.tick();
+            (grid.nodes[&at].motor_running, grid.nodes[&at].stored_fe)
+        };
+        assert_eq!(runs(false), (true, 25));
+        assert_eq!(runs(true), (false, 25));
+        assert_eq!(runs(false), (true, 10));
+        assert_eq!(runs(false), (false, 10));
     }
 
     #[test]
@@ -1332,11 +1476,9 @@ mod tests {
         ] {
             assert_eq!(NodeKind::from_block_id(kind.block_id()), Some(kind));
         }
-        let gold = WireSpec::from_spool_item(WireKind::Gold.spool_item()).unwrap();
-        assert_eq!(gold.kind, WireKind::Gold);
-        assert_eq!(next_connector_mode("none"), "push");
-        assert_eq!(next_connector_mode("push"), "pull");
-        assert_eq!(next_connector_mode("pull"), "none");
+        assert_eq!(next_connector_mode("none"), "pull");
+        assert_eq!(next_connector_mode("pull"), "push");
+        assert_eq!(next_connector_mode("push"), "none");
     }
 
     #[test]
@@ -1391,8 +1533,7 @@ mod tests {
         assert!(!should_draw_wire_link([3, 64, 3], [3, 64, 3]));
 
         let mut grid = EnergyGrid::default();
-        let copper = WireSpec::from_spool_item("createaddition:copper_spool").unwrap();
-        let gold = WireSpec::from_spool_item("createaddition:gold_spool").unwrap();
+        let (copper, gold) = (WireKind::Copper, WireKind::Gold);
         grid.ensure_node([0, 64, 0], NodeKind::ModularAccumulator);
         grid.ensure_node([0, 65, 0], NodeKind::Connector);
         grid.ensure_node([5, 65, 0], NodeKind::RedstoneRelay);

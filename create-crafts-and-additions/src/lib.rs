@@ -4,32 +4,40 @@
 //! recipe types, simulates electrical networks across connectors/wires/accumulators/alternators/
 //! electric & servo motors/electric pumps/Tesla coils/light connectors/redstone relays, and
 //! implements rolling mill processing, Tesla coil charging, diamond grit sandpaper, and wrench
-//! adjustments.
+//! adjustments. What Create asks of these blocks goes through `create::api`.
 
+mod accumulator;
+mod burner;
+mod burner_draw;
+mod connector;
 mod create_kinetics;
 mod engine;
+mod figures;
 mod held;
+mod old_blocks;
 mod placement;
 mod rolling_mill;
 mod saved;
+mod tesla;
 
 use engine::{
-    ConnectorMode, EnergyGrid, NodeKind, WireKind, WireSpec, alternator_fe_from_rpm,
+    ConnectorMode, EnergyGrid, Foreign, NodeKind, WireKind, alternator_fe_from_rpm,
     beam_segment_quads, catenary_segments, liquid_burner_fuel, next_connector_mode,
     rotate_facing_around_face, rotate_horizontal, rotate_servo_orientation, should_draw_wire_link,
     sync_external_delta,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockEntityDrawContext, BlockEntityPart,
-    BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent, BlockEntityTickEvent,
-    BlockEntityUpdateTagEvent, BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound,
+    BlockEntityRenderBoundingBoxEvent, BlockEntitySubmitEvent,
+    BlockEntityUpdateTagEvent, BlockPart, BlockState, BlockUpdateFlags, ChunkLoadEvent, ClientHost,
+    Compound,
     Direction, ENERGY, EnergyHandler, EntityInsideEvent, FLUIDS, Flow, FluidKey, Hand, Hooks,
     HostBlockStates, HostSide, HostTransaction, Identifier, InteractionResult, ItemPart, ItemStack,
     LevelHost, LevelRandomHost, LevelRef, LevelTickPostEvent, LevelWriteHost, ModEnergyBuffer,
-    ModFluidTanks, NeighborChangedEvent, OnPlaceEvent, Registrar, RegistrationContext,
+    NeighborChangedEvent, OnPlaceEvent, Registrar, RegistrationContext,
     ReloadContext, ResourceHandler, RightClickBlockEvent, ServerHost, ServerStoppedEvent,
     SoundSource, Tag, TagMembers, TagsUpdateCause, TagsUpdatedEvent, Text, UseItemEvent,
-    UseItemOnEvent, UseOnEvent, fluid_util,
+    UseOnEvent,
 };
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -45,6 +53,7 @@ struct ChargingRecipeEntry {
     inputs: HashSet<String>,
     output: ItemStack,
     energy_fe: u64,
+    max_rate: u64,
 }
 
 #[derive(Clone)]
@@ -63,8 +72,13 @@ struct LoadedRecipes {
 
 thread_local! {
     static GRIDS: RefCell<HashMap<String, EnergyGrid>> = RefCell::new(HashMap::new());
-    static PENDING_WIRE: RefCell<HashMap<u128, (String, [i32; 3], WireSpec)>> = RefCell::new(HashMap::new());
+    static PENDING_WIRE: RefCell<HashMap<u128, (String, [i32; 3], WireKind)>> = RefCell::new(HashMap::new());
     static DROPPED_WIRES: RefCell<Vec<(String, [i32; 3], WireKind)>> = const { RefCell::new(Vec::new()) };
+    /// Blocks of the grid that came into the world since the last tick, whose block entities may
+    /// hold what they kept while a contraption carried them; true for those it put down.
+    static ARRIVED: RefCell<Vec<(String, [i32; 3], bool)>> = const { RefCell::new(Vec::new()) };
+    /// Wires a contraption picked an end of up, with that end.
+    static LIFTED: RefCell<Vec<(String, [i32; 3], engine::WireLink)>> = const { RefCell::new(Vec::new()) };
     static BARBED_HITS: RefCell<Vec<(String, u32)>> = const { RefCell::new(Vec::new()) };
     static ACC_SHAPE_UPDATES: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
     static WIRE_SYNC_DIRTY: RefCell<Vec<(String, [i32; 3])>> = const { RefCell::new(Vec::new()) };
@@ -170,6 +184,21 @@ fn draw_double_sided_quad(
     );
 }
 
+/// `keys` of a block entity's data, as far as it has them.
+fn kept(data: &Compound, keys: &[&str]) -> Compound {
+    keys.iter()
+        .filter_map(|&k| Some((k.into(), data.get(&k.into())?.clone())))
+        .collect()
+}
+
+/// The grid of a dimension.
+fn with_grid<R>(dim: &str, f: impl FnOnce(&mut EnergyGrid) -> R) -> R {
+    GRIDS.with_borrow_mut(|grids| match grids.get_mut(dim) {
+        Some(grid) => f(grid),
+        None => f(grids.entry(dim.to_owned()).or_default()),
+    })
+}
+
 struct WireConnectorPart;
 
 #[mod_api::sunrise_part]
@@ -181,8 +210,7 @@ impl BlockEntityPart for WireConnectorPart {
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
     ) -> Option<Compound> {
-        let links = event.entity.nbt().get(&WIRE_LINKS_TAG.into())?.clone();
-        Some(Compound::from([(WIRE_LINKS_TAG.into(), links)]))
+        Some(kept(event.entity.nbt(), &[WIRE_LINKS_TAG, connector::FLOW]))
     }
 
     fn block_entity_render_bounding_box(
@@ -258,15 +286,27 @@ impl BlockEntityPart for WireConnectorPart {
     }
 }
 
+/// Block, capacity, and the most FE a tick it takes and gives (the config defaults).
 const ENERGY_BLOCKS: [(&str, i32, i32, i32); 8] = [
-    ("createaddition:modular_accumulator", 4_000_000, 4096, 4096),
-    ("createaddition:accumulator", 4_000_000, 4096, 4096),
-    ("createaddition:alternator", 20_000, 0, 2048),
-    ("createaddition:tesla_coil", 40_000, 4096, 0),
-    ("createaddition:electric_motor", 20_000, 2048, 0),
-    ("createaddition:servo_motor", 20_000, 2048, 0),
-    ("createaddition:electric_pump", 20_000, 2048, 0),
+    ("createaddition:modular_accumulator", 2_000_000, 5_000, 5_000),
+    ("createaddition:accumulator", 2_000_000, 5_000, 5_000),
+    ("createaddition:alternator", 5_000, 0, 5_000),
+    ("createaddition:tesla_coil", 40_000, 10_000, 0),
+    ("createaddition:electric_motor", 5_000, 5_000, 0),
+    ("createaddition:servo_motor", 5_000, 5_000, 0),
+    (PUMP, 5_000, 5_000, 0),
     ("createaddition:creative_energy", 100_000_000, 0, 1_000_000),
+];
+
+const PUMP: &str = "createaddition:electric_pump";
+
+/// What the machines' clients read of their data, beside Create's keys.
+const MACHINE_KEYS: [&str; 5] = [
+    "TargetRpm",
+    "Powered",
+    accumulator::STORED,
+    accumulator::CAPACITY,
+    tesla::TIME,
 ];
 
 /// The electric machines' turning parts: the Electric Motor's half shaft (`ElectricMotorRenderer`),
@@ -279,6 +319,14 @@ impl BlockPart for EnergyMachineDraw {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for EnergyMachineDraw {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let data = event.entity.nbt();
+        Some(create_kinetics::with_synced_keys(data, kept(data, &MACHINE_KEYS)))
+    }
+
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let draw = &mut *event.draw;
         let drew = match event.block {
@@ -483,86 +531,13 @@ fn scrape_copper_block(id: &str) -> Option<(&'static str, &'static str)> {
     Some((target, "minecraft:item.axe.scrape"))
 }
 
-struct LiquidBurnerPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for LiquidBurnerPart {
-    fn use_item_on(
-        &self,
-        host: HostSide<'_>,
-        event: &mut UseItemOnEvent<'_>,
-    ) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else {
-            return None;
-        };
-        let click = event.click;
-        let player = host.player(click.player)?;
-        let level = player.level(&*host)?;
-        let side = Direction::ALL
-            .into_iter()
-            .find(|d| d.normal() == click.hit.face);
-        fluid_util::interact_with_fluid_handler(host, player, click.hand, level, click.pos, side)
-            .then_some(InteractionResult::Success)
-    }
-}
-
-#[mod_api::sunrise_part]
-impl BlockEntityPart for LiquidBurnerPart {
-    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level, mut burn_left)) = event.subject.with_view(|v| {
-            let burn_left = match v.nbt().get(&"BurnTime".into()) {
-                Some(Tag::Int(t)) => *t,
-                _ => 0,
-            };
-            (v.position(), v.level(), burn_left)
-        }) else {
-            return;
-        };
-        let host = event.subject.host();
-        let mut changed = false;
-        if burn_left > 0 {
-            burn_left -= 1;
-            changed = true;
-        } else if let Some(cap) = level.capability(host, &FLUIDS, pos, None)
-            && cap.amount(host, 0) >= 100
-            && let Some(res) = cap.resource(host, 0)
-        {
-            let fluid_key = res.fluid().key();
-            let fluid_id = match res.fluid() {
-                mod_api::FluidIdentity::Resolved(k) => k.id(&*host).map(str::to_owned),
-                mod_api::FluidIdentity::Unresolved(u) => Some(u.id().as_str().to_owned()),
-                _ => None,
-            };
-            if let Some((ticks, superheated)) = lookup_liquid_fuel(fluid_key, fluid_id.as_deref()) {
-                let drained = host
-                    .transaction(|host, tx| cap.extract_at(host, tx, 0, &res, 100))
-                    .unwrap_or(0);
-                if drained >= 100 {
-                    burn_left = (ticks / 10).max(1) as i32;
-                    changed = true;
-                    event.subject.with_view(|mut v| {
-                        v.set_nbt(
-                            "Superheated".into(),
-                            Some(Tag::Byte(if superheated { 1 } else { 0 })),
-                        );
-                    });
-                }
-            }
-        }
-        if changed {
-            event.subject.with_view(|mut v| {
-                v.set_nbt("BurnTime".into(), Some(Tag::Int(burn_left)));
-            });
-        }
-    }
-}
-
 #[derive(Default)]
 struct CraftsAndAdditions;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CraftsAndAdditions {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        connector::register(r);
         placement::register(r);
         rolling_mill::register(r);
         saved::register(r, "createaddition:machines");
@@ -570,7 +545,13 @@ impl Hooks for CraftsAndAdditions {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
         }
-        let energy_block_ids: Vec<&str> = ENERGY_BLOCKS.iter().map(|(id, ..)| *id).collect();
+        // Create gives a block a kinetic part or a value box, never both, nor to blocks sharing a
+        // block entity type: the pump, which has a value box, has its own.
+        let energy_block_ids: Vec<&str> = ENERGY_BLOCKS
+            .iter()
+            .map(|(id, ..)| *id)
+            .filter(|id| *id != PUMP)
+            .collect();
         for &(block_id, cap, max_in, max_out) in &ENERGY_BLOCKS {
             let key = r.block_key(block_id);
             r.block_energy(
@@ -591,6 +572,11 @@ impl Hooks for CraftsAndAdditions {
         if let Err(e) = r.block_entity_part(&energy_be, EnergyMachineDraw) {
             log::error!("the electric machines' draw was refused: {e:?}");
         }
+        let pump_be = r.block_entity_type("electric_pump").blocks(&[PUMP]).build();
+        #[cfg(test)]
+        let _ = pump_be;
+        #[cfg(not(test))]
+        with_create(r, &pump_be);
         #[cfg(not(test))]
         {
             use create::api::kinetics::{KineticPart, PartQuery, register_part};
@@ -654,18 +640,7 @@ impl Hooks for CraftsAndAdditions {
                 }
             }
         }
-        let lbb_key = r.block_key("createaddition:liquid_blaze_burner");
-        let mut lbb_tanks = ModFluidTanks::default();
-        lbb_tanks.tanks = vec![4_000];
-        lbb_tanks.faces = std::array::from_fn(|_| vec![0]);
-        lbb_tanks.inputs = vec![0];
-        lbb_tanks.outputs = vec![0];
-        r.block_fluids(&lbb_key, lbb_tanks);
-        let lbb_be = r
-            .block_entity_type("liquid_blaze_burner")
-            .blocks(&["createaddition:liquid_blaze_burner"])
-            .build();
-        let _ = r.block_entity_part(&lbb_be, LiquidBurnerPart);
+        burner::register(r);
 
         let barbed = r.block_key("createaddition:barbed_wire");
         r.block_part(barbed, BarbedWirePart);
@@ -698,8 +673,14 @@ impl Hooks for CraftsAndAdditions {
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
+        old_blocks::forget();
         GRIDS.with_borrow_mut(HashMap::clear);
         PENDING_WIRE.with_borrow_mut(HashMap::clear);
+        ARRIVED.with_borrow_mut(Vec::clear);
+        LIFTED.with_borrow_mut(Vec::clear);
+        SHOWN.with_borrow_mut(HashMap::clear);
+        burner::forget();
+        tesla::forget();
         DROPPED_WIRES.with_borrow_mut(Vec::clear);
         BARBED_HITS.with_borrow_mut(Vec::clear);
         ACC_SHAPE_UPDATES.with_borrow_mut(Vec::clear);
@@ -720,6 +701,11 @@ impl Hooks for CraftsAndAdditions {
                 .get("energy")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(1000);
+            let max_rate = recipe
+                .json
+                .get("max_charge_rate")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(u64::MAX);
             let ing = recipe.json.get("ingredients").and_then(|v| v.as_array());
             let res = recipe.json.get("results").and_then(|v| v.as_array());
             if let (Some(ings), Some(ress)) = (ing, res)
@@ -742,6 +728,7 @@ impl Hooks for CraftsAndAdditions {
                         inputs,
                         output,
                         energy_fe,
+                        max_rate,
                     });
                 }
             }
@@ -808,9 +795,16 @@ impl Hooks for CraftsAndAdditions {
         RECIPES.with_borrow_mut(|r| *r = loaded);
     }
 
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        old_blocks::chunk_loaded(event);
+    }
+
     fn block_changed(&self, level: &dyn LevelHost, event: &mut BlockChangedEvent) {
         let dim = event.dimension.key().id().to_owned();
         let pos = [event.pos.x, event.pos.y, event.pos.z];
+        if old_blocks::placing(pos) {
+            return;
+        }
         let old_id = level.state_block(event.old);
         let new_id = level.state_block(event.new);
 
@@ -829,21 +823,31 @@ impl Hooks for CraftsAndAdditions {
         if old_kind == new_kind {
             return;
         }
-        GRIDS.with_borrow_mut(|grids| {
-            let grid = grids.entry(dim.clone()).or_default();
+        // A contraption picks its blocks up and puts them down as a piston moves them.
+        let carried = event.flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
+        with_grid(&dim, |grid| {
             if old_kind.is_some() {
-                let dropped = grid.remove_node(pos);
-                if !dropped.is_empty() {
+                SHOWN.with_borrow_mut(|s| s.remove(&(dim.clone(), pos)));
+                let cut = grid.remove_node(pos);
+                if !cut.is_empty() {
                     WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.clone(), pos)));
                 }
-                for wire in dropped {
-                    DROPPED_WIRES.with_borrow_mut(|d| d.push((dim.clone(), pos, wire)));
+                for wire in cut {
+                    if carried {
+                        LIFTED.with_borrow_mut(|l| l.push((dim.clone(), pos, wire)));
+                    } else {
+                        DROPPED_WIRES.with_borrow_mut(|d| d.push((dim.clone(), pos, wire.kind)));
+                    }
                 }
             }
             if let Some(kind) = new_kind {
                 grid.ensure_node(pos, kind);
+                ARRIVED.with_borrow_mut(|a| a.push((dim.clone(), pos, carried)));
             }
         });
+        if old_kind == Some(NodeKind::TeslaCoil) {
+            tesla::removed(&dim, pos);
+        }
     }
 
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
@@ -856,6 +860,14 @@ impl Hooks for CraftsAndAdditions {
         let Some(level) = host.level(&dim) else {
             return;
         };
+
+        for chunk in old_blocks::loaded(&dim) {
+            for pos in old_blocks::find(&*host, level, chunk, &[PUMP]) {
+                upgrade_pump(host, level, &dim, pos);
+            }
+        }
+        settle_lifted_wires(&dim);
+        welcome_arrived(host, level, &dim);
 
         // Drop spools for broken connectors/relays.
         let drops = DROPPED_WIRES
@@ -911,7 +923,8 @@ impl Hooks for CraftsAndAdditions {
         let mut alt_gen: Vec<([i32; 3], u64)> = Vec::new();
         let mut motor_powered: Vec<([i32; 3], bool)> = Vec::new();
         let mut relay_states: Vec<([i32; 3], bool)> = Vec::new();
-        let mut conn_modes: Vec<([i32; 3], ConnectorMode)> = Vec::new();
+        let mut conn_modes: Vec<([i32; 3], ConnectorMode, Direction)> = Vec::new();
+        let mut pump_speeds: Vec<([i32; 3], i32)> = Vec::new();
 
         for (pos, kind, _) in &tracked_nodes {
             if kind.is_energy_buffer()
@@ -926,16 +939,39 @@ impl Hooks for CraftsAndAdditions {
             } else if *kind == NodeKind::ElectricMotor {
                 // `ElectricMotorBlock.POWERED`: a redstone signal at the motor stops it.
                 motor_powered.push((*pos, level.has_neighbor_signal(host, *pos)));
+            } else if *kind == NodeKind::ElectricPump {
+                motor_powered.push((*pos, level.has_neighbor_signal(host, *pos)));
+                if let Some(rpm) = pump_rpm(host, level, *pos) {
+                    pump_speeds.push((*pos, rpm));
+                }
             } else if *kind == NodeKind::RedstoneRelay {
                 let powered = level.has_neighbor_signal(host, *pos);
                 relay_states.push((*pos, powered));
             } else if kind.is_connector()
                 && let Some(st) = level.block_state(&*host, *pos)
             {
+                let facing = connector::facing_of(&*host, st);
                 let facts = host.block_states();
-                if let Ok(Some(m)) = st.property(&facts, "mode") {
-                    conn_modes.push((*pos, ConnectorMode::from_prop(m)));
+                if let Ok(Some(m)) = st.property(&facts, "mode")
+                    && let Some(facing) = facing
+                {
+                    conn_modes.push((*pos, ConnectorMode::from_prop(m), facing));
                 }
+            }
+        }
+
+        // Another mod's energy blocks, asked what they would give or take.
+        let mut foreign: Vec<([i32; 3], Foreign)> = Vec::new();
+        for &(pos, mode, facing) in &conn_modes {
+            let on = engine::add(pos, facing.normal());
+            let known = with_grid(&dim, |g| g.nodes.contains_key(&on));
+            if mode == ConnectorMode::None || known {
+                continue;
+            }
+            let rate = with_grid(&dim, |g| g.nodes.get(&pos).map_or(0, |n| n.kind.connector_rate_fe()));
+            let (supply_fe, room_fe) = connector::foreign(host, level, on, facing, rate as u32);
+            if supply_fe > 0 || room_fe > 0 {
+                foreign.push((pos, Foreign { supply_fe, room_fe }));
             }
         }
 
@@ -965,37 +1001,48 @@ impl Hooks for CraftsAndAdditions {
                     node.enabled = powered;
                 }
             }
-            for (pos, mode) in conn_modes {
+            for &(pos, mode, facing) in &conn_modes {
                 if let Some(node) = grid.nodes.get_mut(&pos) {
                     node.connector_mode = mode;
+                    node.facing = facing.normal();
                 }
             }
+            for (pos, rpm) in pump_speeds {
+                if let Some(node) = grid.nodes.get_mut(&pos) {
+                    node.motor_target_rpm = rpm;
+                }
+            }
+            grid.foreign = foreign.into_iter().collect();
             grid.tick()
         });
-
-        // Electric Pumps: consume 20 FE to pump up to 100 mB from behind to front.
-        let pump_positions: Vec<[i32; 3]> = GRIDS.with_borrow(|grids| {
-            grids
-                .get(&dim)
-                .map(|g| {
-                    g.nodes
-                        .iter()
-                        .filter(|(_, n)| n.kind == NodeKind::ElectricPump && n.stored_fe >= 20)
-                        .map(|(&p, _)| p)
-                        .collect()
-                })
-                .unwrap_or_default()
-        });
-        for pos in pump_positions {
-            if try_run_electric_pump(host, level, pos) {
-                GRIDS.with_borrow_mut(|grids| {
-                    if let Some(g) = grids.get_mut(&dim)
-                        && let Some(n) = g.nodes.get_mut(&pos)
-                    {
-                        n.stored_fe = n.stored_fe.saturating_sub(20);
-                    }
-                });
+        let foreign_moves = with_grid(&dim, |g| std::mem::take(&mut g.foreign_moves));
+        for (pos, moved) in foreign_moves {
+            if let Some((_, _, facing)) = conn_modes.iter().find(|c| c.0 == pos) {
+                let on = engine::add(pos, facing.normal());
+                connector::move_foreign(host, level, on, *facing, moved);
             }
+        }
+
+        // Electric Pumps move fluid from behind them to in front while they run.
+        let pumps: Vec<([i32; 3], u32)> = with_grid(&dim, |g| {
+            g.nodes
+                .iter()
+                .filter(|(_, n)| n.kind == NodeKind::ElectricPump && n.motor_running)
+                .map(|(&p, n)| (p, engine::pump_mb_per_tick(n.motor_target_rpm)))
+                .collect()
+        });
+        for (pos, mb) in pumps {
+            try_run_electric_pump(host, level, pos, mb);
+        }
+        let coils: Vec<([i32; 3], u64)> = with_grid(&dim, |g| {
+            g.nodes
+                .iter()
+                .filter(|(_, n)| n.kind == NodeKind::TeslaCoil)
+                .map(|(&p, n)| (p, n.stored_fe))
+                .collect()
+        });
+        for (pos, stored) in coils {
+            tesla::tick(host, level, &dim, pos, stored);
         }
 
         // Push updated grid FE directly into Sunrise `SimpleEnergyHandler` `"energy"` NBT so
@@ -1022,12 +1069,17 @@ impl Hooks for CraftsAndAdditions {
                     .capability(host, &ENERGY, pos, None)
                     .map(|c| c.amount(host) as u64);
                 if cur != Some(want_fe) {
-                    let _ = be.merge_data(
+                    // No client reads it: goggles read what `show` sends.
+                    let _ = be.merge_data_quiet(
                         host,
                         Compound::from([("energy".into(), Tag::Int(want_fe as i32))]),
                     );
                 }
             }
+        }
+
+        if level.game_time(&*host).unwrap_or(0) % SHOW_TICKS == 0 {
+            show(host, level, &dim);
         }
 
         // Refresh Electric/Servo Motors in Create's kinetic network whenever power state or reload changes.
@@ -1092,7 +1144,12 @@ impl Hooks for CraftsAndAdditions {
         {
             let next = {
                 let facts = host.block_states();
-                facts.states_of(key).and_then(|r| r.iter().next())
+                let facing = state.property(&facts, "facing").ok().flatten().unwrap_or("north");
+                facts
+                    .states_of(key)
+                    .and_then(|r| r.iter().next())
+                    .and_then(|s| s.with(&facts, "blaze", "smouldering").ok())
+                    .and_then(|s| s.with(&facts, "facing", facing).ok())
             };
             if let Some(next) = next {
                 let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
@@ -1121,7 +1178,7 @@ impl Hooks for CraftsAndAdditions {
         // 2. Spool wiring between connectors & relays.
         if let (Some(kind), Some(item_id)) = (NodeKind::from_block_id(&block_id), &held_id)
             && kind.is_wire_endpoint()
-            && let Some(spec) = WireSpec::from_spool_item(item_id)
+            && let Some(spec) = WireKind::parse(item_id)
         {
             GRIDS.with_borrow_mut(|grids| {
                 grids
@@ -1174,6 +1231,10 @@ impl Hooks for CraftsAndAdditions {
                                 engine::ConnectError::AlreadyConnected => {
                                     "createaddition.sunrise.wire.already_connected"
                                 }
+                                engine::ConnectError::Full => "createaddition.sunrise.wire.full",
+                                engine::ConnectError::WrongWire => {
+                                    "createaddition.sunrise.wire.wrong_wire"
+                                }
                             };
                             let _ = player.tell(host, Text::translate(key, vec![]));
                         }
@@ -1193,46 +1254,7 @@ impl Hooks for CraftsAndAdditions {
             return Flow::Cancel;
         }
 
-        // 3. Tesla Coil charging (preserves full ItemStack components like stored enchantments).
-        if block_id == "createaddition:tesla_coil"
-            && let Some(ref item_id) = held_id
-            && let Some((out_stack, cost_fe)) = lookup_charging(item_id)
-        {
-            let drained = GRIDS.with_borrow_mut(|grids| {
-                grids
-                    .get_mut(&dim)
-                    .is_some_and(|g| g.drain_component(click.pos, cost_fe))
-            });
-            if drained {
-                if !held::use_one(host, player, click.hand) {
-                    return Flow::Continue;
-                }
-                let _ = player.give_stack(host, out_stack);
-                level.play_sound(
-                    host,
-                    "minecraft:entity.lightning_bolt.impact",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.5,
-                    1.6,
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            } else {
-                let _ = player.action_bar(
-                    host,
-                    Text::translate(
-                        "createaddition.sunrise.tesla_coil.needs_fe",
-                        vec![Text::literal(cost_fe.to_string())],
-                    ),
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
-        }
-
-        // 4. Modular Accumulator multiblock charge inspection with empty hand.
+        // 3. Modular Accumulator multiblock charge inspection with empty hand.
         if held_id.is_none()
             && matches!(
                 block_id.as_str(),
@@ -1261,7 +1283,7 @@ impl Hooks for CraftsAndAdditions {
             return Flow::Cancel;
         }
 
-        // 5. Electric & Servo Motor: bare-hand click adjusts target RPM (+16, sneak -16).
+        // 4. Electric & Servo Motor: bare-hand click adjusts target RPM (+16, sneak -16).
         if held_id.is_none()
             && matches!(
                 block_id.as_str(),
@@ -1300,58 +1322,22 @@ impl Hooks for CraftsAndAdditions {
             return Flow::Cancel;
         }
 
-        // 6. Liquid Blaze Burner: bare-hand status.
-        if block_id == "createaddition:liquid_blaze_burner"
-            && held_id.is_none()
-            && let Some(be) = host.block_entity(level, click.pos)
+        // 5. The wrench. Sneaking, it picks the block up (`IWrenchable.onSneakWrenched`): Create's
+        // own handling only does that for Create's blocks and those in `create:wrench_pickup`,
+        // which another mod's data can't add to.
+        if sneaking
+            && wrench_picks_up(&block_id)
+            && let Some(stack) = click.stack.filter(|stack| is_wrench(&*host, stack))
+            && player.may_build(&*host) == Some(true)
         {
-            let data = be.data(&*host).unwrap_or_default();
-            let burn = match data.get(&"BurnTime".into()) {
-                Some(Tag::Int(t)) => *t,
-                _ => 0,
-            };
-            let (cur_fluid, cur_mb) = match level.capability(host, &FLUIDS, click.pos, None) {
-                Some(cap) => {
-                    let amt = cap.amount(host, 0);
-                    let fid = (amt > 0)
-                        .then(|| {
-                            cap.resource(host, 0).and_then(|r| match r.fluid() {
-                                mod_api::FluidIdentity::Resolved(k) => {
-                                    k.id(&*host).map(str::to_owned)
-                                }
-                                mod_api::FluidIdentity::Unresolved(u) => {
-                                    Some(u.id().as_str().to_owned())
-                                }
-                                _ => None,
-                            })
-                        })
-                        .flatten();
-                    (fid, amt)
-                }
-                None => (None, 0),
-            };
-            let msg = if let Some(fid) = cur_fluid {
-                Text::translate(
-                    "createaddition.sunrise.burner.status",
-                    vec![
-                        Text::literal(fid),
-                        Text::literal(cur_mb.to_string()),
-                        Text::literal(burn.to_string()),
-                    ],
-                )
-            } else {
-                Text::translate(
-                    "createaddition.sunrise.burner.empty",
-                    vec![Text::literal(burn.to_string())],
-                )
-            };
-            let _ = player.action_bar(host, msg);
+            pick_up(host, level, player, click.pos, stack);
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
         }
-
-        // 7. Wrench adjustments on Create Crafts & Additions blocks.
-        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("createaddition:") {
+        if !sneaking
+            && click.stack.is_some_and(|stack| is_wrench(&*host, stack))
+            && block_id.starts_with("createaddition:")
+        {
             let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
             let (updated, mode_key) = {
                 let facts = host.block_states();
@@ -1361,29 +1347,15 @@ impl Hooks for CraftsAndAdditions {
                         | "createaddition:large_connector"
                         | "createaddition:small_light_connector"
                 ) {
-                    if sneaking {
-                        let cur = state
-                            .property(&facts, "variant")
-                            .ok()
-                            .flatten()
-                            .unwrap_or("default");
-                        let next = if cur == "girder" { "default" } else { "girder" };
-                        (state.with(&facts, "variant", next).ok(), None)
-                    } else {
-                        let cur = state
-                            .property(&facts, "mode")
-                            .ok()
-                            .flatten()
-                            .unwrap_or("none");
-                        let next = next_connector_mode(cur);
-                        let key = match next {
-                            "push" => "createaddition.sunrise.connector.mode.push",
-                            "pull" => "createaddition.sunrise.connector.mode.pull",
-                            _ => "createaddition.sunrise.connector.mode.none",
-                        };
-                        (state.with(&facts, "mode", next).ok(), Some(key))
-                    }
-                } else if !sneaking && block_id == "createaddition:servo_motor" {
+                    let cur = state.property(&facts, "mode").ok().flatten().unwrap_or("none");
+                    let next = next_connector_mode(cur);
+                    let key = match next {
+                        "push" => "createaddition.sunrise.connector.mode.push",
+                        "pull" => "createaddition.sunrise.connector.mode.pull",
+                        _ => "createaddition.sunrise.connector.mode.none",
+                    };
+                    (state.with(&facts, "mode", next).ok(), Some(key))
+                } else if block_id == "createaddition:servo_motor" {
                     if let (Ok(Some(facing)), Ok(Some(roll))) = (
                         state.property(&facts, "facing"),
                         state.property(&facts, "roll"),
@@ -1398,8 +1370,7 @@ impl Hooks for CraftsAndAdditions {
                     } else {
                         (None, None)
                     }
-                } else if !sneaking
-                    && block_id == "createaddition:rolling_mill"
+                } else if block_id == "createaddition:rolling_mill"
                     && matches!(click.hit.face, [0, 1, 0] | [0, -1, 0])
                     && let Ok(Some(facing)) = state.property(&facts, "facing")
                 {
@@ -1407,8 +1378,7 @@ impl Hooks for CraftsAndAdditions {
                         state.with(&facts, "facing", rotate_horizontal(facing)).ok(),
                         None,
                     )
-                } else if !sneaking
-                    && block_id != "createaddition:rolling_mill"
+                } else if block_id != "createaddition:rolling_mill"
                     && let Ok(Some(facing)) = state.property(&facts, "facing")
                     && let Some(next_facing) = rotate_facing_around_face(facing, click.hit.face)
                 {
@@ -1437,6 +1407,52 @@ impl Hooks for CraftsAndAdditions {
         }
 
         Flow::Continue
+    }
+}
+
+/// Whether a sneaking wrench picks this block up: those upstream makes `IWrenchable`.
+fn wrench_picks_up(block: &str) -> bool {
+    matches!(
+        block.strip_prefix("createaddition:"),
+        Some(
+            "alternator"
+                | "barbed_wire"
+                | "connector"
+                | "connector_old"
+                | "digital_adapter"
+                | "electric_motor"
+                | "electric_pump"
+                | "large_connector"
+                | "liquid_blaze_burner"
+                | "modular_accumulator"
+                | "redstone_relay"
+                | "rolling_mill"
+                | "servo_motor"
+                | "small_light_connector"
+                | "tesla_coil"
+        )
+    )
+}
+
+/// The block's drops go to the player, or nowhere in creative, and the block goes.
+fn pick_up(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    player: mod_api::PlayerRef,
+    pos: [i32; 3],
+    wrench: &ItemStack,
+) {
+    if player.is_creative(&*host) != Some(true) {
+        let drops = level.block_drops(host, pos, Some(wrench), Some(player.entity()));
+        for drop in drops.ok().flatten().unwrap_or_default() {
+            let _ = player.give_stack(host, drop);
+        }
+    }
+    let _ = level.destroy_block(host, pos, false, None, None, false);
+    let pitch = level.with_random(host, |r| r.next_float()).unwrap_or(0.5) * 0.5 + 0.5;
+    for sound in ["create:wrench_remove", "create:wrench_remove_compounded_1"] {
+        let at = center(pos);
+        level.play_sound(host, sound, at, SoundSource::Blocks, 0.25, 0.75 * pitch, None);
     }
 }
 
@@ -1471,7 +1487,35 @@ fn update_accumulator_shape(host: &mut dyn ServerHost, level: LevelRef, pos: [i3
     }
 }
 
-fn try_run_electric_pump(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> bool {
+/// Gives an Electric Pump an earlier version placed its block entity, which had another type then.
+/// Its energy was saved with the grid; its speed could not be set.
+fn upgrade_pump(host: &mut dyn ServerHost, level: LevelRef, dim: &str, pos: [i32; 3]) {
+    if !old_blocks::give_entity(host, level, pos) {
+        return;
+    }
+    let energy = with_grid(dim, |grid| {
+        grid.ensure_node(pos, NodeKind::ElectricPump);
+        grid.nodes.get_mut(&pos).map_or_else(Compound::new, synced_buffer)
+    });
+    if let Some(be) = host.block_entity(level, pos) {
+        let _ = be.merge_data_quiet(host, energy);
+    }
+}
+
+/// What a new block entity's energy store is to hold for `node`: with it empty, the grid would
+/// take the node's energy for drained.
+fn synced_buffer(node: &mut engine::EnergyNode) -> Compound {
+    node.last_synced_fe = node.stored_fe.min(node.kind.capacity_fe());
+    let fe = i32::try_from(node.last_synced_fe).unwrap_or(i32::MAX);
+    Compound::from([("energy".into(), Tag::Int(fe))])
+}
+
+fn try_run_electric_pump(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    most: u32,
+) -> bool {
     let Some(state) = level.block_state(&*host, pos) else {
         return false;
     };
@@ -1504,7 +1548,7 @@ fn try_run_electric_pump(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 
             continue;
         }
         if let Some(res) = src_cap.resource(host, idx) {
-            let try_amt = amt.min(100);
+            let try_amt = amt.min(most);
             if host
                 .transaction(|host, tx| -> Result<(), ()> {
                     let took = src_cap
@@ -1555,7 +1599,7 @@ fn write_state() -> Compound {
                 saved::put(
                     &mut c,
                     "Spool",
-                    Tag::String(l.spec.kind.spool_item().into()),
+                    Tag::String(l.kind.spool_item().into()),
                 );
                 c
             })
@@ -1592,13 +1636,204 @@ fn read_state(data: &Compound) {
             if let (Some((dim, a)), Some(b), Some(spec)) = (
                 saved::place(c),
                 saved::position(c, "To"),
-                saved::text(c, "Spool").and_then(|s| WireSpec::from_spool_item(&s)),
-            ) && grids.entry(dim.clone()).or_default().connect(a, b, spec).is_ok()
+                saved::text(c, "Spool").and_then(|s| WireKind::parse(&s)),
+            ) && grids.entry(dim.clone()).or_default().restore_link(a, b, spec)
             {
                 WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim, a)));
             }
         }
     });
+}
+
+/// How often goggles' figures are looked at, and sent where they changed.
+const SHOW_TICKS: i64 = 10;
+
+thread_local! {
+    /// The figures each block's clients have.
+    static SHOWN: RefCell<HashMap<(String, [i32; 3]), Compound>> = RefCell::new(HashMap::new());
+}
+
+/// Sends what goggles show of the grid's blocks, where it changed.
+fn show(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    let long = |v: u64| Tag::Long(v.min(i64::MAX as u64) as i64);
+    let figures: Vec<([i32; 3], Compound)> = with_grid(dim, |g| {
+        let mut out = Vec::new();
+        let mut groups: HashMap<[i32; 3], (u64, u64)> = HashMap::new();
+        for (&pos, node) in &g.nodes {
+            let data = match node.kind {
+                NodeKind::ModularAccumulator => {
+                    let (stored, capacity) = *groups.entry(pos).or_insert_with(|| {
+                        let (stored, capacity, _) = g.accumulator_stats(pos);
+                        (stored, capacity)
+                    });
+                    for block in g.accumulator_multiblock(pos) {
+                        groups.insert(block, (stored, capacity));
+                    }
+                    Compound::from([
+                        (accumulator::STORED.into(), long(stored)),
+                        (accumulator::CAPACITY.into(), long(capacity)),
+                    ])
+                }
+                kind if kind.is_wire_endpoint() => {
+                    Compound::from([(connector::FLOW.into(), long(node.flow_fe))])
+                }
+                NodeKind::TeslaCoil => {
+                    Compound::from([(tesla::TIME.into(), Tag::Long(tesla::time_left(dim, pos)))])
+                }
+                _ => continue,
+            };
+            out.push((pos, data));
+        }
+        out
+    });
+    for (pos, data) in figures {
+        let key = (dim.to_owned(), pos);
+        if SHOWN.with_borrow(|s| s.get(&key) == Some(&data)) {
+            continue;
+        }
+        if let Some(be) = host.block_entity(level, pos)
+            && be.merge_data(host, data.clone()).is_ok()
+        {
+            SHOWN.with_borrow_mut(|s| s.insert(key, data));
+        }
+    }
+}
+
+/// Wires whose one end a contraption picked up drop as a spool at the end that stayed; those it
+/// carries both ends of stay in the ends' block entities.
+fn settle_lifted_wires(dim: &str) {
+    let lifted =
+        LIFTED.with_borrow_mut(|l| l.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
+    for (_, end, wire) in lifted {
+        let other = if wire.a == end { wire.b } else { wire.a };
+        if with_grid(dim, |g| g.nodes.contains_key(&other)) {
+            DROPPED_WIRES.with_borrow_mut(|d| d.push((dim.to_owned(), other, wire.kind)));
+        }
+    }
+}
+
+/// Takes up what blocks new to the grid kept in their block entities while a contraption carried
+/// them: a motor's speed, and the wires between connectors it put down together.
+fn welcome_arrived(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
+    let arrived =
+        ARRIVED.with_borrow_mut(|a| a.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
+    let mut landed: Vec<connector::Landed> = Vec::new();
+    for (_, pos, carried) in arrived {
+        let Some(data) = host.block_entity(level, pos).and_then(|be| be.data(&*host)) else {
+            continue;
+        };
+        with_grid(dim, |g| {
+            if let Some(node) = g.nodes.get_mut(&pos)
+                && node.kind.is_motor()
+                && let Some(rpm) = saved_rpm(&data)
+            {
+                node.motor_target_rpm = rpm;
+                node.motor_sync_pending = true;
+            }
+        });
+        if carried {
+            let wires = decode_wire_links(&data);
+            landed.push((pos, wires.into_iter().map(|w| (w.delta, w.kind)).collect()));
+        }
+    }
+    for (a, b, kind) in connector::rejoin(&landed) {
+        if with_grid(dim, |g| g.restore_link(a, b, kind)) {
+            WIRE_SYNC_DIRTY.with_borrow_mut(|s| s.push((dim.to_owned(), a)));
+        }
+    }
+}
+
+/// A motor's target speed as its block entity keeps it.
+fn saved_rpm(data: &Compound) -> Option<i32> {
+    match data.get(&"TargetRpm".into()) {
+        Some(Tag::Int(rpm)) => Some((*rpm).clamp(-256, 256)),
+        _ => None,
+    }
+}
+
+/// The speed set on an Electric Pump's value box.
+#[cfg(not(test))]
+fn pump_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<i32> {
+    create::api::settings::get_value(host, level, pos)
+}
+
+#[cfg(test)]
+fn pump_rpm(_host: &dyn ServerHost, _level: LevelRef, _pos: [i32; 3]) -> Option<i32> {
+    None
+}
+
+#[cfg(not(test))]
+fn is_wrench(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(_host: &dyn mod_api::Host, _stack: &ItemStack) -> bool {
+    false
+}
+
+/// The line a machine adds under Create's: `key`, then its FE a tick
+/// (`AlternatorBlockEntity.addToGoggleTooltip`, `ElectricMotorBlockEntity.addToGoggleTooltip`).
+fn rate_lines(key: &str, fe: u64) -> Vec<(u8, Text)> {
+    use figures::{styled, translate};
+    let rate = format!("{}⚡/t ", figures::short(fe as i64));
+    vec![
+        (0, styled(translate(key), "gray")),
+        (
+            1,
+            Text::literal("")
+                .append(styled(Text::literal(rate), "aqua"))
+                .append(styled(translate("create.gui.goggles.at_current_speed"), "dark_gray")),
+        ),
+    ]
+}
+
+/// The pump's value box, the displays, the belts and the goggle lines.
+#[cfg(not(test))]
+fn with_create(r: &mut dyn Registrar, pump: &mod_api::BlockEntityTypeKey) {
+    use create::api::goggles::{TooltipQuery, for_goggles, register_goggle_tooltip};
+    use create::api::settings::{ScrollValueSpec, ValueBoxPlacement, register_scroll_value};
+
+    // `ElectricPumpBlockEntity.addBehaviours`: on the four sides along the pump.
+    let sides = ValueBoxPlacement::centred().with_side_active(|side, q| {
+        let facing = q
+            .properties
+            .iter()
+            .find(|(name, _)| *name == "facing")
+            .and_then(|(_, value)| create_kinetics::parse_direction(value));
+        facing.is_none_or(|f| f != side && create_kinetics::opposite(f) != side)
+    });
+    let speed = ScrollValueSpec::new("Speed", 0, 256, 32, 1)
+        .with_milestone(32)
+        .with_placement(sides);
+    if let Err(e) = register_scroll_value(r, PUMP, pump, speed) {
+        log::error!("the Electric Pump's speed setting was refused: {e}");
+    }
+    accumulator::register();
+    tesla::register();
+
+    fn motor(q: &TooltipQuery<'_>, lines: &mut Vec<Text>) -> bool {
+        let fe = engine::electric_motor_fe_per_tick(saved_rpm(q.data).unwrap_or(32));
+        let own = rate_lines("createaddition.tooltip.energy.consumption", fe);
+        lines.extend(own.into_iter().map(|(i, text)| for_goggles(text, i)));
+        true
+    }
+    fn alternator(q: &TooltipQuery<'_>, lines: &mut Vec<Text>) -> bool {
+        let Some(rpm) = create_kinetics::client_speed(q.host(), q.level(), q.pos()) else {
+            return false;
+        };
+        let own = rate_lines("createaddition.tooltip.energy.production", alternator_fe_from_rpm(rpm));
+        lines.extend(own.into_iter().map(|(i, text)| for_goggles(text, i)));
+        true
+    }
+    for (block, lines) in [
+        ("createaddition:electric_motor", motor as create::api::goggles::GoggleTooltipFn),
+        ("createaddition:alternator", alternator),
+    ] {
+        if let Err(e) = register_goggle_tooltip(block, lines) {
+            log::error!("{block}'s goggle lines were refused: {e}");
+        }
+    }
 }
 
 fn center(pos: [i32; 3]) -> [f64; 3] {
@@ -1615,12 +1850,12 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     ItemStack::new(key, count)
 }
 
-fn lookup_charging(item_id: &str) -> Option<(ItemStack, u64)> {
+fn lookup_charging(item_id: &str) -> Option<ChargingRecipeEntry> {
     RECIPES.with_borrow(|r| {
         r.charging
             .iter()
             .find(|rec| rec.inputs.iter().any(|i| i == item_id))
-            .map(|rec| (rec.output.clone(), rec.energy_fe))
+            .cloned()
     })
 }
 
@@ -1672,6 +1907,38 @@ fn sync_all_connector_wire_tags(host: &mut dyn ServerHost, level: LevelRef, dim:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A pump of an earlier version gets an empty block entity; what the grid saved of it stays.
+    #[test]
+    fn a_pump_given_its_block_entity_keeps_its_energy() {
+        let mut grid = EnergyGrid::default();
+        for saved in [0, 700, 5_000, 20_000] {
+            let pump = grid.ensure_node([0, 64, 0], NodeKind::ElectricPump);
+            // As `read_state` leaves it. An earlier version's pump held up to 20,000 FE.
+            (pump.stored_fe, pump.last_synced_fe) = (saved, saved);
+            let data = synced_buffer(pump);
+            let Some(Tag::Int(buffer)) = data.get(&"energy".into()) else { panic!("energy") };
+            let cap = pump.kind.capacity_fe();
+            assert_eq!(*buffer as u64, saved.min(cap));
+            let after = sync_external_delta(pump.stored_fe, cap, pump.last_synced_fe, *buffer as u64);
+            assert_eq!(after, saved.min(cap));
+        }
+    }
+
+    /// Create's wrench leaves another mod's block alone, so each block it should pick up is named.
+    #[test]
+    fn a_sneaking_wrench_picks_up_every_machine_and_no_plain_block() {
+        for block in WIRE_ENDPOINT_BLOCKS.into_iter().chain(ENERGY_BLOCKS.map(|b| b.0)) {
+            let made_by_hand = !matches!(
+                block,
+                "createaddition:accumulator" | "createaddition:creative_energy"
+            );
+            assert_eq!(wrench_picks_up(block), made_by_hand, "{block}");
+        }
+        assert!(wrench_picks_up("createaddition:barbed_wire"));
+        assert!(!wrench_picks_up("createaddition:electrum_block"));
+        assert!(!wrench_picks_up("create:barbed_wire"));
+    }
 
     #[test]
     fn wire_links_nbt_round_trip_and_deduplication() {
@@ -1783,6 +2050,24 @@ mod tests {
             assert_eq!(motor.motor_target_rpm, -128);
             assert!(motor.motor_running);
             assert!(motor.motor_sync_pending);
+        });
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createaddition", Box::new(super::CraftsAndAdditions))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
         });
     }
 }
