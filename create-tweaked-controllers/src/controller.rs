@@ -170,6 +170,15 @@ pub fn controller_stack(host: &dyn Host, contents: &ControllerData) -> Option<It
     Some(stack)
 }
 
+/// [`controller_stack`] from a lectern's saved `ControllerData`, which the item keeps in the same
+/// form.
+pub fn stack_of_saved(item: mod_api::ItemKey, contents: Option<Tag>) -> Option<ItemStack> {
+    let mut stack = ItemStack::new(item, 1)?;
+    let contents = contents.unwrap_or_else(|| Tag::List(Vec::new()));
+    stack.set(&CustomData, Compound::from([(ITEMS_KEY.into(), contents)])).ok()?;
+    Some(stack)
+}
+
 /// `TweakedLinkedControllerItem.toFrequency`: frequency `slot`'s two items.
 pub fn to_frequency(items: &[Option<ItemStack>], slot: usize) -> (Option<ItemStack>, Option<ItemStack>) {
     (
@@ -305,6 +314,11 @@ mod tests {
         assert_eq!(contents.slots.len(), 50);
         let encoded = contents.encode(&host);
         let decoded = ControllerData::decode(&host, Some(&encoded));
+        // What a removed lectern drops is what a controller with these contents is.
+        let id = mod_api::Identifier::parse(ITEM).unwrap();
+        let dropped = stack_of_saved(host.item_key(&id).unwrap(), Some(encoded.clone())).unwrap();
+        assert_eq!(controller_stack(&host, &contents).as_ref(), Some(&dropped));
+        assert_eq!(controller_contents(&host, &dropped), contents);
         assert_eq!(decoded, contents);
         let back = decoded.to_handler();
         assert_eq!(back.len(), FREQUENCY_SLOTS);

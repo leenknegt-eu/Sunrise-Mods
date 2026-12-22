@@ -30,9 +30,11 @@ impl Hooks for TweakedControllers {
         wireless::server::register(r);
     }
 
-    #[cfg(not(test))]
+    #[cfg_attr(test, allow(unused_variables))]
     fn level_tick_post(&self, host: mod_api::HostSide, event: &mut mod_api::LevelTickPostEvent) {
         if let mod_api::HostSide::Server(host) = host {
+            lectern::release_users(host);
+            #[cfg(not(test))]
             wireless::server::tick(host, event.level);
         }
     }
@@ -57,5 +59,23 @@ impl Hooks for TweakedControllers {
             let _ = player.set_persistent_data_key(host, &key, None);
         }
         Flow::Continue
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_tweaked_controllers", Box::new(TweakedControllers))]
+    }
+
+    /// Attaching a part twice stops the game at startup.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

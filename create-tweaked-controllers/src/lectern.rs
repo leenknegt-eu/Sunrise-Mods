@@ -8,11 +8,13 @@
 
 use crate::controller::ControllerData;
 use crate::output::{AXES, ControllerRedstoneOutput};
+use std::cell::RefCell;
+use std::sync::OnceLock;
 use mod_api::{
     AnalogOutputEvent, BlockEntityPart, BlockEntityRef, BlockEntityTickEvent,
     BlockEntityUpdateTagEvent, BlockPart, BlockState, BlockUpdateFlags, Compound, Hand,
-    HasAnalogOutputEvent, Host, HostBlockStates, HostSide, InteractionResult, ItemStack, JavaString, LevelRef, OnDestroyedByPlayerEvent,
-    PlayerRef, Registrar, ServerHost, SoundSource, Tag, UseItemOnEvent, UseWithoutItemEvent,
+    HasAnalogOutputEvent, Host, HostBlockStates, HostSide, InteractionResult, ItemStack, JavaString, ItemKey, LevelRandomHost, LevelRef,
+    PlayerRef, PreRemoveSideEffectsEvent, Registrar, ServerHost, SoundSource, Tag, UseItemOnEvent, UseWithoutItemEvent,
 };
 
 /// The block's id.
@@ -33,15 +35,48 @@ const USER: &str = "User";
 /// memory: set when a user stops in a tick so the same tick cannot start again.
 const DEACTIVATED_SLOT: u32 = 0;
 
+static CONTROLLER_KEY: OnceLock<ItemKey> = OnceLock::new();
+
+thread_local! {
+    /// The users of lecterns that are gone, whose flag the next level tick takes off.
+    static LEFT: RefCell<Vec<u128>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `TweakedLecternControllerBlock.getRequiredItems`: a lectern and a controller.
+#[cfg(not(test))]
+fn register_schematic_cost() {
+    use create::api::schematics::{ItemRequirement, register_item_requirement};
+    let refused = register_item_requirement(BLOCK, |_| {
+        Some(ItemRequirement::Items(vec![
+            ("minecraft:lectern".into(), 1),
+            (CONTROLLER.into(), 1),
+        ]))
+    });
+    if let Err(e) = refused {
+        log::error!("the tweaked lectern controller's schematic cost was refused: {e}");
+    }
+}
+
+/// Takes the flag off the players whose lectern is gone (`dropController`'s `stopUsing`).
+pub fn release_users(host: &mut dyn ServerHost) {
+    for user in LEFT.with_borrow_mut(std::mem::take) {
+        if let Some(player) = host.player(user) {
+            set_using_flag(host, player, false);
+        }
+    }
+}
+
 /// The block and block entity parts of the tweaked lectern controller.
 pub fn register(r: &mut dyn Registrar) {
     let block = r.block_key(BLOCK);
-    let _ = r.item_key(CONTROLLER);
+    let _ = CONTROLLER_KEY.set(r.item_key(CONTROLLER));
     r.block_part(block, LecternBlockPart);
     let kind = r
         .block_entity_type("tweaked_lectern_controller")
         .blocks(&[BLOCK])
         .build();
+    #[cfg(not(test))]
+    register_schematic_cost();
     if let Err(e) = r.block_entity_part(&kind, LecternBlockEntityPart) {
         log::error!("the tweaked lectern controller's block entity was refused: {e:?}");
     }
@@ -458,9 +493,7 @@ pub fn replace_with_lectern(
         return;
     };
     play(host, level, pos, "minecraft:entity.item_frame.remove_item");
-    if let Some(entity) = host.block_entity(level, pos) {
-        drop_controller(host, entity, lectern);
-    }
+    // Replacing the block drops the controller (`pre_remove_side_effects`).
     let _ = level.set_block(
         host,
         pos,
@@ -529,7 +562,7 @@ fn play(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], sound: &str) 
     );
 }
 
-/// The block behaviour: using the lectern and dropping its controller on a break.
+/// The block behaviour: using the lectern.
 struct LecternBlockPart;
 
 #[mod_api::sunrise_part]
@@ -558,22 +591,6 @@ impl BlockPart for LecternBlockPart {
         }
         replace_with_lectern(host, level, click.pos, event.state);
         Some(InteractionResult::Success)
-    }
-
-    /// `TweakedLecternControllerBlock.onRemove`: the controller drops when its
-    /// block goes. Sunrise has no generic removal hook, so this is the player
-    /// break; the shift-click conversion drops it in `replaceWithLectern`.
-    fn on_destroyed_by_player(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut OnDestroyedByPlayerEvent<'_>,
-    ) -> Option<bool> {
-        let player = host.player(event.player)?;
-        let level = player.level(host)?;
-        if let Some(entity) = host.block_entity(level, event.pos) {
-            drop_controller(host, entity, event.state);
-        }
-        None
     }
 
     /// `TweakedLecternControllerBlock.getAnalogOutputSignal`: always 15.
@@ -609,6 +626,25 @@ struct LecternBlockEntityPart;
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for LecternBlockEntityPart {
+    /// `TweakedLecternControllerBlock.onRemove`: the controller drops, whatever takes the block
+    /// away.
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        let (data, user, _) = Saved::read_raw(event.entity.nbt());
+        if let Some(user) = user {
+            LEFT.with_borrow_mut(|left| left.push(user));
+        }
+        let stack = CONTROLLER_KEY
+            .get()
+            .and_then(|key| crate::controller::stack_of_saved(*key, data));
+        if let Some(stack) = stack {
+            let _ = event.effects.drop_slot(Some(stack));
+        }
+    }
+
     /// `TweakedLecternControllerBlockEntity.tick`, server half.
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some(entity) = event.subject.with_view(|view| view.handle()) else {
