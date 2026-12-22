@@ -410,8 +410,10 @@ impl Hooks for CreateUtilities {
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
 
+        let is_wrench = held_id.as_deref().is_some_and(is_wrench_id);
+
         // 0. L-Shaped Gearbox wrench rotation.
-        if block_id == LSHAPED_GEARBOX && held_id.as_deref() == Some("create:wrench") && !sneaking {
+        if block_id == LSHAPED_GEARBOX && is_wrench && !sneaking {
             let next_state = {
                 let facts = host.block_states();
                 let facing = state.property(&facts, "facing").ok().flatten().unwrap_or("north");
@@ -462,7 +464,7 @@ impl Hooks for CreateUtilities {
         }
 
         // 1. Wrench cycles channel (or sneak-wrench toggles private ownership).
-        if held_id.as_deref() == Some("create:wrench") {
+        if is_wrench {
             if sneaking {
                 if let Some(private) = apply_owner_toggle(host, level, &dim, click.pos, click.player)
                 {
@@ -1048,4 +1050,31 @@ fn sample_motor_input_rpm(
         theo
     };
     (observed, signed_theo)
+}
+
+/// `create::api::wrench::is_wrench`: Create's wrench or any wrench registered by another mod.
+fn is_wrench_id(id: &str) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench(id);
+    #[cfg(test)]
+    return id == "create:wrench";
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createutilities", Box::new(CreateUtilities))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }
