@@ -1,7 +1,14 @@
 {
-  "neoforge:conditions": [
+  "type": "createbigcannons:melting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "#c:storage_blocks/cast_iron"
+  ],
+  "processing_time": 1620,
+  "results": [
     {
-      "type": "neoforge:never"
+      "amount": 810,
+      "id": "createbigcannons:molten_cast_iron"
     }
   ]
 }

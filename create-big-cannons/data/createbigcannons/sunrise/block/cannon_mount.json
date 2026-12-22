@@ -36,7 +36,7 @@
     "assembly_powered": "false",
     "facing": "north",
     "fire_powered": "false",
-    "vertical_direction": "up"
+    "vertical_direction": "down"
   },
   "shapes": {
     "default": [

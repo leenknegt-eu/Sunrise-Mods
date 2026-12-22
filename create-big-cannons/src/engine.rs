@@ -413,12 +413,52 @@ impl ActiveProjectile {
 pub struct CannonWorld {
     pub mounts: HashMap<(String, [i32; 3]), CannonLoad>,
     pub projectiles: Vec<ActiveProjectile>,
+    /// When an arm last loaded each mount, in game time.
+    pub arm_loaded: HashMap<(String, [i32; 3]), i64>,
 }
+
+/// `CBCCfgCannons.quickfiringBreechLoadingCooldown`'s default.
+const ARM_COOLDOWN: i64 = 40;
 
 impl CannonWorld {
     pub fn clear(&mut self) {
         self.mounts.clear();
         self.projectiles.clear();
+        self.arm_loaded.clear();
+    }
+
+    /// Loads `item` into the quick-firing cannon of the mount `at`, as a mechanical arm does
+    /// (`CannonMountPoint.bigCannonInsert`): first a shell, then one cartridge, which leaves the
+    /// cannon ready to fire. True when it goes in; nothing changes unless `commit`.
+    pub fn arm_load(&mut self, at: (String, [i32; 3]), item: &str, now: i64, commit: bool) -> bool {
+        let waiting = self
+            .arm_loaded
+            .get(&at)
+            .is_some_and(|last| (0..ARM_COOLDOWN).contains(&now.saturating_sub(*last)));
+        let empty = CannonLoad::default();
+        let load = self.mounts.get(&at).unwrap_or(&empty);
+        let shell = ShellSpec::from_item_id(item).is_some();
+        let fits = load.charges == 0
+            && if load.shell_item.is_none() {
+                shell
+            } else {
+                item == "createbigcannons:big_cartridge"
+            };
+        if waiting || !fits {
+            return false;
+        }
+        if commit {
+            let load = self.mounts.entry(at.clone()).or_default();
+            if shell {
+                load.load_shell(item);
+            } else {
+                load.load_charge(1);
+                load.charge_items.push(item.to_owned());
+                load.ram();
+            }
+            self.arm_loaded.insert(at, now);
+        }
+        true
     }
 }
 
@@ -526,27 +566,6 @@ pub fn screw_breech_step(
         progress = (progress + toward).clamp(0.0, 1.0);
     }
     (progress, screw_breech_open_state(progress))
-}
-
-/// Starting Y/position where the assembled cannon barrel sits for a mount or breech block.
-/// For `cannon_mount`, the barrel sits 2 blocks above (`vertical_direction != "down"`) or below (`"down"`).
-pub fn barrel_scan_origin(
-    block_id: &str,
-    pos: [i32; 3],
-    vertical_direction: Option<&str>,
-) -> [i32; 3] {
-    match block_id {
-        "createbigcannons:cannon_mount" => {
-            let dy = if vertical_direction == Some("down") {
-                -2
-            } else {
-                2
-            };
-            [pos[0], pos[1] + dy, pos[2]]
-        }
-        "createbigcannons:fixed_cannon_mount" => [pos[0], pos[1] + 1, pos[2]],
-        _ => pos,
-    }
 }
 
 /// Map a sand-packed cast mould block ID + molten metal bucket ID to the cast block ID.
@@ -753,26 +772,32 @@ mod tests {
     }
 
     #[test]
-    fn directional_axis_and_mount_scan_origin_are_accurate() {
+    fn an_arm_loads_a_shell_then_a_cartridge() {
+        let (shell, cartridge) = ("createbigcannons:he_shell", "createbigcannons:big_cartridge");
+        let at = || ("minecraft:overworld".to_owned(), [0, 64, 0]);
+        let mut world = CannonWorld::default();
+        assert!(!world.arm_load(at(), cartridge, 0, true), "a cartridge goes behind a shell");
+        assert!(world.arm_load(at(), shell, 0, false));
+        assert!(world.mounts.is_empty(), "a simulated load changes nothing");
+        assert!(world.arm_load(at(), shell, 0, true));
+        assert!(!world.arm_load(at(), cartridge, 39, true), "the breech is still busy");
+        assert!(!world.arm_load(at(), shell, 40, true));
+        assert!(!world.arm_load(at(), "createbigcannons:powder_charge", 40, true));
+        assert!(world.arm_load(at(), cartridge, 40, true));
+        let load = &world.mounts[&at()];
+        assert!(load.ready_to_fire());
+        assert_eq!(load.charge_items, [cartridge]);
+        assert!(!world.arm_load(at(), cartridge, 200, true));
+    }
+
+    #[test]
+    fn directional_axes_are_accurate() {
         assert_eq!(directional_axis_kinetic_axis("up", true), "x");
         assert_eq!(directional_axis_kinetic_axis("up", false), "z");
         assert_eq!(directional_axis_kinetic_axis("north", true), "x");
         assert_eq!(directional_axis_kinetic_axis("north", false), "y");
         assert_eq!(directional_axis_kinetic_axis("east", true), "y");
         assert_eq!(directional_axis_kinetic_axis("east", false), "z");
-
-        assert_eq!(
-            barrel_scan_origin("createbigcannons:cannon_mount", [10, 64, 10], Some("up")),
-            [10, 66, 10]
-        );
-        assert_eq!(
-            barrel_scan_origin("createbigcannons:cannon_mount", [10, 64, 10], Some("down")),
-            [10, 62, 10]
-        );
-        assert_eq!(
-            barrel_scan_origin("createbigcannons:steel_screw_breech", [10, 64, 10], None),
-            [10, 64, 10]
-        );
     }
 
     #[test]

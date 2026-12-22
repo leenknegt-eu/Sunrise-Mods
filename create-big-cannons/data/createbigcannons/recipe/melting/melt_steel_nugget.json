@@ -1,7 +1,14 @@
 {
-  "neoforge:conditions": [
+  "type": "createbigcannons:melting",
+  "heat_requirement": "heated",
+  "ingredients": [
+    "#c:nuggets/steel"
+  ],
+  "processing_time": 20,
+  "results": [
     {
-      "type": "neoforge:never"
+      "amount": 10,
+      "id": "createbigcannons:molten_steel"
     }
   ]
 }

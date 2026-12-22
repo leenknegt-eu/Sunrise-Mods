@@ -8,13 +8,15 @@
 
 mod create_kinetics;
 mod engine;
+mod foundry;
 mod held;
+mod mount;
 mod placement;
 mod saved;
 
 use engine::{
-    ActiveProjectile, CBC_RECIPE_TYPES, CannonMaterial, CannonWorld, FuzeKind, ShellKind,
-    ShellSpec, barrel_scan_origin, cast_result, facing_vector, is_propellant, rotate_horizontal,
+    ActiveProjectile, CBC_RECIPE_TYPES, CannonLoad, CannonMaterial, CannonWorld, FuzeKind, ShellKind,
+    ShellSpec, cast_result, facing_vector, is_propellant, rotate_horizontal,
 };
 use mod_api::{
     self, BlockChangedEvent, BlockEntityPart, BlockEntityRef, BlockEntityTickEvent, BlockPart,
@@ -557,9 +559,13 @@ impl Hooks for CreateBigCannons {
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        mount::register_placement(r);
         placement::register(r);
+        mount::register(r);
         saved::register(r, "createbigcannons:machines");
-        for id in CBC_RECIPE_TYPES {
+        foundry::register(r);
+        // Create registers the melting type, whose recipes it runs in basins.
+        for id in CBC_RECIPE_TYPES.into_iter().filter(|id| *id != foundry::MELTING) {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
         }
@@ -1083,8 +1089,8 @@ impl Hooks for CreateBigCannons {
         // 3. Loading, ramming, unloading, and firing on Cannon Mounts or Breeches.
         let is_mount_or_breech = matches!(
             block_id.as_str(),
-            "createbigcannons:cannon_mount" | "createbigcannons:fixed_cannon_mount"
-        ) || block_id.contains("breech");
+            mount::CANNON_MOUNT | mount::FIXED_MOUNT
+        ) || (block_id.contains("breech") && mount::is_cannon_piece(&block_id));
 
         if is_mount_or_breech {
             let key = (dim.clone(), click.pos);
@@ -1269,13 +1275,21 @@ impl Hooks for CreateBigCannons {
         }
 
         // 4. Wrench rotation & breech opening on CBC blocks.
-        if held_id.as_deref() == Some("create:wrench") {
+        let clicked = click.hit.face;
+        if click.stack.is_some_and(|stack| is_wrench(&*host, stack)) {
             let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
             let next_state = {
                 let facts = host.block_states();
                 if let Ok(Some(open)) = state.property(&facts, "open") {
                     let next = if open == "closed" { "open" } else { "closed" };
                     state.with(&facts, "open", next).ok()
+                } else if block_id == mount::CANNON_MOUNT
+                    && clicked[1] == 0
+                {
+                    // `CannonMountBlock.getRotatedBlockState`: a side turns it upside down.
+                    let up = state.property(&facts, "vertical_direction") == Ok(Some("up"));
+                    let next = if up { "down" } else { "up" };
+                    state.with(&facts, "vertical_direction", next).ok()
                 } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
                     if matches!(facing, "north" | "south" | "east" | "west") {
                         state.with(&facts, "facing", rotate_horizontal(facing)).ok()
@@ -1798,14 +1812,6 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
     ]
 }
 
-fn is_cannon_piece(bid: &str) -> bool {
-    bid.starts_with("createbigcannons:")
-        && (bid.contains("barrel")
-            || bid.contains("chamber")
-            || bid.contains("end")
-            || bid.contains("breech"))
-}
-
 /// Scan connected cannon barrel blocks along the facing direction, check material strength for
 /// overcharge bursting, and fire the shell from the real muzzle position.
 fn fire_cannon(
@@ -1815,6 +1821,15 @@ fn fire_cannon(
     pos: [i32; 3],
 ) -> Option<Text> {
     let key = (dim.to_owned(), pos);
+    if !WORLD.with_borrow(|w| w.mounts.get(&key).is_some_and(CannonLoad::ready_to_fire)) {
+        return None;
+    }
+    let Some(cannon) = mount::cannon_at(&*host, level, pos) else {
+        return Some(Text::translate(
+            "createbigcannons.goggles.cannon_mount.no_cannon_present",
+            vec![],
+        ));
+    };
     let (charges, shell_id, fuze) = WORLD.with_borrow_mut(|w| {
         let entry = w.mounts.get_mut(&key)?;
         if !entry.ready_to_fire() {
@@ -1826,110 +1841,8 @@ fn fire_cannon(
         Some((charges, shell?, fuze))
     })?;
     let spec = ShellSpec::from_item_id(&shell_id)?;
-    let state = level.block_state(&*host, pos)?;
-    let block_id = state.block().id(&*host).unwrap_or("").to_owned();
-    let (dir_str, vertical_dir) = {
-        let facts = host.block_states();
-        let d = state
-            .property(&facts, "facing")
-            .ok()
-            .flatten()
-            .unwrap_or("north")
-            .to_owned();
-        let vd = state
-            .property(&facts, "vertical_direction")
-            .ok()
-            .flatten()
-            .map(str::to_owned);
-        (d, vd)
-    };
-    let step_vec = facing_vector(&dir_str);
-    let step_i = [
-        step_vec[0].round() as i32,
-        step_vec[1].round() as i32,
-        step_vec[2].round() as i32,
-    ];
-
-    let mut scan_origin = barrel_scan_origin(&block_id, pos, vertical_dir.as_deref());
-    // Fallback to y +/- 1 if user built cannon directly on top of mount without extension.
-    if block_id == "createbigcannons:cannon_mount" {
-        let has_at_2 = level
-            .block_state(&*host, scan_origin)
-            .and_then(|s| s.block().id(&*host))
-            .is_some_and(is_cannon_piece);
-        if !has_at_2 {
-            let dy = if vertical_dir.as_deref() == Some("down") {
-                -1
-            } else {
-                1
-            };
-            let alt = [pos[0], pos[1] + dy, pos[2]];
-            if level
-                .block_state(&*host, alt)
-                .and_then(|s| s.block().id(&*host))
-                .is_some_and(is_cannon_piece)
-            {
-                scan_origin = alt;
-            }
-        }
-    }
-
-    let mut weakest_mat = CannonMaterial::from_block_id(&block_id);
-    let mut weakest_pos = pos;
-    let mut barrel_len = 0u32;
-    let mut muzzle_block = scan_origin;
-
-    // Check breech/chamber behind `scan_origin` for material strength too.
-    for back in 1..=4 {
-        let check = [
-            scan_origin[0] - step_i[0] * back,
-            scan_origin[1] - step_i[1] * back,
-            scan_origin[2] - step_i[2] * back,
-        ];
-        if let Some(bid) = level
-            .block_state(&*host, check)
-            .and_then(|s| s.block().id(&*host).map(str::to_owned))
-            && is_cannon_piece(&bid)
-        {
-            barrel_len += 1;
-            if let Some(mat) = CannonMaterial::from_block_id(&bid)
-                && weakest_mat.is_none_or(|cur| mat < cur)
-            {
-                weakest_mat = Some(mat);
-                weakest_pos = check;
-            }
-        } else {
-            break;
-        }
-    }
-    for i in 0..=16 {
-        let check = [
-            scan_origin[0] + step_i[0] * i,
-            scan_origin[1] + step_i[1] * i,
-            scan_origin[2] + step_i[2] * i,
-        ];
-        let Some(bid) = level
-            .block_state(&*host, check)
-            .and_then(|s| s.block().id(&*host).map(str::to_owned))
-        else {
-            break;
-        };
-        if is_cannon_piece(&bid) {
-            barrel_len += 1;
-            muzzle_block = check;
-            if let Some(mat) = CannonMaterial::from_block_id(&bid)
-                && weakest_mat.is_none_or(|cur| mat < cur)
-            {
-                weakest_mat = Some(mat);
-                weakest_pos = check;
-            }
-        } else if i > 0 {
-            break;
-        }
-    }
-
     // Overcharge barrel bursting (`AbstractBigCannonBlockEntity`: charges > max_safe_charges).
-    if let Some(mat) = weakest_mat
+    if let Some((mat, weakest_pos)) = cannon.weakest
         && charges > mat.max_safe_charges()
     {
         let burst = center(weakest_pos);
@@ -1952,14 +1865,12 @@ fn fire_cannon(
         ));
     }
 
-    let mut dir = step_vec;
-    if dir[1].abs() < 0.01 {
-        dir[1] = 0.25;
-    }
+    let dir = mount::shot_direction(cannon.dir, mount::fixed_pitch(&*host, level, pos));
+    let barrel_len = cannon.length;
     let muzzle = [
-        f64::from(muzzle_block[0]) + 0.5 + dir[0] * 1.2,
-        f64::from(muzzle_block[1]) + 0.5 + dir[1] * 1.2,
-        f64::from(muzzle_block[2]) + 0.5 + dir[2] * 1.2,
+        f64::from(cannon.muzzle[0]) + 0.5 + dir[0] * 1.2,
+        f64::from(cannon.muzzle[1]) + 0.5 + dir[1] * 1.2,
+        f64::from(cannon.muzzle[2]) + 0.5 + dir[2] * 1.2,
     ];
     let proj = ActiveProjectile::launch_fuzed(
         dim.to_owned(),
@@ -1993,6 +1904,17 @@ fn fire_cannon(
             Text::literal(barrel_len.to_string()),
         ],
     ))
+}
+
+/// `create::api::wrench::is_wrench_stack`: Create's wrench or one another mod registered.
+#[cfg(not(test))]
+fn is_wrench(host: &dyn ServerHost, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn ServerHost, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
 }
 
 fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> {
@@ -2375,5 +2297,23 @@ mod persistence_tests {
         assert_eq!(p.delay_countdown, None);
         assert_eq!(p.fuze, None);
         assert_eq!(p.origin, None);
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createbigcannons", Box::new(CreateBigCannons))]
+    }
+
+    /// Attaching a part twice stops the game at startup.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
