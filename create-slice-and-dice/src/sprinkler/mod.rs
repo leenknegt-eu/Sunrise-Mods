@@ -658,6 +658,13 @@ fn client_fields(
     Some(fields)
 }
 
+fn is_wrench_stack(host: &dyn Host, stack: &mod_api::ItemStack) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench_stack(host, stack);
+    #[cfg(test)]
+    return stack.item().id(host) == Some("create:wrench");
+}
+
 #[mod_api::sunrise_part]
 impl BlockPart for SprinklerBlockPart {
     /// `SprinklerBlock.onWrenched` and `IWrenchable.onSneakWrenched`: a wrench cycles the
@@ -673,7 +680,7 @@ impl BlockPart for SprinklerBlockPart {
             HostSide::Server(host) => &**host,
             HostSide::Client(host) => &**host,
         };
-        let wrench = stack.item().id(host_ref) == Some("create:wrench");
+        let wrench = is_wrench_stack(host_ref, stack);
         let HostSide::Server(host) = host else {
             return wrench.then_some(InteractionResult::Success);
         };

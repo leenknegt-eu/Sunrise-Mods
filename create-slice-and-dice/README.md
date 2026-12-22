@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/slice-and-dice
 - **Upstream Source:** https://github.com/pssbletrngle/sliceanddice (read at tag `4.3.4`)
 - **Upstream Jar:** `4.3.4` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the mod loads and runs in a Sunrise client (26.3, the pinned SDK): its blocks, items and fluid register, the Slicer swaps and takes back its tool, the Sprinkler's wrench, comparator and the fertilizer and damage actions work, and the converted Farmer's Delight recipes and advancements load. The Slicer cuts on belts and depots (checked on a depot: a log was cut into its results and the tool wore). Cutting over a basin now runs through `create::api::basin`, but it has only been unit-tested and checked: it has not been run in game.
 
@@ -16,7 +16,7 @@
   - the `sliceanddice:sprinkler` data-pack registry, declared with upstream's fields (a fluid id or tag, an optional `rangeBonus`, an action with its type and parameters), and the six entries the jar ships (`burn`, `fertilize`, `potion`, `rain`, `experience`, `lead`);
   - upstream's action cycle: every 40 ticks, when the tank holds one use worth of fluid, find the matching definitions, drain one use, run the stopped definitions' stop actions, the started ones' start actions and every match's consume action, then run the matches' tick actions each tick while active. The running set is kept while the tank is dry, as upstream keeps it;
   - the `sliceanddice:damage` action (hurts living, non-fire-immune entities in the area), `sliceanddice:fertilizer` (bone meals every block in the area, with the blacklist tag and upstream's 4 in 30 chance), `sliceanddice:potion` (applies the fluid's `minecraft:potion_contents` `custom_effects` to living entities) and `sliceanddice:experience` (splits the fluid's amount times the factor between the players in the area, or drops orbs on the ground blocks);
-  - the comparator output (the tank's fill fraction, upstream's `ComparatorUtil.levelOfSmartFluidTank`, checked in game), a wrench cycling the two forms or, sneaking, picking the block up, and pick-block giving the floor item for the floor form;
+  - the comparator output (the tank's fill fraction, upstream's `ComparatorUtil.levelOfSmartFluidTank`, checked in game), any wrench registered with Create (`create::api::wrench::is_wrench_stack`) cycling the two forms or, sneaking, picking the block up, and pick-block giving the floor item for the floor form;
   - the floor Sprinkler item, which places the floor form (`FloorSprinklerItem.getPlacementState`), and the two conversion recipes.
 - The **Slicer** block and its block entity:
   - the tool slot: right-clicking with an item of `#sliceanddice:allowed_tools` swaps it with the one in the slot (the old one goes to the hand), an empty hand takes it back, and it is exposed as a one-slot item handler to hoppers and funnels;
