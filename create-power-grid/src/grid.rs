@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::sim::{Network, NodeId, WireEntry, WireId, WireKind};
+use crate::thermal::{self, Heat};
 use crate::wire_model::WireItemEntry;
 
 /// A terminal of a device: the block and which of its nodes.
@@ -62,6 +63,8 @@ pub enum DeviceKind {
     /// The basin heater: a heating coil whose temperature Create's boilers
     /// read (see [`crate::basin_heater`]).
     BasinHeater,
+    /// The heating coil: it heats the air of a fan (see [`crate::heating_coil`]).
+    HeatingCoil,
     /// The commutator: two terminals joined through a generator coupling, whose
     /// rotor is the rotor assembly's (`GeneratorCoupling`).
     Commutator { resistance: f64, inertia: f32 },
@@ -77,6 +80,17 @@ pub enum DeviceKind {
         /// (`WindingBlock.getMagneticAxis`).
         magnetic_axis: usize,
     },
+}
+
+impl DeviceKind {
+    /// How it warms, for a device that does.
+    pub fn thermal(&self) -> Option<&'static thermal::Spec> {
+        match self {
+            DeviceKind::BasinHeater => Some(&thermal::BASIN_HEATER),
+            DeviceKind::HeatingCoil => Some(&thermal::HEATING_COIL),
+            _ => None,
+        }
+    }
 }
 
 /// Per-device state that survives rebuilds.
@@ -101,10 +115,8 @@ pub enum DeviceState {
         avg_speed: f32,
         generated_su: f32,
     },
-    /// A basin heater's temperature.
-    Heater {
-        temperature: f64,
-    },
+    /// A basin heater's or heating coil's temperature.
+    Heater(Heat),
 }
 
 /// One block of a generator rotor assembly, upstream `IRotorAssemblyPart`.
@@ -306,6 +318,10 @@ pub struct WorldGrid {
     /// `WindingBlock.getMainBlockPos` (parts 1 and 2 of a line share part 0's
     /// coil).
     winding_parts: BTreeMap<[i32; 3], [i32; 3]>,
+    /// Wires that were cut, burnt or lost an end: one saved before can't bring them back.
+    gone: std::collections::HashSet<(Endpoint, Endpoint)>,
+    /// Devices that blew up, until the level is told.
+    overheated: Vec<[i32; 3]>,
 }
 
 impl WorldGrid {
@@ -860,8 +876,21 @@ impl WorldGrid {
         let mut link = link;
         link.sim_wire = Some(sim_wire);
         self.wires.insert(ordered(a, b), link);
+        self.gone.remove(&ordered(a, b));
         self.wire_network.insert(sim_wire, merged);
         true
+    }
+
+    /// Brings back a wire one of its ends saved, unless it is gone since.
+    pub fn restore(&mut self, a: Endpoint, b: Endpoint, entry: WireItemEntry, length: f64) -> bool {
+        !self.gone.contains(&ordered(a, b)) && self.connect(a, b, entry, length)
+    }
+
+    /// Whether a device is here that has this terminal.
+    pub fn has_terminal(&self, at: Endpoint) -> bool {
+        self.devices
+            .get(&at.pos)
+            .is_some_and(|device| (at.terminal as usize) < device.circuit.terminals.len())
     }
 
     /// Removes the wire between two terminals and splits what it held together.
@@ -870,6 +899,7 @@ impl WorldGrid {
         let Some(link) = self.wires.remove(&key) else {
             return false;
         };
+        self.gone.insert(key);
         let network_index = link.sim_wire.and_then(|wire| self.network_holding_wire(wire));
         if let Some(wire) = link.sim_wire {
             self.wire_network.remove(&wire);
@@ -1049,7 +1079,7 @@ impl WorldGrid {
             | DeviceState::EnergyMeter { .. }
             | DeviceState::Motor { .. }
             | DeviceState::ConstantSpeedMotor { .. }
-            | DeviceState::Heater { .. } => None,
+            | DeviceState::Heater(_) => None,
         }
     }
 
@@ -1080,20 +1110,20 @@ impl WorldGrid {
         self.set_voltage_resistance(coupling, crate::battery::acid_resistance(level));
     }
 
-    /// A heater's temperature.
+    /// A heater's or heating coil's temperature.
     pub fn heater_temperature(&self, pos: [i32; 3]) -> Option<f64> {
         match self.devices.get(&pos)?.state {
-            DeviceState::Heater { temperature } => Some(temperature),
+            DeviceState::Heater(heat) => Some(heat.temperature),
             _ => None,
         }
     }
 
-    /// Sets a heater's temperature.
-    pub fn set_heater_temperature(&mut self, pos: [i32; 3], temperature: f64) {
+    /// Gives a heater or heating coil the temperature it was saved with.
+    pub fn set_heater_temperature(&mut self, pos: [i32; 3], temperature: f64, ambient: f64) {
         if let Some(device) = self.devices.get_mut(&pos)
-            && matches!(device.kind, DeviceKind::BasinHeater)
+            && let Some(spec) = device.kind.thermal()
         {
-            device.state = DeviceState::Heater { temperature };
+            device.state = DeviceState::Heater(Heat::loaded(temperature, spec, ambient));
         }
     }
 
@@ -1101,12 +1131,12 @@ impl WorldGrid {
     /// devices and the networks are borrowed apart.
     pub fn tick_heaters(&mut self, ambient: impl Fn([i32; 3]) -> f64) {
         let Self {
-            devices, networks, ..
+            devices, networks, overheated, ..
         } = self;
         for (pos, device) in devices.iter_mut() {
-            if !matches!(device.kind, DeviceKind::BasinHeater) {
+            let Some(spec) = device.kind.thermal() else {
                 continue;
-            }
+            };
             let Some(wire) = device.circuit.wires.first().copied() else {
                 continue;
             };
@@ -1117,16 +1147,20 @@ impl WorldGrid {
                 .map(|network| network.wire_internal_power(wire))
                 .unwrap_or(0.0);
             let at = ambient(*pos);
-            let temperature = match &device.state {
-                DeviceState::Heater { temperature } => *temperature,
-                _ => at,
+            let mut heat = match device.state {
+                DeviceState::Heater(heat) => heat,
+                _ => Heat::at(at),
             };
-            device.state = DeviceState::Heater {
-                temperature: crate::basin_heater::thermal_tick(
-                    temperature, power, at, 10.0, 0.5,
-                ),
-            };
+            if heat.tick(spec, power, at) {
+                overheated.push(*pos);
+            }
+            device.state = DeviceState::Heater(heat);
         }
+    }
+
+    /// The devices that blew up since this was last asked.
+    pub fn take_overheated(&mut self) -> Vec<[i32; 3]> {
+        std::mem::take(&mut self.overheated)
     }
 
     /// One charge update per battery after a solve,
@@ -1252,6 +1286,16 @@ impl WorldGrid {
             }
         }
         out
+    }
+
+    /// The speed of the rotor a part belongs to, RPM: its commutator's. None without one.
+    pub fn assembly_speed(&self, pos: [i32; 3]) -> Option<f32> {
+        let axis = self.rotor_part(pos)?.axis;
+        self.rotor_assembly(pos, axis).into_iter().find_map(|(part, _)| {
+            let device = self.device(part)?;
+            matches!(device.kind, DeviceKind::Commutator { .. })
+                .then(|| self.rotor_speed(*device.circuit.nodes.get(2)?))?
+        })
     }
 
     /// Registers a winding block position as part of `main`'s coil
@@ -1625,11 +1669,12 @@ pub fn build_circuit(network: &mut Network, kind: &DeviceKind) -> Circuit {
                 wires: vec![series, shunt],
             }
         }
-        DeviceKind::BasinHeater => {
-            // `BasinHeaterBlockEntity.buildCircuit`: a coil between the terminals.
+        DeviceKind::BasinHeater | DeviceKind::HeatingCoil => {
+            // A coil between the terminals.
+            let resistance = kind.thermal().map_or(1.0, |spec| spec.resistance);
             let a = network.add_floating_node();
             let b = network.add_floating_node();
-            let wire = network.add_wire(WireKind::resistor(100.0), Some(a), Some(b));
+            let wire = network.add_wire(WireKind::resistor(resistance), Some(a), Some(b));
             Circuit {
                 terminals: vec![a, b],
                 nodes: vec![a, b],
@@ -1884,7 +1929,7 @@ mod tests {
         grid.register_device([2, 0, 0], DeviceKind::BasinHeater);
         assert!(grid.connect(Endpoint::new([0, 0, 0], 0), Endpoint::new([2, 0, 0], 0), entry(), 2.0));
         assert!(grid.connect(Endpoint::new([2, 0, 0], 1), Endpoint::new([0, 0, 0], 1), entry(), 2.0));
-        grid.set_heater_temperature([2, 0, 0], 20.0);
+        grid.set_heater_temperature([2, 0, 0], 20.0, 20.0);
         grid.tick(false, |_| 20.0);
         let warm = grid.heater_temperature([2, 0, 0]).unwrap();
         assert!(warm > 20.0, "{warm}");
@@ -1899,11 +1944,42 @@ mod tests {
         assert!(grid.heater_temperature([2, 0, 0]).unwrap() < warmer);
     }
 
+    fn heated(kind: DeviceKind, voltage: f64, ticks: usize) -> WorldGrid {
+        let mut grid = WorldGrid::new();
+        grid.register_device([0, 0, 0], DeviceKind::VoltageSource { voltage, resistance: 0.0 });
+        grid.register_device([2, 0, 0], kind);
+        assert!(grid.connect(Endpoint::new([0, 0, 0], 0), Endpoint::new([2, 0, 0], 0), entry(), 2.0));
+        assert!(grid.connect(Endpoint::new([2, 0, 0], 1), Endpoint::new([0, 0, 0], 1), entry(), 2.0));
+        for _ in 0..ticks {
+            grid.tick(false, |_| 18.0);
+        }
+        grid
+    }
+
+    #[test]
+    fn a_heating_coil_smokes_on_24_volts_and_blows_up_on_64() {
+        let mut grid = heated(DeviceKind::HeatingCoil, 24.0, 2_000);
+        let temperature = grid.heater_temperature([2, 0, 0]).unwrap();
+        assert!((245.0..250.0).contains(&temperature), "{temperature}");
+        assert!(grid.take_overheated().is_empty());
+        let mut grid = heated(DeviceKind::HeatingCoil, 64.0, 200);
+        assert_eq!(grid.take_overheated().first(), Some(&[2, 0, 0]));
+        assert!(grid.take_overheated().is_empty());
+    }
+
+    #[test]
+    fn a_basin_heater_seethes_at_upstreams_power() {
+        // 10 ohms against 4.51 W a degree.
+        let grid = heated(DeviceKind::BasinHeater, 240.0, 1_000);
+        let temperature = grid.heater_temperature([2, 0, 0]).unwrap();
+        assert!((1_200.0..1_300.0).contains(&temperature), "{temperature}");
+    }
+
     #[test]
     fn a_heater_temperature_is_only_set_on_a_heater() {
         let mut grid = WorldGrid::new();
         grid.register_device([0, 0, 0], DeviceKind::Resistor { resistance: 1.0 });
-        grid.set_heater_temperature([0, 0, 0], 500.0);
+        grid.set_heater_temperature([0, 0, 0], 500.0, 20.0);
         assert_eq!(grid.heater_temperature([0, 0, 0]), None);
     }
 
@@ -2078,6 +2154,19 @@ mod tests {
             grid.tick(false, |_| 20.0);
         }
         assert_eq!(grid.fuse_state([1, 0, 0]), Some(crate::settings::FUSE_CLOSED));
+    }
+
+    #[test]
+    fn a_clutch_reads_its_rotors_speed_only_with_a_commutator() {
+        let mut grid = WorldGrid::new();
+        grid.register_rotor_part([0, 0, 0], RotorPart::plain(1.0, 0));
+        assert_eq!(grid.assembly_speed([0, 0, 0]), None);
+        grid.register_rotor_part([1, 0, 0], RotorPart::plain(1.0, 0));
+        grid.register_device([1, 0, 0], DeviceKind::Commutator { resistance: 1.0, inertia: 1.0 });
+        let node = grid.device_node([1, 0, 0], 2).unwrap();
+        grid.set_rotor_speed(node, -48.0);
+        assert_eq!(grid.assembly_speed([0, 0, 0]), Some(-48.0));
+        assert_eq!(grid.assembly_speed([5, 0, 0]), None);
     }
 
     #[test]

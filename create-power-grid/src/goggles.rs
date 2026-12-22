@@ -19,11 +19,12 @@ pub const CURRENT: &str = "GoggleCurrent";
 pub const MAX: &str = "GoggleMax";
 
 /// The blocks with goggle lines, and what they show.
-pub const BLOCKS: [&str; 4] = [
+pub const BLOCKS: [&str; 5] = [
     "powergrid:creative_voltage_source",
     "powergrid:current_gauge",
     "powergrid:voltage_gauge",
     "powergrid:power_gauge",
+    crate::heating_coil::BLOCK,
 ];
 
 /// What a device shows in goggles.
@@ -33,16 +34,13 @@ pub enum Reading {
     CreativeSource { voltage: f32, current: f32 },
     /// A gauge's `getValue` and its range's `maxValue`.
     Gauge { gauge: Gauge, value: f32, max: f32 },
+    /// A heating coil's temperature.
+    Coil { temperature: f32 },
 }
 
 /// The gauge a block is, if it is one.
 pub fn gauge_of(block: &str) -> Option<Gauge> {
-    match block {
-        "powergrid:current_gauge" => Some(Gauge::Current),
-        "powergrid:voltage_gauge" => Some(Gauge::Voltage),
-        "powergrid:power_gauge" => Some(Gauge::Power),
-        _ => None,
-    }
+    crate::settings::GAUGES.iter().find(|(id, _)| *id == block).map(|(_, gauge)| *gauge)
 }
 
 impl Reading {
@@ -59,6 +57,9 @@ impl Reading {
                 fields.insert(VALUE.into(), float(value));
                 fields.insert(MAX.into(), float(max));
             }
+            Reading::Coil { temperature } => {
+                fields.insert(VALUE.into(), float(temperature));
+            }
         }
         fields
     }
@@ -68,10 +69,12 @@ impl Reading {
         match self {
             Reading::CreativeSource { voltage, current } => [voltage, current],
             Reading::Gauge { value, max, .. } => [value, max],
+            Reading::Coil { temperature } => [temperature, 0.0],
         }
     }
 
-    /// The reading `block`'s client data carries; a figure the server has not sent yet reads 0.
+    /// The reading `block`'s client data carries. An electric figure the server has not sent yet
+    /// reads 0; a temperature isn't known until then.
     pub fn from_data(block: &str, data: &Compound) -> Option<Reading> {
         let float = |key: &str| match data.get(&key.into()) {
             Some(Tag::Float(bits)) => f32::from_bits(*bits),
@@ -79,6 +82,12 @@ impl Reading {
         };
         if block == "powergrid:creative_voltage_source" {
             return Some(Reading::CreativeSource { voltage: float(VALUE), current: float(CURRENT) });
+        }
+        if block == crate::heating_coil::BLOCK {
+            let Some(Tag::Float(bits)) = data.get(&VALUE.into()) else {
+                return None;
+            };
+            return Some(Reading::Coil { temperature: f32::from_bits(*bits) });
         }
         let gauge = gauge_of(block)?;
         let max = match data.get(&MAX.into()) {
@@ -97,6 +106,17 @@ impl Reading {
                 (1, styled(Text::literal(format!("{voltage:.2} ")).append(unit(Unit::Voltage)), "blue")),
                 (0, styled(translate("powergrid.gui.creative_source.current"), "gray")),
                 (1, styled(Text::literal(format!("{current:.2} ")).append(unit(Unit::Current)), "green")),
+            ],
+            Reading::Coil { temperature } => vec![
+                (0, translate("powergrid.gui.heater.info_header")),
+                (0, styled(translate("powergrid.gui.heater.title"), "gray")),
+                (
+                    1,
+                    styled(
+                        Text::literal(format!("{temperature:.2} ")).append(unit(Unit::Temperature)),
+                        coil_color(temperature),
+                    ),
+                ),
             ],
             Reading::Gauge { gauge, value, max } => {
                 let title = match gauge {
@@ -123,10 +143,23 @@ fn unit(unit: Unit) -> Text {
     translate(&format!("powergrid.{}", unit.translation_key()))
 }
 
-fn styled(text: Text, color: &str) -> Text {
+pub fn styled(text: Text, color: &str) -> Text {
     let mut style = TextStyle::default();
     style.color = Some(color.to_owned());
     text.with_style(style)
+}
+
+/// A coil that smokes is green, one that blasts yellow, and one about to blow up red.
+fn coil_color(temperature: f32) -> &'static str {
+    if temperature < 200.0 {
+        "dark_gray"
+    } else if temperature < 400.0 {
+        "green"
+    } else if temperature < 550.0 {
+        "yellow"
+    } else {
+        "red"
+    }
 }
 
 /// `CurrentGaugeBlockEntity.measurementColor`, which every gauge uses.
@@ -253,8 +286,22 @@ mod tests {
         );
         assert_eq!(Reading::from_data("powergrid:power_resistor", &Compound::new()), None);
         for block in BLOCKS {
-            assert!(Reading::from_data(block, &Compound::new()).is_some(), "{block}");
+            let known = Reading::from_data(block, &Compound::new()).is_some();
+            assert_eq!(known, block != crate::heating_coil::BLOCK, "{block}");
         }
+        let coil = Reading::Coil { temperature: 312.5 };
+        assert_eq!(Reading::from_data(crate::heating_coil::BLOCK, &coil.fields()), Some(coil));
+    }
+
+    #[test]
+    fn a_coil_shows_its_temperature_by_what_it_does() {
+        let lines = Reading::Coil { temperature: 312.5 }.lines();
+        assert_eq!(key(&lines[0].1), Some("powergrid.gui.heater.info_header"));
+        assert_eq!(key(&lines[1].1), Some("powergrid.gui.heater.title"));
+        assert_eq!(lines[2].1.content, TextContent::Literal("312.50 ".into()));
+        assert_eq!(key(&lines[2].1.children[0]), Some("powergrid.generic.unit.temperature"));
+        let colours = [20.0, 312.5, 450.0, 590.0].map(coil_color);
+        assert_eq!(colours, ["dark_gray", "green", "yellow", "red"]);
     }
 
     #[test]

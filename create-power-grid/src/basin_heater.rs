@@ -43,22 +43,6 @@ pub fn boiler_heat(temperature: f64) -> f32 {
     heat_for_level(heat_level(temperature))
 }
 
-/// One thermal step of the coil: the power it dissipates, less the heat it
-/// loses to the ambient, over its thermal mass, at 20 ticks a second.
-pub fn thermal_tick(
-    temperature: f64,
-    power: f64,
-    ambient: f64,
-    thermal_mass: f64,
-    dissipation: f64,
-) -> f64 {
-    if thermal_mass <= 0.0 {
-        return ambient;
-    }
-    let net = power - dissipation * (temperature - ambient);
-    (temperature + net / 20.0 / thermal_mass).clamp(-273.15, 2000.0)
-}
-
 /// The heater function Create asks under a boiler: the block's `blaze` property
 /// decides, as upstream reads the block state. The block entity keeps that property
 /// in step with its temperature.
@@ -102,16 +86,5 @@ mod tests {
         // An unknown value is no heat, never passive heat.
         assert_eq!(heat_for_level("unknown"), NO_HEAT);
         assert!(NO_HEAT < 0.0, "NO_HEAT must be negative");
-    }
-
-    #[test]
-    fn the_coil_warms_toward_its_power() {
-        let warm = thermal_tick(20.0, 1000.0, 20.0, 10.0, 0.5);
-        assert!(warm > 20.0);
-        let warmer = thermal_tick(warm, 1000.0, 20.0, 10.0, 0.5);
-        assert!(warmer > warm);
-        // With no power it cools back toward ambient.
-        let cooler = thermal_tick(warmer, 0.0, 20.0, 10.0, 0.5);
-        assert!(cooler < warmer);
     }
 }

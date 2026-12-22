@@ -3,9 +3,10 @@
 //! source's signed value, the meter ranges, the fuse rating and the energy
 //! meter's counter.
 //!
-//! Upstream edits these through Create's scroll-value boards and the energy
-//! meter's menu; the port gives each device a Sunrise mod menu whose data slots
-//! carry the same values. This module is the pure logic both sides share: an
+//! Upstream edits these through Create's value boxes and the energy meter's menu. So does the
+//! port for the boxes of one row ([`Setting`]); the creative source, whose board has four, the
+//! constant speed motor, which `create::api::settings` refuses for its kinetic part, and the
+//! energy meter have a Sunrise mod menu whose data slots carry the same values. This module is the pure logic both sides share: an
 //! index to a physical value, a range to a meter resistance, and the energy
 //! meter's accumulation and rollover. The NBT keys are upstream's,
 //! `ScrollValueBehaviour.write`'s `ScrollValue` and the energy meter's own.
@@ -223,12 +224,169 @@ pub fn fuse_state_name(state: i32) -> &'static str {
     }
 }
 
-#[cfg(test)]
 pub fn fuse_state_from_name(name: &str) -> i32 {
     match name {
         "open" => FUSE_OPEN,
         "blown" => FUSE_BLOWN,
         _ => FUSE_CLOSED,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Value boxes
+// ---------------------------------------------------------------------------
+
+/// The gauges, by block.
+pub const GAUGES: [(&str, Gauge); 3] = [
+    ("powergrid:current_gauge", Gauge::Current),
+    ("powergrid:voltage_gauge", Gauge::Voltage),
+    ("powergrid:power_gauge", Gauge::Power),
+];
+
+/// A setting on one of Create's value boxes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    Resistance,
+    Range(Gauge),
+    FuseRating,
+}
+
+impl Setting {
+    pub fn of_block(block: &str) -> Option<Self> {
+        Some(match block {
+            "powergrid:power_resistor" => Setting::Resistance,
+            "powergrid:fuse_holder" => Setting::FuseRating,
+            block => Setting::Range(GAUGES.iter().find(|(id, _)| *id == block)?.1),
+        })
+    }
+
+    /// The least, the most and what a new block has.
+    pub fn bounds(self) -> (i32, i32, i32) {
+        match self {
+            Setting::Resistance => (0, RESISTOR_MAX, 0),
+            Setting::Range(_) => (0, 3, 0),
+            Setting::FuseRating => (FUSE_MIN, FUSE_MAX, FUSE_DEFAULT),
+        }
+    }
+
+    /// The setting a block entity saved.
+    pub fn read(self, data: &Compound) -> i32 {
+        let (min, max, default) = self.bounds();
+        int(data, SCROLL_VALUE).unwrap_or(default).clamp(min, max)
+    }
+
+    /// How a value is shown on the box.
+    pub fn text(self, value: i32) -> String {
+        match self {
+            Setting::Resistance => precise(resistor_value(value)),
+            Setting::Range(gauge) => {
+                let unit = match gauge {
+                    Gauge::Current => "A",
+                    Gauge::Voltage => "V",
+                    Gauge::Power => "W",
+                };
+                format!("{} {unit}", precise(gauge.max_value(value)))
+            }
+            Setting::FuseRating => value.to_string(),
+        }
+    }
+
+    /// Gives the device in the grid the value just set.
+    pub fn apply(self, grid: &mut crate::grid::WorldGrid, pos: [i32; 3], value: i32) {
+        match self {
+            Setting::Resistance => grid.set_device_resistance(pos, resistor_value(value)),
+            Setting::Range(Gauge::Voltage) => {
+                grid.set_device_resistance(pos, Gauge::Voltage.series_resistance(value));
+            }
+            // It only changes what the current gauge shows.
+            Setting::Range(Gauge::Current) => {}
+            Setting::Range(Gauge::Power) => {
+                if let Some(shunt) = Gauge::Power.shunt_resistance(value) {
+                    grid.set_device_shunt(pos, shunt);
+                }
+            }
+            Setting::FuseRating => grid.set_fuse_rating(pos, f64::from(value)),
+        }
+    }
+}
+
+/// A number with at most three decimals and commas between the thousands.
+fn precise(value: f64) -> String {
+    let text = format!("{value:.3}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    let (whole, rest) = text.split_at(text.find('.').unwrap_or(text.len()));
+    let mut out = String::new();
+    for (i, digit) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(digit);
+    }
+    out + rest
+}
+
+/// Puts the value boxes on their blocks, each with a block entity type of its own.
+#[cfg(not(test))]
+pub fn register_boxes(r: &mut dyn mod_api::Registrar, kinds: &[(&'static str, mod_api::BlockEntityTypeKey)]) {
+    use create::api::settings::{ScrollValueSpec, ValueBoxPlacement, ValueChange, ValueQuery, register_scroll_value};
+    use mod_api::Direction;
+
+    fn on_back(side: Direction, q: &ValueQuery<'_>) -> bool {
+        q.property("facing").and_then(crate::create_kinetics::parse_direction).map(Direction::opposite)
+            == Some(side)
+    }
+    fn change<const KIND: u8>(change: &mut ValueChange<'_>) {
+        let setting = match KIND {
+            0 => Setting::Resistance,
+            1 => Setting::Range(Gauge::Current),
+            2 => Setting::Range(Gauge::Voltage),
+            3 => Setting::Range(Gauge::Power),
+            _ => Setting::FuseRating,
+        };
+        let (pos, value) = (change.pos(), change.new_value());
+        crate::device::grid(change.level().dimension(), |grid| setting.apply(grid, pos, value));
+    }
+
+    for (block, kind) in kinds {
+        let Some(setting) = Setting::of_block(block) else {
+            continue;
+        };
+        let (min, max, default) = setting.bounds();
+        let placement = |z: f64, side: fn(Direction, &ValueQuery<'_>) -> bool| {
+            ValueBoxPlacement::centred().with_south_offset([0.5, 0.5, z / 16.0]).with_side_active(side)
+        };
+        let on_top = || placement(13.5, |side, _| side == Direction::Up);
+        let spec = |label: &'static str| ScrollValueSpec::new(label, min, max, default, 1);
+        let spec = match setting {
+            Setting::Resistance => spec("Resistance")
+                .with_milestone(9)
+                .with_formatter(|value| Setting::Resistance.text(value))
+                .with_placement(placement(7.6, on_back))
+                .with_on_change(change::<0>),
+            Setting::Range(Gauge::Current) => spec("Maximum current")
+                .with_milestone(1)
+                .with_formatter(|value| Setting::Range(Gauge::Current).text(value))
+                .with_placement(on_top())
+                .with_on_change(change::<1>),
+            Setting::Range(Gauge::Voltage) => spec("Maximum voltage")
+                .with_milestone(1)
+                .with_formatter(|value| Setting::Range(Gauge::Voltage).text(value))
+                .with_placement(on_top())
+                .with_on_change(change::<2>),
+            Setting::Range(Gauge::Power) => spec("Maximum power")
+                .with_milestone(1)
+                .with_formatter(|value| Setting::Range(Gauge::Power).text(value))
+                .with_placement(on_top())
+                .with_on_change(change::<3>),
+            Setting::FuseRating => spec("Max current")
+                .with_milestone(10)
+                .with_formatter(|value| Setting::FuseRating.text(value))
+                .with_placement(placement(5.0, on_back))
+                .with_on_change(change::<4>),
+        };
+        if let Err(e) = register_scroll_value(r, block, kind, spec) {
+            eprintln!("powergrid: the value box of {block} was refused: {e}");
+        }
     }
 }
 
@@ -363,6 +521,58 @@ mod tests {
         assert_eq!(Gauge::Power.shunt_resistance(0), Some(200_000.0));
         assert_eq!(Gauge::Power.shunt_resistance(3), Some(20_000_000.0));
         assert_eq!(Gauge::Current.shunt_resistance(0), None);
+    }
+
+    #[test]
+    fn a_saved_setting_is_held_to_its_box() {
+        let mut data = Compound::new();
+        assert_eq!(Setting::FuseRating.read(&data), FUSE_DEFAULT);
+        put_int(&mut data, SCROLL_VALUE, 250);
+        assert_eq!(Setting::FuseRating.read(&data), FUSE_MAX);
+        assert_eq!(Setting::Range(Gauge::Power).read(&data), 3);
+        put_int(&mut data, SCROLL_VALUE, -4);
+        assert_eq!(Setting::FuseRating.read(&data), FUSE_MIN);
+        assert_eq!(Setting::Resistance.read(&data), 0);
+    }
+
+    #[test]
+    fn a_box_shows_its_value_and_unit() {
+        let shown = [0, 9, 27, 45].map(|value| Setting::Resistance.text(value));
+        assert_eq!(shown, ["0.1", "1", "100", "10,000"]);
+        assert_eq!(Setting::Range(Gauge::Current).text(0), "0.02 A");
+        assert_eq!(Setting::Range(Gauge::Voltage).text(3), "2,000 V");
+        assert_eq!(Setting::Range(Gauge::Power).text(1), "200 W");
+        assert_eq!(Setting::FuseRating.text(10), "10");
+        assert_eq!(Setting::of_block("powergrid:power_gauge"), Some(Setting::Range(Gauge::Power)));
+        assert_eq!(Setting::of_block("powergrid:battery"), None);
+    }
+
+    #[test]
+    fn a_value_set_on_a_box_reaches_the_device() {
+        use crate::grid::{DeviceKind, WorldGrid};
+        let at = [0, 0, 0];
+        let set = |kind: DeviceKind, setting: Setting, value| {
+            let mut grid = WorldGrid::new();
+            grid.register_device(at, kind);
+            setting.apply(&mut grid, at, value);
+            grid.device(at).unwrap().kind.clone()
+        };
+        assert_eq!(
+            set(DeviceKind::Resistor { resistance: 0.1 }, Setting::Resistance, 18),
+            DeviceKind::Resistor { resistance: 10.0 }
+        );
+        assert_eq!(
+            set(DeviceKind::Resistor { resistance: 20_000.0 }, Setting::Range(Gauge::Voltage), 1),
+            DeviceKind::Resistor { resistance: 200_000.0 }
+        );
+        assert_eq!(
+            set(DeviceKind::PowerMeter { series: 0.05, shunt: 200_000.0 }, Setting::Range(Gauge::Power), 1),
+            DeviceKind::PowerMeter { series: 0.05, shunt: 2_000_000.0 }
+        );
+        assert_eq!(
+            set(DeviceKind::Fuse { resistance: 0.2, max_current: 10.0 }, Setting::FuseRating, 25),
+            DeviceKind::Fuse { resistance: 0.2, max_current: 25.0 }
+        );
     }
 
     #[test]

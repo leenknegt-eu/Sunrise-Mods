@@ -1,14 +1,11 @@
-//! The device menus: one Sunrise mod menu per electric device that upstream
-//! gives a GUI, plus the switch and battery state the port exposes.
+//! The device menus: one Sunrise mod menu per device whose settings Create's value boxes can't
+//! hold, for the energy meter, and for the switch and battery state the port exposes.
 //!
-//! Upstream edits the resistor, the creative source, the gauges and the fuse
-//! through Create's scroll-value boards, and the energy meter through
-//! `EnergyMeterMenu`/`EnergyMeterScreen`. The port has no Create board on its
-//! own blocks, so each device gets a mod menu instead: the same value lives in
-//! a block entity data slot, and a button press writes it back to the block
-//! entity's NBT (upstream's `ScrollValue`, `Energy`, `Wh`, `State`) and to the
-//! live electric grid. The screens draw the device state and upstream's
-//! energy-meter background with [`MenuScreen`].
+//! Upstream edits the creative source and the constant speed motor through value boxes too. The
+//! source's board has four rows and `create::api::settings` one; the motor has a kinetic part,
+//! beside which it refuses a value box. The value lives in a block entity data slot, and a button
+//! press writes it back to the block entity's NBT (upstream's `ScrollValue`, `Energy`, `Wh`) and
+//! to the live electric grid.
 
 use std::sync::Arc;
 
@@ -18,9 +15,7 @@ use mod_api::{
     ModContainer, Registrar, Tag, Text,
 };
 
-use crate::settings::{
-    self, FUSE_BLOWN, FUSE_CLOSED, FUSE_DEFAULT, FUSE_MAX, FUSE_MIN, FUSE_OPEN, SCROLL_VALUE,
-};
+use crate::settings::{self, SCROLL_VALUE};
 
 /// The first button id that picks a value: `100 + index - min`.
 const PICK: i32 = 100;
@@ -28,12 +23,7 @@ const PICK: i32 = 100;
 /// Which device a menu belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    Resistor,
     CreativeSource,
-    CurrentGauge,
-    VoltageGauge,
-    PowerGauge,
-    Fuse,
     EnergyMeter,
     Switch,
     Battery,
@@ -41,13 +31,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Kind; 10] = [
-        Kind::Resistor,
+    pub const ALL: [Kind; 5] = [
         Kind::CreativeSource,
-        Kind::CurrentGauge,
-        Kind::VoltageGauge,
-        Kind::PowerGauge,
-        Kind::Fuse,
         Kind::EnergyMeter,
         Kind::Switch,
         Kind::Battery,
@@ -57,12 +42,7 @@ impl Kind {
     /// The device a block shows a menu for, if any.
     pub fn of_block(block: &str) -> Option<Self> {
         Some(match block {
-            "powergrid:power_resistor" => Kind::Resistor,
             "powergrid:creative_voltage_source" => Kind::CreativeSource,
-            "powergrid:current_gauge" => Kind::CurrentGauge,
-            "powergrid:voltage_gauge" => Kind::VoltageGauge,
-            "powergrid:power_gauge" => Kind::PowerGauge,
-            "powergrid:fuse_holder" => Kind::Fuse,
             "powergrid:energy_meter" => Kind::EnergyMeter,
             "powergrid:lv_switch" | "powergrid:mv_switch" => Kind::Switch,
             "powergrid:battery" => Kind::Battery,
@@ -74,12 +54,7 @@ impl Kind {
     /// The device a menu id belongs to.
     pub fn of_menu(menu: &str) -> Option<Self> {
         Some(match menu {
-            "powergrid:power_resistor" => Kind::Resistor,
             "powergrid:creative_voltage_source" => Kind::CreativeSource,
-            "powergrid:current_gauge" => Kind::CurrentGauge,
-            "powergrid:voltage_gauge" => Kind::VoltageGauge,
-            "powergrid:power_gauge" => Kind::PowerGauge,
-            "powergrid:fuse_holder" => Kind::Fuse,
             "powergrid:energy_meter" => Kind::EnergyMeter,
             "powergrid:switch" => Kind::Switch,
             "powergrid:battery" => Kind::Battery,
@@ -92,12 +67,7 @@ impl Kind {
     pub fn menu(self) -> &'static str {
         match self {
             Kind::Switch => "powergrid:switch",
-            Kind::Resistor => "powergrid:power_resistor",
             Kind::CreativeSource => "powergrid:creative_voltage_source",
-            Kind::CurrentGauge => "powergrid:current_gauge",
-            Kind::VoltageGauge => "powergrid:voltage_gauge",
-            Kind::PowerGauge => "powergrid:power_gauge",
-            Kind::Fuse => "powergrid:fuse_holder",
             Kind::EnergyMeter => "powergrid:energy_meter",
             Kind::Battery => "powergrid:battery",
             Kind::ConstantSpeedMotor => "powergrid:constant_speed_motor",
@@ -107,12 +77,7 @@ impl Kind {
     /// The title's translation key, upstream's lang keys where they exist.
     pub fn title(self) -> &'static str {
         match self {
-            Kind::Resistor => "powergrid.devices.resistor.resistance",
             Kind::CreativeSource => "powergrid.devices.creative.voltage",
-            Kind::CurrentGauge => "powergrid.devices.gauge.current",
-            Kind::VoltageGauge => "powergrid.devices.gauge.voltage",
-            Kind::PowerGauge => "powergrid.devices.gauge.power",
-            Kind::Fuse => "powergrid.devices.fuse.setting",
             Kind::EnergyMeter => "block.powergrid.energy_meter",
             Kind::Switch => "block.powergrid.lv_switch",
             Kind::Battery => "block.powergrid.battery",
@@ -124,26 +89,10 @@ impl Kind {
     #[cfg(test)]
     pub fn data_slots(self) -> usize {
         match self {
-            Kind::Resistor
-            | Kind::CreativeSource
-            | Kind::CurrentGauge
-            | Kind::VoltageGauge
-            | Kind::PowerGauge
-            | Kind::Switch => 1,
-            Kind::Fuse => 2,
+            Kind::CreativeSource | Kind::Switch => 1,
             Kind::EnergyMeter => 5,
             Kind::Battery => 4,
             Kind::ConstantSpeedMotor => 1,
-        }
-    }
-
-    /// The gauge this kind is, if it is one.
-    pub fn gauge(self) -> Option<settings::Gauge> {
-        match self {
-            Kind::CurrentGauge => Some(settings::Gauge::Current),
-            Kind::VoltageGauge => Some(settings::Gauge::Voltage),
-            Kind::PowerGauge => Some(settings::Gauge::Power),
-            _ => None,
         }
     }
 
@@ -151,10 +100,7 @@ impl Kind {
     /// with a bar.
     fn pick_range(self) -> Option<(i32, i32)> {
         match self {
-            Kind::Resistor => Some((0, settings::RESISTOR_MAX)),
             Kind::CreativeSource => Some((settings::CREATIVE_MIN, settings::CREATIVE_MAX)),
-            Kind::Fuse => Some((FUSE_MIN, FUSE_MAX)),
-            Kind::CurrentGauge | Kind::VoltageGauge | Kind::PowerGauge => Some((0, 3)),
             Kind::ConstantSpeedMotor => Some((0, crate::generator::MAX_RPM as i32)),
             _ => None,
         }
@@ -194,16 +140,9 @@ pub fn scroll(data: &Compound) -> i32 {
     settings::int(data, SCROLL_VALUE).unwrap_or(0)
 }
 
-/// The gauge range a device saved.
-pub fn gauge_range(data: &Compound) -> i32 {
-    scroll(data).clamp(0, 3)
-}
-
-/// The fuse rating a device saved, defaulting to 10 A.
-pub fn fuse_rating(data: &Compound) -> i32 {
-    settings::int(data, SCROLL_VALUE)
-        .unwrap_or(FUSE_DEFAULT)
-        .clamp(FUSE_MIN, FUSE_MAX)
+/// The speed set on a constant speed motor, 16 RPM on a new one.
+pub fn motor_speed(data: &Compound) -> i32 {
+    settings::int(data, SCROLL_VALUE).unwrap_or(16).clamp(0, crate::generator::MAX_RPM as i32)
 }
 
 /// The switch's `open` flag as the port mirrors it into NBT.
@@ -228,21 +167,9 @@ pub fn refresh_data(view: &mut BlockEntityView<'_>, kind: Kind) {
     let pos = view.position();
     let dimension = view.level().dimension();
     match kind {
-        Kind::Resistor | Kind::CreativeSource => {
+        Kind::CreativeSource => {
             let value = scroll(view.nbt());
             view.set_data_slot(0, value);
-        }
-        Kind::CurrentGauge | Kind::VoltageGauge | Kind::PowerGauge => {
-            let value = gauge_range(view.nbt());
-            view.set_data_slot(0, value);
-        }
-        Kind::Fuse => {
-            let rating = fuse_rating(view.nbt());
-            let state =
-                crate::device::grid(dimension, |grid| grid.fuse_state(pos)).unwrap_or_else(|| {
-                    settings::int(view.nbt(), settings::FUSE_STATE).unwrap_or(FUSE_CLOSED)
-                });
-            view.set_data_slots(&[rating, state]);
         }
         Kind::EnergyMeter => {
             let (energy, last) =
@@ -270,7 +197,7 @@ pub fn refresh_data(view: &mut BlockEntityView<'_>, kind: Kind) {
             ]);
         }
         Kind::ConstantSpeedMotor => {
-            let value = scroll(view.nbt()).clamp(0, crate::generator::MAX_RPM as i32);
+            let value = motor_speed(view.nbt());
             view.set_data_slot(0, value);
         }
     }
@@ -287,17 +214,13 @@ impl MenuPart for DeviceMenuPart {
             return Flow::Continue;
         }
         let accepted = match self.kind {
-            Kind::Resistor | Kind::CreativeSource | Kind::Fuse | Kind::ConstantSpeedMotor => {
+            Kind::CreativeSource | Kind::ConstantSpeedMotor => {
                 event.id == 0
                     || event.id == 1
                     || self
                         .kind
                         .pick_range()
                         .is_some_and(|(min, max)| (PICK..=PICK + max - min).contains(&event.id))
-                    || (self.kind == Kind::Fuse && event.id == 2)
-            }
-            Kind::CurrentGauge | Kind::VoltageGauge | Kind::PowerGauge => {
-                event.id == 0 || event.id == 1 || (PICK..=PICK + 3).contains(&event.id)
             }
             Kind::EnergyMeter => (0..=3).contains(&event.id),
             Kind::Switch => event.id == 0,
@@ -361,16 +284,6 @@ fn apply_button(
     let dimension = view.level().dimension();
     let data = view.nbt().clone();
     match kind {
-        Kind::Resistor => {
-            let Some(index) = value_button(id, scroll(&data), 0, settings::RESISTOR_MAX) else {
-                return None;
-            };
-            view.set_nbt(SCROLL_VALUE.into(), Some(Tag::Int(index)));
-            view.set_data_slot(0, index);
-            crate::device::grid(dimension, |grid| {
-                grid.set_device_resistance(pos, settings::resistor_value(index))
-            });
-        }
         Kind::CreativeSource => {
             let Some(index) = value_button(
                 id,
@@ -384,48 +297,6 @@ fn apply_button(
             view.set_data_slot(0, index);
             let voltage = settings::creative_value(index, 1.0);
             crate::device::grid(dimension, |grid| grid.set_device_voltage(pos, voltage));
-        }
-        Kind::CurrentGauge | Kind::VoltageGauge | Kind::PowerGauge => {
-            let Some(range) = value_button(id, gauge_range(&data), 0, 3) else {
-                return None;
-            };
-            view.set_nbt(SCROLL_VALUE.into(), Some(Tag::Int(range)));
-            view.set_data_slot(0, range);
-            let Some(gauge) = kind.gauge() else {
-                return None;
-            };
-            crate::device::grid(dimension, |grid| match gauge {
-                settings::Gauge::Current | settings::Gauge::Voltage => {
-                    grid.set_device_resistance(pos, gauge.series_resistance(range))
-                }
-                settings::Gauge::Power => {
-                    if let Some(shunt) = gauge.shunt_resistance(range) {
-                        grid.set_device_shunt(pos, shunt);
-                    }
-                }
-            });
-        }
-        Kind::Fuse => {
-            if id == 2 {
-                // `resetFuse`: a blown or removed fuse goes back to closed.
-                let state = crate::device::grid(dimension, |grid| grid.fuse_state(pos))
-                    .unwrap_or(FUSE_CLOSED);
-                if state != FUSE_CLOSED {
-                    crate::device::grid(dimension, |grid| grid.set_fuse_state(pos, FUSE_CLOSED));
-                    view.set_nbt(settings::FUSE_STATE.into(), Some(Tag::Int(FUSE_CLOSED)));
-                    view.set_data_slot(1, FUSE_CLOSED);
-                    return Some(("state", "closed"));
-                }
-                return None;
-            }
-            let Some(rating) = value_button(id, fuse_rating(&data), FUSE_MIN, FUSE_MAX) else {
-                return None;
-            };
-            view.set_nbt(SCROLL_VALUE.into(), Some(Tag::Int(rating)));
-            view.set_data_slot(0, rating);
-            crate::device::grid(dimension, |grid| {
-                grid.set_fuse_rating(pos, f64::from(rating))
-            });
         }
         Kind::EnergyMeter => match id {
             0 => {
@@ -454,7 +325,7 @@ fn apply_button(
         Kind::ConstantSpeedMotor => {
             let Some(speed) = value_button(
                 id,
-                scroll(&data),
+                motor_speed(&data),
                 0,
                 crate::generator::MAX_RPM as i32,
             ) else {
@@ -544,10 +415,8 @@ fn value_screen(kind: Kind) -> MenuScreen {
                 button(draw, [ox + MINUS[0], oy + MINUS[1]], "-");
                 button(draw, [ox + PLUS[0], oy + PLUS[1]], "+");
             }
-            match kind {
-                Kind::Fuse => button(draw, [ox + 64.0, oy + 60.0], "Reset"),
-                Kind::Switch => button(draw, [ox + 64.0, oy + 60.0], "Toggle"),
-                _ => {}
+            if kind == Kind::Switch {
+                button(draw, [ox + 64.0, oy + 60.0], "Toggle");
             }
         })
         .with_click(move |_host, frame, _right| {
@@ -557,9 +426,6 @@ fn value_screen(kind: Kind) -> MenuScreen {
             }
             if inside(x, y, PLUS) {
                 return Some(1);
-            }
-            if kind == Kind::Fuse && inside(x, y, [64.0, 60.0, 40.0, 18.0]) {
-                return Some(2);
             }
             if kind == Kind::Switch && inside(x, y, [64.0, 60.0, 40.0, 18.0]) {
                 return Some(0);
@@ -578,36 +444,12 @@ fn value_screen(kind: Kind) -> MenuScreen {
 /// The text line of a value screen and the picked index.
 fn describe(kind: Kind, data: &dyn Fn(usize) -> i32) -> (String, i32) {
     match kind {
-        Kind::Resistor => {
-            let index = data(0).clamp(0, settings::RESISTOR_MAX);
-            let text = crate::units::Unit::Resistance
-                .format_with_prefixes(settings::resistor_value(index))
-                .text();
-            (text, index)
-        }
         Kind::CreativeSource => {
             let index = data(0).clamp(settings::CREATIVE_MIN, settings::CREATIVE_MAX);
             let text = crate::units::Unit::Voltage
                 .format_with_prefixes(settings::creative_value(index, 1.0))
                 .text();
             (text, index)
-        }
-        Kind::CurrentGauge | Kind::VoltageGauge | Kind::PowerGauge => {
-            let range = data(0).clamp(0, 3);
-            let Some(gauge) = kind.gauge() else {
-                return (String::new(), range);
-            };
-            let formatted = gauge.unit().format_with_prefixes(gauge.max_value(range));
-            (format!("Range: {}", formatted.text()), range)
-        }
-        Kind::Fuse => {
-            let rating = data(0).clamp(FUSE_MIN, FUSE_MAX);
-            let state = match data(1) {
-                FUSE_BLOWN => "blown",
-                FUSE_OPEN => "open",
-                _ => "closed",
-            };
-            (format!("{rating} A ({state})"), rating)
         }
         Kind::Switch => {
             let open = data(0) != 0;
@@ -760,17 +602,20 @@ mod tests {
     #[test]
     fn every_ported_device_with_a_gui_has_a_menu() {
         for block in [
-            "powergrid:power_resistor",
             "powergrid:creative_voltage_source",
-            "powergrid:current_gauge",
-            "powergrid:voltage_gauge",
-            "powergrid:power_gauge",
-            "powergrid:fuse_holder",
+            "powergrid:constant_speed_motor",
             "powergrid:energy_meter",
+            "powergrid:battery",
         ] {
             let kind = Kind::of_block(block).expect(block);
             assert_eq!(Kind::of_menu(kind.menu()), Some(kind), "{block}");
         }
+        // A device has a value box or a menu, not both.
+        for (block, _) in settings::GAUGES {
+            assert_eq!(Kind::of_block(block), None);
+            assert!(settings::Setting::of_block(block).is_some());
+        }
+        assert!(Kind::ALL.iter().all(|kind| settings::Setting::of_block(kind.menu()).is_none()));
         // The switch shares one menu between its LV and MV blocks.
         assert_eq!(Kind::of_block("powergrid:lv_switch"), Some(Kind::Switch));
         assert_eq!(Kind::of_block("powergrid:mv_switch"), Some(Kind::Switch));
@@ -779,8 +624,7 @@ mod tests {
 
     #[test]
     fn data_slot_counts_cover_every_field() {
-        assert_eq!(Kind::Resistor.data_slots(), 1);
-        assert_eq!(Kind::Fuse.data_slots(), 2);
+        assert_eq!(Kind::CreativeSource.data_slots(), 1);
         assert_eq!(Kind::EnergyMeter.data_slots(), 5);
         assert_eq!(Kind::Battery.data_slots(), 4);
     }
@@ -798,20 +642,9 @@ mod tests {
         };
         for kind in Kind::ALL {
             let text = match kind {
-                Kind::Resistor => {
-                    include_str!("../data/powergrid/sunrise/menu/power_resistor.json")
-                }
                 Kind::CreativeSource => {
                     include_str!("../data/powergrid/sunrise/menu/creative_voltage_source.json")
                 }
-                Kind::CurrentGauge => {
-                    include_str!("../data/powergrid/sunrise/menu/current_gauge.json")
-                }
-                Kind::VoltageGauge => {
-                    include_str!("../data/powergrid/sunrise/menu/voltage_gauge.json")
-                }
-                Kind::PowerGauge => include_str!("../data/powergrid/sunrise/menu/power_gauge.json"),
-                Kind::Fuse => include_str!("../data/powergrid/sunrise/menu/fuse_holder.json"),
                 Kind::EnergyMeter => {
                     include_str!("../data/powergrid/sunrise/menu/energy_meter.json")
                 }
@@ -849,9 +682,9 @@ mod tests {
     }
 
     #[test]
-    fn the_resistor_bar_round_trips_through_its_pick() {
-        let (min, max) = Kind::Resistor.pick_range().unwrap();
-        for index in [0, 1, 9, 18, 45] {
+    fn the_sources_bar_round_trips_through_its_pick() {
+        let (min, max) = Kind::CreativeSource.pick_range().unwrap();
+        for index in [-500, -9, 0, 1, 500] {
             assert_eq!(
                 value_button(PICK + index - min, index, min, max),
                 Some(index)
@@ -860,13 +693,11 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_fuse_rating_is_clamped_to_the_board() {
+    fn a_new_motor_shows_the_speed_it_runs_at() {
         let mut data = Compound::new();
-        assert_eq!(fuse_rating(&data), FUSE_DEFAULT);
-        settings::put_int(&mut data, SCROLL_VALUE, 250);
-        assert_eq!(fuse_rating(&data), FUSE_MAX);
-        settings::put_int(&mut data, SCROLL_VALUE, -4);
-        assert_eq!(fuse_rating(&data), FUSE_MIN);
+        assert_eq!(motor_speed(&data), 16);
+        settings::put_int(&mut data, SCROLL_VALUE, 9_999);
+        assert_eq!(motor_speed(&data), crate::generator::MAX_RPM as i32);
     }
 
     #[test]

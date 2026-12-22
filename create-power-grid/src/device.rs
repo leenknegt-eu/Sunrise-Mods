@@ -5,7 +5,9 @@
 //! data lists the wires that reach its terminals, and a wire is rebuilt from
 //! either end when its chunk loads. This keeps the whole server-side wire
 //! network without a custom entity, at the cost of the cosmetic wire entity
-//! upstream renders.
+//! upstream renders. A wire takes its items from the player and drops them
+//! when it is cut or loses an end; [`WorldGrid`] remembers the wires that went,
+//! so that an end saved before then can't bring one back.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -13,15 +15,17 @@ use std::collections::HashMap;
 use crate::create_kinetics;
 use crate::grid::{DeviceKind, Endpoint, ThermalOutcome, WorldGrid, ambient_temperature, WireLink};
 use crate::menu::{self, Kind};
+use crate::settings::Setting;
 use crate::settings;
 use crate::terminals::{self, TerminalBox};
 use crate::wire_model;
 use mod_api::{
     BlockEntityOnLoadEvent, BlockEntityPart, BlockEntitySaveAdditionalEvent, BlockEntitySideScope,
     BlockEntityTickEvent, BlockEntityUpdateTagEvent, BlockPart, BlockState, BlockStates,
-    BlockUpdateFlags, Compound, DimensionKey, Direction, HostBlockStates, HostSide, InteractionResult,
-    LevelHost, LevelRef, LevelTickPreEvent, OnChunkUnloadedEvent, PlayerRef, PreRemoveSideEffectsEvent,
-    Registrar, ServerHost, Tag, UseItemOnEvent, UseWithoutItemEvent,
+    BlockUpdateFlags, Compound, DimensionKey, Direction, ExplosionInteraction, ExplosionSettings,
+    HostBlockStates, HostSide, InteractionResult, ItemStack, LevelHost, LevelRef, LevelTickPreEvent,
+    OnChunkUnloadedEvent, PlayerRef, PreRemoveSideEffectsEvent, Registrar, ServerHost, SoundSource, Tag,
+    Text, UseItemOnEvent, UseWithoutItemEvent,
 };
 
 static GROUNDING_ROD_TYPE: std::sync::OnceLock<mod_api::BlockEntityTypeKey> = std::sync::OnceLock::new();
@@ -35,6 +39,9 @@ thread_local! {
     static TICKS: RefCell<HashMap<(DimensionKey, [i32; 3]), u32>> = RefCell::new(HashMap::new());
     /// The goggle reading last sent to clients, and the checks since.
     static SENT: RefCell<HashMap<(DimensionKey, [i32; 3]), ([f32; 2], u32)>> = RefCell::new(HashMap::new());
+    /// The wires that lost an end with the block there, whose items drop on the next tick: a
+    /// block's removal can't drop any itself.
+    static LOST: RefCell<Vec<(DimensionKey, [i32; 3], WireLink)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// How often a goggle reading is checked, and after how many checks it is sent unchanged, so a
@@ -103,7 +110,7 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
         "powergrid:wire_connector" => DeviceKind::Connector,
         "powergrid:grounding_rod" => DeviceKind::GroundRod,
         "powergrid:power_resistor" => DeviceKind::Resistor {
-            resistance: settings::resistor_value(scroll),
+            resistance: settings::resistor_value(Setting::Resistance.read(data)),
         },
         "powergrid:creative_voltage_source" => DeviceKind::VoltageSource {
             voltage: settings::creative_value(scroll, 1.0),
@@ -119,18 +126,18 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
         },
         "powergrid:fuse_holder" => DeviceKind::Fuse {
             resistance: settings::FUSE_RESISTANCE,
-            max_current: f64::from(menu::fuse_rating(data)),
+            max_current: f64::from(Setting::FuseRating.read(data)),
         },
         "powergrid:current_gauge" => DeviceKind::Resistor {
             resistance: settings::Gauge::Current.series_resistance(0),
         },
         "powergrid:voltage_gauge" => DeviceKind::Resistor {
-            resistance: settings::Gauge::Voltage.series_resistance(menu::gauge_range(data)),
+            resistance: settings::Gauge::Voltage.series_resistance(gauge_range(block, data)),
         },
         "powergrid:power_gauge" => DeviceKind::PowerMeter {
             series: settings::Gauge::Power.series_resistance(0),
             shunt: settings::Gauge::Power
-                .shunt_resistance(menu::gauge_range(data))
+                .shunt_resistance(gauge_range(block, data))
                 .unwrap_or(200_000.0),
         },
         "powergrid:energy_meter" => DeviceKind::EnergyMeter {
@@ -138,7 +145,7 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
             shunt: settings::ENERGY_METER_SHUNT,
             wh: settings::boolean(data, settings::WH),
         },
-        "powergrid:heating_coil" => DeviceKind::Resistor { resistance: 25.0 },
+        "powergrid:heating_coil" => DeviceKind::HeatingCoil,
         "powergrid:battery" => DeviceKind::Battery,
         "powergrid:basin_heater" => DeviceKind::BasinHeater,
         "powergrid:electric_motor" => DeviceKind::ElectricMotor {
@@ -146,9 +153,7 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
         },
         "powergrid:constant_speed_motor" => DeviceKind::ConstantSpeedMotor {
             resistance: crate::generator::MOTOR_RESISTANCE,
-            speed: settings::int(data, settings::SCROLL_VALUE)
-                .unwrap_or(16)
-                .clamp(0, crate::generator::MAX_RPM as i32),
+            speed: menu::motor_speed(data),
         },
         "powergrid:generator_commutator" | "powergrid:generator_vertical_commutator" => {
             DeviceKind::Commutator {
@@ -165,6 +170,11 @@ fn device_spec(block: &str, data: &Compound) -> Option<DeviceKind> {
         },
         _ => return None,
     })
+}
+
+/// The range set on a gauge.
+fn gauge_range(block: &str, data: &Compound) -> i32 {
+    Setting::of_block(block).map_or(0, |setting| setting.read(data))
 }
 
 /// Whether a block is one of the ported devices.
@@ -232,10 +242,21 @@ fn direction_from_normal(normal: [i32; 3]) -> Option<Direction> {
 
 /// Whether an item opens the energy meter's menu: `EnergyMeterBlock.use`
 /// passes a wrench, a wire connects instead, and the wire cutter cuts.
-fn energy_meter_opens(item: Option<&str>) -> bool {
-    item != Some("create:wrench")
+fn energy_meter_opens(item: Option<&str>, wrench: bool) -> bool {
+    !wrench
         && item != Some("powergrid:wire_cutter")
         && item.map_or(true, |id| wire_model::entry_for_item(id).is_none())
+}
+
+/// Whether Create takes a stack for a wrench.
+#[cfg(not(test))]
+fn is_wrench(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(_host: &dyn mod_api::Host, _stack: &ItemStack) -> bool {
+    false
 }
 
 /// The block's facing, from its state.
@@ -383,8 +404,6 @@ pub fn register(r: &mut dyn Registrar) {
             let _ = GROUNDING_ROD_TYPE.set(kind);
         }
         let _ = r.block_entity_part(&kind, DevicePart);
-        let key = r.block_key(block);
-        r.block_part(key, DevicePart);
         menu::bind_container(r, block);
         kinetic_kinds.push((block, kind));
     }
@@ -400,7 +419,10 @@ pub fn register(r: &mut dyn Registrar) {
         let _ = r.block_entity_part(&kind, DevicePart);
     }
     #[cfg(not(test))]
-    register_kinetic_parts(r, &kinetic_kinds);
+    {
+        settings::register_boxes(r, &kinetic_kinds);
+        register_kinetic_parts(r, &kinetic_kinds);
+    }
 }
 
 struct DevicePart;
@@ -422,10 +444,11 @@ impl BlockPart for DevicePart {
             .as_ref()
             .and_then(|stack| stack.item().id(&*host))
             .map(str::to_owned);
-        // A wrench on a device opens its menu, the port's stand-in for
-        // upstream's value box. The energy meter passes the wrench through,
+        let wrench = stack.as_ref().is_some_and(|stack| is_wrench(&*host, stack));
+        // A wrench on a device with a menu opens it, the port's stand-in for
+        // the value boxes Create's API can't hold. The energy meter passes the wrench through,
         // as its block does.
-        if item_id.as_deref() == Some("create:wrench")
+        if wrench
             && Kind::of_block(&block).is_some_and(|kind| kind != Kind::EnergyMeter)
             && let (Some(level), Some(player)) =
                 (host.level(host.dimension()), host.player(click.player))
@@ -438,7 +461,7 @@ impl BlockPart for DevicePart {
         }
         // `EnergyMeterBlock.use`: any item but a wrench opens the menu.
         if block == "powergrid:energy_meter"
-            && energy_meter_opens(item_id.as_deref())
+            && energy_meter_opens(item_id.as_deref(), wrench)
             && let (Some(level), Some(player)) =
                 (host.level(host.dimension()), host.player(click.player))
         {
@@ -447,6 +470,26 @@ impl BlockPart for DevicePart {
             } else {
                 InteractionResult::Fail
             });
+        }
+        // `FuseHolderBlock.useItemOn`: a wire closes a holder that is open or blown.
+        if block == "powergrid:fuse_holder"
+            && stack.as_ref().is_some_and(|stack| resets_fuse(&*host, stack))
+            && let (Some(level), Some(player)) =
+                (host.level(host.dimension()), host.player(click.player))
+        {
+            let dimension = DimensionRef::of(level);
+            let state = with_grid(dimension, |grid| grid.fuse_state(click.pos));
+            if state.is_some_and(|state| state != settings::FUSE_CLOSED) {
+                if !crate::items::use_one(host, player, click.hand) {
+                    return Some(InteractionResult::Fail);
+                }
+                with_grid(dimension, |grid| grid.set_fuse_state(click.pos, settings::FUSE_CLOSED));
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block_property(host, click.pos, "state", "closed", flags);
+                mark_changed(host, level, click.pos);
+                sound(host, level, click.pos, "powergrid:fuse_install", 1.0, 1.0);
+                return Some(InteractionResult::Success);
+            }
         }
         let facts = host.block_states();
         let terminal = clicked_terminal(&block, event.state, &facts, click.pos, click.hit)?;
@@ -460,19 +503,17 @@ impl BlockPart for DevicePart {
         // The wire cutter removes every wire at this block.
         if item_id == "powergrid:wire_cutter" {
             let cut = with_grid(dimension, |grid| {
-                let wires: Vec<(Endpoint, Endpoint)> = grid
-                    .wires()
-                    .filter(|link| link.a.pos == click.pos || link.b.pos == click.pos)
-                    .map(|link| (link.a, link.b))
-                    .collect();
-                for (a, b) in &wires {
-                    grid.disconnect(*a, *b);
+                let wires = wires_at(grid, click.pos);
+                for link in &wires {
+                    grid.disconnect(link.a, link.b);
                 }
                 wires
             });
-            for (a, b) in cut {
-                mark_changed(host, level, a.pos);
-                mark_changed(host, level, b.pos);
+            if !cut.is_empty() {
+                sound(host, level, click.pos, "powergrid:wire_cut", 0.75, 1.25);
+            }
+            for link in cut {
+                drop_wire(host, level, click.pos, &link);
             }
             return Some(InteractionResult::Success);
         }
@@ -510,8 +551,19 @@ impl BlockPart for DevicePart {
         if length > entry.maximum_length {
             return Some(InteractionResult::Fail);
         }
-        let connected = with_grid(dimension, |grid| grid.connect(first, second, entry, length));
-        if !connected {
+        // Both ends must still be there, and not joined yet, before anything is paid.
+        let free = with_grid(dimension, |grid| {
+            grid.has_terminal(first) && grid.has_terminal(second) && grid.wire(first, second).is_none()
+        });
+        let Some(player) = host.player(click.player).filter(|_| free) else {
+            return Some(InteractionResult::Fail);
+        };
+        if !crate::items::pay(host, player, &first_item, wire_items(&entry, length)) {
+            let missing = Text::translate("powergrid.message.connection_missing_items", Vec::new());
+            let _ = player.action_bar(host, crate::goggles::styled(missing, "red"));
+            return Some(InteractionResult::Fail);
+        }
+        if !with_grid(dimension, |grid| grid.connect(first, second, entry, length)) {
             return Some(InteractionResult::Fail);
         }
         mark_changed(host, level, first.pos);
@@ -539,9 +591,8 @@ impl BlockPart for DevicePart {
         if block == "powergrid:fuse_holder" {
             let level = host.level(host.dimension())?;
             let dimension = DimensionRef::of(level);
-            let state = with_grid(dimension, |grid| grid.fuse_state(click.pos))
-                .unwrap_or(settings::FUSE_CLOSED);
-            if state == settings::FUSE_BLOWN {
+            let state = with_grid(dimension, |grid| grid.fuse_state(click.pos));
+            if state == Some(settings::FUSE_BLOWN) {
                 with_grid(dimension, |grid| {
                     grid.set_fuse_state(click.pos, settings::FUSE_OPEN)
                 });
@@ -664,16 +715,19 @@ impl BlockEntityPart for DevicePart {
         if let DeviceKind::Winding { magnetic_axis, .. } = &mut kind {
             *magnetic_axis = winding_axis.unwrap_or(0);
         }
-        let switch_open = {
+        let (switch_open, placed_fuse) = {
             let facts = host.block_states();
-            state.property(&facts, "open").ok().flatten() == Some("true")
+            (
+                state.property(&facts, "open").ok().flatten() == Some("true"),
+                state.property(&facts, "state").ok().flatten().map(settings::fuse_state_from_name),
+            )
         };
         // Only rebuild a wire when the peer block is loaded and still a
         // device: a stale saved endpoint must not resurrect a wire into a
         // removed block. A peer in an unloaded chunk is kept: its endpoint
         // becomes a placeholder node and migrates when the block loads, as
         // upstream's `globalExternalNodes` does.
-        let saved: Vec<SavedWire> = saved_wires(&data)
+        let saved: Vec<SavedWire> = saved_wires(&data, pos)
             .into_iter()
             .filter(|wire| {
                 let peer_loaded = level.is_loaded(&*host, wire.peer.pos);
@@ -697,8 +751,8 @@ impl BlockEntityPart for DevicePart {
                 grid.register_rotor_part(pos, part);
             }
             match grid.device(pos).map(|device| device.kind.clone()) {
-                // The basin heater's temperature, read back by its boiler heater.
-                Some(DeviceKind::BasinHeater) => {
+                // The temperature, `ThermalBehaviour.read`.
+                Some(DeviceKind::BasinHeater | DeviceKind::HeatingCoil) => {
                     let temperature = match data.get(&"Temperature".into()) {
                         Some(Tag::Double(bits)) => Some(f64::from_bits(*bits)),
                         // A float from a world another build saved.
@@ -706,7 +760,7 @@ impl BlockEntityPart for DevicePart {
                         _ => None,
                     };
                     if let Some(temperature) = temperature {
-                        grid.set_heater_temperature(pos, temperature);
+                        grid.set_heater_temperature(pos, temperature, ambient_temperature(0.8));
                     }
                 }
                 // `BatteryBlockEntity.read`: the stored energy, or the initial charge.
@@ -715,11 +769,13 @@ impl BlockEntityPart for DevicePart {
                         .unwrap_or(crate::battery::ACID_CAPACITY * crate::battery::ACID_INITIAL_CHARGE);
                     grid.set_battery_energy(pos, energy);
                 }
-                // `FuseHolderBlockEntity.read`: the saved fuse state. A device
-                // still in the grid keeps its live state.
+                // `FuseHolderBlockEntity.read`: the saved fuse state, or for a
+                // holder just placed its block's. A device still in the grid
+                // keeps its live state.
                 Some(DeviceKind::Fuse { .. }) if !existed => {
                     let state = settings::int(&data, settings::FUSE_STATE)
-                        .unwrap_or(settings::FUSE_CLOSED);
+                        .or(placed_fuse)
+                        .unwrap_or(settings::FUSE_OPEN);
                     grid.set_fuse_state(pos, state);
                 }
                 // `EnergyMeterBlockEntity.read`: the saved counter.
@@ -798,9 +854,9 @@ impl BlockEntityPart for DevicePart {
         with_grid(dimension, |grid| {
             for link in grid.wires() {
                 if link.a.pos == pos {
-                    list.push(wire_tag(link, link.a.terminal, link.b));
+                    list.push(wire_tag(link, link.a, link.b));
                 } else if link.b.pos == pos {
-                    list.push(wire_tag(link, link.b.terminal, link.a));
+                    list.push(wire_tag(link, link.b, link.a));
                 }
             }
         });
@@ -826,8 +882,7 @@ impl BlockEntityPart for DevicePart {
         if let Some(state) = fuse {
             event.tag.insert("State".into(), Tag::Int(state));
         }
-        // `ThermalBehaviour.write`: the basin heater's temperature, restored on load
-        // and read back by its boiler heater.
+        // `ThermalBehaviour.write`: the temperature of a heater or a coil.
         match with_grid(dimension, |grid| grid.heater_temperature(pos)) {
             Some(temperature) => {
                 event
@@ -945,9 +1000,9 @@ impl BlockEntityPart for DevicePart {
             }
         }
         // Keep the fuse's block state in step with the electric fuse.
-        if block == "powergrid:fuse_holder" {
-            let fuse = with_grid(dimension, |grid| grid.fuse_state(pos))
-                .unwrap_or(settings::FUSE_CLOSED);
+        if block == "powergrid:fuse_holder"
+            && let Some(fuse) = with_grid(dimension, |grid| grid.fuse_state(pos))
+        {
             let name = settings::fuse_state_name(fuse);
             let host = event.subject.host();
             let current = {
@@ -957,6 +1012,9 @@ impl BlockEntityPart for DevicePart {
             if current.as_deref() != Some(name) {
                 let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
                 let _ = level.set_block_property(host, pos, "state", name, flags);
+                if fuse == settings::FUSE_BLOWN {
+                    sound(host, level, pos, "powergrid:fuse_pops", 1.0, 1.0);
+                }
             }
         }
         // The grounding rod scans its ground on upstream's lazy tick.
@@ -986,7 +1044,7 @@ impl BlockEntityPart for DevicePart {
         }
         // Send the goggle reading to clients as one-shot update fields.
         if crate::goggles::BLOCKS.contains(&block.as_str()) && due(dimension.0, pos, GOGGLE_TICKS) {
-            let range = event.subject.with_view(|view| menu::gauge_range(view.nbt())).unwrap_or(0);
+            let range = event.subject.with_view(|view| gauge_range(&block, view.nbt())).unwrap_or(0);
             let reading = with_grid(dimension, |grid| goggle_reading(grid, &block, pos, range));
             if let Some(reading) = reading
                 && goggle_due(dimension.0, pos, reading.figures())
@@ -1021,10 +1079,15 @@ impl BlockEntityPart for DevicePart {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         TICKS.with(|ticks| ticks.borrow_mut().remove(&(dimension, pos)));
         SENT.with(|sent| sent.borrow_mut().remove(&(dimension, pos)));
-        with_grid(DimensionRef(dimension), |grid| {
+        let lost = with_grid(DimensionRef(dimension), |grid| {
+            let lost = wires_at(grid, pos);
             grid.remove_rotor_part(pos);
             grid.remove_winding_part(pos);
             grid.remove_device(pos);
+            lost
+        });
+        LOST.with(|queue| {
+            queue.borrow_mut().extend(lost.into_iter().map(|link| (dimension, pos, link)));
         });
     }
 
@@ -1048,9 +1111,45 @@ impl BlockEntityPart for DevicePart {
     }
 }
 
-fn wire_tag(link: &WireLink, this_terminal: u32, peer: Endpoint) -> Tag {
+/// The wires that end at a block.
+fn wires_at(grid: &WorldGrid, pos: [i32; 3]) -> Vec<WireLink> {
+    grid.wires().filter(|link| link.a.pos == pos || link.b.pos == pos).cloned().collect()
+}
+
+/// How many items a wire is made of (`WireItemEntry.itemCount`, at least one).
+fn wire_items(entry: &wire_model::WireItemEntry, length: f64) -> u32 {
+    entry.item_count(length).max(1) as u32
+}
+
+/// Drops the items of a wire that is gone, and has its ends saved without it.
+fn drop_wire(host: &mut dyn ServerHost, level: LevelRef, at: [i32; 3], link: &WireLink) {
+    if let Some(item) = wire_model::item_for_entry(&link.entry) {
+        crate::items::drop_at(host, level, at, item, wire_items(&link.entry, link.length));
+    }
+    for end in [link.a.pos, link.b.pos] {
+        if level.is_loaded(&*host, end) {
+            mark_changed(host, level, end);
+        }
+    }
+}
+
+fn sound(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], sound: &str, volume: f32, pitch: f32) {
+    let at = pos.map(|v| f64::from(v) + 0.5);
+    level.play_sound(host, sound, at, SoundSource::Blocks, volume, pitch, None);
+}
+
+/// Whether an item is a fuse for the holder.
+fn resets_fuse(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
+    mod_api::Identifier::parse("powergrid:fuse_resetting")
+        .ok()
+        .and_then(|id| host.tags().key(&id))
+        .is_some_and(|key| host.tags().is_in_tag(stack.item(), key.typed()) == Some(true))
+}
+
+fn wire_tag(link: &WireLink, this: Endpoint, peer: Endpoint) -> Tag {
     Tag::compound([
-        ("This", Tag::Int(this_terminal as i32)),
+        ("At", Tag::IntArray(this.pos.to_vec())),
+        ("This", Tag::Int(this.terminal as i32)),
         ("PeerPos", Tag::IntArray(peer.pos.to_vec())),
         ("PeerTerminal", Tag::Int(peer.terminal as i32)),
         ("Type", Tag::String(wire_model::item_for_entry(&link.entry).unwrap_or("powergrid:wire").into())),
@@ -1069,7 +1168,9 @@ struct SavedWire {
     temperature: Option<f64>,
 }
 
-fn saved_wires(data: &Compound) -> Vec<SavedWire> {
+/// The wires in a block entity's data. One that names another block than `pos` came with a copy
+/// of that block, which has no wire of its own; a save of an older build names none.
+fn saved_wires(data: &Compound, pos: [i32; 3]) -> Vec<SavedWire> {
     let Some(Tag::List(list)) = data.get(&"Wires".into()) else {
         return Vec::new();
     };
@@ -1078,6 +1179,9 @@ fn saved_wires(data: &Compound) -> Vec<SavedWire> {
         let Tag::Compound(entry) = tag else {
             continue;
         };
+        if matches!(entry.get(&"At".into()), Some(Tag::IntArray(at)) if at[..] != pos) {
+            continue;
+        }
         let int = |key: &str| match entry.get(&key.into()) {
             Some(Tag::Int(value)) => Some(*value),
             _ => None,
@@ -1107,9 +1211,13 @@ fn saved_wires(data: &Compound) -> Vec<SavedWire> {
         out.push(SavedWire {
             this: this.max(0) as u32,
             peer: Endpoint::new(peer_pos, peer_terminal.max(0) as u32),
+            length: double("Length")
+                .filter(|length| length.is_finite())
+                .unwrap_or(0.0)
+                .clamp(0.0, entry_data.maximum_length),
+            temperature: double("Temperature")
+                .filter(|t| t.is_finite() && *t >= crate::grid::ABSOLUTE_ZERO),
             entry: entry_data,
-            length: double("Length").unwrap_or(0.0),
-            temperature: double("Temperature"),
         });
     }
     out
@@ -1117,7 +1225,7 @@ fn saved_wires(data: &Compound) -> Vec<SavedWire> {
 
 fn restore_wire(grid: &mut WorldGrid, pos: [i32; 3], wire: SavedWire) {
     let first = Endpoint::new(pos, wire.this);
-    if grid.connect(first, wire.peer, wire.entry, wire.length)
+    if grid.restore(first, wire.peer, wire.entry, wire.length)
         && let Some(temperature) = wire.temperature
         && let Some(link) = grid.wire_mut(first, wire.peer)
     {
@@ -1221,9 +1329,33 @@ pub fn level_tick(host: &mut dyn ServerHost, event: &LevelTickPreEvent) {
             Vec::new()
         }
     });
+    // A burnt wire leaves nothing.
     for (a, b) in burnt {
         mark_changed(host, event.level, a.pos);
         mark_changed(host, event.level, b.pos);
+    }
+    // `ThermalBehaviour`: a coil held too hot takes its block with it.
+    for pos in with_grid(dimension, WorldGrid::take_overheated) {
+        if !event.level.is_loaded(&*host, pos) {
+            continue;
+        }
+        let _ = event.level.destroy_block(host, pos, false, None, None, false);
+        let center = pos.map(|v| f64::from(v) + 0.5);
+        let settings = ExplosionSettings {
+            damage_type: Some("powergrid:overloaded_machine".into()),
+            ..Default::default()
+        };
+        let _ = event.level.explode(host, None, center, 1.0, false, ExplosionInteraction::Block, settings);
+    }
+    let lost = LOST.with(|queue| {
+        let mut queue = queue.borrow_mut();
+        let (here, elsewhere) = queue.drain(..).partition(|(at, ..)| *at == dimension.0);
+        *queue = elsewhere;
+        here
+    });
+    let lost: Vec<(DimensionKey, [i32; 3], WireLink)> = lost;
+    for (_, pos, link) in lost {
+        drop_wire(host, event.level, pos, &link);
     }
 }
 
@@ -1233,6 +1365,47 @@ pub fn server_stopped() {
     PENDING.with(|pending| pending.borrow_mut().clear());
     TICKS.with(|ticks| ticks.borrow_mut().clear());
     SENT.with(|sent| sent.borrow_mut().clear());
+    LOST.with(|lost| lost.borrow_mut().clear());
+}
+
+/// What a gauge measures, its reading and the most it shows. None when it isn't one or its
+/// device isn't in the grid.
+#[cfg(not(test))]
+pub fn gauge_reading(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<(settings::Gauge, f32, f32)> {
+    let block = block_id(level.block_state(host, pos)?, host)?;
+    let range = create::api::settings::get_value(host, level, pos)?;
+    with_grid(DimensionRef::of(level), |grid| {
+        grid.device(pos)?;
+        match goggle_reading(grid, &block, pos, range)? {
+            crate::goggles::Reading::Gauge { gauge, value, max } => Some((gauge, value, max)),
+            _ => None,
+        }
+    })
+}
+
+/// What a schematic asks for a block, where it isn't the block's item alone
+/// (`FuseHolderBlock.getRequiredItems`): a closed holder has a wire in it.
+#[cfg(not(test))]
+pub fn register_requirements() {
+    use create::api::schematics::{ItemRequirement, register_item_requirement};
+    let asked = register_item_requirement("powergrid:fuse_holder", |q| {
+        holds_fuse(q.data, q.property("state")).then(|| {
+            ItemRequirement::Items(vec![
+                ("powergrid:fuse_holder".to_owned(), 1),
+                ("powergrid:iron_wire".to_owned(), 1),
+            ])
+        })
+    });
+    if let Err(e) = asked {
+        eprintln!("powergrid: the price of a fuse holder was refused: {e}");
+    }
+}
+
+/// Whether a fuse holder in a schematic is closed.
+fn holds_fuse(data: Option<&Compound>, state: Option<&str>) -> bool {
+    data.and_then(|data| settings::int(data, settings::FUSE_STATE))
+        .or(state.map(settings::fuse_state_from_name))
+        == Some(settings::FUSE_CLOSED)
 }
 
 /// What a device with goggle lines reads after this tick's solve (`getValue` of the gauges,
@@ -1246,6 +1419,9 @@ fn goggle_reading(grid: &WorldGrid, block: &str, pos: [i32; 3], range: i32) -> O
         // `-voltageSourceNode.getCurrent()`: the coupling is the circuit's third node.
         let current = -grid.device_node_value(pos, 2).unwrap_or(0.0);
         return Some(Reading::CreativeSource { voltage: across() as f32, current: current as f32 });
+    }
+    if block == crate::heating_coil::BLOCK {
+        return grid.heater_temperature(pos).map(|t| Reading::Coil { temperature: t as f32 });
     }
     let gauge = crate::goggles::gauge_of(block)?;
     let wire = |index| grid.device_wire(pos, index).and_then(|wire| grid.wire_current_voltage(wire));
@@ -1388,6 +1564,11 @@ fn assembly_axis(block: &str, axis_property: Option<&str>, facing: Direction) ->
 fn machine_axis(state: BlockState, facts: &BlockStates<'_>, block: &str) -> usize {
     let axis = state.property(facts, "axis").ok().flatten();
     assembly_axis(block, axis, facing(state, facts))
+}
+
+/// The axis a rotor part turns on. None for another block.
+pub fn rotor_axis(state: BlockState, facts: &BlockStates<'_>, block: &str) -> Option<usize> {
+    rotor_blocks().contains(&block).then(|| machine_axis(state, facts, block))
 }
 
 /// A block's rotor assembly part, if it is one.
@@ -1782,11 +1963,12 @@ mod tests {
     #[test]
     fn the_energy_meter_passes_a_wrench_and_wires() {
         // `EnergyMeterBlock.use` returns PASS for a wrench; wires connect.
-        assert!(!energy_meter_opens(Some("create:wrench")));
-        assert!(!energy_meter_opens(Some("powergrid:wire_cutter")));
-        assert!(!energy_meter_opens(Some("powergrid:wire")));
-        assert!(energy_meter_opens(Some("minecraft:stick")));
-        assert!(energy_meter_opens(None));
+        assert!(!energy_meter_opens(Some("create:wrench"), true));
+        assert!(!energy_meter_opens(Some("another:wrench"), true));
+        assert!(!energy_meter_opens(Some("powergrid:wire_cutter"), false));
+        assert!(!energy_meter_opens(Some("powergrid:wire"), false));
+        assert!(energy_meter_opens(Some("minecraft:stick"), false));
+        assert!(energy_meter_opens(None, false));
     }
 
     #[test]
@@ -1797,6 +1979,111 @@ mod tests {
         assert!(keep_saved_wire(true, true));
         // The peer is loaded but the device was removed.
         assert!(!keep_saved_wire(true, false));
+    }
+
+    const A: Endpoint = Endpoint { pos: [0, 0, 0], terminal: 0 };
+    const B: Endpoint = Endpoint { pos: [8, 0, 0], terminal: 0 };
+
+    /// Two connectors, joined by a wire, and what the first saves.
+    fn joined() -> (WorldGrid, Compound) {
+        let mut grid = WorldGrid::new();
+        grid.register_device(A.pos, DeviceKind::Connector);
+        grid.register_device(B.pos, DeviceKind::Connector);
+        let entry = wire_model::entry_for_item("powergrid:wire").unwrap();
+        assert!(grid.connect(A, B, entry, 8.0));
+        let mut data = Compound::new();
+        data.insert("Wires".into(), Tag::List(vec![wire_tag(grid.wire(A, B).unwrap(), A, B)]));
+        (grid, data)
+    }
+
+    fn load(grid: &mut WorldGrid, data: &Compound, pos: [i32; 3]) {
+        for wire in saved_wires(data, pos) {
+            restore_wire(grid, pos, wire);
+        }
+    }
+
+    #[test]
+    fn a_saved_wire_comes_back_from_new_and_old_saves() {
+        let (_, data) = joined();
+        let mut grid = WorldGrid::new();
+        grid.register_device(A.pos, DeviceKind::Connector);
+        load(&mut grid, &data, A.pos);
+        assert_eq!(grid.wire(A, B).map(|link| (link.length, link.count)), Some((8.0, 4)));
+
+        // An older build's wire doesn't name the block that saved it.
+        let old = Tag::compound([
+            ("This", Tag::Int(0)),
+            ("PeerPos", Tag::IntArray(B.pos.to_vec())),
+            ("PeerTerminal", Tag::Int(0)),
+            ("Type", Tag::String("powergrid:wire".into())),
+            ("Count", Tag::Int(4)),
+            ("Length", Tag::Double(8f64.to_bits())),
+            ("Temperature", Tag::Double(20f64.to_bits())),
+        ]);
+        let mut data = Compound::new();
+        data.insert("Wires".into(), Tag::List(vec![old]));
+        let mut grid = WorldGrid::new();
+        grid.register_device(A.pos, DeviceKind::Connector);
+        load(&mut grid, &data, A.pos);
+        assert_eq!(grid.wire(A, B).map(|link| link.length), Some(8.0));
+    }
+
+    #[test]
+    fn a_wire_that_dropped_its_items_does_not_come_back() {
+        let (mut grid, stale) = joined();
+        assert_eq!(wires_at(&grid, B.pos).len(), 1);
+        grid.remove_device(B.pos);
+        grid.register_device(B.pos, DeviceKind::Connector);
+        load(&mut grid, &stale, A.pos);
+        assert_eq!(grid.wire_count(), 0);
+        // A new wire there is saved and read as any other.
+        let entry = wire_model::entry_for_item("powergrid:wire").unwrap();
+        assert!(grid.connect(A, B, entry, 8.0));
+        assert_eq!(grid.wire_count(), 1);
+
+        // A copy of the block elsewhere has no wire.
+        let copy = [0, 5, 0];
+        grid.register_device(copy, DeviceKind::Connector);
+        load(&mut grid, &stale, copy);
+        assert_eq!(grid.wire_count(), 1);
+    }
+
+    #[test]
+    fn a_corrupt_wire_length_is_held_to_its_type() {
+        let (grid, mut data) = joined();
+        let mut link = grid.wire(A, B).unwrap().clone();
+        for (length, read) in [(1e9, 24.0), (f64::NAN, 0.0), (-3.0, 0.0)] {
+            link.length = length;
+            data.insert("Wires".into(), Tag::List(vec![wire_tag(&link, A, B)]));
+            assert_eq!(saved_wires(&data, A.pos)[0].length, read);
+        }
+        assert_eq!(wire_items(&link.entry, 0.0), 1);
+        assert_eq!(wire_items(&link.entry, 24.0), 12);
+    }
+
+    #[test]
+    fn a_schematic_asks_a_wire_for_a_closed_fuse_only() {
+        let saved = |state| {
+            let mut data = Compound::new();
+            settings::put_int(&mut data, settings::FUSE_STATE, state);
+            data
+        };
+        assert!(holds_fuse(Some(&saved(settings::FUSE_CLOSED)), Some("open")));
+        assert!(!holds_fuse(Some(&saved(settings::FUSE_BLOWN)), Some("closed")));
+        assert!(holds_fuse(None, Some("closed")));
+        assert!(!holds_fuse(Some(&Compound::new()), Some("open")));
+        assert!(!holds_fuse(None, None));
+    }
+
+    #[test]
+    fn a_coil_reads_its_temperature() {
+        let mut grid = WorldGrid::new();
+        grid.register_device(A.pos, DeviceKind::HeatingCoil);
+        grid.set_heater_temperature(A.pos, 250.0, 20.0);
+        assert_eq!(
+            goggle_reading(&grid, crate::heating_coil::BLOCK, A.pos, 0),
+            Some(crate::goggles::Reading::Coil { temperature: 250.0 })
+        );
     }
 
     #[test]
