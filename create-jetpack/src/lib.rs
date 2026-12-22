@@ -9,6 +9,7 @@
 //! - Dedicated keybindings (`G` engine, `H` hover), movement input sync, thruster particles,
 //!   elytra boost, fall-damage reset, item air bar, worn 3D back layer, and client HUD gauge.
 
+mod create_tags;
 mod create_kinetics;
 mod engine;
 mod placement;
@@ -26,7 +27,7 @@ use mod_api::{
     Hooks, Host, HostBlockStates, HostSide, Identifier, InteractionResult, ItemBarEvent,
     ItemDisplayContext, ItemKey, ItemPart, ItemStack, KeyConflictContext, KeyRegistration,
     LayerTarget, LevelHost, LevelRandomHost, MovementInputUpdateEvent, NeighbourUpdate,
-    OnBlockPlacedByEvent, PackPosition, PackRegistration, PackSource, PackType, ParticleKey,
+    OnBlockPlacedByEvent, ParticleKey,
     ParticleOptions, PayloadId, PlayerLoggedInEvent,
     PlayerModel, PlayerTickPostEvent, RegisterEntityLayersEvent, RegisterGuiLayersEvent, Registrar,
     RegistrationContext, RightClickItemEvent, ServerHost, ServerStoppedEvent, SoundSource,
@@ -621,32 +622,13 @@ struct CreateJetpack;
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateJetpack {
-    /// A hidden, always-active data pack adding the worn jetpacks to
-    /// `#create:pressurized_air_sources`: a mod may not ship files in Create's namespace
-    /// itself, and this is how the jar overrides of other ports reach another namespace.
-    fn add_pack_finders(
+    /// The blocks and items the port adds to Create's tags.
+    fn data_pack_files(
         &self,
-        _context: &mut dyn mod_api::PackDiscoveryContext,
-        event: &mut mod_api::AddPackFindersEvent<'_>,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
     ) {
-        if event.packs.pack_type() != PackType::ServerData {
-            return;
-        }
-        let Ok(location) =
-            Identifier::parse("create_jetpack:data/create_jetpack/datapacks/jetpack_pressurized_air")
-        else {
-            return;
-        };
-        let mut pack = PackRegistration::new(
-            location,
-            PackType::ServerData,
-            Text::literal("Jetpacks as Create pressurized air sources"),
-        );
-        pack.source = PackSource::BuiltIn;
-        pack.always_active = true;
-        pack.position = PackPosition::Top;
-        pack.hidden = true;
-        let _ = event.packs.add_pack_finders(pack);
+        create_tags::contribute(event.files);
     }
 
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
@@ -1221,5 +1203,24 @@ mod tests {
         }
         // What the copied air lands under is what the jetpack reads.
         assert_eq!(ITEM_AIR_KEY, "create:backtank_air");
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_jetpack", Box::new(CreateJetpack))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
