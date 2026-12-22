@@ -16,6 +16,7 @@ mod commands;
 mod config;
 mod depositor;
 mod items;
+mod machine;
 mod salepoint;
 mod saved;
 mod sub_account_list;
@@ -94,17 +95,6 @@ impl Hooks for Numismatics {
         admin::clear();
     }
 
-    /// `AbstractDepositorBlock.onRemove`: a depositor's coin bag drops with it.
-    fn block_drops(
-        &self,
-        level: &dyn mod_api::LevelHost,
-        event: &mut mod_api::BlockDropsEvent<'_>,
-    ) -> mod_api::Flow {
-        depositor::block_drops(level, event);
-        brass_depositor::block_drops(level, event);
-        mod_api::Flow::Continue
-    }
-
     /// `NumismaticsCommands`: `/numismatics` and its `/nm` shortcut.
     fn register_commands(
         &self,
@@ -117,6 +107,22 @@ impl Hooks for Numismatics {
 
 #[cfg(test)]
 mod tests {
+    use super::Numismatics;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("numismatics", Box::new(Numismatics))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
+
     #[test]
     fn the_mod_registers_its_hooks() {
         // Compiling the `sunrise_mod` impl above is the check; the parts'

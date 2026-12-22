@@ -9,7 +9,10 @@
 //! and holds the coin bag; the purchase menu (right-click) pays the price and
 //! takes the filtered stack out of the target.
 //!
-//! Not ported: Create's `FilterItem` special filters, the goggles tooltip, the
+//! The filter slot holds a copy of the clicked stack, and refuses Create's
+//! filter items as upstream does.
+//!
+//! Not ported: the hover tooltip, the
 //! energy and fluid target states, upstream's timed multi-step transaction
 //! (the purchase is one step here), the target-control protocol
 //! (`SalepointTargetBehaviour` wrapped around other blocks' capabilities; this
@@ -20,12 +23,13 @@ use crate::account::Authorization;
 use crate::bank;
 use crate::coin::Coin;
 use crate::items;
+use crate::machine;
 use mod_api::{
-    BlockClick, BlockPart, ClientHost, Compound, DrawContext, Flow, Host,
+    BlockClick, BlockEntityPart, BlockEntityTickEvent, BlockPart, ClientHost, Compound, DrawContext, Flow, Host,
     HostSide, HostTransaction, InteractionResult, ItemPart, ItemStack,
-    LevelRef, MenuButtonEvent, MenuClickedEvent, MenuContainer, MenuPart, MenuRemovedEvent,
+    LevelRandomHost, LevelRef, MenuButtonEvent, MenuClickedEvent, MenuContainer, MenuPart, MenuRemovedEvent,
     MenuReplace, MenuScreen, MenuScreenFrame, MenuScreenLayout, MenuScreenOpen, MenuSlotChangedEvent,
-    MenuSlotRulesEvent, ModMenuOpen, PlayerRef, Registrar, ScreenSlot, ServerHost, SetPlacedByEvent,
+    MenuSlotRulesEvent, ModMenuOpen, PlayerRef, PreRemoveSideEffectsEvent, Registrar, ScreenSlot, ServerHost, SetPlacedByEvent,
     HostBlockStates, SoundSource, Tag, Text, UseItemOnEvent, UseOnEvent,
 };
 use std::cell::RefCell;
@@ -105,7 +109,7 @@ impl Saved {
         if let Some(Tag::Compound(coin_tag)) = nbt.get(&COINS.into()) {
             for coin in Coin::ALL {
                 if let Some(Tag::Int(count)) = coin_tag.get(&coin.name().into()) {
-                    coins[coin.ordinal()] = *count;
+                    coins[coin.ordinal()] = (*count).max(0);
                 }
             }
         }
@@ -178,7 +182,7 @@ fn read_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<(mod_api::
 }
 
 fn save(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef, saved: &Saved) {
-    let _ = be.merge_data(host, saved.to_data());
+    machine::save(host, be, saved.to_data());
 }
 
 pub fn register(r: &mut dyn Registrar) {
@@ -199,7 +203,6 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, SalepointPart) {
         log::error!("the salepoint's block entity was refused: {e:?}");
     }
-    r.block_part(key, SalepointPart);
     r.menu_part(CONFIG_MENU, SalepointPart);
     r.menu_part(PURCHASE_MENU, SalepointPart);
     let _ = r.register_menu_screen(CONFIG_MENU, Arc::new(config_screen));
@@ -401,7 +404,7 @@ fn count_in_target(
             break;
         };
         if let Some(stack) = existing
-            && crate::vendor::matches_filter(&*host, filter, &stack)
+            && machine::same_goods(filter, &stack)
         {
             total += stack.count() as i32;
         }
@@ -433,7 +436,7 @@ fn take_from_target(
         let Some(stack) = existing else {
             continue;
         };
-        if !crate::vendor::matches_filter(&*host, filter, &stack) {
+        if !machine::same_goods(filter, &stack) {
             continue;
         }
         let take = (stack.count() as i32).min(left);
@@ -613,6 +616,100 @@ fn host_of<'a, 'b>(host: &'a HostSide<'b>) -> &'a dyn Host {
 }
 
 #[mod_api::sunrise_part]
+impl BlockEntityPart for SalepointPart {
+    /// `SalepointBlockEntity.dropContents`: everything but a copied filter.
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        event.effects.set_keep_contents(true);
+        let filter = event.entity.copy_item_slot(FILTER_SLOT);
+        let real = machine::filter_is_real(event.entity.nbt(), filter.as_ref());
+        for slot in (0..CONTAINER_SLOTS as u32).filter(|slot| *slot != FILTER_SLOT || real) {
+            if let Some(stack) = event.entity.copy_item_slot(slot) {
+                let _ = event.effects.drop_slot(Some(stack));
+            }
+        }
+        let saved = Saved::read(event.entity.nbt());
+        machine::drop_bag_and_trust_list(event, &saved.coins);
+    }
+
+    /// `SalepointBlockEntity.lazyTick`: a card in the salepoint takes the bag into its account.
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((be, level, mut saved)) = event
+            .subject
+            .with_view(|v| (v.handle(), v.level(), Saved::read(v.nbt())))
+        else {
+            return;
+        };
+        let host = event.subject.host();
+        if level.game_time(&*host).is_none_or(|now| now % 10 != 0) {
+            return;
+        }
+        let card = be.item_slot(&*host, CARD_SLOT).ok().flatten();
+        if machine::deposit_bag(card.as_ref(), &mut saved.coins) {
+            save(host, be, &saved);
+        }
+    }
+}
+
+/// `SalepointConfigMenu.clicked` on the filter slot, and `quickMoveStack` from the player's
+/// inventory: coins go into the bag, and a stack becomes the filter when there is none.
+fn filter_or_shift_clicked(
+    host: &mut dyn ServerHost,
+    event: &MenuClickedEvent<'_>,
+    session: Session,
+) -> Flow {
+    let Some(menu) = host
+        .player(event.uuid)
+        .and_then(|player| player.container_menu(&*host))
+    else {
+        return Flow::Cancel;
+    };
+    let Some((be, mut saved)) = read_at(&*host, session.level, session.pos) else {
+        return Flow::Cancel;
+    };
+    let old = be.item_slot(&*host, FILTER_SLOT).ok().flatten();
+    let copied = if event.slot == CFG_FILTER as i32 {
+        let real = be
+            .data(&*host)
+            .is_some_and(|data| machine::filter_is_real(&data, old.as_ref()));
+        if real {
+            return Flow::Continue;
+        }
+        let Some(copied) = machine::filter_click(host, menu, event) else {
+            return Flow::Continue;
+        };
+        copied
+    } else {
+        let Some((place, stack)) = machine::shifted_stack(&*host, menu, event) else {
+            return Flow::Continue;
+        };
+        if machine::shift_coins(host, &place, &stack, &mut saved.coins) {
+            save(host, be, &saved);
+            let items = menu_items(host, session.level, session.pos, false);
+            let _ = menu.set_items(host, items);
+            return Flow::Cancel;
+        }
+        if old.is_some() || crate::vendor::is_card(&*host, &stack) {
+            return Flow::Continue;
+        }
+        Some(stack)
+    };
+    // `ItemSalepointState.canChangeFilterTo`.
+    let refused = copied
+        .as_ref()
+        .is_some_and(|stack| machine::is_filter_item(&*host, stack));
+    if !refused {
+        machine::set_filter_copy(host, be, FILTER_SLOT, copied);
+    }
+    let items = menu_items(host, session.level, session.pos, false);
+    let _ = menu.set_items(host, items);
+    Flow::Cancel
+}
+
+#[mod_api::sunrise_part]
 impl MenuPart for SalepointPart {
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent<'_>) -> Flow {
         let Some(session) = SESSIONS.with_borrow(|s| s.get(&event.uuid).copied()) else {
@@ -626,6 +723,9 @@ impl MenuPart for SalepointPart {
         };
         if session.purchase {
             return Flow::Continue;
+        }
+        if slot == CFG_FILTER || slot >= CFG_SLOTS {
+            return filter_or_shift_clicked(host, event, session);
         }
         if !(CFG_COINS..CFG_COINS + 6).contains(&slot) {
             return Flow::Continue;
@@ -732,7 +832,8 @@ impl MenuPart for SalepointPart {
                 });
                 event.max_stack = 1;
             }
-            CFG_FILTER => event.max_stack = 1,
+            // Clicks copy into it; only an old filter comes out.
+            CFG_FILTER => event.may_place = false,
             _ => {
                 // Coin displays are read-only.
                 if event.slot < CFG_COINS + 6 {
@@ -845,7 +946,8 @@ fn purchase(
     for coin in Coin::ALL {
         let price = saved.prices[coin.ordinal()];
         if price > 0 {
-            saved.coins[coin.ordinal()] += price;
+            let held = &mut saved.coins[coin.ordinal()];
+            *held = held.saturating_add(price);
         }
     }
     if let Some(be) = host.block_entity(session.level, session.pos) {
@@ -969,9 +1071,6 @@ fn purchase_screen(_host: &dyn ClientHost, _open: MenuScreenOpen<'_>) -> Option<
     });
     Some(screen)
 }
-
-#[mod_api::sunrise_part]
-impl mod_api::BlockEntityPart for SalepointPart {}
 
 #[cfg(test)]
 mod tests {

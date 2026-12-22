@@ -8,21 +8,24 @@
 //! player hands over the filtered item and is paid. Shift-right-clicking opens
 //! the configuration menu for the owner.
 //!
-//! Not ported: Create's special `FilterItem` filters (matching is by item and
-//! components), the goggles tooltip, the trust-list screen, and the item
-//! renderer on the block. The price sliders are +/- buttons in the menu.
+//! The filter slot holds a copy of the clicked stack, and its count is the
+//! amount of one trade. In SELL mode it may be one of Create's filter items.
+//!
+//! Not ported: the hover tooltip and the item renderer on the block. The price sliders are +/- buttons in the menu.
 
 use crate::account::Authorization;
 use crate::bank;
 use crate::coin::Coin;
 use crate::items;
+use crate::machine;
 use mod_api::{
-    BlockClick, BlockEntityPart, BlockPart, ClientHost, Compound, DrawContext, Flow, Hand, Host,
+    BlockClick, BlockEntityPart, BlockEntityTickEvent, BlockPart, ClientHost, Compound, DrawContext, Flow, Hand, Host,
     HostBlockStates,
-    HostSide, HostTransaction, InteractionResult, ItemPlace, ItemResource, ItemStack, LevelRef,
+    HostSide, HostTransaction, InteractionResult, ItemKey, ItemPlace, ItemResource, ItemStack, LevelRandomHost,
+    LevelRef,
     MenuButtonEvent, MenuClickedEvent, MenuContainer, MenuPart, MenuRemovedEvent, MenuReplace,
     MenuScreen, MenuScreenFrame, MenuScreenLayout, MenuScreenOpen, MenuSlotChangedEvent,
-    MenuSlotRulesEvent, ModMenuOpen, PlayerRef, Registrar, ScreenSlot, ServerHost, SetPlacedByEvent,
+    MenuSlotRulesEvent, ModMenuOpen, PlayerRef, PreRemoveSideEffectsEvent, Registrar, ScreenSlot, ServerHost, SetPlacedByEvent,
     SoundSource, Tag, Text, UseItemOnEvent,
 };
 use std::cell::RefCell;
@@ -59,6 +62,12 @@ const MODE: &str = "Mode";
 const EXTRACTION: &str = "EnableAutomatedExtraction";
 
 static BLOCK_KEYS: OnceLock<(mod_api::BlockKey, mod_api::BlockKey)> = OnceLock::new();
+/// Create's filter items, for the hopper check, which gets no host to read ids with.
+static FILTER_ITEMS: OnceLock<[ItemKey; 3]> = OnceLock::new();
+
+const MONEY_LAUNDERING: &str = "numismatics:money_laundering_builtin";
+const IS_THIS_LEGAL: &str = "numismatics:is_this_legal_builtin";
+const QUESTIONABLE_INVESTMENT: &str = "numismatics:questionable_investment_builtin";
 
 thread_local! {
     static SESSIONS: RefCell<HashMap<u128, (LevelRef, [i32; 3], i32)>> = RefCell::new(HashMap::new());
@@ -122,7 +131,7 @@ impl Saved {
         if let Some(Tag::Compound(coin_tag)) = nbt.get(&COINS.into()) {
             for coin in Coin::ALL {
                 if let Some(Tag::Int(count)) = coin_tag.get(&coin.name().into()) {
-                    coins[coin.ordinal()] = *count;
+                    coins[coin.ordinal()] = (*count).max(0);
                 }
             }
         }
@@ -179,7 +188,6 @@ impl Saved {
         data
     }
 
-    #[allow(dead_code)] // Read by tests and the goggles/purchase display to come.
     fn total_price(&self) -> i32 {
         Coin::ALL.into_iter().fold(0i32, |total, coin| {
             total.saturating_add(coin.to_spurs(self.prices[coin.ordinal()]))
@@ -194,7 +202,7 @@ fn read_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<(mod_api::
 }
 
 fn save(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef, saved: &Saved) {
-    let _ = be.merge_data(host, saved.to_data());
+    machine::save(host, be, saved.to_data());
 }
 
 fn is_creative(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> bool {
@@ -208,15 +216,21 @@ pub fn register(r: &mut dyn Registrar) {
     let vendor = r.block_key(VENDOR);
     let creative = r.block_key(CREATIVE_VENDOR);
     let _ = BLOCK_KEYS.set((vendor, creative));
+    let _ = FILTER_ITEMS.set([
+        r.item_key("create:filter"),
+        r.item_key("create:attribute_filter"),
+        r.item_key("create:package_filter"),
+    ]);
     for key in [vendor, creative] {
         r.block_container(
             &key,
             mod_api::ModContainer {
                 slots: CONTAINER_SLOTS,
-                faces: std::array::from_fn(|_| (0..CONTAINER_SLOTS).collect()),
-                inputs: (0..CONTAINER_SLOTS).collect(),
-                outputs: (0..CONTAINER_SLOTS).collect(),
-                insert_rules: vec![mod_api::ModContainerInsertRule::OnlyWhenEmpty; CONTAINER_SLOTS],
+                // `getSlotsForFace`: the stock only, never the card or the filter.
+                faces: std::array::from_fn(|_| (0..STOCK_SLOTS).collect()),
+                inputs: (0..STOCK_SLOTS).collect(),
+                outputs: (0..STOCK_SLOTS).collect(),
+                insert_rules: vec![mod_api::ModContainerInsertRule::SameKind; CONTAINER_SLOTS],
                 menu: None,
             },
         );
@@ -231,7 +245,6 @@ pub fn register(r: &mut dyn Registrar) {
         if let Err(e) = r.block_entity_part(&kind, VendorPart) {
             log::error!("the vendor's block entity was refused: {e:?}");
         }
-        r.block_part(key, VendorPart);
     }
     r.menu_part(MENU, VendorPart);
     let _ = r.register_menu_screen(MENU, Arc::new(vendor_screen));
@@ -255,22 +268,151 @@ fn play(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], id: &str) {
     let _ = level.play_sound(host, id, center(pos), SoundSource::Blocks, 0.5, 1.0, None);
 }
 
-/// Upstream's `matchesFilterItem(ItemStack, ItemStack)`: same item and the
-/// same components (the repair-cost component aside, which the API does not
-/// expose separately; item and components is the close match).
-pub(crate) fn matches_filter(_host: &dyn Host, filter: &ItemStack, other: &ItemStack) -> bool {
-    matches_filter_stack(filter, other)
+/// Whether the vendor's filter is a Create filter item that decides by its rules
+/// (`filterActsSpecial`): only a copied one, on a selling vendor that isn't creative.
+fn filter_acts_special(filter_item: bool, real: bool, creative: bool, mode: Mode) -> bool {
+    filter_item && !real && !creative && mode == Mode::Sell
 }
 
-/// The host-free matching rule.
-pub(crate) fn matches_filter_stack(filter: &ItemStack, other: &ItemStack) -> bool {
-    if filter.count() == 0 || other.count() == 0 {
-        return false;
+/// A vendor's filter as it stands, and what it lets through (`matchesFilterItem`).
+struct Goods {
+    filter: ItemStack,
+    special: bool,
+}
+
+impl Goods {
+    fn of(host: &dyn Host, be: mod_api::BlockEntityRef, saved: &Saved, creative: bool) -> Option<Goods> {
+        let filter = filter_of(host, be)?;
+        let real = machine::filter_is_real(&be.data(host)?, Some(&filter));
+        let special = filter_acts_special(
+            machine::is_filter_item(host, &filter),
+            real,
+            creative,
+            saved.mode,
+        );
+        Some(Goods { filter, special })
     }
-    if filter.item() != other.item() {
-        return false;
+
+    fn accepts(&self, host: &dyn Host, stacks: &[Option<ItemStack>]) -> Vec<bool> {
+        #[cfg(not(test))]
+        let compiled = self
+            .special
+            .then(|| create::api::filter::CompiledFilter::compile(host, &self.filter));
+        #[cfg(test)]
+        let _ = host;
+        stacks
+            .iter()
+            .map(|stack| {
+                stack.as_ref().is_some_and(|stack| {
+                    #[cfg(not(test))]
+                    if let Some(compiled) = &compiled {
+                        return compiled.test(host, stack);
+                    }
+                    machine::same_goods(&self.filter, stack)
+                })
+            })
+            .collect()
     }
-    filter.components().map(|c| c.as_nbt()) == other.components().map(|c| c.as_nbt())
+
+    fn accepts_one(&self, host: &dyn Host, stack: &ItemStack) -> bool {
+        self.accepts(host, &[Some(stack.clone())])[0]
+    }
+}
+
+/// `getStackToSell` over the condensed stock, and how many trades it allows: a filter item sells
+/// the first kind it lets through, an ordinary filter the one it has most of. `unit` is one
+/// trade's count, and sneaking buys up to a full stack.
+fn sale(
+    stock: &[Option<ItemStack>],
+    accepted: &[bool],
+    special: bool,
+    unit: u32,
+    sneaking: bool,
+    max_stack: &dyn Fn(ItemKey) -> u32,
+) -> Option<(ItemStack, u32)> {
+    let mut candidates = stock
+        .iter()
+        .zip(accepted)
+        .filter_map(|(stack, accepted)| stack.as_ref().filter(|_| *accepted));
+    let available = |kind: &ItemStack| -> u32 {
+        let total: u32 = stock
+            .iter()
+            .flatten()
+            .filter(|stack| stack.is_stackable_with(kind))
+            .map(ItemStack::count)
+            .sum();
+        total.min(max_stack(kind.item()))
+    };
+    let kind = if special {
+        candidates.next()?
+    } else {
+        candidates.max_by_key(|kind| available(kind))?
+    };
+    let times = trades(unit, available(kind), max_stack(kind.item()), sneaking);
+    (times > 0).then(|| (kind.clone(), times))
+}
+
+/// How many trades of `unit` items one click makes, of `available` items at `max` a stack.
+fn trades(unit: u32, available: u32, max: u32, sneaking: bool) -> u32 {
+    if unit == 0 {
+        return 0;
+    }
+    let wanted = if sneaking { max / unit } else { 1 };
+    wanted.min(available.min(max) / unit)
+}
+
+/// Takes `count` items of `kind` out of the stock: the slots that change, with what stays.
+fn taken_from(
+    stock: &[Option<ItemStack>],
+    kind: &ItemStack,
+    count: u32,
+) -> Vec<(usize, Option<ItemStack>)> {
+    let mut left = count;
+    let mut changed = Vec::new();
+    for (index, stack) in stock.iter().enumerate() {
+        let Some(stack) = stack.as_ref().filter(|stack| stack.is_stackable_with(kind)) else {
+            continue;
+        };
+        if left == 0 {
+            break;
+        }
+        let take = stack.count().min(left);
+        left -= take;
+        changed.push((index, stack.clone().shrink(take)));
+    }
+    changed
+}
+
+/// `giveSellingAdvancements`: the triggers for selling `count` of `coin` at `price` spurs.
+fn selling_triggers(coin: Coin, count: i32, price: i32) -> Vec<&'static str> {
+    let value = coin.to_spurs(count);
+    let mut triggers = vec![MONEY_LAUNDERING];
+    match value.cmp(&price) {
+        std::cmp::Ordering::Greater => triggers.push(IS_THIS_LEGAL),
+        std::cmp::Ordering::Less => triggers.push(QUESTIONABLE_INVESTMENT),
+        std::cmp::Ordering::Equal => {}
+    }
+    triggers
+}
+
+fn give_selling_advancements(host: &mut dyn ServerHost, player: PlayerRef, filter: &ItemStack, price: i32) {
+    struct Always;
+    impl mod_api::CriterionTest for Always {
+        fn test(
+            &mut self,
+            _: &dyn mod_api::CriterionContext,
+        ) -> Result<bool, mod_api::CriterionTestError> {
+            Ok(true)
+        }
+    }
+    let Some(coin) = items::coin_of(&*host, filter) else {
+        return;
+    };
+    for trigger in selling_triggers(coin, filter.count() as i32, price) {
+        if let Ok(id) = mod_api::Identifier::parse(trigger) {
+            let _ = player.trigger_criterion(host, &id, &mut Always);
+        }
+    }
 }
 
 fn stock(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef) -> [Option<ItemStack>; STOCK_SLOTS] {
@@ -291,16 +433,6 @@ fn set_stock(
     });
 }
 
-/// The total matching stock count.
-fn stock_count(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef, filter: &ItemStack) -> i32 {
-    stock(host, be)
-        .into_iter()
-        .flatten()
-        .filter(|stack| matches_filter(&*host, filter, stack))
-        .map(|stack| stack.count() as i32)
-        .sum()
-}
-
 /// How many more filtered items fit, as `getSpace`.
 fn space_for(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef, filter: &ItemStack, max_multiplier: i32) -> i32 {
     let max = host.max_stack_size(filter.item()).unwrap_or(64) as i32;
@@ -308,7 +440,7 @@ fn space_for(host: &mut dyn ServerHost, be: mod_api::BlockEntityRef, filter: &It
     for existing in stock(host, be) {
         match existing {
             None => space += max,
-            Some(stack) if matches_filter(&*host, filter, &stack) => {
+            Some(stack) if machine::same_goods(filter, &stack) => {
                 space += max - stack.count() as i32;
             }
             Some(_) => {}
@@ -347,36 +479,34 @@ impl VendorPart {
         false
     }
 
-    /// The price paid from the player: a card in hand first, then their coins.
+    /// `SliderStylePriceBehaviour.deduct`: pays the price up to `times` times, each from a card
+    /// in hand or else the player's coins. Returns how often it was paid.
     fn charge(
         host: &mut dyn ServerHost,
         player: u128,
         hand: Hand,
-        prices: [i32; 6],
-        times: i32,
-    ) -> bool {
-        let total = Coin::ALL.into_iter().fold(0i32, |sum, coin| {
-            sum.saturating_add(coin.to_spurs(prices[coin.ordinal()] * times))
-        });
+        saved: &Saved,
+        times: u32,
+    ) -> u32 {
+        let total = saved.total_price();
         if total == 0 {
-            return true;
+            return times;
         }
         let held = host
             .player(player)
             .map(|player| player.entity())
             .and_then(|entity| host.living(entity))
             .and_then(|living| living.with_hand_item(&*host, hand, |s| s.project()).flatten());
-        if let Some(stack) = &held
-            && VendorPart::pay_card(stack, Some(player), total)
+        let mut paid = 0;
+        while paid < times
+            && (held
+                .as_ref()
+                .is_some_and(|card| VendorPart::pay_card(card, Some(player), total))
+                || extract_coins(host, player, &saved.prices))
         {
-            return true;
+            paid += 1;
         }
-        // Then the exact coins, from the whole inventory.
-        let mut wanted = [0i32; 6];
-        for coin in Coin::ALL {
-            wanted[coin.ordinal()] = prices[coin.ordinal()].saturating_mul(times);
-        }
-        extract_coins(host, player, &wanted)
+        paid
     }
 }
 
@@ -546,87 +676,54 @@ impl BlockPart for VendorPart {
             }
         }
 
-        let Some(filter) = filter_of(&*host, be) else {
+        let Some(goods) = Goods::of(&*host, be, &saved, creative) else {
             return Some(InteractionResult::Consume);
         };
+        let filter = goods.filter.clone();
 
         match saved.mode {
             Mode::Sell => {
                 if filter.count() == 0 {
                     return Some(InteractionResult::Consume);
                 }
-                let mut multiplier = if sneaking {
-                    (host.max_stack_size(filter.item()).unwrap_or(64) as i32)
-                        / filter.count() as i32
+                let stock = stock(host, be);
+                let max_stack = |item| host.max_stack_size(item).unwrap_or(64);
+                let sale = if creative {
+                    let max = max_stack(filter.item());
+                    let times = trades(filter.count(), max, max, sneaking);
+                    (times > 0).then(|| (filter.clone(), times))
                 } else {
-                    1
+                    let accepted = goods.accepts(&*host, &stock);
+                    sale(&stock, &accepted, goods.special, filter.count(), sneaking, &max_stack)
                 };
-                let available = if creative {
-                    i32::MAX
-                } else {
-                    stock_count(host, be, &filter)
-                };
-                while multiplier > 0 && multiplier * filter.count() as i32 > available {
-                    multiplier -= 1;
-                }
-                if multiplier <= 0 {
+                let Some((mut output, times)) = sale else {
                     notify(host, uuid, "gui.numismatics.vendor.out_of_stock");
                     play(host, level, click.pos, "create:deny");
                     return Some(InteractionResult::Consume);
-                }
-                let paid = VendorPart::charge(
-                    host,
-                    uuid,
-                    click.hand,
-                    saved.prices,
-                    multiplier,
-                );
-                if !paid {
+                };
+                let paid = VendorPart::charge(host, uuid, click.hand, &saved, times);
+                if paid == 0 {
                     notify(host, uuid, "gui.numismatics.vendor.insufficient_funds");
                     play(host, level, click.pos, "create:deny");
                     return Some(InteractionResult::Consume);
                 }
-                // Hand out the stock (or the filter's stack on a creative vendor).
-                if creative {
-                    let mut output = filter.clone();
-                    let _ = output.set_count(filter.count() * multiplier as u32);
-                    give_player(host, uuid, output);
-                } else {
-                    let mut left = filter.count() as i32 * multiplier;
-                    for index in 0..STOCK_SLOTS {
-                        if left <= 0 {
-                            break;
-                        }
-                        let Some(stack) = be.item_slot(&*host, index as u32).ok().flatten() else {
-                            continue;
-                        };
-                        if !matches_filter(&*host, &filter, &stack) {
-                            continue;
-                        }
-                        let take = (stack.count() as i32).min(left);
-                        left -= take;
-                        let remaining = stack.count() as i32 - take;
-                        set_stock(
-                            host,
-                            be,
-                            index,
-                            if remaining > 0 {
-                                let mut rest = stack.clone();
-                                let _ = rest.set_count(remaining as u32);
-                                Some(rest)
-                            } else {
-                                None
-                            },
+                let count = filter.count() * paid;
+                if !creative {
+                    for (index, stack) in taken_from(&stock, &output, count) {
+                        set_stock(host, be, index, stack);
+                    }
+                    // `addCoinsToSelf`; a creative vendor keeps nothing.
+                    for coin in Coin::ALL {
+                        let held = &mut saved.coins[coin.ordinal()];
+                        *held = held.saturating_add(
+                            saved.prices[coin.ordinal()].saturating_mul(paid as i32),
                         );
                     }
                 }
-                // The vendor's coins go to the bag, as addCoinsToSelf does.
-                for coin in Coin::ALL {
-                    let count = saved.prices[coin.ordinal()] * multiplier;
-                    if count > 0 {
-                        saved.coins[coin.ordinal()] += count;
-                    }
+                if output.set_count(count).is_ok() {
+                    give_player(host, uuid, output);
                 }
+                give_selling_advancements(host, player, &filter, saved.total_price());
                 save(host, be, &saved);
                 play(host, level, click.pos, "minecraft:entity.arrow.hit_player");
             }
@@ -639,8 +736,13 @@ impl BlockPart for VendorPart {
                     play(host, level, click.pos, "create:deny");
                     return Some(InteractionResult::Consume);
                 };
-                if !matches_filter(&*host, &filter, &held) {
+                if !machine::same_goods(&filter, &held) {
                     notify(host, uuid, "gui.numismatics.vendor.incorrect_item");
+                    play(host, level, click.pos, "create:deny");
+                    return Some(InteractionResult::Consume);
+                }
+                if held.count() < filter.count() {
+                    notify(host, uuid, "gui.numismatics.vendor.too_few_items");
                     play(host, level, click.pos, "create:deny");
                     return Some(InteractionResult::Consume);
                 }
@@ -653,7 +755,9 @@ impl BlockPart for VendorPart {
                 while multiplier > 0 && multiplier * filter.count() as i32 > held.count() as i32 {
                     multiplier -= 1;
                 }
-                multiplier = space_for(host, be, &filter, multiplier);
+                if !creative {
+                    multiplier = space_for(host, be, &filter, multiplier);
+                }
                 if multiplier <= 0 {
                     notify(host, uuid, "gui.numismatics.vendor.full");
                     play(host, level, click.pos, "create:deny");
@@ -680,7 +784,9 @@ impl BlockPart for VendorPart {
                 let next = if after.count() == 0 { None } else { Some(after) };
                 let _ = living.set_hand_item(host, click.hand, next);
                 // Put them in the stock.
-                add_to_stock(host, be, &filter, taken);
+                if !creative {
+                    add_to_stock(host, be, &filter, taken);
+                }
                 // Pay the player.
                 for _ in 0..paid {
                     for stack in price_stacks(host, saved.prices) {
@@ -748,7 +854,7 @@ fn add_to_stock(
         let existing = be.item_slot(&*host, index as u32).ok().flatten();
         let room = match &existing {
             None => max,
-            Some(stack) if matches_filter(&*host, filter, stack) => max.saturating_sub(stack.count()),
+            Some(stack) if machine::same_goods(filter, stack) => max.saturating_sub(stack.count()),
             Some(_) => 0,
         };
         if room == 0 {
@@ -846,17 +952,62 @@ impl BlockEntityPart for VendorPart {
     /// `VendorBlockEntity.canPlaceItemThroughFace`: stock only goes in while
     /// selling, and only what the filter matches.
     fn can_place_item(&self, event: &mut mod_api::CanPlaceItemEvent<'_>) -> Option<bool> {
-        let saved = Saved::read(&event.entity.nbt);
-        if saved.mode != Mode::Sell {
+        let nbt = &event.entity.nbt;
+        let saved = Saved::read(nbt);
+        if saved.mode != Mode::Sell || event.slot >= STOCK_SLOTS {
             return Some(false);
         }
-        let filter = event
-            .entity
-            .items
-            .get(FILTER_SLOT as usize)
-            .cloned()
-            .flatten();
-        Some(filter.is_some_and(|filter| matches_filter_stack(&filter, event.stack)))
+        let Some(filter) = event.entity.items.get(FILTER_SLOT as usize)?.as_ref() else {
+            return Some(false);
+        };
+        // A filter item's rules need a host, which this hook doesn't get: nothing goes in.
+        let filter_item = FILTER_ITEMS
+            .get()
+            .is_some_and(|items| items.contains(&filter.item()));
+        let creative = BLOCK_KEYS
+            .get()
+            .is_some_and(|(_, creative)| event.state.block() == *creative);
+        let real = machine::filter_is_real(nbt, Some(filter));
+        if filter_acts_special(filter_item, real, creative, saved.mode) {
+            return Some(false);
+        }
+        Some(machine::same_goods(filter, event.stack))
+    }
+
+    /// `VendorBlockEntity.dropContents`: everything but a copied filter.
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        event.effects.set_keep_contents(true);
+        let filter = event.entity.copy_item_slot(FILTER_SLOT);
+        let real = machine::filter_is_real(event.entity.nbt(), filter.as_ref());
+        for slot in (0..=CARD_SLOT).chain(real.then_some(FILTER_SLOT)) {
+            if let Some(stack) = event.entity.copy_item_slot(slot) {
+                let _ = event.effects.drop_slot(Some(stack));
+            }
+        }
+        let saved = Saved::read(event.entity.nbt());
+        machine::drop_bag_and_trust_list(event, &saved.coins);
+    }
+
+    /// `VendorBlockEntity.lazyTick`: a card in the vendor takes the bag into its account.
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((be, level, mut saved)) = event
+            .subject
+            .with_view(|v| (v.handle(), v.level(), Saved::read(v.nbt())))
+        else {
+            return;
+        };
+        let host = event.subject.host();
+        if level.game_time(&*host).is_none_or(|now| now % 10 != 0) {
+            return;
+        }
+        let card = be.item_slot(&*host, CARD_SLOT).ok().flatten();
+        if machine::deposit_bag(card.as_ref(), &mut saved.coins) {
+            save(host, be, &saved);
+        }
     }
 
     /// `canTakeItemThroughFace`: automation may pull bought stock only in BUY
@@ -871,6 +1022,71 @@ impl BlockEntityPart for VendorPart {
     }
 }
 
+/// `VendorMenu.clicked` on the filter slot, and `quickMoveStack` from the player's inventory:
+/// coins go into the bag, and a stack becomes the filter when there is none.
+fn filter_or_shift_clicked(
+    host: &mut dyn ServerHost,
+    event: &MenuClickedEvent<'_>,
+    level: LevelRef,
+    pos: [i32; 3],
+) -> Flow {
+    let Some(menu) = host
+        .player(event.uuid)
+        .and_then(|player| player.container_menu(&*host))
+    else {
+        return Flow::Cancel;
+    };
+    let Some((be, mut saved)) = read_at(&*host, level, pos) else {
+        return Flow::Cancel;
+    };
+    let old = filter_of(&*host, be);
+    let copied = if event.slot == MENU_FILTER as i32 {
+        let real = be
+            .data(&*host)
+            .is_some_and(|data| machine::filter_is_real(&data, old.as_ref()));
+        if real {
+            return Flow::Continue;
+        }
+        let Some(copied) = machine::filter_click(host, menu, event) else {
+            return Flow::Continue;
+        };
+        copied
+    } else {
+        let Some((place, stack)) = machine::shifted_stack(&*host, menu, event) else {
+            return Flow::Continue;
+        };
+        if machine::shift_coins(host, &place, &stack, &mut saved.coins) {
+            save(host, be, &saved);
+            let items = menu_items(host, level, pos);
+            let _ = menu.set_items(host, items);
+            return Flow::Cancel;
+        }
+        if old.is_some() || is_card(&*host, &stack) {
+            return Flow::Continue;
+        }
+        Some(stack)
+    };
+    // `canAcceptFilterStack`: Create's filter items only where they act by their rules.
+    let creative = is_creative(&*host, level, pos);
+    let refused = copied.as_ref().is_some_and(|stack| {
+        machine::is_filter_item(&*host, stack)
+            && !filter_acts_special(true, false, creative, saved.mode)
+    });
+    if !refused {
+        machine::set_filter_copy(host, be, FILTER_SLOT, copied);
+    }
+    let items = menu_items(host, level, pos);
+    let _ = menu.set_items(host, items);
+    Flow::Cancel
+}
+
+pub(crate) fn is_card(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack
+        .item()
+        .id(host)
+        .is_some_and(|id| id.starts_with("numismatics:") && id.ends_with("_card"))
+}
+
 #[mod_api::sunrise_part]
 impl MenuPart for VendorPart {
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut MenuClickedEvent<'_>) -> Flow {
@@ -883,6 +1099,9 @@ impl MenuPart for VendorPart {
         let Ok(slot) = usize::try_from(event.slot) else {
             return Flow::Continue;
         };
+        if slot == MENU_FILTER || slot >= MENU_SLOTS {
+            return filter_or_shift_clicked(host, event, level, pos);
+        }
         if !(MENU_COINS..MENU_COINS + 6).contains(&slot) {
             return Flow::Continue;
         }
@@ -950,7 +1169,10 @@ impl MenuPart for VendorPart {
         };
         let raw = event.context.id;
         if raw == BUTTON_MODE {
-            saved.mode = saved.mode.opposite();
+            // `setMode`: a Create filter item only works for selling.
+            let special = Goods::of(&*host, be, &saved, is_creative(&*host, level, pos))
+                .is_some_and(|goods| goods.special);
+            saved.mode = if special { Mode::Sell } else { saved.mode.opposite() };
         } else if raw == BUTTON_EXTRACTION {
             saved.extraction = !saved.extraction;
         } else {
@@ -980,26 +1202,35 @@ impl MenuPart for VendorPart {
         }
     }
 
-    fn menu_slot_rules(&self, _host: &dyn Host, event: &mut MenuSlotRulesEvent<'_>) {
+    fn menu_slot_rules(&self, host: &dyn Host, event: &mut MenuSlotRulesEvent<'_>) {
         if event.slot >= MENU_STOCK && event.slot < MENU_STOCK + STOCK_SLOTS {
             // Upstream's FilteringSlot: stock takes only what the filter matches.
             let filter = event
                 .context
                 .slot(MenuContainer::Main, MENU_FILTER);
-            event.may_place =
-                filter.is_some_and(|filter| matches_filter_stack(&filter, event.stack));
+            // The server knows the vendor; a client goes by the filter alone.
+            let vendor = event.context.player.and_then(|player| {
+                let (level, pos, _) = SESSIONS.with_borrow(|s| s.get(&player).copied())?;
+                let (be, saved) = read_at(host, level, pos)?;
+                Goods::of(host, be, &saved, is_creative(host, level, pos))
+            });
+            let goods = vendor.or_else(|| {
+                filter.map(|filter| Goods {
+                    special: machine::is_filter_item(host, &filter),
+                    filter,
+                })
+            });
+            event.may_place = goods.is_some_and(|goods| goods.accepts_one(host, event.stack));
             return;
         }
         if event.slot == MENU_CARD {
-            event.may_place = event.stack.item().id(_host).is_some_and(|id| {
-                id.starts_with("numismatics:") && id.ends_with("_card")
-            });
+            event.may_place = is_card(host, event.stack);
             event.max_stack = 1;
             return;
         }
         if event.slot == MENU_FILTER {
-            event.may_place = true;
-            event.max_stack = 1;
+            // Clicks copy into it (`filter_or_shift_clicked`); only an old filter comes out.
+            event.may_place = false;
             return;
         }
         // Coin displays are read-only.
@@ -1232,5 +1463,66 @@ mod tests {
         assert_eq!(Mode::from_ordinal(99), Mode::Sell);
         assert_eq!(Mode::Sell.opposite(), Mode::Buy);
         assert_eq!(Mode::Buy.opposite(), Mode::Sell);
+    }
+
+    fn stack(id: &str, count: u32) -> ItemStack {
+        use mod_api::prelude::ItemsHost;
+        let mut host = mod_api::testing::FakeHost::new();
+        let ids: Vec<mod_api::Identifier> = ["minecraft:stone", "minecraft:dirt", "minecraft:egg"]
+            .iter()
+            .map(|id| mod_api::Identifier::parse(id).unwrap())
+            .collect();
+        host.registries.resolve_items(ids).unwrap();
+        let key = host.item_key(&mod_api::Identifier::parse(id).unwrap()).unwrap();
+        ItemStack::new(key, count).unwrap()
+    }
+
+    #[test]
+    fn a_filter_item_only_decides_for_a_selling_vendor() {
+        assert!(filter_acts_special(true, false, false, Mode::Sell));
+        assert!(!filter_acts_special(true, false, false, Mode::Buy));
+        assert!(!filter_acts_special(true, false, true, Mode::Sell), "creative");
+        assert!(!filter_acts_special(true, true, false, Mode::Sell), "an old filter");
+        assert!(!filter_acts_special(false, false, false, Mode::Sell));
+    }
+
+    #[test]
+    fn a_click_sells_the_filters_count_and_a_sneak_a_stack() {
+        assert_eq!(trades(8, 64, 64, false), 1);
+        assert_eq!(trades(8, 64, 64, true), 8);
+        assert_eq!(trades(8, 20, 64, true), 2);
+        assert_eq!(trades(8, 7, 64, false), 0);
+        assert_eq!(trades(20, 64, 16, false), 0, "more than a stack");
+        assert_eq!(trades(0, 64, 64, true), 0);
+    }
+
+    #[test]
+    fn a_filter_item_sells_one_kind_across_its_slots() {
+        let stock = [
+            Some(stack("minecraft:dirt", 10)),
+            None,
+            Some(stack("minecraft:stone", 64)),
+            Some(stack("minecraft:dirt", 10)),
+        ];
+        let all = [true, false, true, true];
+        let (kind, times) = sale(&stock, &all, true, 16, true, &|_| 64).unwrap();
+        assert_eq!((kind.item(), times), (stock[0].as_ref().unwrap().item(), 1));
+        assert_eq!(
+            taken_from(&stock, &kind, 16),
+            [(0, None), (3, Some(stack("minecraft:dirt", 4)))]
+        );
+        assert!(sale(&stock, &[false; 4], true, 1, false, &|_| 64).is_none());
+        // One trade never mixes kinds.
+        assert!(sale(&stock[..2], &all[..2], true, 16, false, &|_| 64).is_none());
+    }
+
+    #[test]
+    fn selling_coins_fires_upstreams_triggers() {
+        assert_eq!(selling_triggers(Coin::Cog, 1, 64), [MONEY_LAUNDERING]);
+        assert_eq!(selling_triggers(Coin::Cog, 1, 63), [MONEY_LAUNDERING, IS_THIS_LEGAL]);
+        assert_eq!(
+            selling_triggers(Coin::Cog, 1, 65),
+            [MONEY_LAUNDERING, QUESTIONABLE_INVESTMENT]
+        );
     }
 }

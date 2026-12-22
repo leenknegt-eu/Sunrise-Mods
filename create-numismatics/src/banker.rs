@@ -157,7 +157,6 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, BankerPart) {
         log::error!("the blaze banker's block entity was refused: {e:?}");
     }
-    r.block_part(key, BankerPart);
     r.menu_part(MENU, BankerPart);
     let _ = r.register_menu_screen(MENU, Arc::new(banker_screen));
 }
@@ -194,7 +193,7 @@ impl BankerPart {
                 let counter = ACCOUNT_COUNTER.fetch_add(1, Ordering::Relaxed);
                 let id = crate::util::account_id(time, pos, counter);
                 saved.account = Some(id);
-                let _ = be.merge_data(host, saved.to_data());
+                crate::machine::save(host, be, saved.to_data());
                 id
             }
         };
@@ -231,7 +230,7 @@ impl BlockPart for BankerPart {
         };
         if saved.owner.is_none() {
             saved.owner = Some(uuid);
-            let _ = be.merge_data(host, saved.to_data());
+            crate::machine::save(host, be, saved.to_data());
         }
         let Some(account) = BankerPart::ensure_account(host, level, click.pos, be) else {
             return Some(InteractionResult::Success);
@@ -261,7 +260,7 @@ impl BlockPart for BankerPart {
             .map(|data| Saved::read(&data))
             .unwrap_or_default();
         saved.owner = Some(uuid);
-        let _ = be.merge_data(host, saved.to_data());
+        crate::machine::save(host, be, saved.to_data());
     }
 
 }
@@ -538,7 +537,7 @@ pub fn apply_label(host: &mut dyn ServerHost, player: PlayerRef, text: String) {
     }
     saved.label = crate::text_input::label(&text);
     let account = saved.account;
-    let _ = be.merge_data(host, saved.to_data());
+    crate::machine::save(host, be, saved.to_data());
     if let Some(account) = account {
         bank::with(|bank| {
             if let Some(account) = bank.get_mut(account) {

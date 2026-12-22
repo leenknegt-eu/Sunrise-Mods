@@ -39,6 +39,12 @@ struct Session {
 }
 
 pub fn register(r: &mut dyn Registrar) {
+    let cards = items::DYE_COLORS.map(|color| {
+        let id = format!("numismatics:{color}_id_card");
+        let key = r.item_key(&id);
+        (id, key)
+    });
+    let _ = ID_CARDS.set(cards.into());
     r.menu_part(MENU, TrustPart);
     let _ = r.register_menu_screen(MENU, Arc::new(trust_screen));
 }
@@ -126,6 +132,62 @@ pub fn read_cards(host: &dyn Host, data: &Compound) -> Vec<Option<ItemStack>> {
         out[slot] = Some(stack);
     }
     out
+}
+
+static ID_CARDS: std::sync::OnceLock<Vec<(String, mod_api::ItemKey)>> = std::sync::OnceLock::new();
+
+/// A component as it was saved.
+struct SavedComponent<'a>(&'a str);
+
+impl mod_api::Component for SavedComponent<'_> {
+    type Value = Tag;
+
+    fn id(&self) -> &str {
+        self.0
+    }
+
+    fn decode(&self, value: &Tag) -> Option<Tag> {
+        Some(value.clone())
+    }
+
+    fn encode(&self, value: Tag) -> Tag {
+        value
+    }
+}
+
+/// The saved cards as stacks, for a removed block's drops, where no host reads items by id.
+pub fn card_stacks(data: &Compound) -> Vec<ItemStack> {
+    let known = ID_CARDS.get().map(Vec::as_slice).unwrap_or_default();
+    cards_known(data, known)
+}
+
+fn cards_known(data: &Compound, known: &[(String, mod_api::ItemKey)]) -> Vec<ItemStack> {
+    let Some(Tag::Compound(container)) = data.get(&TRUST_LIST_KEY.into()) else {
+        return Vec::new();
+    };
+    let Some(Tag::List(entries)) = container.get(&"Items".into()) else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .filter_map(|entry| {
+            let Tag::Compound(entry) = entry else {
+                return None;
+            };
+            let Some(Tag::String(id)) = entry.get(&"id".into()) else {
+                return None;
+            };
+            let id = id.to_string_lossy();
+            let (_, key) = known.iter().find(|(card, _)| *card == id)?;
+            let mut stack = ItemStack::new(*key, 1)?;
+            if let Some(Tag::Compound(components)) = entry.get(&"components".into()) {
+                for (id, value) in components {
+                    let _ = stack.set(&SavedComponent(&id.to_string_lossy()), value.clone());
+                }
+            }
+            Some(stack)
+        })
+        .collect()
 }
 
 /// The trusted UUIDs a machine's saved data holds: bound ID cards in its trust

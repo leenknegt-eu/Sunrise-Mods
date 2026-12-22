@@ -1,7 +1,29 @@
 {
-  "neoforge:conditions": [
-    {
-      "type": "neoforge:never"
+  "criteria": {
+    "0": {
+      "trigger": "minecraft:inventory_changed"
     }
-  ]
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "numismatics:gui/advancements",
+    "description": {
+      "color": "#DBA213",
+      "translate": "advancement.numismatics.root.desc"
+    },
+    "icon": {
+      "count": 1,
+      "id": "numismatics:crown"
+    },
+    "show_toast": false,
+    "title": {
+      "translate": "advancement.numismatics.root"
+    }
+  },
+  "requirements": [
+    [
+      "0"
+    ]
+  ],
+  "sends_telemetry_event": true
 }

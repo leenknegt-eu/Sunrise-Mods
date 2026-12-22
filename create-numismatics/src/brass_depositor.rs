@@ -15,14 +15,15 @@ use crate::account::Authorization;
 use crate::bank;
 use crate::coin::Coin;
 use crate::items::{self, card_account, coin_of};
+use crate::machine;
 use mod_api::{
-    BlockClick, BlockDropsEvent, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockState,
+    BlockClick, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockState,
     BlockUpdateFlags, ClientHost, Compound, DrawContext, Flow, Host, HostSide, InteractionResult,
-    HostBlockStates, HostTransaction, ItemPlace, ItemResource, ItemStack, LevelRef, LevelWriteHost, MenuClickedEvent,
+    HostBlockStates, HostTransaction, ItemPlace, ItemResource, ItemStack, LevelRandomHost, LevelRef, LevelWriteHost, MenuClickedEvent,
     MenuPart, MenuRemovedEvent, MenuReplace, MenuScreen, MenuScreenFrame, MenuScreenLayout,
     MenuScreenOpen, MenuSlotChangedEvent, MenuSlotRulesEvent, ModContainer, ModContainerInsertRule,
     ModMenuOpen, NeighborChangedEvent, PlayerRef, Registrar, ScreenSlot, ServerHost,
-    SetPlacedByEvent, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
+    PreRemoveSideEffectsEvent, SetPlacedByEvent, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -84,7 +85,7 @@ impl Saved {
         if let Some(Tag::Compound(inventory)) = nbt.get(&INVENTORY.into()) {
             for coin in Coin::ALL {
                 if let Some(Tag::Int(count)) = inventory.get(&coin.name().into()) {
-                    coins[coin.ordinal()] = *count;
+                    coins[coin.ordinal()] = (*count).max(0);
                 }
             }
         }
@@ -186,13 +187,12 @@ pub fn register(r: &mut dyn Registrar) {
         },
     );
     let kind = r
-        .block_entity_type("andesite_depositor")
+        .block_entity_type("brass_depositor")
         .blocks(&[BLOCK])
         .build();
     if let Err(e) = r.block_entity_part(&kind, DepositorPart) {
-        log::error!("the andesite depositor's block entity was refused: {e:?}");
+        log::error!("the brass depositor's block entity was refused: {e:?}");
     }
-    r.block_part(key, DepositorPart);
     r.menu_part(MENU, DepositorPart);
     let _ = r.register_menu_screen(MENU, Arc::new(depositor_screen));
 }
@@ -300,7 +300,7 @@ impl BlockPart for DepositorPart {
             // `ensureOwned` then the trust check.
             if saved.owner.is_none() {
                 saved.owner = Some(uuid);
-                let _ = be.merge_data(host, saved.to_data());
+                machine::save(host, be, saved.to_data());
             }
             if is_trusted(&saved, uuid) {
                 open_menu(host, player, level, click.pos);
@@ -355,7 +355,7 @@ impl BlockPart for DepositorPart {
                     saved.add(coin, count);
                 }
             }
-            let _ = be.merge_data(host, saved.to_data());
+            machine::save(host, be, saved.to_data());
             DepositorPart::activate(host, level, click.pos);
         }
         Some(InteractionResult::Consume)
@@ -389,7 +389,7 @@ impl BlockPart for DepositorPart {
         };
         if saved.owner.is_none() {
             saved.owner = Some(uuid);
-            let _ = be.merge_data(host, saved.to_data());
+            machine::save(host, be, saved.to_data());
         }
         if is_trusted(&saved, uuid) {
             open_menu(host, player, level, click.pos);
@@ -409,7 +409,7 @@ impl BlockPart for DepositorPart {
             .map(|data| Saved::read(&data))
             .unwrap_or_default();
         saved.owner = Some(uuid);
-        let _ = be.merge_data(host, saved.to_data());
+        machine::save(host, be, saved.to_data());
     }
 
     /// `AbstractDepositorBlock.tick`: the scheduled tick clears `powered`.
@@ -463,49 +463,6 @@ impl BlockPart for DepositorPart {
         }
     }
 
-}
-
-/// `AbstractDepositorBlock.onRemove`: the bag's coins drop too. The card
-/// and input are container slots, which the game drops itself.
-pub fn block_drops(level: &dyn mod_api::LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow {
-        if level.state_block(event.state) != Some(BLOCK) {
-            return Flow::Continue;
-        }
-        let Some(data) = event.block_entity_data else {
-            return Flow::Continue;
-        };
-        let saved = Saved::read(data);
-        for coin in Coin::ALL {
-            let count = saved.count(coin);
-            if count <= 0 {
-                continue;
-            }
-            let Some(key) = coin_item(coin) else { continue };
-            // Coin items are declared with vanilla's 64 stack size.
-            let max = 64;
-            let mut left = count;
-            while left > 0 {
-                let take = left.min(max) as u32;
-                let Some(stack) = ItemStack::new(key, take) else { break };
-                let at = event.pos;
-                let mut drop = mod_api::ItemDrop::new(
-                    stack,
-                    [
-                        f64::from(at.x) + 0.5,
-                        f64::from(at.y) + 0.5,
-                        f64::from(at.z) + 0.5,
-                    ],
-                    [0.0; 3],
-                    10,
-                );
-                drop.pickup_delay = 10;
-                if event.drops.push(drop).is_err() {
-                    break;
-                }
-                left -= take as i32;
-            }
-        }
-    Flow::Continue
 }
 
 /// The face offset a `facing` name is, as `BlockHit.face` reports it.
@@ -619,7 +576,7 @@ fn open_menu(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, pos:
     };
     let mut request = ModMenuOpen::new(
         key,
-        Text::translate("block.numismatics.andesite_depositor", Vec::new()),
+        Text::translate("block.numismatics.brass_depositor", Vec::new()),
     );
     request.pos = Some(pos);
     request.replace = MenuReplace::CloseFirst;
@@ -672,7 +629,7 @@ fn save_bag(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], saved: &S
     let Some(be) = host.block_entity(level, pos) else {
         return;
     };
-    let _ = be.merge_data(host, saved.to_data());
+    machine::save(host, be, saved.to_data());
 }
 
 /// Upstream's `AnyCardSlot.BoundAnyCardSlot`: a bank card or authorized card
@@ -822,7 +779,7 @@ impl MenuPart for DepositorPart {
             (current - step).max(0)
         };
         saved.prices[coin.ordinal()] = next;
-        let _ = be.merge_data(host, saved.to_data());
+        machine::save(host, be, saved.to_data());
         if let Some(menu) = host
             .player(event.context.player)
             .and_then(|player| player.container_menu(&*host))
@@ -1113,6 +1070,17 @@ mod tests {
 /// bound card moves the bag into its account.
 #[mod_api::sunrise_part]
 impl BlockEntityPart for DepositorPart {
+    /// `AbstractDepositorBlock.onRemove`: the bag's coins and the trust list's cards drop. The
+    /// card and input are container slots, which the game drops itself.
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        let saved = Saved::read(event.entity.nbt());
+        machine::drop_bag_and_trust_list(event, &saved.coins);
+    }
+
     /// `AndesiteDepositorBlockEntity.lazyTick`, run every ten ticks.
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((me, pos, level, mut saved)) = event
@@ -1145,42 +1113,8 @@ impl BlockEntityPart for DepositorPart {
             }
 
             // A bound card moves the bag into its account.
-            if let Ok(Some(card)) = me.item_slot(&*host, CARD_SLOT)
-                && !saved.is_empty()
-            {
-                if let Some(pair) = items::authorized_pair(&card) {
-                    let auth = Authorization::Automation {
-                        personal_id: None,
-                        authorization_id: pair.authorization_id,
-                    };
-                    bank::with(|bank| {
-                        let Some(account) = bank.get_mut(pair.account_id) else {
-                            return;
-                        };
-                        for coin in Coin::ALL {
-                            let count = saved.count(coin);
-                            if count > 0 && account.spend_from_sub_account(&auth, coin.to_spurs(count)) {
-                                saved.subtract(coin, count);
-                                changed = true;
-                            }
-                        }
-                    });
-                } else if let Some(account_id) = items::card_account(&card) {
-                    bank::with(|bank| {
-                        let Some(account) = bank.get_mut(account_id) else {
-                            return;
-                        };
-                        for coin in Coin::ALL {
-                            let count = saved.count(coin);
-                            if count > 0 {
-                                account.deposit_coin(coin, count);
-                                saved.subtract(coin, count);
-                                changed = true;
-                            }
-                        }
-                    });
-                }
-            }
+            let card = me.item_slot(&*host, CARD_SLOT).ok().flatten();
+            changed |= machine::deposit_bag(card.as_ref(), &mut saved.coins);
             changed
         };
 
