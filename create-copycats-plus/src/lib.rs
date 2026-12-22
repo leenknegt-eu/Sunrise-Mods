@@ -35,6 +35,53 @@ use mod_api::{
 };
 use std::cell::RefCell;
 
+#[cfg(not(test))]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
+
+/// Schematic item cost for a copycat block: the block itself (2 for double slab, popcount for
+/// `copycat_byte`) plus one item per applied material state in the block entity NBT.
+fn schematic_cost(
+    block: &str,
+    properties: &[(&str, &str)],
+    data: Option<&Compound>,
+) -> Option<Vec<(String, u32)>> {
+    if properties.contains(&("half", "upper")) {
+        return None;
+    }
+    let mut counts: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    let (parts, legacy, bytes_mask) = data.map(read_nbt_materials).unwrap_or_default();
+    let base_count = if block == "copycats:copycat_slab" && properties.contains(&("type", "double"))
+    {
+        2
+    } else if block == "copycats:copycat_byte" && bytes_mask != 0 {
+        bytes_mask.count_ones()
+    } else {
+        1
+    };
+    *counts.entry(block.to_owned()).or_default() += base_count;
+    if !parts.is_empty() {
+        for state_str in parts.values() {
+            let mat_id = material_id_from_state(state_str);
+            if !mat_id.is_empty() {
+                *counts.entry(mat_id.to_owned()).or_default() += 1;
+            }
+        }
+    } else if let Some(state_str) = legacy {
+        let mat_id = material_id_from_state(&state_str);
+        if !mat_id.is_empty() {
+            *counts.entry(mat_id.to_owned()).or_default() += 1;
+        }
+    }
+    Some(counts.into_iter().collect())
+}
+
 /// Small expansion so the material's quads sit cleanly over the copycat base model.
 const OVER: f32 = 1.0 / 512.0;
 
@@ -202,6 +249,11 @@ impl Hooks for CopycatsPlus {
         for block_id in COPYCAT_BLOCKS {
             let ik = r.item_key(block_id);
             r.item_part(ik, CopycatItemPart);
+            #[cfg(not(test))]
+            let _ = create::api::schematics::register_item_requirement(block_id, |query| {
+                schematic_cost(query.block, query.properties, query.data)
+                    .map(create::api::schematics::ItemRequirement::Items)
+            });
         }
         // The fluid pipe has its own type so Create's pipe capabilities stay off other copycats.
         let others: Vec<&str> = COPYCAT_BLOCKS
@@ -466,7 +518,7 @@ impl Hooks for CopycatsPlus {
         }
 
         // 2. Wrench extracts only the targeted part's material, toggles CT when sneaking, or rotates when empty.
-        if held_id.as_deref() == Some("create:wrench") {
+        if click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             let is_kinetic = is_kinetic_copycat(&block_id);
             if sneaking {
                 if !is_kinetic
@@ -1141,6 +1193,69 @@ mod tests {
             let entry = s.get_part(dim, [9, 70, -3], DEFAULT_PART).unwrap();
             assert_eq!(entry.material_id, "minecraft:sea_lantern");
             assert!(!entry.ct_enabled);
+        });
+    }
+
+    #[test]
+    fn schematic_cost_includes_base_and_applied_materials() {
+        assert_eq!(
+            schematic_cost("copycats:copycat_step", &[], None),
+            Some(vec![("copycats:copycat_step".to_owned(), 1)])
+        );
+        assert_eq!(
+            schematic_cost("copycats:copycat_sliding_door", &[("half", "upper")], None),
+            None
+        );
+
+        let mut parts = Compound::new();
+        parts.insert("bottom".into(), Tag::String("minecraft:oak_planks".into()));
+        parts.insert("top".into(), Tag::String("minecraft:oak_log[axis=x]".into()));
+        let slab_nbt = Compound::from([(MATERIALS_TAG.into(), Tag::Compound(parts))]);
+        assert_eq!(
+            schematic_cost(
+                "copycats:copycat_slab",
+                &[("type", "double")],
+                Some(&slab_nbt)
+            ),
+            Some(vec![
+                ("copycats:copycat_slab".to_owned(), 2),
+                ("minecraft:oak_log".to_owned(), 1),
+                ("minecraft:oak_planks".to_owned(), 1),
+            ])
+        );
+
+        let legacy_nbt =
+            Compound::from([(MATERIAL_TAG.into(), Tag::String("minecraft:stone".into()))]);
+        assert_eq!(
+            schematic_cost("copycats:copycat_panel", &[], Some(&legacy_nbt)),
+            Some(vec![
+                ("copycats:copycat_panel".to_owned(), 1),
+                ("minecraft:stone".to_owned(), 1),
+            ])
+        );
+
+        let byte_nbt = Compound::from([(BYTES_TAG.into(), Tag::Int(0b1011))]);
+        assert_eq!(
+            schematic_cost("copycats:copycat_byte", &[], Some(&byte_nbt)),
+            Some(vec![("copycats:copycat_byte".to_owned(), 3)])
+        );
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("copycats", Box::new(super::CopycatsPlus))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
         });
     }
 }
