@@ -9,17 +9,15 @@
 
 use crate::content;
 use mod_api::{
-    BlockClick, BlockMetadata, BlockUpdateFlags, ClientHost, Direction, Flow, Hand,
-    HostBlockStates, HostSide, InteractionResult, ItemStack, RightClickBlockEvent, ServerHost,
+    BlockClick, BlockMetadata, BlockUpdateFlags, ClientHost, Direction, Flow, HostBlockStates,
+    HostSide, InteractionResult, ItemStack, RightClickBlockEvent, ServerHost,
     SoundSource,
 };
 
 /// The `right_click_block` hook.
 pub fn right_click(host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+    // Either hand: upstream reads the hand the click used.
     let click = event.click;
-    if click.hand != Hand::Main {
-        return Flow::Continue;
-    }
     let Some(stack) = click.stack else {
         return Flow::Continue;
     };
