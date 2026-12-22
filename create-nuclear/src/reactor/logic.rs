@@ -83,7 +83,9 @@ pub const RODS: [RodStats; 3] = [URANIUM_ROD, THORIUM_ROD, GRAPHITE_ROD];
 /// `RodType.resolveRodType` for a known item id: the fallback when the item
 /// is not a rod.
 pub fn rod_for_item(id: &str) -> &'static RodStats {
-    RODS.iter().find(|rod| rod.item == id).unwrap_or(&FALLBACK_ROD)
+    RODS.iter()
+        .find(|rod| rod.item == id)
+        .unwrap_or(&FALLBACK_ROD)
 }
 
 /// `RodType.isNotEmptyItem`.
@@ -350,8 +352,7 @@ impl OverheatController {
     ) {
         let fluid_amount = fluid.map_or(0, |f| f.amount);
         let fluid_efficiency = fluid.map_or(-1, |f| f.efficiency);
-        let exceeds_fluid_max_heat =
-            fluid.is_some_and(|f| current_heat.abs() > f.max_heat);
+        let exceeds_fluid_max_heat = fluid.is_some_and(|f| current_heat.abs() > f.max_heat);
 
         let rod_malus = heat_balance.resolve() == Equilibrium::Overheating;
         let fluid_malus =
@@ -800,8 +801,14 @@ mod tests {
         for _ in 0..50 {
             m.tick(true, 0);
         }
-        assert_eq!(m.tick(false, 0), (MeltdownState::None, MeltdownNotice::Stabilized));
-        assert_eq!(m.tick(false, 0), (MeltdownState::None, MeltdownNotice::None));
+        assert_eq!(
+            m.tick(false, 0),
+            (MeltdownState::None, MeltdownNotice::Stabilized)
+        );
+        assert_eq!(
+            m.tick(false, 0),
+            (MeltdownState::None, MeltdownNotice::None)
+        );
         assert_eq!(m.count_down(), 0);
     }
 
@@ -813,9 +820,21 @@ mod tests {
             m.tick(true, 0);
         }
         let (_, notice) = m.tick(true, 0);
-        assert_eq!(notice, MeltdownNotice::MeltdownIn { seconds: 9, white: true });
+        assert_eq!(
+            notice,
+            MeltdownNotice::MeltdownIn {
+                seconds: 9,
+                white: true
+            }
+        );
         let (_, notice) = m.tick(true, 5);
-        assert_eq!(notice, MeltdownNotice::MeltdownIn { seconds: 9, white: false });
+        assert_eq!(
+            notice,
+            MeltdownNotice::MeltdownIn {
+                seconds: 9,
+                white: false
+            }
+        );
         // Above the critical window, the overheating notice comes every 20 ticks.
         let mut m = MeltdownMonitor::new();
         let mut notices = 0;

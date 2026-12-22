@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:add",
+  "left": {
+    "type": "minecraft:gradient",
+    "axis": "y",
+    "from_coordinate": -32,
+    "from_value": 1.0,
+    "to_coordinate": 96,
+    "to_value": -1.0
+  },
+  "right": "createnuclear:irradiated/erosion"
+}

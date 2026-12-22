@@ -17,6 +17,7 @@ use mod_api::{
     LevelRef, OnPlaceEvent, ServerHost, SoundSource, Tag, UseItemOnEvent, UseWithoutItemEvent,
 };
 
+use super::display::{self, Figures};
 use super::logic;
 use super::pattern::{self, Direction, ReactorBlocks};
 use super::sim::{ReactorSim, TickFacts};
@@ -88,9 +89,9 @@ impl Saved {
             _ => None,
         };
         let bounds = match c.get(&"reactorPose".into()) {
-            Some(Tag::IntArray(values)) if values.len() == 6 => {
-                Some([values[0], values[1], values[2], values[3], values[4], values[5]])
-            }
+            Some(Tag::IntArray(values)) if values.len() == 6 => Some([
+                values[0], values[1], values[2], values[3], values[4], values[5],
+            ]),
             _ => None,
         };
         Self {
@@ -141,6 +142,14 @@ impl Saved {
             c.insert("cycleManager".into(), Tag::Compound(cycle.clone()));
         }
         c
+    }
+
+    /// What is left once the multiblock is broken.
+    pub fn disassembled(&self) -> Self {
+        Self {
+            cycle: self.cycle.clone(),
+            ..Self::default()
+        }
     }
 
     /// The reactor facing as a pattern direction.
@@ -290,7 +299,11 @@ pub fn scan_structure(
                 let Some(id) = state.block().id(host).map(str::to_owned) else {
                     continue;
                 };
-                let offset = [x - controller_pos[0], y - controller_pos[1], z - controller_pos[2]];
+                let offset = [
+                    x - controller_pos[0],
+                    y - controller_pos[1],
+                    z - controller_pos[2],
+                ];
                 match id.as_str() {
                     super::blocks::OUTPUT => saved.outputs.push(offset),
                     super::blocks::ROD_INPUT => saved.inputs.push(offset),
@@ -321,6 +334,51 @@ fn add(a: [i32; 3], b: [i32; 3]) -> [i32; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
+/// Brings the outputs of a reactor to a stop.
+fn stop_outputs(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    controller: [i32; 3],
+    outputs: &[[i32; 3]],
+) {
+    for offset in outputs {
+        let pos = add(controller, *offset);
+        if let Some(output) = host.block_entity(level, pos) {
+            let _ = output.merge_data_quiet(
+                host,
+                Compound::from([("generatedSpeed".into(), Tag::Int(0))]),
+            );
+            crate::create_api::refresh_output(host, level, pos);
+        }
+    }
+}
+
+/// `ReactorAssembler.disassemble`: the parts are let go, the outputs and alarms with them. The
+/// rods' lifetimes stay with the controller.
+fn disassemble(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], saved: &Saved) -> Saved {
+    stop_outputs(host, level, pos, &saved.outputs);
+    for offset in &saved.alarms {
+        let at = add(pos, *offset);
+        let alarm = level
+            .block_state(&*host, at)
+            .is_some_and(|state| state.block().id(&*host) == Some(super::blocks::ALARM));
+        if alarm {
+            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+            let _ = level.set_block_property(host, at, "powered", "false", flags);
+        }
+    }
+    level.play_sound(
+        host,
+        "createnuclear:reactor/assembly_disassembly/motor_disassemble",
+        pos.map(|v| f64::from(v) + 0.5),
+        SoundSource::Blocks,
+        1.0,
+        1.0,
+        None,
+    );
+    saved.disassembled()
+}
+
 /// The controller block and its block entity.
 pub struct ControllerPart;
 
@@ -340,12 +398,7 @@ impl BlockPart for ControllerPart {
     ) {
         let assembled = {
             let states = level.block_states();
-            event
-                .state
-                .property(&states, "assembled")
-                .ok()
-                .flatten()
-                == Some("true")
+            event.state.property(&states, "assembled").ok().flatten() == Some("true")
         };
         if assembled {
             find_controller(level, to_array(event.pos), false);
@@ -365,10 +418,13 @@ impl BlockPart for ControllerPart {
         let level = host.level(click.dimension.key().id())?;
         let entity = host.block_entity(level, click.pos)?;
         let current = entity.item_slot(&*host, BLUEPRINT_SLOT).ok().flatten();
+        // A controller that holds a blueprint passes what is in the hand, a display link say.
+        if current.is_some() {
+            return None;
+        }
 
         // With a blueprint in hand and an empty slot, insert it.
         if let Some(stack) = click.stack
-            && current.is_none()
             && super::blocks::controller_accepts(stack, &*host)
         {
             let data = stack.get(&crate::components::BlueprintComponent);
@@ -430,20 +486,11 @@ impl BlockPart for ControllerPart {
             Ok(())
         });
         // Blueprint removed: the multiblock stays assembled but stops.
-        let outputs: Vec<[i32; 3]> = entity
+        let outputs = entity
             .data(&*host)
             .map(|data| Saved::read(&data).outputs)
             .unwrap_or_default();
-        for offset in outputs {
-            let pos = add(click.pos, offset);
-            if let Some(output) = host.block_entity(level, pos) {
-                let _ = output.merge_data_quiet(
-                    host,
-                    Compound::from([("generatedSpeed".into(), Tag::Int(0))]),
-                );
-                crate::create_api::refresh_output(host, level, pos);
-            }
-        }
+        stop_outputs(host, level, click.pos, &outputs);
         level.play_sound(
             host,
             "createnuclear:reactor/shut_off",
@@ -476,7 +523,37 @@ fn sims() -> std::sync::MutexGuard<
     'static,
     Option<std::collections::HashMap<mod_api::BlockEntityRef, ReactorSim>>,
 > {
-    SIMS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    SIMS.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+type Place = (mod_api::DimensionKey, [i32; 3]);
+
+/// The loaded controllers and the box of each one's reactor, for what asks from another block.
+static REACTORS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<Place, Option<[i32; 6]>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+fn reactors() -> std::sync::MutexGuard<'static, std::collections::HashMap<Place, Option<[i32; 6]>>>
+{
+    REACTORS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The controller at a block, or of the assembled reactor the block is part of
+/// (`MultiblockHelpers.getControllerForPart`).
+pub fn controller_of(dimension: mod_api::DimensionKey, pos: [i32; 3]) -> Option<[i32; 3]> {
+    let reactors = reactors();
+    if reactors.contains_key(&(dimension, pos)) {
+        return Some(pos);
+    }
+    reactors
+        .iter()
+        .find(|((at, _), bounds)| {
+            *at == dimension && bounds.is_some_and(|bounds| pattern::inside(bounds, pos))
+        })
+        .map(|((_, controller), _)| *controller)
 }
 
 /// Drop one controller's simulation when its block entity goes.
@@ -489,6 +566,7 @@ pub fn forget_sim(handle: mod_api::BlockEntityRef) {
 /// Drop every simulation (world closed).
 pub fn forget_all_sims() {
     *sims() = None;
+    reactors().clear();
 }
 
 /// What the tick read from the resident block entity.
@@ -498,6 +576,8 @@ struct Snapshot {
     level: LevelRef,
     state: mod_api::BlockState,
     saved: Saved,
+    /// The figures last kept, and sent, for displays.
+    shown: Option<Figures>,
     blueprint: Option<ItemStack>,
 }
 
@@ -517,6 +597,7 @@ impl BlockEntityPart for ControllerPart {
             level: v.level(),
             state: v.state(),
             saved: Saved::read(v.nbt()),
+            shown: Figures::read(v.nbt()),
             blueprint: v.item_slot(BLUEPRINT_SLOT).and_then(|s| s.to_owned()),
         }) else {
             return;
@@ -526,7 +607,12 @@ impl BlockEntityPart for ControllerPart {
             tick_world(host, &snapshot)
         };
         if let Some(outcome) = outcome {
+            let shown = outcome.data.get(&display::KEY.into()).is_some();
             event.subject.with_view(|mut v| {
+                // A broken reactor has no box: an old one must not outlive it.
+                if outcome.data.get(&"reactorPose".into()).is_none() {
+                    v.set_nbt("reactorPose".into(), None);
+                }
                 for (key, tag) in outcome.data {
                     v.set_nbt(key, Some(tag));
                 }
@@ -534,15 +620,31 @@ impl BlockEntityPart for ControllerPart {
                     let _ = v.set_item_slot(BLUEPRINT_SLOT, Some(stack));
                 }
             });
+            if shown {
+                let _ = snapshot
+                    .level
+                    .send_block_updated(event.subject.host(), snapshot.pos);
+            }
         }
     }
 
-    /// The client needs nothing beyond the block state for now.
+    /// The client gets the figures goggles show.
     fn block_entity_update_tag(
         &self,
-        _event: &mut BlockEntityUpdateTagEvent<'_>,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
     ) -> Option<Compound> {
-        None
+        let shown = event.entity.nbt().get(&display::KEY.into())?.clone();
+        Some(Compound::from([(display::KEY.into(), shown)]))
+    }
+
+    fn pre_remove_side_effects(
+        &self,
+        level: &mut dyn mod_api::LevelRandomHost,
+        event: &mut mod_api::PreRemoveSideEffectsEvent<'_>,
+    ) {
+        if let Some(dimension) = level.dimension() {
+            reactors().remove(&(dimension, to_array(event.pos)));
+        }
     }
 
     /// `ReactorControllerInventory.isItemValid`: only a blueprint enters slot 0.
@@ -554,12 +656,13 @@ impl BlockEntityPart for ControllerPart {
     }
 
     /// Release the simulation with the block entity.
-    fn on_chunk_unloaded(
-        &self,
-        _host: HostSide,
-        event: &mut mod_api::OnChunkUnloadedEvent<'_>,
-    ) {
+    fn on_chunk_unloaded(&self, host: HostSide, event: &mut mod_api::OnChunkUnloadedEvent<'_>) {
         forget_sim(event.block_entity);
+        if let HostSide::Server(host) = host
+            && let Some(level) = host.level(host.dimension())
+        {
+            reactors().remove(&(level.dimension(), event.pos));
+        }
     }
 }
 
@@ -569,23 +672,17 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
     let level = snapshot.level;
     let (assembled, active) = {
         let facts = host.block_states();
-        let assembled = snapshot
-            .state
-            .property(&facts, "assembled")
-            .ok()
-            .flatten()
-            == Some("true");
-        let active = snapshot
-            .state
-            .property(&facts, "active")
-            .ok()
-            .flatten()
-            == Some("true");
+        let assembled = snapshot.state.property(&facts, "assembled").ok().flatten() == Some("true");
+        let active = snapshot.state.property(&facts, "active").ok().flatten() == Some("true");
         (assembled, active)
     };
     let game_time = level.game_time(&*host).unwrap_or(0);
     let mut saved = snapshot.saved.clone();
 
+    // A block beside the controller that changed can have broken the reactor since.
+    if !assembled && saved.bounds.is_some() {
+        saved = disassemble(host, level, pos, &saved);
+    }
     // The structure is persisted once the parts have flagged it assembled.
     if assembled && saved.bounds.is_none() {
         match scan_structure(host, level, pos) {
@@ -630,21 +727,8 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
                 "false",
                 BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
             );
-            level.play_sound(
-                host,
-                "createnuclear:reactor/assembly_disassembly/motor_disassemble",
-                [
-                    f64::from(pos[0]) + 0.5,
-                    f64::from(pos[1]) + 0.5,
-                    f64::from(pos[2]) + 0.5,
-                ],
-                SoundSource::Blocks,
-                1.0,
-                1.0,
-                None,
-            );
             return Some(Outcome {
-                data: Saved::default().to_data(),
+                data: disassemble(host, level, pos, &saved).to_data(),
                 blueprint: None,
             });
         };
@@ -669,6 +753,8 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
             saved.frame_max_y = scanned.frame_max_y;
         }
     }
+
+    reactors().insert((level.dimension(), pos), saved.bounds);
 
     // The blueprint and its stored heat.
     let (blueprint_data, blueprint_heat) = match snapshot.blueprint.as_ref() {
@@ -696,8 +782,10 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
         }
     }
 
-    // The first loaded coolant.
+    // The first loaded coolant, and what all inputs hold.
     let mut fluid = None;
+    let mut fluids = std::collections::BTreeMap::new();
+    let mut capacity = 0;
     for off in &saved.fluid_inputs {
         let p = add(pos, *off);
         let Some(entity) = host.block_entity(level, p) else {
@@ -707,6 +795,10 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
             continue;
         };
         let (id, amount) = crate::fluid_util::tank_fluid(&data, 0);
+        capacity += super::blocks::FLUID_INPUT_CAPACITY;
+        if let Some(id) = &id {
+            *fluids.entry(id.clone()).or_insert(0) += amount;
+        }
         if fluid.is_none()
             && let Some(id) = id
             && amount > 0
@@ -714,6 +806,17 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
             fluid = Some((id, amount));
         }
     }
+
+    let figures =
+        (game_time % display::INTERVAL == 0 || snapshot.shown.is_none()).then(|| Figures {
+            blueprint: blueprint_data.as_ref().is_some_and(|data| !data.is_empty()),
+            assembled,
+            size: saved.size,
+            heat: blueprint_heat,
+            rods: available.clone(),
+            fluids,
+            capacity,
+        });
 
     let tick_facts = TickFacts {
         blueprint: blueprint_data.clone().filter(|data| !data.is_empty()),
@@ -834,32 +937,37 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
     // `rotateOutputs` leaves them.
     let output_speeds = result.output_speeds.clone().unwrap_or_default();
     if result.output_speeds.is_some() {
-    for (index, off) in saved.outputs.iter().enumerate() {
-        let p = add(pos, *off);
-        let Some(entity) = host.block_entity(level, p) else {
-            continue;
-        };
-        let speed = output_speeds.get(index).copied().unwrap_or(0);
-        let current = entity.data(&*host).and_then(|data| match data.get(&"generatedSpeed".into()) {
-            Some(mod_api::Tag::Int(n)) => Some(*n),
-            Some(mod_api::Tag::Float(f)) => Some(f32::from_bits(*f) as i32),
-            _ => None,
-        });
-        if current == Some(speed) {
-            continue;
+        for (index, off) in saved.outputs.iter().enumerate() {
+            let p = add(pos, *off);
+            let Some(entity) = host.block_entity(level, p) else {
+                continue;
+            };
+            let speed = output_speeds.get(index).copied().unwrap_or(0);
+            let current =
+                entity
+                    .data(&*host)
+                    .and_then(|data| match data.get(&"generatedSpeed".into()) {
+                        Some(mod_api::Tag::Int(n)) => Some(*n),
+                        Some(mod_api::Tag::Float(f)) => Some(f32::from_bits(*f) as i32),
+                        _ => None,
+                    });
+            if current == Some(speed) {
+                continue;
+            }
+            let _ = entity.merge_data_quiet(
+                host,
+                Compound::from([("generatedSpeed".into(), mod_api::Tag::Int(speed))]),
+            );
+            crate::create_api::refresh_output(host, level, p);
         }
-        let _ = entity.merge_data_quiet(
-            host,
-            Compound::from([("generatedSpeed".into(), mod_api::Tag::Int(speed))]),
-        );
-        crate::create_api::refresh_output(host, level, p);
-    }
     }
 
     // Meltdown.
     if result.meltdown == logic::MeltdownState::Explode {
         let size = tick_facts.size;
-        let fuel = blueprint_data.as_ref().map_or(0, |data| data.count_fuel_rod);
+        let fuel = blueprint_data
+            .as_ref()
+            .map_or(0, |data| data.count_fuel_rod);
         let explosion_size = logic::explosion_size(size, fuel);
         let center = [
             f64::from(pos[0]) + 0.5,
@@ -899,7 +1007,10 @@ fn tick_world(host: &mut dyn ServerHost, snapshot: &Snapshot) -> Option<Outcome>
         cycle
     });
 
-    let data = saved.to_data();
+    let mut data = saved.to_data();
+    if let Some(figures) = figures.filter(|figures| snapshot.shown.as_ref() != Some(figures)) {
+        data.insert(display::KEY.into(), figures.to_tag());
+    }
 
     // Heat lives on the blueprint, as upstream stores it.
     let mut blueprint = None;
@@ -958,6 +1069,42 @@ mod tests {
         let mut c = Compound::new();
         c.insert("reactorPose".into(), Tag::IntArray(vec![1, 2]));
         assert_eq!(Saved::read(&c).bounds, None);
+    }
+
+    #[test]
+    fn a_broken_reactor_keeps_its_rods_lifetimes_and_no_parts() {
+        let cycle = Some(Compound::from([("timers".into(), Tag::List(Vec::new()))]));
+        let saved = Saved {
+            size: 7,
+            bounds: Some([0, 6, 0, 6, 0, 6]),
+            outputs: vec![[0, 1, 0]],
+            cycle: cycle.clone(),
+            ..Saved::default()
+        };
+        let broken = saved.disassembled();
+        assert_eq!(
+            broken,
+            Saved {
+                cycle,
+                ..Saved::default()
+            }
+        );
+        // Its box has no key, which the tick takes for removing the old one.
+        assert!(broken.to_data().get(&"reactorPose".into()).is_none());
+    }
+
+    #[test]
+    fn a_part_finds_the_controller_of_its_reactor() {
+        let here = mod_api::DimensionKey::OVERWORLD;
+        let (built, loose) = ([1_000, 70, 0], [1_100, 70, 0]);
+        reactors().insert((here, built), Some([996, 1_000, 68, 72, -2, 2]));
+        reactors().insert((here, loose), None);
+        assert_eq!(controller_of(here, [996, 68, 2]), Some(built));
+        assert_eq!(controller_of(here, built), Some(built));
+        // A controller without a reactor answers for itself, not for blocks beside it.
+        assert_eq!(controller_of(here, loose), Some(loose));
+        assert_eq!(controller_of(here, [1_101, 70, 0]), None);
+        assert_eq!(controller_of(mod_api::DimensionKey::NETHER, built), None);
     }
 
     #[test]

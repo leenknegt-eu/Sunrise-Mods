@@ -1,0 +1,27 @@
+{
+  "default_block": "minecraft:stone",
+  "default_fluid": "minecraft:air",
+  "disable_mob_generation": false,
+  "legacy_random_source": false,
+  "material_rule": {
+    "type": "minecraft:block",
+    "result_state": "createnuclear:enriched_soul_soil"
+  },
+  "noise": {
+    "min_y": -32,
+    "height": 256
+  },
+  "noise_router": {
+    "chunk_surface_level": 0.0,
+    "continents": 0.0,
+    "depth": 0.0,
+    "ridges": 0.0,
+    "temperature": 0.0,
+    "vegetation": 0.0,
+    "erosion": "createnuclear:irradiated/erosion",
+    "final_density": "createnuclear:irradiated/final_density"
+  },
+  "sea_level": 32,
+  "spawn_target": [],
+  "debug_functions": []
+}

@@ -223,7 +223,10 @@ mod tests {
             assert_eq!(ClothColor::from_name(color.name()), Some(color));
         }
         assert_eq!(ClothColor::from_name("nope"), None);
-        assert_eq!(ClothColor::White.cloth_item(), Some("createnuclear:white_cloth"));
+        assert_eq!(
+            ClothColor::White.cloth_item(),
+            Some("createnuclear:white_cloth")
+        );
         assert_eq!(ClothColor::Default.cloth_item(), None);
         let tag = ClothColorComponent.encode(ClothColor::Magenta);
         assert_eq!(ClothColorComponent.decode(&tag), Some(ClothColor::Magenta));

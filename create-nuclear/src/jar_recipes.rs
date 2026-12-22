@@ -35,8 +35,13 @@ impl ServerReloadListener for JarRecipes {
             .filter(|id| id.namespace() == self.0)
             .filter_map(|id| {
                 let recipe = convert(context.read(id)?)?;
-                Some((format!("recipe/{}:jar/{}", self.0, id.path()), recipe))
+                Some(files(
+                    id,
+                    format!("recipe/{}:jar/{}", self.0, id.path()),
+                    recipe,
+                ))
             })
+            .flatten()
             .collect();
         log::info!(
             "{}: {} of the jar's recipes converted",
@@ -101,6 +106,25 @@ fn condition_holds(condition: &Value) -> bool {
     }
 }
 
+/// What a converted recipe adds to the load: the recipe under the port's own id, and a smelting
+/// recipe under its original id too. The game's loot reader (what smelts a drop) reads every
+/// `minecraft:smelting` recipe without looking at recipe filters, and a world doesn't open over
+/// one in the old form. The filter still keeps that second copy out of the furnaces.
+fn files(id: &Identifier, own: String, recipe: Vec<u8>) -> Vec<(String, Vec<u8>)> {
+    let smelting = from_slice::<Value>(&recipe).is_ok_and(|recipe| {
+        recipe.get("type").and_then(Value::as_str) == Some("minecraft:smelting")
+    });
+    let mut files = Vec::new();
+    if smelting {
+        files.push((
+            format!("recipe/{}:{}", id.namespace(), id.path()),
+            recipe.clone(),
+        ));
+    }
+    files.push((own, recipe));
+    files
+}
+
 /// A recipe in 26.3's form; `None` when it isn't JSON or isn't ported.
 fn convert(recipe: &[u8]) -> Option<Vec<u8>> {
     let mut recipe: Value = from_slice(recipe).ok()?;
@@ -110,6 +134,18 @@ fn convert(recipe: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     ingredients(&mut recipe);
+    // An empty list was how a smithing recipe said "no template"; now it leaves the key out.
+    if let Some(recipe) = recipe.as_object_mut() {
+        for slot in ["template", "addition"] {
+            if recipe
+                .get(slot)
+                .and_then(Value::as_array)
+                .is_some_and(Vec::is_empty)
+            {
+                recipe.remove(slot);
+            }
+        }
+    }
     results(&mut recipe);
     Some(recipe.to_string().into_bytes())
 }
@@ -222,7 +258,10 @@ mod tests {
         let new = converted(old).unwrap();
         assert_eq!(new["type"], "createnuclear:enriched");
         assert_eq!(new["ingredients"], json!(["createnuclear:yellowcake"]));
-        assert_eq!(new["results"], json!([{"id":"createnuclear:enriched_yellowcake"}]));
+        assert_eq!(
+            new["results"],
+            json!([{"id":"createnuclear:enriched_yellowcake"}])
+        );
     }
 
     #[test]
@@ -263,5 +302,43 @@ mod tests {
         assert_eq!(new["key"]["S"], "#c:ingots/steel");
         assert_eq!(new["pattern"], json!(["CCC", "CSC", "CCC"]));
         assert_eq!(new["result"]["id"], "createnuclear:reactor_core");
+    }
+}
+
+#[cfg(test)]
+mod smelting_tests {
+    use super::*;
+
+    #[test]
+    fn a_smelting_recipe_also_replaces_its_original() {
+        let id = Identifier::parse("createnuclear:smelting/x").unwrap();
+        let of = |json: &str| {
+            let recipe = convert(json.as_bytes()).unwrap();
+            files(&id, "recipe/own:jar/x".into(), recipe)
+        };
+        let smelted = of(
+            r#"{"type":"minecraft:smelting","ingredient":{"tag":"c:ores"},"result":{"id":"a:b"}}"#,
+        );
+        assert_eq!(smelted.len(), 2);
+        assert_eq!(smelted[0].0, "recipe/createnuclear:smelting/x");
+        let recipe: Value = from_slice(&smelted[0].1).unwrap();
+        assert_eq!(recipe["ingredient"], "#c:ores");
+        assert_eq!(smelted[1].0, "recipe/own:jar/x");
+        let blasted = of(
+            r#"{"type":"minecraft:blasting","ingredient":{"item":"a:c"},"result":{"id":"a:b"}}"#,
+        );
+        assert_eq!(blasted.len(), 1);
+    }
+
+    #[test]
+    fn an_empty_smithing_template_is_left_out() {
+        let recipe = convert(
+            br#"{"type":"minecraft:smithing_transform","template":[],"base":{"item":"a:b"},"addition":{"item":"a:c"},"result":{"id":"a:d"}}"#,
+        )
+        .unwrap();
+        let recipe: Value = from_slice(&recipe).unwrap();
+        assert!(recipe.get("template").is_none());
+        assert_eq!(recipe["base"], "a:b");
+        assert_eq!(recipe["addition"], "a:c");
     }
 }

@@ -118,9 +118,7 @@ impl RadiationData {
 
     /// The total dose: items + biome + contagion, scaled by resistance.
     pub fn total(&self, biome: Option<&str>, resistance: f64) -> f64 {
-        let raw = self.radiation
-            + biome.map_or(0.0, biome_radiation)
-            + self.active_contagion();
+        let raw = self.radiation + biome.map_or(0.0, biome_radiation) + self.active_contagion();
         raw * (1.0 - clamp_resistance(resistance))
     }
 
@@ -138,7 +136,10 @@ impl RadiationData {
         if let Some(biome) = &self.last_biome {
             c.insert("lastBiome".into(), Tag::String(biome.as_str().into()));
         }
-        c.insert("contagionDose".into(), Tag::Double(self.contagion_dose.to_bits()));
+        c.insert(
+            "contagionDose".into(),
+            Tag::Double(self.contagion_dose.to_bits()),
+        );
         c.insert("contagionTicks".into(), Tag::Int(self.contagion_ticks));
         c
     }
@@ -190,11 +191,10 @@ pub fn key() -> Option<mod_api::AttachmentKey<RadiationData>> {
 }
 
 /// The attachment's persistence codec.
-pub const RADIATION_CODEC: mod_api::AttachmentCodec<RadiationData> =
-    mod_api::AttachmentCodec::new(
-        |data, _ctx| Ok(Some(data.encode())),
-        |saved, _ctx| Ok(RadiationData::decode(saved)),
-    );
+pub const RADIATION_CODEC: mod_api::AttachmentCodec<RadiationData> = mod_api::AttachmentCodec::new(
+    |data, _ctx| Ok(Some(data.encode())),
+    |saved, _ctx| Ok(RadiationData::decode(saved)),
+);
 
 /// The attachment's client-sync codec.
 pub const RADIATION_SYNC_CODEC: mod_api::AttachmentSyncCodec<RadiationData> =
@@ -274,7 +274,10 @@ mod tests {
         };
         assert_eq!(RadiationData::decode(&data.encode()), data);
         // Missing fields are defaults.
-        assert_eq!(RadiationData::decode(&Compound::new()), RadiationData::default());
+        assert_eq!(
+            RadiationData::decode(&Compound::new()),
+            RadiationData::default()
+        );
         // A malformed field is ignored, not panicked on.
         let mut c = Compound::new();
         c.insert("radiation".into(), Tag::String("x".into()));
@@ -304,7 +307,9 @@ const CONTAGION_DURATION_TICKS: i32 = 300;
 const CONTAGION_DOSE: f64 = 15.0;
 
 fn vicinity() -> std::sync::MutexGuard<'static, Option<Vicinity>> {
-    VICINITY.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    VICINITY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The per-entity countdown that stands in for the radiation effect's own
@@ -313,7 +318,9 @@ static EFFECT_TIMERS: std::sync::Mutex<Option<std::collections::HashMap<u128, i3
     std::sync::Mutex::new(None);
 
 fn effect_timer(uuid: u128) -> i32 {
-    let mut guard = EFFECT_TIMERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut guard = EFFECT_TIMERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let map = guard.get_or_insert_with(std::collections::HashMap::new);
     let duration = map.entry(uuid).or_insert(100);
     let now = *duration;
@@ -331,8 +338,11 @@ pub fn forget_world_state() {
     *vicinity() = None;
 }
 
-fn effect_timer_map() -> std::sync::MutexGuard<'static, Option<std::collections::HashMap<u128, i32>>> {
-    EFFECT_TIMERS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+fn effect_timer_map() -> std::sync::MutexGuard<'static, Option<std::collections::HashMap<u128, i32>>>
+{
+    EFFECT_TIMERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// The `createnuclear:irradiated_immune` tag's key, resolved once: a key is
@@ -347,17 +357,17 @@ fn irradiated_immune_tag(host: &dyn mod_api::Host) -> Option<mod_api::TagKey> {
 
 /// The radiation resistance from the entity's attribute (0 when it has none).
 pub fn resistance(host: &dyn mod_api::Host, living: mod_api::LivingRef) -> f64 {
-    clamp_resistance(living.attribute_value(host, IRRADIATED_RESISTANCE).unwrap_or(0.0))
+    clamp_resistance(
+        living
+            .attribute_value(host, IRRADIATED_RESISTANCE)
+            .unwrap_or(0.0),
+    )
 }
 
 /// Whether the entity may accumulate radiation, as `canBeIrradiated`:
 /// not a spectator, not in the immune tag, no blacklisted type, and not
 /// fully resistant.
-pub fn can_be_irradiated(
-    host: &dyn mod_api::Host,
-    entity: mod_api::EntityRef,
-    kind: &str,
-) -> bool {
+pub fn can_be_irradiated(host: &dyn mod_api::Host, entity: mod_api::EntityRef, kind: &str) -> bool {
     if entity.spectator(host) == Some(true) {
         return false;
     }
@@ -438,7 +448,13 @@ pub fn tick(
     // Biome dose, tracked for the display as upstream tracks lastBiome.
     let pos = entity
         .position(&*host)
-        .map(|p| [p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32])
+        .map(|p| {
+            [
+                p[0].floor() as i32,
+                p[1].floor() as i32,
+                p[2].floor() as i32,
+            ]
+        })
         .unwrap_or([0, 0, 0]);
     let biome = host
         .level(dimension)
@@ -447,9 +463,8 @@ pub fn tick(
 
     data.tick_contagion();
     let resistance = resistance(&*host, living);
-    let raw = data.radiation
-        + biome.as_deref().map_or(0.0, biome_radiation)
-        + data.active_contagion();
+    let raw =
+        data.radiation + biome.as_deref().map_or(0.0, biome_radiation) + data.active_contagion();
     let total = raw * (1.0 - resistance);
 
     let _ = key.set(host, holder, data.clone());
@@ -478,7 +493,11 @@ pub fn tick(
 
 /// `VicinityEffect.applyEffectTick`: nearby irradiatable living entities get a
 /// contagion dose once per 100 ticks each.
-fn contaminate_nearby(host: &mut dyn mod_api::ServerHost, source: mod_api::EntityRef, pos: [i32; 3]) {
+fn contaminate_nearby(
+    host: &mut dyn mod_api::ServerHost,
+    source: mod_api::EntityRef,
+    pos: [i32; 3],
+) {
     let Some(source_level) = source.level(&*host) else {
         return;
     };
@@ -546,12 +565,13 @@ fn contaminate_nearby(host: &mut dyn mod_api::ServerHost, source: mod_api::Entit
 }
 
 // ---------------------------------------------------------------------------
-// `/cn radiationInfo <targets>`, ported from RadiationInfoCommand
+// `/cn radiationinfo <targets>`, ported from RadiationInfoCommand. Upstream writes
+// `radiationInfo`; Sunrise takes only lowercase command words
 // ---------------------------------------------------------------------------
 
 /// Register the command; it needs operator level 2 as upstream's.
 pub fn register_commands(event: &mut mod_api::RegisterCommandsEvent<'_>) {
-    let registration = mod_api::Command::op("cn radiationInfo <targets:entities>", 2).executes(
+    let registration = mod_api::Command::op("cn radiationinfo <targets:entities>", 2).executes(
         |host, _source, invocation| {
             let Some(mod_api::CommandArgumentValue::Entities(targets)) =
                 invocation.argument("targets")

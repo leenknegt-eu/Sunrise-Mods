@@ -29,7 +29,10 @@ impl Hooks for CreateNuclear {
             r.register_raw_recipe_serializer(id, id);
         }
         #[cfg(not(test))]
-        fan::register(r);
+        {
+            fan::register(r);
+            reactor::display::register();
+        }
     }
 
     fn tags_updated(&self, cx: &dyn mod_api::ReloadContext, event: &mut mod_api::TagsUpdatedEvent) {
@@ -79,11 +82,15 @@ impl Hooks for CreateNuclear {
     }
 
     /// `ReactorBluePrintItem.appendHoverText`: the blueprint's hint lines.
-    fn item_tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {
+    fn item_tooltip(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ItemTooltipEvent<'_>,
+    ) {
         reactor::menus::blueprint_tooltip(host, event);
     }
 
-    /// `/cn radiationInfo <targets>`.
+    /// `/cn radiationinfo <targets>`.
     fn register_commands(
         &self,
         _host: &mut dyn mod_api::ServerHost,
@@ -133,5 +140,27 @@ impl Hooks for CreateNuclear {
     ) {
         radiation::forget_world_state();
         reactor::controller::forget_all_sims();
+        reactor::blocks::forget_sent();
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new(
+            "createnuclear",
+            Box::new(super::CreateNuclear),
+        )]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

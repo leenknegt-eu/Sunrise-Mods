@@ -222,7 +222,10 @@ impl ConsumptionCycle {
                 e.insert("item".into(), mod_api::Tag::String(t.item.as_str().into()));
                 e.insert("remainingTicks".into(), mod_api::Tag::Int(t.remaining));
                 e.insert("maxTicks".into(), mod_api::Tag::Int(t.max));
-                e.insert("countInPattern".into(), mod_api::Tag::Int(t.count_in_pattern));
+                e.insert(
+                    "countInPattern".into(),
+                    mod_api::Tag::Int(t.count_in_pattern),
+                );
                 mod_api::Tag::Compound(e)
             })
             .collect();
@@ -239,7 +242,9 @@ impl ConsumptionCycle {
         let mut cycle = Self::default();
         if let Some(mod_api::Tag::List(list)) = c.get(&"timers".into()) {
             for entry in list {
-                let mod_api::Tag::Compound(e) = entry else { continue };
+                let mod_api::Tag::Compound(e) = entry else {
+                    continue;
+                };
                 let text = |key: &str| match e.get(&key.into()) {
                     Some(mod_api::Tag::String(s)) => s.to_string_lossy(),
                     _ => String::new(),
@@ -402,13 +407,18 @@ impl ReactorSim {
                 .as_ref()
                 .and_then(|(id, _)| fluid_type(id))
                 .map_or(-1, |t| t.efficiency);
-            result.fluid_extract =
-                self.fluid
-                    .tick(*amount, efficiency, facts.size, self.overheat.liquid_timer());
+            result.fluid_extract = self.fluid.tick(
+                *amount,
+                efficiency,
+                facts.size,
+                self.overheat.liquid_timer(),
+            );
         }
 
         // Rod consumption.
-        result.rods = self.cycle.update(facts.blueprint.as_ref(), facts.game_time % 20 == 0);
+        result.rods = self
+            .cycle
+            .update(facts.blueprint.as_ref(), facts.game_time % 20 == 0);
 
         // Output speed, only while the heat is not in the danger band.
         if HeatLevel::is_not_danger(self.heat, facts.size) {
@@ -460,10 +470,7 @@ mod tests {
 
     fn data(rods: &[(usize, &str, u32)]) -> BlueprintData {
         let mut pattern: Vec<PatternData> = (0..57)
-            .map(|slot| PatternData {
-                slot,
-                stack: None,
-            })
+            .map(|slot| PatternData { slot, stack: None })
             .collect();
         let mut fuel = 0;
         let mut cooled = 0;
@@ -612,7 +619,10 @@ mod tests {
     fn the_cycle_consumes_one_rod_per_timer() {
         // Two slots holding uranium: the pattern counts slots, so the timer
         // is the 3600 lifetime, not half of it.
-        let blueprint = data(&[(0, logic::URANIUM_ROD.item, 2), (1, logic::URANIUM_ROD.item, 2)]);
+        let blueprint = data(&[
+            (0, logic::URANIUM_ROD.item, 2),
+            (1, logic::URANIUM_ROD.item, 2),
+        ]);
         let mut cycle = ConsumptionCycle::default();
         let mut consumed = Vec::new();
         // Two rods in the pattern: the 3600-tick lifetime is shared, 1800 each.
@@ -634,14 +644,23 @@ mod tests {
     #[test]
     fn a_changed_pattern_resets_the_cycle() {
         let first = data(&[(0, logic::URANIUM_ROD.item, 1)]);
-        let second = data(&[(0, logic::URANIUM_ROD.item, 1), (1, logic::URANIUM_ROD.item, 1)]);
+        let second = data(&[
+            (0, logic::URANIUM_ROD.item, 1),
+            (1, logic::URANIUM_ROD.item, 1),
+        ]);
         let mut cycle = ConsumptionCycle::default();
         cycle.update(Some(&first), false);
-        assert_eq!(cycle.timer(logic::URANIUM_ROD.item).unwrap().remaining, 3599);
+        assert_eq!(
+            cycle.timer(logic::URANIUM_ROD.item).unwrap().remaining,
+            3599
+        );
         // The changed pattern resets the timer to its lifetime over the new
         // slot count, then the same update ticks it once.
         cycle.update(Some(&second), true);
-        assert_eq!(cycle.timer(logic::URANIUM_ROD.item).unwrap().remaining, 1799);
+        assert_eq!(
+            cycle.timer(logic::URANIUM_ROD.item).unwrap().remaining,
+            1799
+        );
     }
 
     #[test]
@@ -703,7 +722,15 @@ mod tests {
         // Six uranium (ratio 2 each = 12 heat) and two graphite (1 each) = 6:1.
         let mut rods = Vec::new();
         for slot in 0..8 {
-            rods.push((slot, if slot < 6 { logic::URANIUM_ROD.item } else { logic::GRAPHITE_ROD.item }, 1));
+            rods.push((
+                slot,
+                if slot < 6 {
+                    logic::URANIUM_ROD.item
+                } else {
+                    logic::GRAPHITE_ROD.item
+                },
+                1,
+            ));
         }
         let blueprint = data(&rods);
         let items: BTreeMap<String, i32> = [

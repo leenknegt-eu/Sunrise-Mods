@@ -60,7 +60,9 @@ impl Fan {
             Self::Enriched => 0x12_6568,
             Self::SnowPowder => 0x49_FFFB,
         };
-        let [r, g, b] = std::array::from_fn(|index| ((color >> (16 - 8 * index)) & 0xFF) as f32 / 255.0 * random);
+        let [r, g, b] = std::array::from_fn(|index| {
+            ((color >> (16 - 8 * index)) & 0xFF) as f32 / 255.0 * random
+        });
         [r, g, b, 1.0]
     }
 }
@@ -89,12 +91,14 @@ fn particle_offset(sample: [f32; 3]) -> [f64; 3] {
 
 #[cfg(not(test))]
 mod glue {
-    use super::{ENRICHING_DOSE, ENRICHING_TICKS, FANS, Fan, enriched_catalyst_lit, particle_offset};
+    use super::{
+        ENRICHING_DOSE, ENRICHING_TICKS, FANS, Fan, enriched_catalyst_lit, particle_offset,
+    };
     use crate::{fan_recipes, radiation};
     use create::api::fan::{Catalyst, FanItem, FanProcessingType, register_fan_type};
     use mod_api::{
-        ActiveEffect, EffectKey, EntityRef, Holder, HostBlockStates, ItemStack, LevelRef, ParticleKey,
-        ParticleOptions, Registrar, ServerHost,
+        ActiveEffect, EffectKey, EntityRef, Holder, HostBlockStates, ItemStack, LevelRef,
+        ParticleKey, ParticleOptions, Registrar, ServerHost,
     };
     use std::sync::OnceLock;
 
@@ -105,7 +109,8 @@ mod glue {
         let _ = PARTICLES.set(FANS.map(|fan| fan.particles().map(|id| r.particle_key(id))));
         let _ = SLOWNESS.set(r.effect_key("minecraft:slowness"));
         for fan in &FANS {
-            register_fan_type(fan.id(), fan.priority(), fan).expect("valid Create Nuclear fan type");
+            register_fan_type(fan.id(), fan.priority(), fan)
+                .expect("valid Create Nuclear fan type");
         }
     }
 
@@ -117,7 +122,10 @@ mod glue {
             match self {
                 Self::Enriched => {
                     let states = at.host.block_states();
-                    enriched_catalyst_lit(&at.block, at.state.property(&states, "lit").ok().flatten())
+                    enriched_catalyst_lit(
+                        &at.block,
+                        at.state.property(&states, "lit").ok().flatten(),
+                    )
                 }
                 Self::SnowPowder => true,
             }
@@ -136,33 +144,63 @@ mod glue {
             self.air_flow(random)
         }
 
-        fn spawn_processing_particles(&self, host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3]) {
+        fn spawn_processing_particles(
+            &self,
+            host: &mut dyn ServerHost,
+            level: LevelRef,
+            at: [f64; 3],
+        ) {
             let Some(Some((offset, second))) = level.with_random(host, |random| {
                 if random.next_int_bound(8) != 0 {
                     return None;
                 }
-                let offset = particle_offset([random.next_float(), random.next_float(), random.next_float()]);
+                let offset = particle_offset([
+                    random.next_float(),
+                    random.next_float(),
+                    random.next_float(),
+                ]);
                 Some((offset, random.next_int_bound(2) != 0))
             }) else {
                 return;
             };
-            let Some(particles) = PARTICLES.get() else { return };
+            let Some(particles) = PARTICLES.get() else {
+                return;
+            };
             let keys = particles[FANS.iter().position(|fan| fan == self).unwrap_or(0)];
-            for (index, key) in keys.into_iter().enumerate().take(if second { 2 } else { 1 }) {
+            for (index, key) in keys
+                .into_iter()
+                .enumerate()
+                .take(if second { 2 } else { 1 })
+            {
                 let rise = if index == 0 { 0.45 } else { 0.25 };
-                let pos = [at[0] + offset[0], at[1] + offset[1] + rise, at[2] + offset[2]];
-                level.send_particles(host, &ParticleOptions::simple(key), None, pos, [0.0; 3], 0.0, 0);
+                let pos = [
+                    at[0] + offset[0],
+                    at[1] + offset[1] + rise,
+                    at[2] + offset[2],
+                ];
+                level.send_particles(
+                    host,
+                    &ParticleOptions::simple(key),
+                    None,
+                    pos,
+                    [0.0; 3],
+                    0.0,
+                    0,
+                );
             }
         }
 
         fn affect_entity(&self, host: &mut dyn ServerHost, _level: LevelRef, entity: EntityRef) {
-            let Some(living) = host.living(entity) else { return };
+            let Some(living) = host.living(entity) else {
+                return;
+            };
             match self {
                 Self::Enriched => {
                     // `RadiationCapability.applyContagion`, then 1 `fan_radiation` damage.
-                    let holder = living
-                        .player(host)
-                        .map_or_else(|| Holder::Entity(entity.id()), |player| Holder::Player(player.uuid()));
+                    let holder = living.player(host).map_or_else(
+                        || Holder::Entity(entity.id()),
+                        |player| Holder::Player(player.uuid()),
+                    );
                     if let Some(key) = radiation::key()
                         && let Ok(mut data) = key.get(host, holder, Clone::clone)
                     {
@@ -190,31 +228,67 @@ mod tests {
 
     #[test]
     fn ids_priorities_and_tags_match_upstream() {
-        assert_eq!(FANS.map(Fan::id), ["createnuclear:enriched", "createnuclear:snow_powder"]);
+        assert_eq!(
+            FANS.map(Fan::id),
+            ["createnuclear:enriched", "createnuclear:snow_powder"]
+        );
         assert_eq!(FANS.map(Fan::priority), [301, 301]);
-        assert_eq!(Fan::Enriched.catalyst_tag(), "createnuclear:fan_processing_catalysts/enriched");
-        assert_eq!(Fan::SnowPowder.catalyst_tag(), "createnuclear:fan_processing_catalysts/snow_powder");
+        assert_eq!(
+            Fan::Enriched.catalyst_tag(),
+            "createnuclear:fan_processing_catalysts/enriched"
+        );
+        assert_eq!(
+            Fan::SnowPowder.catalyst_tag(),
+            "createnuclear:fan_processing_catalysts/snow_powder"
+        );
         assert_eq!(crate::FAN_TYPES, FANS.map(Fan::id));
     }
 
     #[test]
     fn an_unlit_enriching_campfire_is_no_catalyst() {
-        assert!(enriched_catalyst_lit("createnuclear:enriching_campfire", Some("true")));
-        assert!(!enriched_catalyst_lit("createnuclear:enriching_campfire", Some("false")));
-        assert!(enriched_catalyst_lit("createnuclear:enriching_campfire", None));
-        assert!(enriched_catalyst_lit("createnuclear:enriching_fire", Some("false")));
+        assert!(enriched_catalyst_lit(
+            "createnuclear:enriching_campfire",
+            Some("true")
+        ));
+        assert!(!enriched_catalyst_lit(
+            "createnuclear:enriching_campfire",
+            Some("false")
+        ));
+        assert!(enriched_catalyst_lit(
+            "createnuclear:enriching_campfire",
+            None
+        ));
+        assert!(enriched_catalyst_lit(
+            "createnuclear:enriching_fire",
+            Some("false")
+        ));
     }
 
     #[test]
     fn particles_and_air_flow_match_upstream() {
-        assert_eq!(Fan::Enriched.particles(), ["minecraft:angry_villager", "minecraft:firework"]);
-        assert_eq!(Fan::SnowPowder.particles(), ["minecraft:snowflake", "minecraft:sneeze"]);
+        assert_eq!(
+            Fan::Enriched.particles(),
+            ["minecraft:angry_villager", "minecraft:firework"]
+        );
+        assert_eq!(
+            Fan::SnowPowder.particles(),
+            ["minecraft:snowflake", "minecraft:sneeze"]
+        );
         assert_eq!(Fan::Enriched.air_flow(0.0), [0.0, 0.0, 0.0, 1.0]);
         let [r, g, b, a] = Fan::SnowPowder.air_flow(1.0);
-        assert!((r - 0x49 as f32 / 255.0).abs() < 1e-6 && g == 1.0 && (b - 0xFB as f32 / 255.0).abs() < 1e-6 && a == 1.0);
+        assert!(
+            (r - 0x49 as f32 / 255.0).abs() < 1e-6
+                && g == 1.0
+                && (b - 0xFB as f32 / 255.0).abs() < 1e-6
+                && a == 1.0
+        );
         let offset = particle_offset([1.0, 0.5, 0.5]);
         assert!((offset[0] - 0.15).abs() < 1e-9 && offset[1] == 0.0 && offset[2] == 0.0);
-        let length = particle_offset([0.1, 0.9, 0.3]).iter().map(|v| v * v).sum::<f64>().sqrt();
+        let length = particle_offset([0.1, 0.9, 0.3])
+            .iter()
+            .map(|v| v * v)
+            .sum::<f64>()
+            .sqrt();
         assert!((length - 0.15).abs() < 1e-9);
         assert_eq!(particle_offset([0.5; 3]), [0.0; 3]);
     }

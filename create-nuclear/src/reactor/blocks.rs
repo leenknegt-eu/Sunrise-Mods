@@ -49,10 +49,14 @@ fn flags() -> BlockUpdateFlags {
 /// Register every reactor block, block entity and capability.
 pub fn register(r: &mut dyn Registrar) {
     crate::reactor::menus::register(r);
-    let rods = [logic::URANIUM_ROD.item, logic::THORIUM_ROD.item, logic::GRAPHITE_ROD.item]
-        .iter()
-        .map(|id| r.item_key(id))
-        .collect();
+    let rods = [
+        logic::URANIUM_ROD.item,
+        logic::THORIUM_ROD.item,
+        logic::GRAPHITE_ROD.item,
+    ]
+    .iter()
+    .map(|id| r.item_key(id))
+    .collect();
     let _ = ROD_ITEMS.set(rods);
     let _ = BLUEPRINT_ITEM.set(r.item_key("createnuclear:reactor_blueprint_item"));
 
@@ -87,7 +91,6 @@ fn register_controller(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, controller::ControllerPart) {
         log::error!("createnuclear: the reactor controller part was refused: {e:?}");
     }
-    r.block_part(key, controller::ControllerPart);
 }
 
 fn register_multiblock_parts(r: &mut dyn Registrar) {
@@ -101,8 +104,9 @@ fn register_multiblock_parts(r: &mut dyn Registrar) {
         if name != "reactor_cooler" {
             let kind = r.block_entity_type(name).blocks(&[id]).build();
             let _ = r.block_entity_part(&kind, MultiblockPart);
+        } else {
+            r.block_part(key, MultiblockPart);
         }
-        r.block_part(key, MultiblockPart);
     }
 }
 
@@ -146,7 +150,6 @@ fn register_rod_input(r: &mut dyn Registrar) {
         .blocks(&[ROD_INPUT])
         .build();
     let _ = r.block_entity_part(&kind, RodInputPart);
-    r.block_part(key, RodInputPart);
 }
 
 /// The rod input's slot admits only fuel or cooler rods.
@@ -190,26 +193,88 @@ fn register_fluid_input(r: &mut dyn Registrar) {
         .blocks(&[FLUID_INPUT])
         .build();
     let _ = r.block_entity_part(&kind, FluidInputPart);
-    r.block_part(key, FluidInputPart);
 }
 
 /// The fluid input's tank.
 struct FluidInputPart;
 
+/// The amount in each fluid input last sent to clients.
+static SENT: std::sync::LazyLock<std::sync::Mutex<Sent>> =
+    std::sync::LazyLock::new(Default::default);
+
+type Sent = std::collections::HashMap<(mod_api::DimensionKey, [i32; 3]), (Option<String>, i32)>;
+
+fn sent() -> std::sync::MutexGuard<'static, Sent> {
+    SENT.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub fn forget_sent() {
+    sent().clear();
+}
+
 #[mod_api::sunrise_part]
 impl BlockPart for FluidInputPart {}
 
 #[mod_api::sunrise_part]
-impl BlockEntityPart for FluidInputPart {}
+impl BlockEntityPart for FluidInputPart {
+    /// Sends the tank to clients, for goggles, while it changes.
+    fn block_entity_tick(&self, event: &mut mod_api::BlockEntityTickEvent<'_>) {
+        let Some((pos, level)) = event
+            .subject
+            .with_view(|view| (view.position(), view.level()))
+        else {
+            return;
+        };
+        let time = level.game_time(&*event.subject.host()).unwrap_or(0);
+        if time % crate::reactor::display::INTERVAL != 0 {
+            return;
+        }
+        let Some(held) = event
+            .subject
+            .with_view(|view| crate::fluid_util::tank_fluid(view.nbt(), 0))
+        else {
+            return;
+        };
+        let before = sent().insert((level.dimension(), pos), held.clone());
+        if before.is_some_and(|before| before != held) {
+            let _ = level.send_block_updated(event.subject.host(), pos);
+        }
+    }
+
+    fn block_entity_update_tag(
+        &self,
+        event: &mut mod_api::BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<mod_api::Compound> {
+        let fluids = event.entity.nbt().get(&"fluids".into())?.clone();
+        Some(mod_api::Compound::from([("fluids".into(), fluids)]))
+    }
+
+    fn pre_remove_side_effects(
+        &self,
+        level: &mut dyn mod_api::LevelRandomHost,
+        event: &mut mod_api::PreRemoveSideEffectsEvent<'_>,
+    ) {
+        if let Some(dimension) = level.dimension() {
+            sent().remove(&(dimension, to_array(event.pos)));
+        }
+    }
+
+    fn on_chunk_unloaded(&self, host: HostSide, event: &mut mod_api::OnChunkUnloadedEvent<'_>) {
+        if let HostSide::Server(host) = host
+            && let Some(level) = host.level(host.dimension())
+        {
+            sent().remove(&(level.dimension(), event.pos));
+        }
+    }
+}
 
 fn register_output(r: &mut dyn Registrar) {
-    let key = r.block_key(OUTPUT);
     let kind = r
         .block_entity_type("reactor_output")
         .blocks(&[OUTPUT])
         .build();
     let _ = r.block_entity_part(&kind, OutputPart);
-    r.block_part(key, OutputPart);
     crate::create_api::register_output_kinetic_part(r, &kind);
 }
 
@@ -235,13 +300,11 @@ impl BlockEntityPart for OutputPart {
 }
 
 fn register_alarm(r: &mut dyn Registrar) {
-    let key = r.block_key(ALARM);
     let kind = r
         .block_entity_type("reactor_alarm")
         .blocks(&[ALARM])
         .build();
     let _ = r.block_entity_part(&kind, AlarmPart);
-    r.block_part(key, AlarmPart);
 }
 
 /// The alarm's redstone state, with the sound loop left to the client.
@@ -257,14 +320,11 @@ impl BlockPart for AlarmPart {
     ) {
         let powered = {
             let facts = level.block_states();
-            event
-                .state
-                .property(&facts, "powered")
-                .ok()
-                .flatten()
-                == Some("true")
+            event.state.property(&facts, "powered").ok().flatten() == Some("true")
         };
-        let signal = level.has_neighbor_signal(to_array(event.pos)).unwrap_or(false);
+        let signal = level
+            .has_neighbor_signal(to_array(event.pos))
+            .unwrap_or(false);
         if powered != signal {
             let _ = level.set_block_property(
                 to_array(event.pos),
@@ -277,7 +337,10 @@ impl BlockPart for AlarmPart {
 
     /// `ReactorAlarm.getStateForPlacement`: start powered when placed beside a signal.
     fn on_place(&self, level: &mut dyn LevelWriteHost, event: &mut OnPlaceEvent) {
-        if level.has_neighbor_signal(to_array(event.pos)).unwrap_or(false) {
+        if level
+            .has_neighbor_signal(to_array(event.pos))
+            .unwrap_or(false)
+        {
             let _ = level.set_block_property(to_array(event.pos), "powered", "true", flags());
         }
     }
@@ -352,7 +415,10 @@ pub fn is_blueprint_item(item: ItemKey) -> bool {
 
 /// The block part that makes a shell block tell its controller about changes.
 pub fn is_shell_block(id: &str) -> bool {
-    matches!(id, CASING | CORE | COOLER | FRAME | ROD_INPUT | FLUID_INPUT | OUTPUT | ALARM)
+    matches!(
+        id,
+        CASING | CORE | COOLER | FRAME | ROD_INPUT | FLUID_INPUT | OUTPUT | ALARM
+    )
 }
 
 /// Unused re-exports kept for the controller's registration helpers.

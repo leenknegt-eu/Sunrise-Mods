@@ -29,15 +29,63 @@ pub const PATTERN_SLOTS: usize = logic::PATTERN_SLOTS;
 /// `ReactorBluePrintMenu.POSITIONS`: each pattern slot's `[column, row]` in the
 /// 9x9 blueprint grid, index-matched to [`logic::FORMATTED_PATTERN`].
 pub const POSITIONS: [[i32; 2]; PATTERN_SLOTS] = [
-    [3, 0], [4, 0], [5, 0],
-    [2, 1], [3, 1], [4, 1], [5, 1], [6, 1],
-    [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2],
-    [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3],
-    [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4],
-    [0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5],
-    [1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6],
-    [2, 7], [3, 7], [4, 7], [5, 7], [6, 7],
-    [3, 8], [4, 8], [5, 8],
+    [3, 0],
+    [4, 0],
+    [5, 0],
+    [2, 1],
+    [3, 1],
+    [4, 1],
+    [5, 1],
+    [6, 1],
+    [1, 2],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+    [5, 2],
+    [6, 2],
+    [7, 2],
+    [0, 3],
+    [1, 3],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+    [5, 3],
+    [6, 3],
+    [7, 3],
+    [8, 3],
+    [0, 4],
+    [1, 4],
+    [2, 4],
+    [3, 4],
+    [4, 4],
+    [5, 4],
+    [6, 4],
+    [7, 4],
+    [8, 4],
+    [0, 5],
+    [1, 5],
+    [2, 5],
+    [3, 5],
+    [4, 5],
+    [5, 5],
+    [6, 5],
+    [7, 5],
+    [8, 5],
+    [1, 6],
+    [2, 6],
+    [3, 6],
+    [4, 6],
+    [5, 6],
+    [6, 6],
+    [7, 6],
+    [2, 7],
+    [3, 7],
+    [4, 7],
+    [5, 7],
+    [6, 7],
+    [3, 8],
+    [4, 8],
+    [5, 8],
 ];
 
 /// The blueprint screen's pattern-slot origin and step.
@@ -108,10 +156,7 @@ pub fn open_blueprint_menu(
     let Some(key) = menu_key(&*host, BLUEPRINT_MENU) else {
         return false;
     };
-    let mut request = ModMenuOpen::new(
-        key,
-        Text::translate("reactor.item.gui.name", Vec::new()),
-    );
+    let mut request = ModMenuOpen::new(key, Text::translate("reactor.item.gui.name", Vec::new()));
     request.opening_hand = Some(hand);
     request.replace = MenuReplace::CloseFirst;
     let Ok(Some(menu)) = player.open_mod_menu(host, request) else {
@@ -133,7 +178,9 @@ fn seed_pattern(host: &mut dyn ServerHost, menu: mod_api::MenuRef, stack: &ItemS
         let Ok(id) = mod_api::Identifier::parse(&entry.item) else {
             continue;
         };
-        let Some(key) = host.item_key(&id) else { continue };
+        let Some(key) = host.item_key(&id) else {
+            continue;
+        };
         let Some(stack) = ItemStack::new(key, entry.count.clamp(1, 99)) else {
             continue;
         };
@@ -268,16 +315,16 @@ impl MenuPart for BlueprintMenuPart {
         if event.mode == 3 {
             let cursor_empty = ItemPlace::PlayerCursor { menu }.amount(&mut *host) == 0;
             let creative = player.game_mode(&*host) == Some(mod_api::GameMode::Creative);
-            if creative && cursor_empty
+            if creative
+                && cursor_empty
                 && let Some(Some(stack)) = menu.slot(&*host, slot)
             {
                 let max = host.max_stack_size(stack.item()).unwrap_or(64);
                 let mut stack = stack;
                 let _ = stack.set_count(max);
                 let place = ItemPlace::PlayerCursor { menu };
-                let _ = host.transaction(|host, tx| {
-                    place.insert(host, tx, &ItemResource::of(&stack), max)
-                });
+                let _ = host
+                    .transaction(|host, tx| place.insert(host, tx, &ItemResource::of(&stack), max));
             }
             return mod_api::Flow::Cancel;
         }
@@ -306,7 +353,11 @@ impl MenuPart for BlueprintMenuPart {
 
     /// `ReactorBluePrintMenu.stillValid`: the blueprint must stay the hand's
     /// item; the opening item's match ignores count.
-    fn menu_still_valid(&self, _context: &dyn mod_api::LoopContext, event: &mut mod_api::MenuStillValidEvent<'_>) {
+    fn menu_still_valid(
+        &self,
+        _context: &dyn mod_api::LoopContext,
+        event: &mut mod_api::MenuStillValidEvent<'_>,
+    ) {
         if let Some(opening) = event.opening_item
             && !opening.stack_matches
         {
@@ -403,13 +454,7 @@ fn blueprint_screen(_host: &dyn ClientHost, _open: MenuScreenOpen<'_>) -> Option
 
 /// Draw a slot frame for each of the 36 player inventory slots at
 /// `[x, y]` for the first main row (hotbar 58 below).
-fn draw_player_slot_frames(
-    draw: &mut dyn DrawContext,
-    ox: f32,
-    oy: f32,
-    x: f32,
-    y: f32,
-) {
+fn draw_player_slot_frames(draw: &mut dyn DrawContext, ox: f32, oy: f32, x: f32, y: f32) {
     for index in 0..36 {
         let (col, row) = if index < 27 {
             (index % 9, index / 9)
@@ -462,13 +507,7 @@ fn rod_screen(_host: &dyn ClientHost, _open: MenuScreenOpen<'_>) -> Option<MenuS
                 [ox + 41.0, oy + 28.0, 18.0, 18.0],
                 None,
             );
-            draw_player_slot_frames(
-                draw,
-                ox,
-                oy,
-                -31.0,
-                ROD_GUI[1] + 4.0 + 18.0,
-            );
+            draw_player_slot_frames(draw, ox, oy, -31.0, ROD_GUI[1] + 4.0 + 18.0);
         },
     ))
 }
@@ -511,7 +550,10 @@ mod tests {
         assert_eq!(POSITIONS.iter().filter(|p| p[1] == 4).count(), 9);
         // And it matches FORMATTED_PATTERN: slot i sits where that grid has i.
         for (slot, [col, row]) in POSITIONS.iter().enumerate() {
-            assert_eq!(logic::FORMATTED_PATTERN[*row as usize][*col as usize], slot as i32);
+            assert_eq!(
+                logic::FORMATTED_PATTERN[*row as usize][*col as usize],
+                slot as i32
+            );
         }
     }
 
@@ -519,7 +561,10 @@ mod tests {
     fn pattern_slots_are_laid_out_by_column_and_row() {
         assert_eq!(pattern_slot_position(0), Some([31.0 + 3.0 * 18.0, 45.0]));
         assert_eq!(pattern_slot_position(15), Some([31.0, 45.0 + 3.0 * 18.0]));
-        assert_eq!(pattern_slot_position(56), Some([31.0 + 5.0 * 18.0, 45.0 + 8.0 * 18.0]));
+        assert_eq!(
+            pattern_slot_position(56),
+            Some([31.0 + 5.0 * 18.0, 45.0 + 8.0 * 18.0])
+        );
         assert_eq!(pattern_slot_position(57), None);
     }
 
@@ -548,7 +593,10 @@ mod tests {
         assert_eq!(data.count_fuel_rod, 1);
         assert_eq!(data.count_cooled_rod, 1);
         // The dirt stays in the pattern (patternAll normalizes it later).
-        assert_eq!(data.pattern[2].stack, Some(StackRef::new("minecraft:dirt", 5)));
+        assert_eq!(
+            data.pattern[2].stack,
+            Some(StackRef::new("minecraft:dirt", 5))
+        );
         // Counts outside 1..=99 are dropped.
         assert_eq!(data.pattern[3].stack, None);
         assert_eq!(data.pattern[4].stack, None);
@@ -574,7 +622,10 @@ mod tests {
             count_fuel_rod: 1,
             pattern: {
                 let mut pattern: Vec<PatternData> = (0..PATTERN_SLOTS)
-                    .map(|slot| PatternData { slot: slot as i32, stack: None })
+                    .map(|slot| PatternData {
+                        slot: slot as i32,
+                        stack: None,
+                    })
                     .collect();
                 pattern[0].stack = Some(StackRef::new(logic::URANIUM_ROD.item, 8));
                 pattern[10].stack = Some(StackRef::new(logic::GRAPHITE_ROD.item, 1));
@@ -583,7 +634,10 @@ mod tests {
         };
         let storage = blueprint_menu_slots(&data);
         assert_eq!(storage[0], Some(StackRef::new(logic::URANIUM_ROD.item, 8)));
-        assert_eq!(storage[10], Some(StackRef::new(logic::GRAPHITE_ROD.item, 1)));
+        assert_eq!(
+            storage[10],
+            Some(StackRef::new(logic::GRAPHITE_ROD.item, 1))
+        );
         assert_eq!(storage[1], None);
     }
 }
@@ -593,8 +647,7 @@ mod tests {
 // ---------------------------------------------------------------------------
 
 /// The wiki page the shift-right-click link opens, as upstream's click event.
-pub const WIKI_URL: &str =
-    "https://wiki.createnuclear.net/wiki/block&items/reactor_blueprint_item";
+pub const WIKI_URL: &str = "https://wiki.createnuclear.net/wiki/block&items/reactor_blueprint_item";
 
 /// `ReactorBluePrintItem.appendHoverText`: two hint lines on the blueprint.
 pub fn blueprint_tooltip(host: &dyn ClientHost, event: &mut mod_api::ItemTooltipEvent<'_>) {

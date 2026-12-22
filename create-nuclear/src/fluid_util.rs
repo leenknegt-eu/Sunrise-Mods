@@ -43,10 +43,7 @@ pub fn drain(data: &Compound, index: usize, amount: i32) -> Option<Tag> {
         Some(Tag::Int(a)) => *a,
         _ => 0,
     };
-    tank.insert(
-        "Amount".into(),
-        Tag::Int((current - amount.max(0)).max(0)),
-    );
+    tank.insert("Amount".into(), Tag::Int((current - amount.max(0)).max(0)));
     Some(Tag::List(list))
 }
 
@@ -71,7 +68,10 @@ mod tests {
     fn a_tank_reads_its_fluid_and_amount() {
         let data = tanks(&[("minecraft:water", 1000), ("createnuclear:nitrogen", 5)]);
         assert_eq!(tank_fluid(&data, 0), (Some("minecraft:water".into()), 1000));
-        assert_eq!(tank_fluid(&data, 1), (Some("createnuclear:nitrogen".into()), 5));
+        assert_eq!(
+            tank_fluid(&data, 1),
+            (Some("createnuclear:nitrogen".into()), 5)
+        );
         assert_eq!(tank_fluid(&data, 2), (None, 0));
         assert_eq!(tank_fluid(&Compound::new(), 0), (None, 0));
     }
@@ -93,13 +93,17 @@ mod tests {
         let Tag::List(list) = drain(&data, 0, 250).unwrap() else {
             panic!("not a list")
         };
-        let Tag::Compound(tank) = &list[0] else { panic!() };
+        let Tag::Compound(tank) = &list[0] else {
+            panic!()
+        };
         assert_eq!(tank.get(&"Amount".into()), Some(&Tag::Int(750)));
         // Over-draining clamps at zero.
         let Tag::List(list) = drain(&data, 0, 5000).unwrap() else {
             panic!()
         };
-        let Tag::Compound(tank) = &list[0] else { panic!() };
+        let Tag::Compound(tank) = &list[0] else {
+            panic!()
+        };
         assert_eq!(tank.get(&"Amount".into()), Some(&Tag::Int(0)));
         // No such tank.
         assert_eq!(drain(&data, 3, 1), None);

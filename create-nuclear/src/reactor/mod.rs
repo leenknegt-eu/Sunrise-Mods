@@ -4,6 +4,7 @@
 pub mod blocks;
 pub mod blueprint;
 pub mod controller;
+pub mod display;
 pub mod logic;
 pub mod menus;
 pub mod pattern;

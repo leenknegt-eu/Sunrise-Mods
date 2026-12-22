@@ -24,12 +24,7 @@ pub fn register_output_kinetic_part(
         // `BlockStressValues.CAPACITIES.register(block, () -> 64000.0)`.
         Some(KineticPart::shaft(axis).generating(speed, 64000.0))
     }
-    if let Err(e) = kinetics::register_part(
-        r,
-        crate::reactor::blocks::OUTPUT,
-        kind,
-        part,
-    ) {
+    if let Err(e) = kinetics::register_part(r, crate::reactor::blocks::OUTPUT, kind, part) {
         log::error!("createnuclear: the reactor output was refused as a kinetic part: {e:?}");
     }
 }
@@ -44,11 +39,7 @@ pub fn register_output_kinetic_part(
 
 /// Tell Create the output's generated speed changed.
 #[cfg(not(test))]
-pub fn refresh_output(
-    host: &mut dyn mod_api::ServerHost,
-    level: mod_api::LevelRef,
-    pos: [i32; 3],
-) {
+pub fn refresh_output(host: &mut dyn mod_api::ServerHost, level: mod_api::LevelRef, pos: [i32; 3]) {
     create::api::kinetics::refresh(host, level, pos);
 }
 

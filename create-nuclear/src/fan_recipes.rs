@@ -2,9 +2,9 @@
 //! each data load and applied as Create's `RecipeApplier.applyRecipeOn` does.
 
 use mod_api::serde_json::Value;
-use mod_api::{Ingredient, ItemStack, ReloadContext};
 #[cfg(not(test))]
 use mod_api::{Host, Tag};
+use mod_api::{Ingredient, ItemStack, ReloadContext};
 use std::collections::HashMap;
 #[cfg(not(test))]
 use std::hash::{BuildHasher, RandomState};
@@ -60,35 +60,58 @@ pub fn load(cx: &dyn ReloadContext, types: &[&'static str]) {
                 .recipes_of_type(kind)
                 .iter()
                 .filter_map(|recipe| {
-                    let [ingredient] = recipe.json.get("ingredients")?.as_array()?.as_slice() else {
+                    let [ingredient] = recipe.json.get("ingredients")?.as_array()?.as_slice()
+                    else {
                         return None;
                     };
-                    let ingredient = cx.recipe_ingredient(&ingredient_json(ingredient).to_string()).ok()??;
+                    let ingredient = cx
+                        .recipe_ingredient(&ingredient_json(ingredient).to_string())
+                        .ok()??;
                     let outputs = recipe
                         .json
                         .get("results")?
                         .as_array()?
                         .iter()
                         .map(|value| {
-                            let result = value.get("item").filter(|item| item.is_object()).unwrap_or(value);
+                            let result = value
+                                .get("item")
+                                .filter(|item| item.is_object())
+                                .unwrap_or(value);
                             let stack = cx.recipe_result(&result.to_string()).ok()??;
                             let chance = value.get("chance").and_then(Value::as_f64).unwrap_or(1.0);
                             Some((stack, chance))
                         })
                         .collect::<Option<Vec<_>>>()?;
-                    (!outputs.is_empty()).then_some(Recipe { ingredient, outputs })
+                    (!outputs.is_empty()).then_some(Recipe {
+                        ingredient,
+                        outputs,
+                    })
                 })
                 .collect();
             (kind, recipes)
         })
         .collect();
-    *RECIPES.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(recipes);
+    *RECIPES
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(recipes);
 }
 
 #[cfg(not(test))]
-fn with_recipe<T>(kind: &str, host: &dyn Host, stack: &ItemStack, use_recipe: impl FnOnce(&Recipe) -> T) -> Option<T> {
-    let recipes = RECIPES.read().unwrap_or_else(std::sync::PoisonError::into_inner);
-    recipes.as_ref()?.get(kind)?.iter().find(|recipe| recipe.ingredient.test(host, stack)).map(use_recipe)
+fn with_recipe<T>(
+    kind: &str,
+    host: &dyn Host,
+    stack: &ItemStack,
+    use_recipe: impl FnOnce(&Recipe) -> T,
+) -> Option<T> {
+    let recipes = RECIPES
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    recipes
+        .as_ref()?
+        .get(kind)?
+        .iter()
+        .find(|recipe| recipe.ingredient.test(host, stack))
+        .map(use_recipe)
 }
 
 /// Whether a recipe of `kind` takes `stack` (`getRecipeFor(...).isPresent()`).
@@ -102,7 +125,12 @@ pub fn can_process(kind: &str, host: &dyn Host, stack: &ItemStack) -> bool {
 /// they first appear. With `remainder`, the input's crafting remainder (a bucket for a water
 /// bucket) comes back too, one per input item.
 #[cfg(not(test))]
-pub fn process(kind: &str, host: &dyn Host, stack: &ItemStack, remainder: bool) -> Option<Vec<ItemStack>> {
+pub fn process(
+    kind: &str,
+    host: &dyn Host,
+    stack: &ItemStack,
+    remainder: bool,
+) -> Option<Vec<ItemStack>> {
     let outputs = with_recipe(kind, host, stack, |recipe| recipe.outputs.clone())?;
     let random = RandomState::new();
     let mut rolled = Vec::new();
@@ -139,7 +167,10 @@ fn single(mut stack: ItemStack) -> Option<ItemStack> {
 #[cfg(not(test))]
 fn stack_limit(host: &dyn Host, stack: &ItemStack) -> u32 {
     let limit = host.max_stack_size(stack.item()).unwrap_or(64).clamp(1, 64);
-    match stack.components().and_then(|patch| patch.as_nbt().get(&"minecraft:max_stack_size".into())) {
+    match stack
+        .components()
+        .and_then(|patch| patch.as_nbt().get(&"minecraft:max_stack_size".into()))
+    {
         Some(Tag::Int(own)) => limit.min((*own).clamp(1, 64) as u32),
         _ => limit,
     }
@@ -187,7 +218,10 @@ mod tests {
     fn transparency_joins_an_existing_tag_file() {
         let mut files = Vec::new();
         contribute_transparency(&mut files, &["minecraft:a"]);
-        let mut other = vec![("tags/create:block/fan_transparent".to_owned(), br#"{"values":["x:y"]}"#.to_vec())];
+        let mut other = vec![(
+            "tags/create:block/fan_transparent".to_owned(),
+            br#"{"values":["x:y"]}"#.to_vec(),
+        )];
         contribute_transparency(&mut other, &["minecraft:a"]);
         let values = |files: &[(String, Vec<u8>)]| -> Value {
             assert_eq!(files.len(), 1);
@@ -217,7 +251,12 @@ mod tests {
     #[test]
     fn equal_results_join_in_first_appearance_order() {
         // A guaranteed ingot, a 50% bonus ingot and a nugget: the ingots share stacks.
-        let merged = merge_counts(vec![("ingot", 10), ("nugget", 3), ("ingot", 5), ("dust", 0)]);
+        let merged = merge_counts(vec![
+            ("ingot", 10),
+            ("nugget", 3),
+            ("ingot", 5),
+            ("dust", 0),
+        ]);
         assert_eq!(merged, [("ingot", 15), ("nugget", 3)]);
     }
 }

@@ -4,9 +4,7 @@
 //! Blocks and items are declared in `data/createnuclear/sunrise/`; this file
 //! holds what only code can declare.
 
-use mod_api::{
-    AttachmentDescriptor, Registrar, RegistrationContext, WorldFluid,
-};
+use mod_api::{AttachmentDescriptor, Registrar, RegistrationContext, WorldFluid};
 
 /// The irradiated-resistance attribute (`CNAttributes.IRRADIATED_RESISTANCE`),
 /// a 0..1 fraction.
@@ -65,9 +63,12 @@ pub fn register(r: &mut dyn Registrar, _cx: &RegistrationContext) {
 /// Register the radiation attachment. Called from [`register`]'s sibling in
 /// the hooks because attachments are submitted on the registrar too.
 pub fn register_attachment(r: &mut dyn Registrar) {
-    let descriptor = AttachmentDescriptor::new("createnuclear:radiation", crate::radiation::RadiationData::default)
-        .serialize(crate::radiation::RADIATION_CODEC)
-        .sync(crate::radiation::RADIATION_SYNC_CODEC);
+    let descriptor = AttachmentDescriptor::new(
+        "createnuclear:radiation",
+        crate::radiation::RadiationData::default,
+    )
+    .serialize(crate::radiation::RADIATION_CODEC)
+    .sync(crate::radiation::RADIATION_SYNC_CODEC);
     match r.register_attachment_type(descriptor) {
         Ok(key) => {
             // Each registration pass issues its own key; the latest replaces

@@ -175,9 +175,7 @@ impl BlueprintData {
     pub fn rod_slots(&self) -> Vec<Option<crate::reactor::logic::PatternRod>> {
         self.stack_storage()
             .into_iter()
-            .map(|slot| {
-                slot.map(|stack| crate::reactor::logic::PatternRod { item: stack.item })
-            })
+            .map(|slot| slot.map(|stack| crate::reactor::logic::PatternRod { item: stack.item }))
             .collect()
     }
 
@@ -191,7 +189,10 @@ impl BlueprintData {
         let count_cooled_rod = int("countCooledRod")?;
         let count_fuel_rod = int("countFuelRod")?;
         let pattern = match c.get(&"pattern".into()) {
-            Some(Tag::List(list)) => list.iter().map(PatternData::decode).collect::<Option<Vec<_>>>()?,
+            Some(Tag::List(list)) => list
+                .iter()
+                .map(PatternData::decode)
+                .collect::<Option<Vec<_>>>()?,
             _ => return None,
         };
         Some(Self {
@@ -220,10 +221,7 @@ mod tests {
 
     fn pattern() -> Vec<PatternData> {
         let mut slots: Vec<PatternData> = (0..57)
-            .map(|slot| PatternData {
-                slot,
-                stack: None,
-            })
+            .map(|slot| PatternData { slot, stack: None })
             .collect();
         slots[0] = PatternData {
             slot: 0,
@@ -266,8 +264,14 @@ mod tests {
         };
         let all = data.pattern_all();
         assert_eq!(all.len(), 57);
-        assert_eq!(all[0].stack, Some(StackRef::new("createnuclear:uranium_rod", 3)));
-        assert_eq!(all[1].stack, Some(StackRef::new("createnuclear:graphite_rod", 1)));
+        assert_eq!(
+            all[0].stack,
+            Some(StackRef::new("createnuclear:uranium_rod", 3))
+        );
+        assert_eq!(
+            all[1].stack,
+            Some(StackRef::new("createnuclear:graphite_rod", 1))
+        );
         assert_eq!(all[2].stack, Some(StackRef::new("minecraft:glass_pane", 1)));
         assert_eq!(all[3].stack, Some(StackRef::new("minecraft:glass_pane", 1)));
         // The slot is the index, not the saved slot field.
@@ -317,7 +321,10 @@ mod tests {
         };
         let storage = data.stack_storage();
         assert_eq!(storage.len(), 57);
-        assert_eq!(storage[0], Some(StackRef::new("createnuclear:uranium_rod", 3)));
+        assert_eq!(
+            storage[0],
+            Some(StackRef::new("createnuclear:uranium_rod", 3))
+        );
         let short = BlueprintData {
             pattern: pattern()[..10].to_vec(),
             ..BlueprintData::empty()

@@ -57,44 +57,186 @@ fn tier(size: i32, aisles: &[&[&'static str]]) -> Tier {
 /// `CNMultiblock.REGISTRATE_MULTIBLOCK`, in registration order: 5x5, 7x7, 9x9.
 pub fn tiers() -> Vec<Tier> {
     vec![
-        tier(5, &[
-            &["OOOOO", "OAAAO", "OAAAO", "OAAAO", "OOOOO"],
-            &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
-            &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
-            &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OA*AO"],
-            &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
-            &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
-            &["OOOOO", "OAAAO", "OAAAO", "OAAAO", "OOOOO"],
-        ]),
-        tier(7, &[
-            &["OOOOOOO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OOOOOOO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OAB*BAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO"],
-            &["OOOOOOO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OOOOOOO"],
-        ]),
-        tier(9, &[
-            &["OOOOOOOOO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OOOOOOOOO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAA*AABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OBAABAABO", "BDDDDDDDB", "ADCDCDCDA", "ADDDDDDDA", "BDCDCDCDB", "ADDDDDDDA", "ADCDCDCDA", "BDDDDDDDB", "OBAABAABO"],
-            &["OOOOOOOOO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OAAAAAAAO", "OOOOOOOOO"],
-        ]),
+        tier(
+            5,
+            &[
+                &["OOOOO", "OAAAO", "OAAAO", "OAAAO", "OOOOO"],
+                &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
+                &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
+                &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OA*AO"],
+                &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
+                &["OABAO", "ADDDA", "BDCDB", "ADDDA", "OABAO"],
+                &["OOOOO", "OAAAO", "OAAAO", "OAAAO", "OOOOO"],
+            ],
+        ),
+        tier(
+            7,
+            &[
+                &[
+                    "OOOOOOO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OOOOOOO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OAB*BAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OABABAO", "ADDDDDA", "BDCDCDB", "ADDDDDA", "BDCDCDB", "ADDDDDA", "OABABAO",
+                ],
+                &[
+                    "OOOOOOO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OAAAAAO", "OOOOOOO",
+                ],
+            ],
+        ),
+        tier(
+            9,
+            &[
+                &[
+                    "OOOOOOOOO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OOOOOOOOO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAA*AABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OBAABAABO",
+                    "BDDDDDDDB",
+                    "ADCDCDCDA",
+                    "ADDDDDDDA",
+                    "BDCDCDCDB",
+                    "ADDDDDDDA",
+                    "ADCDCDCDA",
+                    "BDDDDDDDB",
+                    "OBAABAABO",
+                ],
+                &[
+                    "OOOOOOOOO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OAAAAAAAO",
+                    "OOOOOOOOO",
+                ],
+            ],
+        ),
     ]
 }
 
 /// The six directions in `MultiBlockManagerBeta.findStructure`'s order.
-pub const DIRECTIONS: [Direction; 4] = [Direction::North, Direction::West, Direction::East, Direction::South];
+pub const DIRECTIONS: [Direction; 4] = [
+    Direction::North,
+    Direction::West,
+    Direction::East,
+    Direction::South,
+];
 
 /// A horizontal direction, as the pattern rotations use it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,11 +336,7 @@ pub fn offsets(tier: &Tier) -> Vec<Offset> {
             for (z, cell) in row_cells.into_iter().enumerate() {
                 out.push(Offset {
                     cell,
-                    pos: [
-                        x as i32 - star_x,
-                        y as i32 - star_y,
-                        z as i32 - star_z,
-                    ],
+                    pos: [x as i32 - star_x, y as i32 - star_y, z as i32 - star_z],
                 });
             }
         }
@@ -410,9 +548,8 @@ mod tests {
                     Rotation::Clockwise180 => Rotation::Clockwise180,
                     Rotation::CounterClockwise90 => Rotation::Clockwise90,
                 };
-                let at = |pos: [i32; 3]| -> Option<String> {
-                    world.get(&rotate(pos, inverse)).cloned()
-                };
+                let at =
+                    |pos: [i32; 3]| -> Option<String> { world.get(&rotate(pos, inverse)).cloned() };
                 assert!(
                     matches(&tier, &blocks, &at, [0, 0, 0], direction),
                     "tier {} direction {:?}",
@@ -465,13 +602,25 @@ mod tests {
     fn the_bounding_box_extends_opposite_the_facing() {
         // Facing west: `into` is east, so the box is center..center+4 in x,
         // center-2..center+2 in z, center-3..center+3 in y.
-        assert_eq!(structure_bound([0, 0, 0], 5, Direction::West), [0, 4, -3, 3, -2, 2]);
+        assert_eq!(
+            structure_bound([0, 0, 0], 5, Direction::West),
+            [0, 4, -3, 3, -2, 2]
+        );
         // Facing east: the box extends west.
-        assert_eq!(structure_bound([0, 0, 0], 5, Direction::East), [-4, 0, -3, 3, -2, 2]);
+        assert_eq!(
+            structure_bound([0, 0, 0], 5, Direction::East),
+            [-4, 0, -3, 3, -2, 2]
+        );
         // Facing south: extends north in z.
-        assert_eq!(structure_bound([0, 0, 0], 5, Direction::South), [-2, 2, -3, 3, -4, 0]);
+        assert_eq!(
+            structure_bound([0, 0, 0], 5, Direction::South),
+            [-2, 2, -3, 3, -4, 0]
+        );
         // 9x9 is 9 wide, 11 tall, 9 deep.
-        assert_eq!(structure_bound([0, 0, 0], 9, Direction::West), [0, 8, -5, 5, -4, 4]);
+        assert_eq!(
+            structure_bound([0, 0, 0], 9, Direction::West),
+            [0, 8, -5, 5, -4, 4]
+        );
     }
 
     #[test]
