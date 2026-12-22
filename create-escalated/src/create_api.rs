@@ -36,3 +36,15 @@ pub fn synced_keys(data: &Compound) -> Compound {
 pub fn synced_keys(_data: &Compound) -> Compound {
     Compound::new()
 }
+
+/// `create::api::wrench::is_wrench_stack`: Create's wrench or a wrench registered through
+/// `create::api::wrench`.
+#[cfg(not(test))]
+pub fn is_wrench_stack(host: &dyn mod_api::Host, stack: &mod_api::ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+pub fn is_wrench_stack(host: &dyn mod_api::Host, stack: &mod_api::ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}

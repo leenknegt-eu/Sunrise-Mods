@@ -25,10 +25,6 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, HandrailPart) {
         log::error!("the handrail block entity was refused: {e:?}");
     }
-    for id in HANDRAIL_BLOCKS {
-        let key = r.block_key(id);
-        r.block_part(key, HandrailPart);
-    }
 }
 
 /// What the handrail logic needs from one handrail state.

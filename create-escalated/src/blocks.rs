@@ -485,9 +485,9 @@ pub fn is_shaft(stack: &mod_api::ItemStack, host: &dyn Host) -> bool {
     stack.item().id(host) == Some("create:shaft")
 }
 
-/// Whether the stack is Create's wrench.
+/// Whether the stack is Create's wrench or a wrench registered through `create::api::wrench`.
 pub fn is_wrench(stack: &mod_api::ItemStack, host: &dyn Host) -> bool {
-    stack.item().id(host) == Some("create:wrench")
+    crate::create_api::is_wrench_stack(host, stack)
 }
 
 /// Reads a string tag.

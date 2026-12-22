@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/escalated
 - **Upstream Source:** https://github.com/Create-In-Locomotion/Create-Escalated
 - **Upstream Jar:** `1.3.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Its features have not been tried in game.
 
 ## What works
 
@@ -35,7 +35,7 @@
 - Analog movement input: the server's `player_input` packet carries the movement buttons (the port reads them for the assist), but not a stick's analog values. The client-only `movement_input_update` hook has the full `MovementInput`; `LivingEntity.zza`/`xxa` are not exposed server-side. The hook is documented for guests, so the integrated-server host may not be covered.
 - PR2b matches reciprocal offsets from the block state, not upstream's same-controller check (a part callback sees only the segment's own state). So the end terminals of two separate walkways placed head to tail with the same facing join one network, which upstream would not. Across-width propagation between the rows of a wide walkway is unchanged.
 - Sable compatibility (`SableCompat`, the walkway transform on contraptions): optional third-party mod support, out of scope.
-- The handrail and walkway blocks are added to Create's `#create:safe_nbt` block tag through a hidden, always-active built-in data pack (`data/escalated/datapacks/walkway_safe_nbt`); not checked in game.
+- The handrail and walkway blocks are added to Create's `#create:safe_nbt` block tag as the world's data loads (`src/create_tags.rs`); not checked in game.
 - Upstream's server config values are not registered as settings; the port uses upstream's defaults (max walkway length 128, escalator height 32, walkway width 10, escalator width 10, diving boots do not stop motion).
 - Chain cleanup runs on player breaks. A piston, explosion or `/setblock` removal of a walkway does not run upstream's `onRemove` merge-and-destroy logic.
 - The break particles (level event 2001) for chain blocks removed with a walkway: the API doesn't expose a block state's numeric id.

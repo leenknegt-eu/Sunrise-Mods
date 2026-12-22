@@ -50,10 +50,6 @@ pub fn register(r: &mut dyn Registrar) {
     if let Err(e) = r.block_entity_part(&kind, WalkwayPart) {
         log::error!("the walkway block entity was refused: {e:?}");
     }
-    for id in FLOOR_BLOCKS {
-        let key = r.block_key(id);
-        r.block_part(key, WalkwayPart);
-    }
     #[cfg(not(test))]
     register_kinetic_parts(r, &kind);
 }

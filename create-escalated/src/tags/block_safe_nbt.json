@@ -1,0 +1,8 @@
+{
+  "values": [
+    {
+      "id": "#escalated:create/safe_nbt",
+      "required": false
+    }
+  ]
+}

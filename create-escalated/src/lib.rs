@@ -5,6 +5,7 @@
 //! The chain, its geometry and its movement are upstream's
 //! (`rbasamoyai/escalated/walkways`), ported here.
 
+mod create_tags;
 mod blocks;
 mod chain;
 mod connector;
@@ -17,40 +18,20 @@ mod travel;
 mod walkway;
 
 use mod_api::{
-    self, ComponentType, Hooks, Identifier, PackPosition, PackRegistration, PackSource, PackType,
-    RegistrationContext, ServerHost, Text,
-};
+    self, ComponentType, Hooks,     RegistrationContext, ServerHost, };
 
 #[derive(Default)]
 struct Escalated;
 
 #[mod_api::sunrise_mod]
 impl Hooks for Escalated {
-    /// A hidden, always-active data pack adding the walkways and handrails to
-    /// `create:safe_nbt`: a mod may not ship files in Create's namespace itself.
-    fn add_pack_finders(
+    /// The blocks and items the port adds to Create's tags.
+    fn data_pack_files(
         &self,
-        _context: &mut dyn mod_api::PackDiscoveryContext,
-        event: &mut mod_api::AddPackFindersEvent<'_>,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
     ) {
-        if event.packs.pack_type() != PackType::ServerData {
-            return;
-        }
-        let Ok(location) =
-            Identifier::parse("escalated:data/escalated/datapacks/walkway_safe_nbt")
-        else {
-            return;
-        };
-        let mut pack = PackRegistration::new(
-            location,
-            PackType::ServerData,
-            Text::literal("Walkways and handrails as Create safe NBT blocks"),
-        );
-        pack.source = PackSource::BuiltIn;
-        pack.always_active = true;
-        pack.position = PackPosition::Top;
-        pack.hidden = true;
-        let _ = event.packs.add_pack_finders(pack);
+        create_tags::contribute(event.files);
     }
 
     fn register(&self, r: &mut dyn mod_api::Registrar, _cx: &mod_api::RegistrationContext) {
@@ -111,5 +92,24 @@ impl Hooks for Escalated {
         travel::clear();
         state::clear_all();
         input::clear();
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("escalated", Box::new(Escalated))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
