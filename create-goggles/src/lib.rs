@@ -1,33 +1,37 @@
 //! Create Goggles native mod for Sunrise, compatible with `create-sunrise`.
 //!
-//! Wearing any Create Goggles helmet — or any helmet trimmed with `creategoggles:goggle` —
-//! renders a Create-style kinetic HUD overlay right of the crosshair when looking at a `create:*`
-//! kinetic block, and also shows the live readout on empty-handed right-click.
+//! Any Create Goggles helmet, and any helmet with the goggle trim, counts as engineers' goggles
+//! through `create::api::goggles`, so Create draws its own overlay for them.
 //! Crafted `*_backtank` items are both wearable chestplates and placeable kinetic blocks that
 //! preserve air, enchantments (including `create:capacity`), durability, trims, and dye colors.
 
+mod create_tags;
 mod create_kinetics;
 mod engine;
 mod placement;
 
 use engine::{
-    HudLabels, backtank_kind, canonical_backtank_id, diving_helmet_kind, goggle_helmet_base,
-    is_addon_backtank, is_addon_goggle_helmet, is_goggle_helmet, is_goggle_trim,
-    kinetic_tooltip_lines, next_backtank_air,
+    canonical_backtank_id, fill_tick, goggle_helmet_base, is_addon_backtank,
+    is_addon_diving_helmet,
 };
 use mod_api::{
-    self, ArmorHurtEvent, BlockDropsEvent, BlockEntityPart, BlockEntityTickEvent, BlockMetadata,
-    BlockPart, BreakBlockEvent, ClientHost, Compound, CrosshairTarget, DamageItemEvent, DrawContext,
-    EquipmentSlot, Flow, GameMode, GuiLayerPlacement, Hand, Hooks, HostBlockStates, HostSide,
-    InteractionResult, ItemBarEvent, ItemPart, ItemStack, LivingBreatheEvent,
-    OnBlockPlacedByEvent, PlayerRef, PlayerTickPreEvent, RegisterGuiLayersEvent, Registrar,
-    RegistrationContext, RightClickBlockEvent, ServerHost, SetPlacedByEvent, SoundSource,
-    StackResult, Tag, Text, UseWithoutItemEvent,
+    self, AnalogOutputEvent, BlockDropsEvent, BlockEntityPart, BlockEntityTickEvent,
+    BlockMetadata, BlockPart, BreakBlockEvent, ClientHost, CloneItemStackEvent, Compound,
+    EntityRef, EquipmentSlot, Flow, GameMode, HasAnalogOutputEvent, Hooks, Host, HostBlockStates,
+    HostSide, InteractionResult, ItemBarEvent, ItemPart, ItemStack, LevelHost, LevelRandomHost,
+    LivingBreatheEvent, NeighbourUpdate, OnBlockPlacedByEvent,     PlayerRef, PlayerTickPreEvent, Registrar, RegistrationContext,
+    ServerHost, SetPlacedByEvent, SoundSource, StackResult, Tag, UseWithoutItemEvent,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
+/// A placed backtank's air (`BacktankBlockEntity.write`).
 const AIR_KEY: &str = "Air";
+/// A placed backtank's wait before its next fill (`BacktankBlockEntity.write`).
+const TIMER_KEY: &str = "Timer";
+/// A backtank item's air, under Create's own key (`AllDataComponents.BACKTANK_AIR`), which
+/// Create reads and writes for every item in `#create:pressurized_air_sources`.
+const ITEM_AIR_KEY: &str = "create:backtank_air";
 const CAP_KEY: &str = "CapacityEnchantment";
 const SAVED_COMPONENTS_KEY: &str = "SavedComponents";
 const SAVED_DAMAGE_KEY: &str = "SavedDamage";
@@ -81,12 +85,14 @@ struct SavedBacktankState {
 }
 
 thread_local! {
-    /// Block currently hovered for fade-in animation `(pos, start_game_time)`.
-    static HOVER: Cell<Option<([i32; 3], i64)>> = const { Cell::new(None) };
     /// Backtanks currently being broken so `block_drops` can attach air, damage, and components.
     static BREAKING: RefCell<HashMap<(String, [i32; 3]), SavedBacktankState>> = RefCell::new(HashMap::new());
     /// Player entity IDs whose diving helmet grants water breathing on this tick.
     static BREATHING: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    /// Players this port made immune to fire (`full_netherite`).
+    static FIRE_GRANTS: RefCell<HashMap<u128, EntityRef>> = RefCell::new(HashMap::new());
+    /// The local player, while this port predicts their fire immunity.
+    static CLIENT_FIRE_GRANT: Cell<Option<EntityRef>> = const { Cell::new(None) };
 }
 
 fn stack_air(stack: &ItemStack) -> i32 {
@@ -94,7 +100,11 @@ fn stack_air(stack: &ItemStack) -> i32 {
         .components()
         .and_then(|c| c.as_nbt().get(&"minecraft:custom_data".into()))
     {
-        Some(Tag::Compound(c)) => match c.get(&AIR_KEY.into()) {
+        // Backtanks from before the shared key kept it as `Air`.
+        Some(Tag::Compound(c)) => match c
+            .get(&ITEM_AIR_KEY.into())
+            .or_else(|| c.get(&AIR_KEY.into()))
+        {
             Some(Tag::Int(v)) => (*v).max(0),
             _ => 0,
         },
@@ -129,7 +139,8 @@ fn set_stack_air(stack: &mut ItemStack, air: i32) {
         Some(Tag::Compound(c)) => c.clone(),
         _ => Compound::new(),
     };
-    custom.insert(AIR_KEY.into(), Tag::Int(air.max(0)));
+    custom.insert(ITEM_AIR_KEY.into(), Tag::Int(air.max(0)));
+    custom.remove(&AIR_KEY.into());
     let patch = Compound::from([("minecraft:custom_data".into(), Tag::Compound(custom))]);
     let _ = stack.apply_components(&patch);
 }
@@ -213,56 +224,156 @@ fn copy_helmet_components_without_goggle_trim(src: &ItemStack, dst: &mut ItemSta
     }
 }
 
-/// Consume `amount` air from the first worn backtank (`creategoggles:*_backtank` or `create:*_backtank`
-/// if `allow_create_backtank` is true) that has enough air (or any air if `partial_ok`).
-fn consume_worn_backtank_air(
-    host: &mut dyn ServerHost,
-    player: PlayerRef,
-    amount: i32,
-    allow_create_backtank: bool,
-    require_fire_resistant: bool,
-) -> bool {
-    if amount <= 0 {
-        return true;
+const ARMOR_SLOTS: [EquipmentSlot; 4] = [
+    EquipmentSlot::Head,
+    EquipmentSlot::Chest,
+    EquipmentSlot::Legs,
+    EquipmentSlot::Feet,
+];
+
+/// `#create:pressurized_air_sources`, which this port's data pack adds its backtanks to.
+fn is_air_source(host: &dyn Host, stack: &ItemStack) -> bool {
+    mod_api::Identifier::parse("create:pressurized_air_sources")
+        .ok()
+        .and_then(|id| host.tags().key(&id))
+        .is_some_and(|tag| host.tags().is_in_tag(stack.item(), tag.typed()) == Some(true))
+}
+
+/// `stack.has(DataComponents.FIRE_RESISTANT)`: its own `minecraft:damage_resistant`, else its
+/// item's default one, resists fire.
+fn is_fire_resistant(host: &dyn Host, stack: &ItemStack) -> bool {
+    const ID: &str = "minecraft:damage_resistant";
+    let own = stack.components().map(|c| c.as_nbt());
+    if own.is_some_and(|c| c.contains_key(&format!("!{ID}").as_str().into())) {
+        return false;
     }
-    let Some(living) = host.living(player.entity()) else {
+    let component = own
+        .and_then(|c| c.get(&ID.into()).cloned())
+        .or_else(|| host.item_default_component(stack.item(), ID));
+    matches!(component, Some(Tag::Compound(c)) if matches!(
+        c.get(&"types".into()),
+        Some(Tag::String(t)) if t.to_string_lossy() == "#minecraft:is_fire"
+    ))
+}
+
+fn worn(host: &dyn Host, player: PlayerRef, slot: EquipmentSlot) -> Option<ItemStack> {
+    host.living(player.entity())?
+        .with_equipment(host, slot, |s| s.project())
+        .flatten()
+}
+
+/// The worn tanks, in armour order (`BacktankUtil`'s supplier).
+fn worn_tanks(host: &dyn Host, player: PlayerRef) -> Vec<engine::Tank> {
+    ARMOR_SLOTS
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, &s)| {
+            let stack = worn(host, player, s)?;
+            is_air_source(host, &stack).then(|| engine::Tank {
+                slot,
+                air: stack_air(&stack).min(engine::max_air(stack_cap_level(&stack))),
+                fire_resistant: is_fire_resistant(host, &stack),
+            })
+        })
+        .collect()
+}
+
+/// `BacktankUtil.consumeAir` on the tank in armour slot `slot`; false when it could not be written.
+fn consume_air(host: &mut dyn ServerHost, player: PlayerRef, slot: usize, amount: i32) -> bool {
+    let (Some(mut stack), Some(living)) = (
+        worn(&*host, player, ARMOR_SLOTS[slot]),
+        host.living(player.entity()),
+    ) else {
         return false;
     };
-    const ARMOR_SLOTS: [EquipmentSlot; 4] = [
-        EquipmentSlot::Head,
-        EquipmentSlot::Chest,
-        EquipmentSlot::Legs,
-        EquipmentSlot::Feet,
-    ];
-    for slot in ARMOR_SLOTS {
-        let Some(mut stack) = living
-            .with_equipment(&*host, slot, |s| s.project())
-            .flatten()
-        else {
-            continue;
-        };
-        let Some(id) = stack.item().id(&*host) else {
-            continue;
-        };
-        let Some(fire_resistant) = backtank_kind(id) else {
-            continue;
-        };
-        if !allow_create_backtank && !is_addon_backtank(id) {
-            continue;
-        }
-        if require_fire_resistant && !fire_resistant {
-            continue;
-        }
-        let air = stack_air(&stack);
-        if air < amount {
-            continue;
-        }
-        set_stack_air(&mut stack, air - amount);
-        if living.set_equipment(host, slot, Some(stack)).is_ok() {
-            return true;
+    let max = engine::max_air(stack_cap_level(&stack));
+    let before = stack_air(&stack).min(max);
+    let after = (before - amount).max(0);
+    set_stack_air(&mut stack, after);
+    if living.set_equipment(host, ARMOR_SLOTS[slot], Some(stack)).is_err() {
+        return false;
+    }
+    for warning in engine::warnings(before, after, max) {
+        warn_air(host, player, warning);
+    }
+    true
+}
+
+/// `BacktankUtil.sendWarning`: two sounds and a subtitle.
+fn warn_air(host: &mut dyn ServerHost, player: PlayerRef, warning: engine::Warning) {
+    if let (Some(level), Some(at)) = (player.level(&*host), player.entity().position(&*host)) {
+        for (sound, source, volume, pitch) in [
+            ("minecraft:block.note_block.bass", SoundSource::Players, 1.0, 0.625),
+            ("create:steam", SoundSource::Neutral, 0.5, 0.5),
+        ] {
+            level.play_sound(host, sound, at, source, volume, pitch, None);
         }
     }
-    false
+    let Some(name) = player.name(&*host).map(str::to_owned) else {
+        return;
+    };
+    let commands = host.commands();
+    commands.run_command(&format!("title {name} times 10 40 10"));
+    commands.run_command(&format!(
+        "title {name} subtitle {{\"text\":\"\u{26A0} \",\"color\":\"{}\",\"extra\":[{{\"translate\":\"{}\",\"color\":\"gray\"}}]}}",
+        warning.color(),
+        warning.key()
+    ));
+    commands.run_command(&format!("title {name} title \"\""));
+}
+
+/// `DivingHelmetItem.breatheUnderwater` for this port's own diving helmets: whether the helmet
+/// gives breath this tick, a second's air taken from the emptiest worn tank. Create's helmets
+/// are Create's to handle, with this port's backtanks among their tanks by tag.
+fn breathe(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    let Some(head) = worn(&*host, player, EquipmentSlot::Head) else {
+        return false;
+    };
+    if !head.item().id(&*host).is_some_and(is_addon_diving_helmet) {
+        return false;
+    }
+    let entity = player.entity();
+    let eye_in_water = entity
+        .eye_fluid(&*host)
+        .flatten()
+        .is_some_and(|f| f == "minecraft:water" || f == "minecraft:flowing_water");
+    let water_breathing = host.effect_key("minecraft:water_breathing").is_some_and(|e| {
+        host.living(entity)
+            .is_some_and(|living| living.effect(&*host, e).is_some())
+    });
+    let invulnerable = matches!(
+        player.game_mode(&*host),
+        Some(GameMode::Creative | GameMode::Spectator)
+    );
+    let now = player
+        .level(&*host)
+        .and_then(|l| l.game_time(&*host))
+        .unwrap_or(0);
+    let breath = engine::breathe(
+        is_fire_resistant(&*host, &head),
+        entity.is_in_lava(&*host).unwrap_or(false),
+        !eye_in_water || water_breathing || invulnerable,
+        &worn_tanks(&*host, player),
+        now,
+    );
+    if let Some(slot) = breath.consume
+        && !consume_air(host, player, slot, 1)
+    {
+        return false;
+    }
+    breath.refill
+}
+
+/// `NetheriteDivingHandler` for this port's netherite diving helmet, a `DivingHelmetItem` like
+/// Create's own: with a fire-resistant tank holding air and fire-resistant leggings and boots,
+/// the wearer is immune to fire. Create grants it for its own helmet only.
+fn full_netherite(host: &dyn Host, player: PlayerRef) -> bool {
+    let resists = |slot| worn(host, player, slot).filter(|s| is_fire_resistant(host, s));
+    resists(EquipmentSlot::Head)
+        .is_some_and(|s| s.item().id(host).is_some_and(is_addon_diving_helmet))
+        && resists(EquipmentSlot::Chest).is_some_and(|s| is_air_source(host, &s) && stack_air(&s) > 0)
+        && resists(EquipmentSlot::Legs).is_some()
+        && resists(EquipmentSlot::Feet).is_some()
 }
 
 struct BacktankPart;
@@ -280,24 +391,6 @@ impl ItemPart for BacktankPart {
         let air = stack_air(event.stack).clamp(0, max);
         let width = (13.0 * (air as f32 / max as f32)).round() as i32;
         *event.bar = Some((width, BAR_COLOR));
-    }
-
-    fn damage_item(&self, host: &mut dyn ServerHost, event: &mut DamageItemEvent<'_>) -> Flow {
-        if event.amount <= 0 {
-            return Flow::Continue;
-        }
-        let Some(entity) = event.entity else {
-            return Flow::Continue;
-        };
-        let Some(player) = entity.entity().uuid(host).and_then(|u| host.player(u)) else {
-            return Flow::Continue;
-        };
-        let cost = event.amount.saturating_mul(2);
-        if consume_worn_backtank_air(host, player, cost, false, false) {
-            event.amount = 0;
-            return Flow::Cancel;
-        }
-        Flow::Continue
     }
 }
 
@@ -343,18 +436,11 @@ impl BlockPart for BacktankPart {
                 damage: None,
                 components: Compound::new(),
             });
-        let already = living
-            .with_equipment(&*host, EquipmentSlot::Chest, |s| s.project())
-            .flatten();
-        if already.is_some() {
-            let _ = player.action_bar(
-                host,
-                Text::translate(
-                    "creategoggles.sunrise.backtank_air",
-                    vec![Text::literal(saved.air.to_string())],
-                ),
-            );
-            return Some(InteractionResult::Success);
+        if living
+            .with_equipment(&*host, EquipmentSlot::Chest, |_| ())
+            .is_some()
+        {
+            return None;
         }
         let mut stack = ItemStack::new(item_key, 1)?;
         restore_saved_to_stack(&mut stack, &saved);
@@ -376,6 +462,45 @@ impl BlockPart for BacktankPart {
             None,
         );
         Some(InteractionResult::Success)
+    }
+
+    /// `BacktankBlock.getCloneItemStack`: the picked item keeps the tank's air and components.
+    fn clone_item_stack(
+        &self,
+        host: &dyn Host,
+        event: &mut CloneItemStackEvent<'_>,
+    ) -> Option<ItemStack> {
+        if !event.include_data {
+            return None;
+        }
+        let id = mod_api::Identifier::parse(event.state.block().id(host)?).ok()?;
+        let item_key = host.item_key(&id)?;
+        let level = host.level(event.dimension.key().id())?;
+        let data = host
+            .block_entity(level, [event.pos.x, event.pos.y, event.pos.z])?
+            .data(host)?;
+        let mut stack = ItemStack::new(item_key, 1)?;
+        restore_saved_to_stack(&mut stack, &read_saved_from_nbt(item_key, &data));
+        Some(stack)
+    }
+
+    fn has_analog_output(&self, _level: &dyn LevelHost, event: &mut HasAnalogOutputEvent) {
+        event.output = true;
+    }
+
+    /// `BacktankBlock.getAnalogOutputSignal`.
+    fn analog_output(&self, level: &mut dyn LevelRandomHost, event: &mut AnalogOutputEvent) {
+        let pos = [event.pos.x, event.pos.y, event.pos.z];
+        let Some(data) = level
+            .block_entity(pos)
+            .and_then(|be| level.block_entity_data(be))
+        else {
+            return;
+        };
+        event.output = engine::comparator_signal(
+            nbt_int(&data, AIR_KEY),
+            engine::max_air(nbt_int(&data, CAP_KEY)),
+        );
     }
 }
 
@@ -418,17 +543,10 @@ impl BlockEntityPart for BacktankPart {
     }
 
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((state, pos, level, air, cap)) = event.subject.with_view(|v| {
+        let Some((state, pos, level, air, timer, cap)) = event.subject.with_view(|v| {
             let nbt = v.nbt();
-            let air = match nbt.get(&AIR_KEY.into()) {
-                Some(Tag::Int(a)) => *a,
-                _ => 0,
-            };
-            let cap = match nbt.get(&CAP_KEY.into()) {
-                Some(Tag::Int(c)) => *c,
-                _ => 0,
-            };
-            (v.state(), v.position(), v.level(), air, cap)
+            let [air, timer, cap] = [AIR_KEY, TIMER_KEY, CAP_KEY].map(|key| nbt_int(nbt, key));
+            (v.state(), v.position(), v.level(), air, timer, cap)
         }) else {
             return;
         };
@@ -439,35 +557,19 @@ impl BlockEntityPart for BacktankPart {
             let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
             (wl, rpm)
         };
-        let Some(next) = next_backtank_air(air, cap, rpm, waterlogged) else {
+        let Some((next, wait)) = fill_tick(air, timer, cap, rpm, waterlogged) else {
             return;
         };
-        event
-            .subject
-            .with_view(|mut v| v.set_nbt(AIR_KEY.into(), Some(Tag::Int(next))));
-    }
-}
-
-struct GoggleArmorPart;
-
-#[mod_api::sunrise_part]
-impl ItemPart for GoggleArmorPart {
-    fn damage_item(&self, host: &mut dyn ServerHost, event: &mut DamageItemEvent<'_>) -> Flow {
-        if event.amount <= 0 {
-            return Flow::Continue;
+        event.subject.with_view(|mut v| {
+            v.set_nbt(AIR_KEY.into(), Some(Tag::Int(next)));
+            v.set_nbt(TIMER_KEY.into(), Some(Tag::Int(wait)));
+        });
+        // `updateNeighbourForOutputSignal`, only when the signal moved.
+        let max = engine::max_air(cap);
+        if engine::comparator_signal(air, max) != engine::comparator_signal(next, max) {
+            let host = event.subject.host();
+            let _ = level.update_neighbors(host, pos, state, NeighbourUpdate::OutputSignal);
         }
-        let Some(entity) = event.entity else {
-            return Flow::Continue;
-        };
-        let Some(player) = entity.entity().uuid(host).and_then(|u| host.player(u)) else {
-            return Flow::Continue;
-        };
-        let cost = event.amount.saturating_mul(2);
-        if consume_worn_backtank_air(host, player, cost, false, false) {
-            event.amount = 0;
-            return Flow::Cancel;
-        }
-        Flow::Continue
     }
 }
 
@@ -527,7 +629,6 @@ impl ItemPart for LegacyPlaceablePart {
 #[derive(Default)]
 struct CreateGoggles;
 
-/// Whether `stack` has the `creategoggles:goggle` armor trim applied.
 /// The backtank cogs' axis and a point on it, for a backtank facing `facing`: modelled facing north
 /// about x through (6.5, 11) sixteenths, turned a quarter clockwise (seen from above) per step
 /// from north, as Create's `BacktankRenderer` turns them.
@@ -544,192 +645,62 @@ fn backtank_cog_axis(facing: mod_api::Direction) -> ([f32; 3], [f32; 3]) {
     ([ax, 0.0, az], [px + 0.5, 6.5 / 16.0, pz + 0.5])
 }
 
+/// Whether `stack` has the goggle trim (`IGoggleHelmet.isGoggleHelmet`).
 fn has_goggle_trim(stack: &ItemStack) -> bool {
     stack.components().is_some_and(|components| has_goggle_trim_component(components.as_nbt()))
 }
 
-fn has_goggle_trim_component(components: &mod_api::Compound) -> bool {
+/// The pattern and the material must both be this mod's, as upstream asks: the goggle template
+/// used with a gold ingot is only a decoration.
+fn has_goggle_trim_component(components: &Compound) -> bool {
     let Some(Tag::Compound(trim)) = components.get(&"minecraft:trim".into()) else {
         return false;
     };
-    match trim.get(&"pattern".into()) {
-        Some(Tag::String(s)) => is_goggle_trim(&s.to_string_lossy()),
-        Some(Tag::Compound(c)) => match c.get(&"asset_id".into()) {
-            Some(Tag::String(s)) => is_goggle_trim(&s.to_string_lossy()),
-            _ => false,
-        },
+    let named = |key: &str, inline: &str, id: &str| match trim.get(&key.into()) {
+        Some(Tag::String(s)) => s.to_string_lossy() == id,
+        Some(Tag::Compound(c)) => {
+            matches!(c.get(&inline.into()), Some(Tag::String(s)) if s.to_string_lossy() == id)
+        }
         _ => false,
-    }
+    };
+    named("pattern", "asset_id", engine::GOGGLE_TRIM_PATTERN)
+        && (named("material", "asset_name", engine::GOGGLE_TRIM_MATERIAL)
+            || named("material", "asset_name", "goggle_material"))
 }
 
-fn read_client_stress(host: &dyn ClientHost, level: mod_api::LevelRef, pos: [i32; 3]) -> Option<(f32, f32)> {
-    let data = host.block_entity(level, pos)?.data(host)?;
-    let net = match data.get(&"KineticState".into()) {
-        Some(Tag::Compound(ks)) => match ks.get(&"Network".into()) {
-            Some(Tag::Compound(n)) => Some(n),
-            _ => None,
-        },
-        _ => None,
-    }
-    .or_else(|| match data.get(&"Network".into()) {
-        Some(Tag::Compound(n)) => Some(n),
-        _ => None,
-    });
-    let net = net?;
-    let float = |k: &str| match net.get(&k.into()) {
-        Some(Tag::Float(bits)) => {
-            let v = f32::from_bits(*bits);
-            v.is_finite().then_some(v)
-        }
-        _ => None,
-    };
-    Some((float("Stress")?, float("Capacity")?))
-}
-
-fn draw_goggle_overlay(host: &dyn ClientHost, draw: &mut dyn DrawContext) {
-    let Some(player) = host.local_player() else {
-        return;
-    };
-    let Some(head) = host
-        .living(player.entity())
-        .and_then(|l| l.with_equipment(host, EquipmentSlot::Head, |s| s.project()))
-        .flatten()
-    else {
-        HOVER.set(None);
-        return;
-    };
-    let head_id = head.item().id(host).unwrap_or("");
-    // Keep the addon RPM readout exclusive to its helmets and trims.
-    let addon_goggles =
-        head_id != "create:goggles" && (is_addon_goggle_helmet(head_id) || has_goggle_trim(&head));
-    if !addon_goggles {
-        HOVER.set(None);
-        return;
-    }
-
-    let Some(CrosshairTarget::Block { pos, state, .. }) = host.crosshair_target() else {
-        HOVER.set(None);
-        return;
-    };
-    let block_pos = [pos.x, pos.y, pos.z];
-    let Some(level) = host.level(host.dimension()) else {
-        HOVER.set(None);
-        return;
-    };
-    // Create's client reads: for Create's blocks and, since `create::api` PR3, other mods' kinetic
-    // parts too; the synced keys stay as a fallback for a block entity that sent them itself.
-    let (rpm, over, stress) =
-        if let Some(t) = create_kinetics::client_theoretical_speed(host, level, block_pos) {
-            let ov = create_kinetics::client_overstressed(host, level, block_pos).unwrap_or(false);
-            let actual = create_kinetics::client_speed(host, level, block_pos).unwrap_or(t);
-            let _ = actual;
-            let stress = read_client_stress(host, level, block_pos);
-            (t, ov, stress)
-        } else if let Some(tag) = host.block_entity(level, block_pos).and_then(|be| be.data(host))
-            && let Some(Tag::Float(theory_bits)) = tag.get(&"Theory".into())
-        {
-            let ov = matches!(tag.get(&"Over".into()), Some(Tag::Byte(b)) if *b != 0);
-            let stress = read_client_stress(host, level, block_pos);
-            (f32::from_bits(*theory_bits), ov, stress)
-        } else {
-            HOVER.set(None);
-            return;
-        };
-
-    let block_id = state.block().id(host).unwrap_or("create:kinetic");
-    let block_label = block_id
-        .split_once(':')
-        .and_then(|(ns, path)| host.translate(&format!("block.{ns}.{path}")))
-        .unwrap_or_else(|| block_id.to_owned());
-
-    let t_over = host
-        .translate("creategoggles.sunrise.hud.overstressed")
-        .unwrap_or_else(|| "Network Overstressed!".into());
-    let t_hint = host
-        .translate("creategoggles.sunrise.hud.overstressed_hint")
-        .unwrap_or_else(|| "Add more stress capacity or reduce speed.".into());
-    let t_speed = host
-        .translate("creategoggles.sunrise.hud.speed")
-        .unwrap_or_else(|| "Speed:".into());
-    let t_idle = host
-        .translate("creategoggles.sunrise.hud.idle")
-        .unwrap_or_else(|| "Idle".into());
-    let t_cw = host
-        .translate("creategoggles.sunrise.hud.clockwise")
-        .unwrap_or_else(|| "Clockwise".into());
-    let t_ccw = host
-        .translate("creategoggles.sunrise.hud.counter_clockwise")
-        .unwrap_or_else(|| "Counter-Clockwise".into());
-    let t_stress = host
-        .translate("creategoggles.sunrise.hud.stress")
-        .unwrap_or_else(|| "Network Stress:".into());
-    let labels = HudLabels {
-        overstressed: &t_over,
-        overstressed_hint: &t_hint,
-        speed: &t_speed,
-        idle: &t_idle,
-        clockwise: &t_cw,
-        counter_clockwise: &t_ccw,
-        stress: &t_stress,
-    };
-
-    let lines = kinetic_tooltip_lines(&block_label, rpm, over, stress, &labels);
-    let now = level.game_time(host).unwrap_or(0);
-    let since = match HOVER.get() {
-        Some((at, start)) if at == block_pos => start,
-        _ => {
-            HOVER.set(Some((block_pos, now)));
-            now
-        }
-    };
-    let fade = ((now - since) as f32 / 12.0).clamp(0.0, 1.0);
-    let line_width = |draw: &dyn DrawContext, l: &[(String, u32)]| -> f32 {
-        l.iter().map(|(t, _)| draw.text_width(t)).sum()
-    };
-    let [width, height] = draw.size();
-    let w = lines
-        .iter()
-        .map(|l| line_width(draw, l))
-        .fold(0.0f32, f32::max)
-        .ceil();
-    let h = 8.0
-        + (lines.len().saturating_sub(1) as f32) * 10.0
-        + if lines.len() > 1 { 2.0 } else { 0.0 };
-    let slide = (1.0 - fade).powi(3) * 8.0;
-    let x = (width / 2.0 - 20.0 - w - slide).floor().max(4.0);
-    let y = (height / 2.0).min(height - h - 20.0).floor() - 12.0;
-
-    let alpha = |argb: u32| -> u32 {
-        let a = ((argb >> 24) as f32 * fade).round() as u32;
-        (a << 24) | (argb & 0xFF_FFFF)
-    };
-    let bg = alpha(0xB410_0010);
-    let border_top = alpha(0x5050_00FF);
-    let border_bottom = alpha(0x5028_007F);
-    draw.fill([x - 3.0, y - 4.0, w + 6.0, 1.0], bg);
-    draw.fill([x - 3.0, y + h + 3.0, w + 6.0, 1.0], bg);
-    draw.fill([x - 3.0, y - 3.0, w + 6.0, h + 6.0], bg);
-    draw.fill([x - 4.0, y - 3.0, 1.0, h + 6.0], bg);
-    draw.fill([x + w + 3.0, y - 3.0, 1.0, h + 6.0], bg);
-    draw.fill([x - 3.0, y - 3.0, w + 6.0, 1.0], border_top);
-    draw.fill([x - 3.0, y + h + 2.0, w + 6.0, 1.0], border_bottom);
-    draw.fill([x - 3.0, y - 2.0, 1.0, h + 4.0], border_top);
-    draw.fill([x + w + 2.0, y - 2.0, 1.0, h + 4.0], border_bottom);
-
-    let text_alpha = ((fade * 255.0).round() as u32).max(5) << 24;
-    let mut ty = y;
-    for (idx, line) in lines.iter().enumerate() {
-        let mut tx = x;
-        for (text, rgb) in line {
-            draw.text(text, [tx, ty], text_alpha | rgb, true);
-            tx += draw.text_width(text);
-        }
-        ty += if idx == 0 { 12.0 } else { 10.0 };
+fn nbt_int(data: &Compound, key: &str) -> i32 {
+    match data.get(&key.into()) {
+        Some(Tag::Int(v)) => (*v).max(0),
+        _ => 0,
     }
 }
 
 #[mod_api::sunrise_mod]
 impl Hooks for CreateGoggles {
+    /// The blocks and items the port adds to Create's tags.
+    fn data_pack_files(
+        &self,
+        _host: &mut dyn mod_api::ServerHost,
+        event: &mut mod_api::DataPackFilesEvent<'_>,
+    ) {
+        create_tags::contribute(event.files);
+    }
+
+    /// Upstream's trim material names Create's goggles as its ingredient; since 1.21.5 the item
+    /// names its material instead, and the smithing table makes no trim without it.
+    fn modify_default_components(
+        &self,
+        _context: &dyn mod_api::DataLoadContext,
+        event: &mut mod_api::ModifyDefaultComponentsEvent<'_>,
+    ) {
+        if event.item == "create:goggles" {
+            event.components.insert(
+                "minecraft:provides_trim_material".into(),
+                engine::GOGGLE_TRIM_MATERIAL.into(),
+            );
+        }
+    }
+
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         #[cfg(not(test))]
         {
@@ -747,10 +718,6 @@ impl Hooks for CreateGoggles {
         for (legacy_item, _) in PLACEABLE_TO_BACKTANK {
             let ik = r.item_key(legacy_item);
             r.item_part(ik, LegacyPlaceablePart);
-        }
-        for helmet_id in GOGGLE_HELMET_IDS {
-            let ik = r.item_key(helmet_id);
-            r.item_part(ik, GoggleArmorPart);
         }
         let be = r
             .block_entity_type("goggle_backtank")
@@ -828,100 +795,56 @@ impl Hooks for CreateGoggles {
         Flow::Continue
     }
 
-    fn armor_hurt(&self, host: &mut dyn ServerHost, event: &mut ArmorHurtEvent<'_>) -> Flow {
-        if event.cancelled {
-            return Flow::Continue;
-        }
-        let Some(player_uuid) = event.player else {
-            return Flow::Continue;
-        };
-        let Some(player) = host.player(player_uuid) else {
-            return Flow::Continue;
-        };
-        for entry in event.entries.iter_mut() {
-            let Some(item_id) = entry.stack.item().id(&*host) else {
-                continue;
-            };
-            if !is_addon_backtank(item_id) && !is_addon_goggle_helmet(item_id) {
-                continue;
-            }
-            let dmg = entry.new_damage.ceil() as i32;
-            if dmg <= 0 {
-                continue;
-            }
-            if consume_worn_backtank_air(host, player, dmg * 2, false, false) {
-                entry.new_damage = 0.0;
-            }
-        }
-        Flow::Continue
-    }
-
     fn player_tick_pre(&self, host: HostSide, event: &mut PlayerTickPreEvent) {
-        let HostSide::Server(host) = host else {
-            return;
-        };
         let player = event.player;
         let entity = player.entity();
-        let eid = entity.id();
-        let mut grants_breath = false;
-
-        if let Some(living) = host.living(entity)
-            && let Some(head) = living
-                .with_equipment(&*host, EquipmentSlot::Head, |s| s.project())
-                .flatten()
-            && let Some(head_id) = head.item().id(&*host)
-            && let Some(fire_resistant_helmet) = diving_helmet_kind(head_id)
-        {
-            let eye_in_water = entity
-                .eye_fluid(&*host)
-                .flatten()
-                .is_some_and(|f| f == "minecraft:water" || f == "minecraft:flowing_water");
-            let water_breathing = host
-                .effect_key("minecraft:water_breathing")
-                .is_some_and(|e| living.effect(&*host, e).is_some());
-            let invulnerable = matches!(
-                player.game_mode(&*host),
-                Some(GameMode::Creative | GameMode::Spectator)
-            );
-            let in_lava = entity.is_in_lava(&*host).unwrap_or(false);
-            // If wearing Create's own diving helmet, only handle addon backtanks (Create handles its own).
-            let allow_create = head_id.starts_with("creategoggles:");
-            if eye_in_water && !water_breathing && !invulnerable && (!in_lava || fire_resistant_helmet) {
-                let now = player.level(&*host).and_then(|l| l.game_time(&*host)).unwrap_or(0);
-                let cost = if now % 20 == 0 { 1 } else { 0 };
-                let has_air = if cost > 0 {
-                    consume_worn_backtank_air(host, player, cost, allow_create, in_lava)
-                } else {
-                    // Check if any valid tank has air without consuming on non-20th ticks
-                    let mut ok = false;
-                    for slot in [EquipmentSlot::Chest, EquipmentSlot::Head, EquipmentSlot::Legs, EquipmentSlot::Feet] {
-                        if let Some(st) = living
-                            .with_equipment(&*host, slot, |s| s.project())
-                            .flatten()
-                            && let Some(id) = st.item().id(&*host)
-                            && let Some(fr) = backtank_kind(id)
-                            && (allow_create || is_addon_backtank(id))
-                            && (!in_lava || fr)
-                            && stack_air(&st) > 0
-                        {
-                            ok = true;
-                            break;
-                        }
-                    }
-                    ok
-                };
-                if has_air {
-                    grants_breath = true;
+        let host = match host {
+            HostSide::Server(host) => host,
+            HostSide::Client(host) => {
+                if host.local_player() != Some(player) {
+                    return;
                 }
+                let granted = CLIENT_FIRE_GRANT.get() == Some(entity);
+                if full_netherite(host, player) {
+                    if (granted || entity.fire_immune(host) != Some(true))
+                        && entity.set_client_fire_immunity(host, true)
+                    {
+                        CLIENT_FIRE_GRANT.set(Some(entity));
+                    }
+                } else if CLIENT_FIRE_GRANT.take() == Some(entity) {
+                    entity.set_client_fire_immunity(host, false);
+                }
+                return;
             }
-        }
-
+        };
+        let id = entity.id();
+        let breathes = breathe(host, player);
         BREATHING.with_borrow_mut(|b| {
-            b.retain(|e| *e != eid);
-            if grants_breath {
-                b.push(eid);
+            b.retain(|e| *e != id);
+            if breathes {
+                b.push(id);
             }
         });
+
+        let uuid = player.uuid();
+        if full_netherite(&*host, player) {
+            let granted = FIRE_GRANTS.with_borrow(|g| g.get(&uuid) == Some(&entity));
+            if (granted || entity.fire_immune(&*host) != Some(true))
+                && entity.set_fire_immunity(host, true)
+            {
+                FIRE_GRANTS.with_borrow_mut(|g| g.insert(uuid, entity));
+            }
+        } else if FIRE_GRANTS.with_borrow_mut(|g| g.remove(&uuid)) == Some(entity) {
+            entity.set_fire_immunity(host, false);
+        }
+    }
+
+    fn player_logged_out(
+        &self,
+        _host: &mut dyn ServerHost,
+        event: &mut mod_api::PlayerLoggedOutEvent<'_>,
+    ) {
+        FIRE_GRANTS.with_borrow_mut(|g| g.remove(&event.player));
     }
 
     fn living_breathe(&self, _host: &mut dyn ServerHost, event: &mut LivingBreatheEvent) {
@@ -980,73 +903,6 @@ impl Hooks for CreateGoggles {
         }
         Flow::Continue
     }
-
-    fn register_gui_layers(
-        &self,
-        _cx: &RegistrationContext,
-        event: &mut RegisterGuiLayersEvent<'_>,
-    ) {
-        event.layers.register(
-            "creategoggles:goggle_overlay".into(),
-            GuiLayerPlacement::Above("minecraft:crosshair".into()),
-            Box::new(draw_goggle_overlay),
-        );
-    }
-
-    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
-        let HostSide::Server(host) = host else {
-            return Flow::Continue;
-        };
-        let click = event.click;
-        if click.hand != Hand::Main || click.stack.is_some() {
-            return Flow::Continue;
-        }
-        let Some(player) = host.player(click.player) else {
-            return Flow::Continue;
-        };
-        let Some(living) = host.living(player.entity()) else {
-            return Flow::Continue;
-        };
-        let has_goggles = living
-            .with_equipment(&*host, EquipmentSlot::Head, |s| s.project())
-            .flatten()
-            .is_some_and(|stack| {
-                let id = stack.item().id(&*host).unwrap_or("");
-                is_goggle_helmet(id) || has_goggle_trim(&stack)
-            });
-        if !has_goggles {
-            return Flow::Continue;
-        }
-        let dim = click.dimension.key().id().to_owned();
-        let Some(level) = host.level(&dim) else {
-            return Flow::Continue;
-        };
-        if let Some(rpm) = create_kinetics::theoretical_speed(level, click.pos) {
-            let msg = if let Some(s) = create_kinetics::stress(level, click.pos) {
-                let status_key = if s.overstressed {
-                    "creategoggles.sunrise.status_overstressed"
-                } else {
-                    "creategoggles.sunrise.status_ok"
-                };
-                Text::translate(
-                    "creategoggles.sunrise.goggles_readout_stress",
-                    vec![
-                        Text::literal(format!("{rpm:.1}")),
-                        Text::literal(format!("{:.0}", s.impact)),
-                        Text::literal(format!("{:.0}", s.capacity)),
-                        Text::translate(status_key, vec![]),
-                    ],
-                )
-            } else {
-                Text::translate(
-                    "creategoggles.sunrise.goggles_readout",
-                    vec![Text::literal(format!("{rpm:.1}"))],
-                )
-            };
-            let _ = player.action_bar(host, msg);
-        }
-        Flow::Continue
-    }
 }
 
 #[cfg(test)]
@@ -1055,17 +911,46 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn goggles_predicate_reads_both_trim_pattern_forms() {
-        let components = |pattern| mod_api::Compound::from([(
+    fn the_goggle_trim_needs_its_pattern_and_its_material() {
+        let trim = |pattern: &str, material: &str| {
+            Compound::from([(
+                "minecraft:trim".into(),
+                Tag::Compound(Compound::from([
+                    ("pattern".into(), Tag::String(pattern.into())),
+                    ("material".into(), Tag::String(material.into())),
+                ])),
+            )])
+        };
+        let goggles = |c: &Compound| has_goggle_trim_component(c);
+        assert!(goggles(&trim("creategoggles:goggle", "creategoggles:goggle_material")));
+        assert!(!goggles(&trim("creategoggles:goggle", "minecraft:gold")));
+        assert!(!goggles(&trim("minecraft:sentry", "creategoggles:goggle_material")));
+        assert!(!goggles(&Compound::new()));
+
+        let inline = |key: &str, id: &str| {
+            Tag::Compound(Compound::from([(key.into(), Tag::String(id.into()))]))
+        };
+        assert!(goggles(&Compound::from([(
             "minecraft:trim".into(),
-            Tag::Compound(mod_api::Compound::from([("pattern".into(), pattern)])),
-        )]);
-        assert!(has_goggle_trim_component(&components(Tag::String("creategoggles:goggle".into()))));
-        assert!(has_goggle_trim_component(&components(Tag::Compound(mod_api::Compound::from([(
-            "asset_id".into(), Tag::String("creategoggles:goggle".into()),
-        )])))));
-        assert!(!has_goggle_trim_component(&components(Tag::String("minecraft:sentry".into()))));
-        assert!(!has_goggle_trim_component(&mod_api::Compound::new()));
+            Tag::Compound(Compound::from([
+                ("pattern".into(), inline("asset_id", "creategoggles:goggle")),
+                ("material".into(), inline("asset_name", "goggle_material")),
+            ])),
+        )])));
+    }
+
+    #[test]
+    fn create_goggles_are_the_goggle_trims_material() {
+        // The recipe's addition must provide the material the predicate asks for.
+        let read = |path: &str| -> mod_api::serde_json::Value {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+            mod_api::serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let recipe = read("data/creategoggles/recipe/goggle_armor_trimming_c.json");
+        assert_eq!(recipe["addition"], "create:goggles");
+        assert_eq!(recipe["pattern"], engine::GOGGLE_TRIM_PATTERN);
+        read("data/creategoggles/trim_material/goggle_material.json");
+        assert_eq!(engine::GOGGLE_TRIM_MATERIAL, "creategoggles:goggle_material");
     }
 
     #[test]
@@ -1123,19 +1008,63 @@ mod tests {
         }
     }
 
+    /// Create reads a tank's air from `create:backtank_air` for every item in its tag; upstream's
+    /// jar puts exactly the five backtanks there.
     #[test]
-    fn lang_file_contains_all_sunrise_keys() {
-        let v: mod_api::serde_json::Value = mod_api::serde_json::from_str(
-            &std::fs::read_to_string(
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/creategoggles/lang/en_us.json"),
-            )
-            .unwrap(),
-        )
+    fn worn_backtanks_share_their_air_with_create() {
+        use mod_api::testing::FakeHost;
+        let mut host = FakeHost::new();
+        let id = mod_api::Identifier::parse("creategoggles:iron_backtank").unwrap();
+        host.registries.resolve_items(vec![id.clone()]).unwrap();
+        let key = mod_api::prelude::ItemsHost::item_key(&host, &id).unwrap();
+        let custom = |stack: &ItemStack| match stack
+            .components()
+            .and_then(|c| c.as_nbt().get(&"minecraft:custom_data".into()).cloned())
+        {
+            Some(Tag::Compound(c)) => c,
+            _ => Compound::new(),
+        };
+
+        let mut stack = ItemStack::new(key, 1).unwrap();
+        set_stack_air(&mut stack, 640);
+        assert_eq!(custom(&stack).get(&"create:backtank_air".into()), Some(&Tag::Int(640)));
+
+        // A backtank saved before the shared key keeps its air, and moves to it.
+        let mut old = ItemStack::new(key, 1).unwrap();
+        let data = Compound::from([("Air".into(), Tag::Int(300))]);
+        old.apply_components(&Compound::from([(
+            "minecraft:custom_data".into(),
+            Tag::Compound(data),
+        )]))
         .unwrap();
-        let obj = v.as_object().unwrap();
-        assert!(obj.keys().all(|k| k.starts_with("creategoggles.sunrise.")));
-        assert!(obj.contains_key("creategoggles.sunrise.backtank_air"));
-        assert!(obj.contains_key("creategoggles.sunrise.goggles_readout_stress"));
-        assert!(obj.contains_key("creategoggles.sunrise.hud.stress"));
+        assert_eq!(stack_air(&old), 300);
+        set_stack_air(&mut old, 299);
+        assert_eq!(stack_air(&old), 299);
+        assert_eq!(custom(&old).get(&"Air".into()), None);
+
+        let tag: mod_api::serde_json::Value = mod_api::serde_json::from_str(include_str!(
+            "../data/creategoggles/tags/item/create/pressurized_air_sources.json"
+        ))
+        .unwrap();
+        assert_eq!(tag["values"], mod_api::serde_json::json!(BACKTANK_IDS));
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("creategoggles", Box::new(CreateGoggles))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

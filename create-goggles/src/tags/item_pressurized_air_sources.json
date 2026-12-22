@@ -1,0 +1,12 @@
+{
+  "values": [
+    {
+      "id": "#creategoggles:create/pressurized_air_sources",
+      "required": false
+    },
+    {
+      "id": "#create_jetpack:create/pressurized_air_sources",
+      "required": false
+    }
+  ]
+}

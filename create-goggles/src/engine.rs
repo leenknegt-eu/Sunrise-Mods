@@ -1,30 +1,15 @@
 //! Pure Rust rules for Create Goggles (no game types, unit-tested directly).
 
-/// Whether an equipped helmet item ID is one of Create Goggles' own helmets
-/// (distinct from `create:goggles`, which Create itself handles).
-pub fn is_addon_goggle_helmet(item_id: &str) -> bool {
-    item_id.starts_with("creategoggles:") && item_id.contains("goggle") && item_id.ends_with("_helmet")
-}
+/// `CGTrimPatterns.GOGGLE_PATTERN` and `GOGGLE_MATERIAL`: a helmet with both is goggles.
+pub const GOGGLE_TRIM_PATTERN: &str = "creategoggles:goggle";
+pub const GOGGLE_TRIM_MATERIAL: &str = "creategoggles:goggle_material";
 
-/// Whether an equipped helmet item ID grants Engineer's Goggles kinetic readout.
-pub fn is_goggle_helmet(item_id: &str) -> bool {
-    item_id == "create:goggles" || is_addon_goggle_helmet(item_id)
-}
-
-/// Whether a trim pattern ID is the Create Goggles armor trim.
-pub fn is_goggle_trim(pattern_id: &str) -> bool {
-    pattern_id == "creategoggles:goggle"
-}
-
-/// Whether an equipped helmet provides diving breathing (`Some(fire_resistant)`).
-pub fn diving_helmet_kind(item_id: &str) -> Option<bool> {
-    match item_id {
-        "creategoggles:goggle_diving_helmet" | "create:diving_helmet" => Some(false),
-        "creategoggles:goggle_netherite_diving_helmet" | "create:netherite_diving_helmet" => {
-            Some(true)
-        }
-        _ => None,
-    }
+/// Whether an item is one of the two goggle diving helmets (`DivingGoggleHelmet`).
+pub fn is_addon_diving_helmet(item_id: &str) -> bool {
+    matches!(
+        item_id,
+        "creategoggles:goggle_diving_helmet" | "creategoggles:goggle_netherite_diving_helmet"
+    )
 }
 
 /// Whether an item ID is one of Create Goggles' five wearable/placeable backtanks.
@@ -37,17 +22,6 @@ pub fn is_addon_backtank(item_id: &str) -> bool {
             | "creategoggles:iron_backtank"
             | "creategoggles:leather_backtank"
     )
-}
-
-/// Whether an item ID is any backtank (`Some(fire_resistant)`).
-pub fn backtank_kind(item_id: &str) -> Option<bool> {
-    if is_addon_backtank(item_id) || item_id == "create:copper_backtank" {
-        Some(false)
-    } else if item_id == "create:netherite_backtank" {
-        Some(true)
-    } else {
-        None
-    }
 }
 
 /// Map a legacy `*_backtank_placeable` ID to its canonical `*_backtank` block/item ID.
@@ -94,109 +68,115 @@ pub fn max_air(cap_level: i32) -> i32 {
     900 + cap_level.max(0) * 300
 }
 
-/// Compute the next air value for a placed backtank tick, respecting `waterlogged`.
-pub fn next_backtank_air(air: i32, cap_level: i32, rpm: f32, waterlogged: bool) -> Option<i32> {
-    if waterlogged {
-        return None;
-    }
-    let cap_max = max_air(cap_level);
-    if air >= cap_max {
-        return None;
-    }
-    let step = ((rpm.abs() / 16.0).ceil() as i32).max(0);
-    if step <= 0 {
-        return None;
-    }
-    Some((air + step).min(cap_max))
-}
-
-/// Format a speed/stress number the way Create's `LangNumberFormat` does.
-pub fn format_number(v: f32) -> String {
-    let text = format!("{v:.2}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    let (int, frac) = text.split_once('.').unwrap_or((text, ""));
-    let negative = int.starts_with('-');
-    let digits = int.strip_prefix('-').unwrap_or(int);
-    let mut grouped = String::new();
-    if negative {
-        grouped.push('-');
-    }
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            grouped.push(',');
-        }
-        grouped.push(c);
-    }
-    if frac.is_empty() {
-        grouped
-    } else {
-        format!("{grouped}.{frac}")
-    }
-}
-
-/// Localized labels for the goggle HUD tooltip.
-pub struct HudLabels<'a> {
-    pub overstressed: &'a str,
-    pub overstressed_hint: &'a str,
-    pub speed: &'a str,
-    pub idle: &'a str,
-    pub clockwise: &'a str,
-    pub counter_clockwise: &'a str,
-    pub stress: &'a str,
-}
-
-impl Default for HudLabels<'static> {
-    fn default() -> Self {
-        Self {
-            overstressed: "Network Overstressed!",
-            overstressed_hint: "Add more stress capacity or reduce speed.",
-            speed: "Speed:",
-            idle: "Idle",
-            clockwise: "Clockwise",
-            counter_clockwise: "Counter-Clockwise",
-            stress: "Network Stress:",
-        }
-    }
-}
-
-/// Build the Create-style goggle tooltip lines for a kinetic block entity's `Theory` RPM,
-/// `Over` (overstressed) flag, and optional `(impact, capacity)` stress readout.
-/// Each line is a sequence of `(text, 0xRRGGBB)` runs.
-pub fn kinetic_tooltip_lines(
-    block_label: &str,
+/// One tick of a placed backtank's filling (`BacktankBlockEntity.tick`): nothing while still or
+/// waterlogged; else the timer counts down, then air is added by the speed up to the maximum and
+/// the timer set again. Returns the new `(air, timer)` when either changed.
+pub fn fill_tick(
+    air: i32,
+    timer: i32,
+    cap_level: i32,
     rpm: f32,
-    overstressed: bool,
-    stress: Option<(f32, f32)>,
-    labels: &HudLabels<'_>,
-) -> Vec<Vec<(String, u32)>> {
-    let mut lines = Vec::new();
-    lines.push(vec![(format!("    {block_label}"), 0xFFFFFF)]);
-    if overstressed {
-        lines.push(vec![(format!("    {}", labels.overstressed), 0xFF5555)]);
-        lines.push(vec![(format!("     {}", labels.overstressed_hint), 0xAAAAAA)]);
-    } else {
-        let speed = format_number(rpm.abs());
-        let dir = if rpm.abs() < 0.01 {
-            labels.idle
-        } else if rpm > 0.0 {
-            labels.clockwise
-        } else {
-            labels.counter_clockwise
-        };
-        lines.push(vec![(format!("    {}", labels.speed), 0xAAAAAA)]);
-        lines.push(vec![
-            (format!("     {speed} RPM "), 0x55FFFF),
-            (format!("({dir})"), 0x555555),
-        ]);
+    waterlogged: bool,
+) -> Option<(i32, i32)> {
+    if rpm == 0.0 || waterlogged {
+        return None;
     }
-    if let Some((impact, capacity)) = stress {
-        let imp = format_number(impact);
-        let cap = format_number(capacity);
-        let color = if overstressed { 0xFF5555 } else { 0x55FFFF };
-        lines.push(vec![(format!("    {}", labels.stress), 0xAAAAAA)]);
-        lines.push(vec![(format!("     {imp} / {cap} SU"), color)]);
+    if timer > 0 {
+        return Some((air, timer - 1));
     }
-    lines
+    let max = max_air(cap_level);
+    if air >= max {
+        return None;
+    }
+    let filled = ((rpm.abs() as i32 - 100) / 20).clamp(1, 5);
+    let wait = ((128.0 - rpm.abs() / 5.0) as i32 - 108).clamp(0, 20);
+    Some((max.min(air + filled), wait))
+}
+
+/// `BacktankBlock.getAnalogOutputSignal`.
+pub fn comparator_signal(air: i32, max: i32) -> i32 {
+    if air <= 0 || max <= 0 {
+        return 0;
+    }
+    (f64::from(air as f32 / max as f32) * 14.0 + 1.0).clamp(0.0, 15.0) as i32
+}
+
+/// A worn tank (`BacktankUtil`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tank {
+    /// Its place in the armour order, from the head.
+    pub slot: usize,
+    pub air: i32,
+    pub fire_resistant: bool,
+}
+
+/// What a diving helmet does this tick.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Breath {
+    /// The slot of the tank to take one air from.
+    pub consume: Option<usize>,
+    /// Breathe, and refill the wearer's air supply.
+    pub refill: bool,
+}
+
+/// `DivingHelmetItem.breatheUnderwater`: one air every 20 ticks from the emptiest tank with air
+/// (`BacktankUtil.getAllWithAir`). Lava needs a fire-resistant helmet and tank, and uses air
+/// without giving breath.
+pub fn breathe(
+    helmet_resists_fire: bool,
+    in_lava: bool,
+    can_breathe: bool,
+    tanks: &[Tank],
+    game_time: i64,
+) -> Breath {
+    if (in_lava && !helmet_resists_fire) || (can_breathe && !in_lava) {
+        return Breath::default();
+    }
+    let with_air = || tanks.iter().filter(|t| t.air > 0);
+    let Some(first) = with_air().min_by_key(|t| t.air) else {
+        return Breath::default();
+    };
+    if in_lava && !with_air().any(|t| t.fire_resistant) {
+        return Breath::default();
+    }
+    Breath {
+        consume: (game_time % 20 == 0).then_some(first.slot),
+        refill: !in_lava,
+    }
+}
+
+/// A backtank warning (`BacktankUtil.sendWarning`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Warning {
+    /// Down to a tenth of the maximum.
+    Low,
+    /// Ran out.
+    Depleted,
+}
+
+impl Warning {
+    pub fn key(self) -> &'static str {
+        match self {
+            Warning::Low => "create.backtank.low",
+            Warning::Depleted => "create.backtank.depleted",
+        }
+    }
+
+    pub fn color(self) -> &'static str {
+        match self {
+            Warning::Low => "gold",
+            Warning::Depleted => "red",
+        }
+    }
+}
+
+/// `BacktankUtil.consumeAir`: the warnings crossed when `before` air became `after`.
+pub fn warnings(before: i32, after: i32, max: i32) -> Vec<Warning> {
+    [(max as f32 / 10.0, Warning::Low), (1.0, Warning::Depleted)]
+        .into_iter()
+        .filter(|(at, _)| after as f32 <= *at && before as f32 > *at)
+        .map(|(_, warning)| warning)
+        .collect()
 }
 
 #[cfg(test)]
@@ -204,31 +184,60 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detects_goggle_helmets_and_trim() {
-        assert!(is_goggle_helmet("creategoggles:goggle_diamond_helmet"));
-        assert!(is_goggle_helmet("creategoggles:goggle_netherite_helmet"));
-        assert!(is_addon_goggle_helmet("creategoggles:goggle_turtle_helmet"));
-        assert!(!is_addon_goggle_helmet("create:goggles"));
-        assert!(is_goggle_helmet("create:goggles"));
-        assert!(!is_goggle_helmet("minecraft:iron_helmet"));
-        assert!(is_goggle_trim("creategoggles:goggle"));
-        assert!(!is_goggle_trim("minecraft:coast"));
+    fn a_backtank_fills_as_creates_does() {
+        // Under 120 RPM one air a fill, and at 16 RPM a wait of 16 ticks between fills.
+        assert_eq!(fill_tick(100, 0, 0, 16.0, false), Some((101, 16)));
+        assert_eq!(fill_tick(101, 16, 0, 16.0, false), Some((101, 15)));
+        assert_eq!(fill_tick(100, 0, 0, -256.0, false), Some((105, 0)));
+        assert_eq!(fill_tick(100, 0, 0, 0.0, false), None);
+        assert_eq!(fill_tick(100, 0, 0, 64.0, true), None);
+        assert_eq!(fill_tick(900, 0, 0, 64.0, false), None);
+        assert_eq!(fill_tick(898, 0, 0, 256.0, false), Some((900, 0)));
+        assert_eq!(fill_tick(900, 0, 1, 256.0, false), Some((905, 0)));
     }
 
     #[test]
-    fn waterlogged_backtank_does_not_refill() {
-        assert_eq!(next_backtank_air(100, 0, 64.0, true), None);
-        assert_eq!(next_backtank_air(100, 0, 64.0, false), Some(104));
-        assert_eq!(next_backtank_air(900, 0, 64.0, false), None);
-        assert_eq!(next_backtank_air(900, 1, 64.0, false), Some(904));
+    fn the_comparator_reads_the_air() {
+        assert_eq!(comparator_signal(0, 900), 0);
+        assert_eq!(comparator_signal(1, 900), 1);
+        assert_eq!(comparator_signal(900, 900), 15);
+        assert_eq!(comparator_signal(900, 1200), 11);
     }
 
     #[test]
-    fn diving_and_backtank_helpers_match_tiers() {
-        assert_eq!(diving_helmet_kind("creategoggles:goggle_diving_helmet"), Some(false));
-        assert_eq!(diving_helmet_kind("creategoggles:goggle_netherite_diving_helmet"), Some(true));
-        assert_eq!(diving_helmet_kind("create:diving_helmet"), Some(false));
-        assert_eq!(diving_helmet_kind("creategoggles:goggle_iron_helmet"), None);
+    fn a_diving_helmet_breathes_from_the_emptiest_tank() {
+        let tank = |slot, air, fire_resistant| Tank { slot, air, fire_resistant };
+        let tanks = [tank(0, 0, false), tank(1, 500, false), tank(2, 40, false)];
+        let breath = breathe(false, false, false, &tanks, 40);
+        assert_eq!(breath, Breath { consume: Some(2), refill: true });
+        assert_eq!(breathe(false, false, false, &tanks, 41).consume, None);
+        assert!(breathe(false, false, false, &tanks, 41).refill);
+        // Out of water, or with no air left, it does nothing.
+        assert_eq!(breathe(false, false, true, &tanks, 40), Breath::default());
+        assert_eq!(breathe(false, false, false, &tanks[..1], 40), Breath::default());
+        // Lava: a fire-resistant helmet and tank, air used but no breath given.
+        assert_eq!(breathe(false, true, false, &tanks, 40), Breath::default());
+        assert_eq!(breathe(true, true, false, &tanks, 40), Breath::default());
+        assert_eq!(
+            breathe(true, true, true, &[tank(1, 9, true)], 40),
+            Breath { consume: Some(1), refill: false }
+        );
+    }
+
+    #[test]
+    fn a_tank_warns_at_a_tenth_and_when_it_runs_out() {
+        assert_eq!(warnings(91, 90, 900), [Warning::Low]);
+        assert_eq!(warnings(90, 89, 900), []);
+        assert_eq!(warnings(2, 1, 900), [Warning::Depleted]);
+    }
+
+    #[test]
+    fn helpers_know_the_ports_own_items() {
+        assert!(is_addon_diving_helmet("creategoggles:goggle_diving_helmet"));
+        assert!(is_addon_diving_helmet("creategoggles:goggle_netherite_diving_helmet"));
+        // Create breathes for its own helmets; doing it here too would use the air twice.
+        assert!(!is_addon_diving_helmet("create:diving_helmet"));
+        assert!(!is_addon_diving_helmet("creategoggles:goggle_iron_helmet"));
 
         assert!(is_addon_backtank("creategoggles:iron_backtank"));
         assert!(!is_addon_backtank("creategoggles:iron_backtank_placeable"));
@@ -244,19 +253,5 @@ mod tests {
             goggle_helmet_base("creategoggles:goggle_diving_helmet"),
             Some("create:diving_helmet")
         );
-    }
-
-    #[test]
-    fn formats_kinetic_tooltip_with_optional_stress() {
-        assert_eq!(format_number(128.0), "128");
-        assert_eq!(format_number(1024.5), "1,024.5");
-        let labels = HudLabels::default();
-        let ok = kinetic_tooltip_lines("Shaft", 64.0, false, Some((256.0, 1024.0)), &labels);
-        assert_eq!(ok.len(), 5);
-        assert!(ok[2][0].0.contains("64 RPM"));
-        assert!(ok[4][0].0.contains("256 / 1,024 SU"));
-        let over = kinetic_tooltip_lines("Shaft", 64.0, true, None, &labels);
-        assert_eq!(over.len(), 3);
-        assert!(over[1][0].0.contains("Overstressed"));
     }
 }
