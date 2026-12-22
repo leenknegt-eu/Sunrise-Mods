@@ -10,6 +10,7 @@
 
 mod create_kinetics;
 mod engine;
+mod goggles;
 mod multiblock;
 mod placement;
 mod saved;
@@ -22,7 +23,8 @@ use engine::{
 use mod_api::client::widgets::{Button, TextField};
 use mod_api::fluid_util;
 use mod_api::{
-    self, BlockEntityPart, BlockEntityRef, BreakBlockEvent, BlockEntityTickEvent, BlockPart, BlockUpdateFlags,
+    self, BlockEntityPart, BlockEntityRef, BreakBlockEvent, BlockEntityTickEvent,
+    BlockEntityUpdateTagEvent, BlockPart, BlockUpdateFlags,
     CanPlaceItemEvent, ClientHost, Compound, FLUIDS, Flow, FluidResource, FluidStack, Hand, Hooks,
     HostBlockStates, HostSide, HostTransaction, Identifier, InteractionResult, ItemKey,
     ItemResource, ItemStack, LevelLoadEvent, LevelRef, ModContainer, ModFluidTanks, PayloadId,
@@ -411,6 +413,134 @@ fn format_remaining_text(vein: &VeinSpec, seed: i64, dim: &str, cx: i32, cz: i32
     }
 }
 
+/// The recipe a machine works by goggles: whether its drill fits, its ticks and its drilling.
+fn shown_recipe(vein_id: &str, drill: Option<&str>, extractor: bool) -> Option<(bool, i32, Option<DrillingSpec>)> {
+    LOADED.with_borrow(|l| {
+        let fits = |drills: &HashSet<String>| drill.is_some_and(|d| drills.contains(d));
+        // The recipe the machine runs, or without a fitting drill the one it would run.
+        if extractor {
+            l.extracting
+                .iter()
+                .filter(|r| r.vein_id == vein_id)
+                .max_by_key(|r| (fits(&r.drills), r.priority))
+                .map(|r| (fits(&r.drills), r.ticks, None))
+        } else {
+            l.drilling
+                .iter()
+                .filter(|r| r.vein_id == vein_id)
+                .max_by_key(|r| (fits(&r.drills), r.priority))
+                .map(|r| (fits(&r.drills), r.ticks, Some(r.clone())))
+        }
+    })
+}
+
+/// What the goggles show of the machine at `pos`, or `None` while its level can't be read.
+fn machine_status(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    kind: goggles::Kind,
+    progress: i32,
+) -> Option<goggles::Status> {
+    let dim = level.dimension().id(&*host)?.to_owned();
+    let seed = level.seed(&*host).unwrap_or(0);
+    let (cx, cz) = (pos[0].div_euclid(16), pos[2].div_euclid(16));
+    let mut status = goggles::Status {
+        turning: create_kinetics::own_or_adjacent_rpm(&*host, level, pos) >= 1.0,
+        ..Default::default()
+    };
+    let vein = vein_at_level(&*host, level, &dim, pos);
+    if let Some(vein) = &vein {
+        status.vein = Some(vein.label.clone());
+        status.remaining = vein
+            .chunk_capacity(seed, cx, cz)
+            .map(|cap| cap.saturating_sub(vein_used(&dim, cx, cz, &vein.id)));
+        status.depleted = status.remaining == Some(0);
+    }
+    if kind == goggles::Kind::SampleDrill {
+        status.work = Some(goggles::Work {
+            bars: goggles::bars(progress, SAMPLE_TICKS),
+            ..Default::default()
+        });
+        return Some(status);
+    }
+    status.drill = host
+        .block_entity(level, pos)?
+        .item_slot(&*host, DRILL_SLOT)
+        .ok()
+        .flatten()
+        .and_then(|s| s.item().id(&*host).map(str::to_owned));
+    let (fluid, amount) = read_tank_info(host, level, pos);
+    status.fluid = fluid.map(|f| (f, amount));
+    let recipe = vein.and_then(|v| {
+        shown_recipe(&v.id, status.drill.as_deref(), kind == goggles::Kind::Extractor)
+    });
+    if let Some((fits, ticks, drilling)) = recipe {
+        status.work = Some(goggles::Work {
+            bars: goggles::bars(progress, ticks),
+            bad_drill: !fits,
+            no_fluid: drilling.is_some_and(|spec| !has_drilling_fluid(host, level, pos, &spec)),
+        });
+    }
+    Some(status)
+}
+
+/// Looks every [`goggles::STATUS_TICKS`] at what the goggles show of a machine, and sends it on
+/// when it changed.
+fn keep_status(event: &mut BlockEntityTickEvent<'_>) {
+    let Some((pos, level, progress, before)) = event.subject.with_view(|v| {
+        let progress = match v.nbt().get(&PROGRESS_KEY.into()) {
+            Some(Tag::Int(n)) => *n,
+            _ => 0,
+        };
+        (v.position(), v.level(), progress, goggles::Status::read(v.nbt()))
+    }) else {
+        return;
+    };
+    let host = event.subject.host();
+    let now = level.game_time(&*host).unwrap_or(0);
+    let turn = now + i64::from(pos[0]) + i64::from(pos[2]);
+    if turn.rem_euclid(goggles::STATUS_TICKS) != 0 {
+        return;
+    }
+    let kind = match multiblock::block_id_at(&*host, level, pos).as_deref() {
+        Some(DRILLING_MACHINE) => goggles::Kind::Drill,
+        Some(EXTRACTOR) => goggles::Kind::Extractor,
+        Some(SAMPLE_DRILL) => goggles::Kind::SampleDrill,
+        _ => return,
+    };
+    let Some(status) = machine_status(host, level, pos, kind, progress) else {
+        return;
+    };
+    if before.as_ref() == Some(&status) {
+        return;
+    }
+    event.subject.with_view(|mut v| {
+        v.set_nbt(goggles::STATUS_KEY.into(), Some(Tag::Compound(status.write())))
+    });
+    let _ = level.send_block_updated(event.subject.host(), pos);
+}
+
+/// What the client needs of a machine: Create's keys, the stress it takes and the goggles' state.
+fn machine_update_tag(data: &Compound) -> Compound {
+    let own = [STRESS_IMPACT_KEY, goggles::STATUS_KEY]
+        .into_iter()
+        .filter_map(|key| Some((key.into(), data.get(&key.into())?.clone())))
+        .collect();
+    create_kinetics::with_synced_keys(data, own)
+}
+
+/// `create:wrench` and whatever else Create takes for a wrench.
+#[cfg(not(test))]
+fn is_wrench(host: &dyn ServerHost, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn ServerHost, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
+
 struct DrillPart;
 
 /// The multiblock's `io_block`: a click on it is a click on the machine under it.
@@ -633,7 +763,15 @@ impl BlockEntityPart for DrillPart {
         Some(event.slot == DRILL_SLOT as usize && is_drill_item_key(event.stack.item()))
     }
 
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(machine_update_tag(event.entity.nbt()))
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        keep_status(event);
         let (be, pos, level, progress) = match event.subject.with_view(|v| {
             let nbt = v.nbt();
             let p = match nbt.get(&PROGRESS_KEY.into()) {
@@ -696,7 +834,7 @@ impl BlockEntityPart for DrillPart {
                 let host = event.subject.host();
                 update_stress_and_refresh(host, be, level, pos, stress_impact_per_rpm(spec.stress));
             }
-            let next = progress + step;
+            let next = progress.max(0).saturating_add(step);
             if next >= spec.ticks {
                 let host = event.subject.host();
                 let inserted = (|| -> Option<bool> {
@@ -736,7 +874,7 @@ impl BlockEntityPart for DrillPart {
             let host = event.subject.host();
             update_stress_and_refresh(host, be, level, pos, stress_impact_per_rpm(spec.stress));
         }
-        let next = progress + step;
+        let next = progress.max(0).saturating_add(step);
         if next >= spec.ticks {
             let host = event.subject.host();
             if !has_drilling_fluid(host, level, pos, &spec) {
@@ -898,7 +1036,15 @@ impl BlockPart for SampleDrillPart {
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for SampleDrillPart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(machine_update_tag(event.entity.nbt()))
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        keep_status(event);
         let Some((pos, level, progress)) = event.subject.with_view(|v| {
             let p = match v.nbt().get(&PROGRESS_KEY.into()) {
                 Some(Tag::Int(n)) => *n,
@@ -919,7 +1065,7 @@ impl BlockEntityPart for SampleDrillPart {
         if step <= 0 {
             return;
         }
-        let next = (progress + step).min(SAMPLE_TICKS);
+        let next = progress.max(0).saturating_add(step).min(SAMPLE_TICKS);
         event
             .subject
             .with_view(|mut v| v.set_nbt(PROGRESS_KEY.into(), Some(Tag::Int(next))));
@@ -1162,6 +1308,9 @@ impl Hooks for OreExcavation {
                 )
             });
         }
+
+        #[cfg(not(test))]
+        goggles::register();
 
         let mut payloads = r.payload_handlers();
         let mut view = payloads.registrar("1");
@@ -1660,11 +1809,7 @@ impl Hooks for OreExcavation {
         if !block_id.starts_with("createoreexcavation:") {
             return Flow::Continue;
         }
-        let held_id = click
-            .stack
-            .and_then(|s| s.item().id(&*host).map(str::to_owned));
-
-        if held_id.as_deref() == Some("create:wrench") {
+        if click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             let sneaking = host
                 .player(click.player)
                 .and_then(|p| p.entity().is_shift_key_down(&*host))
@@ -1728,7 +1873,56 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use mod_api::ModEntry;
     use std::path::Path;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new(MOD_ID, Box::new(OreExcavation))]
+    }
+
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
+
+    #[test]
+    fn the_client_gets_a_machines_stress_and_status() {
+        let status = goggles::Status { turning: true, ..Default::default() };
+        let data = Compound::from([
+            (STRESS_IMPACT_KEY.into(), Tag::Float(4.0_f32.to_bits())),
+            (PROGRESS_KEY.into(), Tag::Int(7)),
+            (goggles::STATUS_KEY.into(), Tag::Compound(status.write())),
+        ]);
+        let sent = machine_update_tag(&data);
+        assert_eq!(sent.get(&STRESS_IMPACT_KEY.into()), data.get(&STRESS_IMPACT_KEY.into()));
+        assert_eq!(goggles::Status::read(&sent), Some(status));
+        assert!(sent.get(&PROGRESS_KEY.into()).is_none());
+    }
+
+    #[test]
+    fn the_goggles_show_the_recipe_that_runs_or_else_the_one_that_would() {
+        let spec = |drill: &str, ticks, priority| DrillingSpec {
+            vein_id: "v".into(),
+            drills: HashSet::from([drill.to_owned()]),
+            outputs: Vec::new(),
+            fluid_id: None,
+            fluid_tag: None,
+            fluid_amount: 0,
+            ticks,
+            stress: 256,
+            priority,
+        };
+        LOADED.with_borrow_mut(|l| l.drilling = vec![spec("a", 100, 0), spec("b", 200, 5)]);
+        let shown = |drill| shown_recipe("v", drill, false).map(|(fits, ticks, _)| (fits, ticks));
+        assert_eq!(shown(Some("a")), Some((true, 100)));
+        assert_eq!(shown(Some("c")), Some((false, 200)));
+        assert_eq!(shown(None), Some((false, 200)));
+        assert!(shown_recipe("other", Some("a"), false).is_none());
+        assert!(shown_recipe("v", Some("a"), true).is_none());
+    }
 
     #[test]
     fn drills_and_machines_have_tiered_templates_and_shapes() {

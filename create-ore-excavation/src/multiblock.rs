@@ -1,7 +1,7 @@
 //! The 3x3x3 drilling multiblock: a Drilling Machine or Fluid Extractor in the middle of a cube
 //! of casing, switched to multiblock parts with a wrench.
 //!
-//! The layout is reconstructed (there is no upstream source to read here), and is fixed by the
+//! The layout is reconstructed (it is not upstream's), and is fixed by the
 //! machine's `facing`:
 //! - the machine sits at the centre and keeps doing everything it does alone;
 //! - the `io_block` is the middle of the top face: pipes and hoppers on it reach the machine's
@@ -15,7 +15,8 @@
 
 use crate::create_kinetics;
 use mod_api::{
-    BlockMetadata, BlockUpdateFlags, Direction, FLUIDS, FluidResource, HostBlockStates, ITEMS, ItemResource, LevelHost, LevelRef,
+    BlockMetadata, BlockUpdateFlags, Direction, FLUIDS, FluidResource, Host, HostBlockStates, ITEMS,
+    ItemResource, LevelHost, LevelRef,
     Overanswered, Registrar, ResourceHandler, ServerHost, StorageSlot, TransactionContext,
     TransactionError,
 };
@@ -105,13 +106,13 @@ fn is_controller(id: &str) -> bool {
     id == crate::DRILLING_MACHINE || id == crate::EXTRACTOR
 }
 
-fn block_id_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<String> {
+pub fn block_id_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<String> {
     level
         .block_state(host, pos)
         .and_then(|s| s.block().id(host).map(str::to_owned))
 }
 
-fn facing_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<Direction> {
+fn facing_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<Direction> {
     let state = level.block_state(host, pos)?;
     let facts = host.block_states();
     state
@@ -135,7 +136,7 @@ fn set_block(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], id: &str
 /// Whether the cube around the machine at `centre` is formed. `broken` is a cell about to be
 /// removed, which is taken as already gone.
 pub fn is_formed(
-    host: &dyn ServerHost,
+    host: &dyn Host,
     level: LevelRef,
     centre: [i32; 3],
     broken: Option<[i32; 3]>,
@@ -190,24 +191,26 @@ pub fn broken(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], block_i
     if !is_part(block_id) {
         return;
     }
-    for dx in -1..=1 {
-        for dy in -1..=1 {
-            for dz in -1..=1 {
-                let centre = add(pos, [dx, dy, dz]);
-                if centre == pos
-                    || !block_id_at(&*host, level, centre)
-                        .as_deref()
-                        .is_some_and(is_controller)
-                {
-                    continue;
-                }
-                if is_formed(&*host, level, centre, Some(pos)) {
-                    unform(host, level, centre, Some(pos));
-                    return;
-                }
-            }
-        }
+    if let Some(centre) = centre_of(&*host, level, pos, Some(pos)) {
+        unform(host, level, centre, Some(pos));
     }
+}
+
+/// The machine in the middle of the formed cube that the part at `pos` is in. `broken` as for
+/// [`is_formed`].
+pub fn centre_of(
+    host: &dyn Host,
+    level: LevelRef,
+    pos: [i32; 3],
+    broken: Option<[i32; 3]>,
+) -> Option<[i32; 3]> {
+    (0..27)
+        .map(|i| add(pos, [i / 9 - 1, i / 3 % 3 - 1, i % 3 - 1]))
+        .filter(|centre| *centre != pos)
+        .find(|centre| {
+            block_id_at(host, level, *centre).as_deref().is_some_and(is_controller)
+                && is_formed(host, level, *centre, broken)
+        })
 }
 
 thread_local! {
