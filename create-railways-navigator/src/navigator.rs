@@ -6,7 +6,7 @@
 use crate::engine::{
     DisplayLayout, Leg, RouteAlert, clock, connections, evaluate_tracked, format_delay,
 };
-use crate::{displays, held, railway};
+use crate::{anchor, displays, held, railway};
 use mod_api::client::widgets::{Button, TextField};
 use mod_api::{
     BlockPart, BlockUpdateFlags, ClientHost, Compound, DrawContext, Flow, Host, HostBlockStates,
@@ -31,6 +31,8 @@ const REACH: f64 = 8.0;
 
 #[derive(Clone, Debug, Wire)]
 pub struct WireLeg {
+    /// The train's durable key.
+    key: u128,
     train: String,
     from: String,
     to: String,
@@ -69,6 +71,10 @@ enum ToServerMessage {
         bg_sprite: String,
         frame_material: String,
     },
+    SetAnchor {
+        pos: [i32; 3],
+        penalty: i32,
+    },
     SaveRoute {
         from: String,
         to: String,
@@ -105,6 +111,10 @@ enum ToClientMessage {
         bg_sprite: String,
         frame_material: String,
     },
+    EditAnchor {
+        pos: [i32; 3],
+        penalty: i32,
+    },
     Hud {
         active: bool,
         current_leg: usize,
@@ -129,6 +139,8 @@ enum Mode {
     #[default]
     Search,
     Display([i32; 3]),
+    /// A penalty anchor's cost.
+    Anchor([i32; 3]),
 }
 
 #[derive(Debug, Default)]
@@ -143,6 +155,7 @@ struct Screen {
     bg_color: i32,
     double_sided: bool,
     supports_double_sided: bool,
+    penalty: i32,
     stations: Vec<String>,
     station_tags: BTreeMap<String, String>,
     saved_routes: Vec<(String, String)>,
@@ -209,6 +222,19 @@ pub fn register(r: &mut dyn Registrar) {
     r.item_part(key, Navigator);
     let key = r.block_key(LECTERN);
     r.block_part(key, Lectern);
+    #[cfg(not(test))]
+    {
+        use create::api::schematics::{ItemRequirement, register_item_requirement};
+        // `NavigatorLecternBlock.getRequiredItems`.
+        if let Err(e) = register_item_requirement(LECTERN, |_| {
+            Some(ItemRequirement::Items(vec![
+                ("minecraft:lectern".into(), 1),
+                (NAVIGATOR.into(), 1),
+            ]))
+        }) {
+            log::error!("the navigator lectern has no schematic price: {e}");
+        }
+    }
 
     let mut payloads = r.payload_handlers();
     let mut view = payloads.registrar("1");
@@ -305,6 +331,7 @@ fn answer(host: &mut dyn ServerHost, player: PlayerRef, message: ToServerMessage
                     legs: r
                         .into_iter()
                         .map(|l| WireLeg {
+                            key: l.key,
                             train: l.train,
                             from: l.from,
                             to: l.to,
@@ -349,6 +376,13 @@ fn answer(host: &mut dyn ServerHost, player: PlayerRef, message: ToServerMessage
                 );
             }
         }
+        ToServerMessage::SetAnchor { pos, penalty } => {
+            if player.may_build(&*host) != Some(false)
+                && let Some(level) = in_reach(&*host, player, pos)
+            {
+                anchor::set(host, level, pos, penalty);
+            }
+        }
         ToServerMessage::SaveRoute { from, to } => {
             let from = from.trim();
             let to = to.trim();
@@ -376,6 +410,7 @@ fn answer(host: &mut dyn ServerHost, player: PlayerRef, message: ToServerMessage
             let converted: Vec<Leg> = legs
                 .into_iter()
                 .map(|l| Leg {
+                    key: l.key,
                     train: l.train,
                     from: l.from,
                     to: l.to,
@@ -590,6 +625,24 @@ fn describe_with_tags(time: i64, legs: &[Leg], tags: &BTreeMap<String, String>) 
     lines
 }
 
+/// The player's level, if the block at `pos` is near enough to set.
+fn in_reach(host: &dyn ServerHost, player: PlayerRef, pos: [i32; 3]) -> Option<LevelRef> {
+    let at = player.entity().position(host)?;
+    let far: f64 = (0..3)
+        .map(|i| (at[i] - f64::from(pos[i]) - 0.5).powi(2))
+        .sum();
+    (far <= REACH * REACH)
+        .then(|| player.entity().level(host))
+        .flatten()
+}
+
+/// A wrench on a penalty anchor opens its cost.
+pub fn open_anchor(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, pos: [i32; 3]) {
+    if let Some(penalty) = anchor::setting(&*host, level, pos) {
+        tell(host, player, &ToClientMessage::EditAnchor { pos, penalty });
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn set_display(
     host: &mut dyn ServerHost,
@@ -604,19 +657,9 @@ fn set_display(
     bg_sprite: &str,
     frame_material: &str,
 ) {
-    let Some(at) = player.entity().position(&*host) else {
+    let Some(level) = in_reach(&*host, player, pos) else {
         return;
     };
-    let near = (0..3)
-        .map(|i| (at[i] - f64::from(pos[i]) - 0.5).powi(2))
-        .sum::<f64>()
-        <= REACH * REACH;
-    let Some(level) = player.entity().level(&*host) else {
-        return;
-    };
-    if !near {
-        return;
-    }
     let Some(entity) = displays::controller(&*host, level, pos) else {
         return;
     };
@@ -631,7 +674,7 @@ fn set_display(
     let valid_material = Some(displays::sanitize_resource_id(frame_material))
         .filter(|id| host.block_key(id).is_some())
         .unwrap_or_default();
-    let data = Compound::from([
+    let mut data = Compound::from([
         ("Station".into(), Tag::String(station.into())),
         ("StaticText".into(), Tag::String(text.into())),
         ("Layout".into(), Tag::String(layout_name.into())),
@@ -639,6 +682,10 @@ fn set_display(
         ("BgSprite".into(), Tag::String(valid_sprite.as_str().into())),
         ("FrameMaterial".into(), Tag::String(valid_material.as_str().into())),
     ]);
+    if !station.is_empty() || !text.is_empty() {
+        // What display links wrote on it is over.
+        data.insert(displays::LINKED.into(), Tag::List(Vec::new()));
+    }
     if let Err(e) = entity.merge_data(host, data) {
         log::warn!("the display at {pos:?} was not set: {e:?}");
     }
@@ -730,6 +777,14 @@ fn received(host: &mut dyn ClientHost, message: ToClientMessage) {
             });
             host.mod_screen_open(ID);
         }
+        ToClientMessage::EditAnchor { pos, penalty } => {
+            *screen() = Some(Screen {
+                mode: Mode::Anchor(pos),
+                penalty,
+                ..Screen::default()
+            });
+            host.mod_screen_open(ID);
+        }
         ToClientMessage::Hud {
             active,
             current_leg,
@@ -811,6 +866,10 @@ fn submit(host: &mut dyn ClientHost) {
                 bg_sprite: s.bg_sprite.clone(),
                 frame_material: s.frame_material.clone(),
             },
+            Mode::Anchor(pos) => ToServerMessage::SetAnchor {
+                pos,
+                penalty: s.penalty,
+            },
             Mode::Search => {
                 s.routes = None;
                 s.scroll = 0;
@@ -828,7 +887,7 @@ fn submit(host: &mut dyn ClientHost) {
         }
     };
     ask(host, &message);
-    if matches!(message, ToServerMessage::SetDisplay { .. }) {
+    if !matches!(message, ToServerMessage::Search { .. }) {
         host.close_screen();
     }
 }
@@ -842,8 +901,34 @@ fn bg_palette_name(host: &dyn ClientHost, bg_color: i32) -> String {
     host.translate(&key).unwrap_or_else(|| name.to_owned())
 }
 
+/// The buttons of a penalty anchor: more and less, and done.
+fn anchor_init(event: &mut ScreenInitPostEvent<'_>) {
+    let x = (event.screen.rect[2] / 2.0 - 130.0).floor();
+    let steps = [-10, -1, 1, 10].map(|n| n * anchor::STEP);
+    for (i, by) in steps.into_iter().enumerate() {
+        event.widgets.add_button(Button::new(
+            [x + 66.0 * i as f32, 58.0, 62.0, 18.0],
+            Text::literal(format!("{by:+}")),
+            move |_state, _host| {
+                if let Some(s) = screen().as_mut() {
+                    s.penalty = (s.penalty + by).clamp(0, anchor::MAX_PENALTY);
+                }
+            },
+        ));
+    }
+    event.widgets.add_button(Button::new(
+        [x + 160.0, 84.0, 100.0, 18.0],
+        Text::translate("gui.done", vec![]),
+        |_state, host| submit(host),
+    ));
+}
+
 pub fn screen_init(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
     if host.mod_screen() != Some(ID) {
+        return;
+    }
+    if matches!(screen().as_ref().map(|s| s.mode), Some(Mode::Anchor(_))) {
+        anchor_init(event);
         return;
     }
     let snapshot = match screen().as_ref() {
@@ -877,6 +962,7 @@ pub fn screen_init(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
     let hints = match mode {
         Mode::Search => ["hint.from", "hint.to"],
         Mode::Display(_) => ["hint.station", "hint.text"],
+        Mode::Anchor(_) => return,
     };
     for (i, (value, hint)) in fields.into_iter().zip(hints).enumerate() {
         let id = event.widgets.add_text_field(
@@ -895,6 +981,7 @@ pub fn screen_init(host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
         }
     }
     match mode {
+        Mode::Anchor(_) => {}
         Mode::Search => {
             event.widgets.add_button(Button::new(
                 [x, 102.0, 76.0, 18.0],
@@ -1031,9 +1118,18 @@ pub fn screen_render(host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_
     let title = say(match s.mode {
         Mode::Search => "gui.createrailwaysnavigator.navigator.title",
         Mode::Display(_) => "gui.createrailwaysnavigator.advanced_display_settings.title",
+        Mode::Anchor(_) => "block.createrailwaysnavigator.penalty_anchor",
     });
     let centred = (width - draw.text_width(&title)) / 2.0;
     draw.text(&title, [centred, 16.0], 0xFFFF_FFFF, true);
+
+    if let Mode::Anchor(_) = s.mode {
+        let label = say("block.createrailwaysnavigator.penalty_anchor.penalty");
+        let line = format!("{label}: {}", s.penalty);
+        let centred = (width - draw.text_width(&line)) / 2.0;
+        draw.text(&line, [centred, 38.0], 0xFFE0_E0E0, true);
+        return;
+    }
 
     s.suggestion_boxes.clear();
     for i in 0..2 {
@@ -1443,6 +1539,7 @@ mod tests {
     #[test]
     fn a_connection_is_described_by_its_journey_and_trains() {
         let leg = Leg {
+            key: 1,
             train: "IC 1".into(),
             from: "A".into(),
             to: "B".into(),
@@ -1460,6 +1557,7 @@ mod tests {
     #[test]
     fn delayed_connection_and_station_tags_render_in_description() {
         let leg = Leg {
+            key: 2,
             train: "IC 2".into(),
             from: "A".into(),
             to: "B".into(),

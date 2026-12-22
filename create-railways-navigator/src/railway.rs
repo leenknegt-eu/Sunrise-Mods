@@ -1,6 +1,8 @@
 //! Create's railway as this mod sees it, read live through `create::api::trains` every
-//! [`REFRESH_TICKS`], and the navigator's own saved routes and station tags.
+//! [`REFRESH_TICKS`], the navigator's own saved routes and station tags, and the two schedule
+//! conditions ([`Dispatch`]).
 
+use crate::dispatch::{self, DYNAMIC_DELAY, Dispatch};
 use crate::engine::{Phase, Stop, Train};
 use crate::saved;
 use mod_api::{Compound, Registrar, ServerHost, Tag, Text};
@@ -29,8 +31,8 @@ struct Persisted {
 struct Seen {
     trains: Vec<Train>,
     stations: Vec<String>,
-    /// When each train, by its id, was first seen in the phase and entry it is in.
-    since: HashMap<u32, Since>,
+    /// When each train, by its key, was first seen in the phase and entry it is in.
+    since: HashMap<u128, Since>,
 }
 
 /// Where a train was first seen, and when: a new schedule (an auto-schedule picked up at a
@@ -45,16 +47,64 @@ struct Since {
 thread_local! {
     static SEEN: RefCell<Seen> = RefCell::new(Seen::default());
     static PERSISTED: RefCell<Persisted> = RefCell::new(Persisted::default());
+    static DISPATCH: RefCell<Dispatch> = RefCell::new(Dispatch::default());
 }
 
 /// Registers persistent navigator data.
 pub fn register(r: &mut dyn Registrar) {
     saved::register(r, "createrailwaysnavigator:data");
+    #[cfg(not(test))]
+    register_conditions();
+}
+
+/// The wait conditions of upstream's schedules. Create asks them while it ticks its trains, so
+/// they answer from [`DISPATCH`] alone.
+#[cfg(not(test))]
+fn register_conditions() {
+    use crate::dispatch::{Asked, TRAIN_SEPARATION};
+    use create::api::trains::schedule::{ConditionContext, ConditionFn, Wait, register_condition};
+
+    fn ask(
+        cx: &ConditionContext<'_>,
+        data: &Compound,
+        rule: fn(&mut Dispatch, &Asked<'_>, &Compound) -> bool,
+    ) -> Wait {
+        let asked = Asked {
+            key: cx.key.as_u128(),
+            entry: cx.entry,
+            station: cx.station.map(|s| s.name.as_str()),
+            elapsed: i64::from(cx.elapsed_ticks),
+        };
+        if DISPATCH.with_borrow_mut(|d| rule(d, &asked, data)) {
+            Wait::Complete
+        } else {
+            Wait::Pending
+        }
+    }
+    let conditions: [(&str, ConditionFn); 2] = [
+        (DYNAMIC_DELAY, |cx, data| {
+            ask(cx, data, Dispatch::dynamic_delay)
+        }),
+        (TRAIN_SEPARATION, |cx, data| {
+            ask(cx, data, Dispatch::separation)
+        }),
+    ];
+    for (id, condition) in conditions {
+        if let Err(e) = register_condition(id, condition) {
+            log::error!("the schedule condition {id} was refused: {e}");
+        }
+    }
+}
+
+/// Every tick of the overworld, with which Create ticks its trains.
+pub fn tick(now: i64) {
+    DISPATCH.with_borrow_mut(|d| d.tick(now));
 }
 
 pub fn forget() {
     SEEN.with_borrow_mut(|s| *s = Seen::default());
     PERSISTED.with_borrow_mut(|p| *p = Persisted::default());
+    DISPATCH.with_borrow_mut(|d| *d = Dispatch::default());
     saved::forget();
 }
 
@@ -62,11 +112,16 @@ pub fn open_saved(host: &mut dyn ServerHost, dimension: &str) {
     saved::open(host, dimension, |data| {
         let loaded = decode_persisted(data);
         PERSISTED.with_borrow_mut(|p| *p = loaded);
+        DISPATCH.with_borrow_mut(|d| *d = Dispatch::decode(data));
     });
 }
 
 pub fn save_persisted(host: &dyn ServerHost) {
-    saved::save(host, || PERSISTED.with_borrow(encode_persisted));
+    saved::save(host, || {
+        let mut data = PERSISTED.with_borrow(encode_persisted);
+        data.extend(DISPATCH.with_borrow(Dispatch::encode));
+        data
+    });
 }
 
 pub fn saved_routes(player: u128) -> Vec<SavedRoute> {
@@ -183,7 +238,10 @@ pub fn stations() -> Vec<String> {
 
 /// Reads the live railway, from a tick of the overworld.
 pub fn refresh(host: &dyn ServerHost, now: i64) {
-    let (mut read, stations) = read();
+    // Unreadable for now: what was seen last stands, as an empty railway would drop it.
+    let Some((mut read, stations)) = read() else {
+        return;
+    };
     // `Train.name` is never empty in Create: an unnamed train is `train.unnamed`, as
     // `Component.getString()` gives it on this side.
     if read.iter().any(|r| r.name.is_empty()) {
@@ -201,16 +259,22 @@ pub fn refresh(host: &dyn ServerHost, now: i64) {
 /// `ticksInTransit` (not saved either).
 fn observe(read: Vec<Read>, stations: Vec<String>, now: i64) {
     let mut trains = Vec::with_capacity(read.len());
+    let mut delays = Vec::new();
     SEEN.with_borrow_mut(|seen| {
         let mut since = HashMap::with_capacity(read.len());
-        for r in read {
-            let id = r.id;
+        for mut r in read {
+            let key = r.key;
             let waited = waited(&r);
+            let delay = r
+                .entries
+                .get_mut(r.current)
+                .and_then(|e| e.dynamic.take())
+                .filter(|_| r.waiting);
             let Some(mut t) = train(r) else {
                 continue;
             };
             let stops: Vec<String> = t.stops.iter().map(|s| s.filter.clone()).collect();
-            let start = match seen.since.get(&id) {
+            let start = match seen.since.get(&key) {
                 Some(s) if s.phase == t.phase && s.current == t.current && s.stops == stops => {
                     s.start
                 }
@@ -218,7 +282,7 @@ fn observe(read: Vec<Read>, stations: Vec<String>, now: i64) {
             };
             t.elapsed = waited.unwrap_or(now - start);
             since.insert(
-                id,
+                key,
                 Since {
                     phase: t.phase,
                     current: t.current,
@@ -226,20 +290,45 @@ fn observe(read: Vec<Read>, stations: Vec<String>, now: i64) {
                     start,
                 },
             );
+            delays.push(delay);
             trains.push(t);
         }
-        *seen = Seen {
-            trains,
-            stations,
-            since,
-        };
+        seen.since = since;
+    });
+    DISPATCH.with_borrow_mut(|dispatch| {
+        let seen: Vec<dispatch::Seen<'_>> = trains
+            .iter()
+            .map(|t| dispatch::Seen {
+                key: t.key,
+                name: &t.name,
+                stops: &t.stops,
+                current: t.current,
+                waiting: t.phase == Phase::Waiting,
+                elapsed: t.elapsed,
+                at: t.station.as_deref(),
+                regular: t.cyclic && !t.paused && !t.derailed,
+            })
+            .collect();
+        dispatch.observe(&seen, &stations, now);
+        // A late train stays shorter at a dynamic delay, which its departure then shows.
+        for (t, delay) in trains.iter_mut().zip(delays) {
+            if let Some(delay) = delay
+                && let Some(wait) = dispatch.wait_now(t.key, t.current, &delay)
+            {
+                t.stops[t.current].dwell = Some(wait);
+            }
+        }
+    });
+    SEEN.with_borrow_mut(|seen| {
+        seen.trains = trains;
+        seen.stations = stations;
     });
 }
 
 /// A train as `create::api::trains` reads it, with only what the navigator uses.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Read {
-    id: u32,
+    key: u128,
     name: String,
     derailed: bool,
     cyclic: bool,
@@ -262,23 +351,38 @@ struct ReadEntry {
     filter: Option<String>,
     transit: Option<i32>,
     dwell: Option<i32>,
+    /// The dynamic delay a waiting train stays for, when it is all there is to wait for.
+    dynamic: Option<Compound>,
 }
 
-/// The scheduled trains and the station names, sorted, from Create's live railway.
+/// The columns of an entry's conditions, each with its id and data.
+type Columns = [Vec<(String, Compound)>];
+
+/// An entry Create can't tell the wait of may have this mod's conditions: the wait they plan, and
+/// the dynamic delay if there is no other condition.
+#[cfg_attr(test, allow(dead_code))]
+fn plan(entry: &mut ReadEntry, columns: &Columns) {
+    entry.dwell = dispatch::planned_wait(columns).and_then(|wait| i32::try_from(wait).ok());
+    if let [column] = columns
+        && let [(id, data)] = &column[..]
+        && id == DYNAMIC_DELAY
+    {
+        entry.dynamic = Some(data.clone());
+    }
+}
+
+/// The scheduled trains and the station names, sorted, from Create's live railway. None while it
+/// can't be read.
 #[cfg(not(test))]
-fn read() -> (Vec<Read>, Vec<String>) {
+fn read() -> Option<(Vec<Read>, Vec<String>)> {
     use create::api::trains::{self as api, Instruction, Phase as ApiPhase};
     use std::collections::BTreeSet;
-    // `None` while no world is open or the railway can't be read yet: nothing to show.
-    let Some(api_trains) = api::trains() else {
-        return (Vec::new(), Vec::new());
-    };
-    let trains = api_trains
+    let trains: Vec<Read> = api::trains()?
         .into_iter()
         .filter_map(|t| {
             let s = t.schedule?;
-            Some(Read {
-                id: t.id,
+            let mut read = Read {
+                key: t.key.as_u128(),
                 name: t.name,
                 derailed: t.derailed,
                 cyclic: s.cyclic,
@@ -296,25 +400,39 @@ fn read() -> (Vec<Read>, Vec<String>) {
                         },
                         transit: e.transit,
                         dwell: e.dwell,
+                        dynamic: None,
                     })
                     .collect(),
                 at: t.station.map(|s| s.name),
                 to: t.destination.map(|s| s.name),
-            })
+            };
+            // Create tells the wait of its own delays only.
+            let unknown = |e: &ReadEntry| e.filter.is_some() && e.dwell.is_none();
+            if read.entries.iter().any(unknown)
+                && let Some(entries) = api::schedule::entries(t.id)
+            {
+                for (entry, view) in read.entries.iter_mut().zip(entries) {
+                    if unknown(entry) {
+                        let columns: Vec<Vec<(String, Compound)>> = view
+                            .conditions
+                            .into_iter()
+                            .map(|c| c.into_iter().map(|p| (p.id, p.data)).collect())
+                            .collect();
+                        plan(entry, &columns);
+                    }
+                }
+            }
+            Some(read)
         })
         .collect();
-    let names: BTreeSet<String> = api::stations()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|s| s.name)
-        .collect();
-    (trains, names.into_iter().collect())
+    let names: BTreeSet<String> = api::stations()?.into_iter().map(|s| s.name).collect();
+    Some((trains, names.into_iter().collect()))
 }
 
 /// Unit tests have no Create to read.
 #[cfg(test)]
-fn read() -> (Vec<Read>, Vec<String>) {
-    (Vec::new(), Vec::new())
+fn read() -> Option<(Vec<Read>, Vec<String>)> {
+    None
 }
 
 /// How long a train waiting at a stop has waited there, by Create's count: only at a destination
@@ -341,6 +459,7 @@ fn train(r: Read) -> Option<Train> {
             continue;
         };
         stops.push(Stop {
+            entry: i,
             filter,
             transit: e.transit.map(i64::from),
             dwell: e.dwell.map(i64::from),
@@ -358,6 +477,7 @@ fn train(r: Read) -> Option<Train> {
         at = 0;
     }
     Some(Train {
+        key: r.key,
         name: r.name,
         stops,
         current: at,
@@ -394,6 +514,7 @@ mod tests {
             filter: Some(filter.into()),
             transit,
             dwell,
+            dynamic: None,
         }
     }
 
@@ -404,7 +525,7 @@ mod tests {
     /// IC 1 drives to `South*` (entry 2), past a rename (entry 1).
     fn ic1() -> Read {
         Read {
-            id: 7,
+            key: 7,
             name: "IC 1".into(),
             cyclic: true,
             current: 2,
@@ -431,11 +552,13 @@ mod tests {
             t.stops,
             [
                 Stop {
+                    entry: 0,
                     filter: "North".into(),
                     transit: Some(300),
                     dwell: Some(100)
                 },
                 Stop {
+                    entry: 2,
                     filter: "South*".into(),
                     transit: Some(400),
                     dwell: None
@@ -501,9 +624,9 @@ mod tests {
     }
 
     #[test]
-    fn time_in_a_phase_is_kept_per_train_id_and_restarts_on_a_change() {
+    fn time_in_a_phase_is_kept_per_train_key_and_restarts_on_a_change() {
         forget();
-        let twin = Read { id: 8, ..ic1() };
+        let twin = Read { key: 8, ..ic1() };
         observe(vec![ic1(), twin.clone()], vec!["North".into()], 100);
         let moved = Read {
             waiting: true,
@@ -575,6 +698,44 @@ mod tests {
         observe(vec![at_package.clone()], Vec::new(), 1040);
         observe(vec![at_package], Vec::new(), 1060);
         with_trains(|t| assert_eq!(t[0].elapsed, 20));
+        forget();
+    }
+
+    #[test]
+    fn a_late_train_at_a_dynamic_delay_shows_its_shorter_stop() {
+        forget();
+        let delay = Compound::from([
+            ("Value".into(), Tag::Int(200)),
+            ("Min".into(), Tag::Int(40)),
+        ]);
+        let mut entry = stop("North", Some(300), None);
+        plan(&mut entry, &[vec![(DYNAMIC_DELAY.to_owned(), delay)]]);
+        assert_eq!(entry.dwell, Some(200));
+        let see = |now, current, waiting| {
+            let r = Read {
+                waiting,
+                current,
+                entries: vec![entry.clone(), stop("South", Some(400), Some(100))],
+                at: waiting.then(|| ["North", "South"][current].into()),
+                ..ic1()
+            };
+            observe(vec![r], vec!["North".into(), "South".into()], now);
+        };
+        see(0, 0, true);
+        // Not known yet what is late: the whole wait.
+        with_trains(|t| assert_eq!(t[0].calls()[0].departure, 200));
+        see(200, 1, false);
+        see(600, 1, true);
+        see(700, 0, false);
+        // On time.
+        see(1000, 0, true);
+        with_trains(|t| assert_eq!(t[0].calls()[0].departure, 200));
+        see(1200, 1, false);
+        see(1600, 1, true);
+        see(1700, 0, false);
+        // 120 ticks late.
+        see(2120, 0, true);
+        with_trains(|t| assert_eq!(t[0].calls()[0].departure, 80));
         forget();
     }
 

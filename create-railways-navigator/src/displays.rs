@@ -7,6 +7,7 @@
 use crate::engine::{DisplayLayout, clock, departures};
 use crate::held;
 use crate::railway::{self, text};
+use crate::wrench::is_wrench;
 use mod_api::{
     BlockChangedEvent, BlockEntityPart, BlockEntityRef, BlockEntityRenderBoundingBoxEvent,
     BlockEntitySubmitEvent, BlockEntityTickEvent, BlockKey, BlockMetadata, BlockPart, BlockState,
@@ -18,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-const DISPLAYS: [&str; 7] = [
+pub const DISPLAYS: [&str; 7] = [
     "createrailwaysnavigator:advanced_display_block",
     "createrailwaysnavigator:advanced_display",
     "createrailwaysnavigator:advanced_display_small",
@@ -27,7 +28,7 @@ const DISPLAYS: [&str; 7] = [
     "createrailwaysnavigator:advanced_display_slab",
     "createrailwaysnavigator:advanced_display_sloped",
 ];
-const CLOCK: &str = "createrailwaysnavigator:train_station_clock";
+pub const CLOCK: &str = "createrailwaysnavigator:train_station_clock";
 
 /// The most blocks a board spans each way.
 const MAX_SIZE: i32 = 16;
@@ -87,6 +88,17 @@ pub fn register(r: &mut dyn Registrar) {
         }
         if let Err(e) = register_moving_interaction(r, id, |_, _| true) {
             log::error!("the moving display interaction for {id} was refused: {e}");
+        }
+        use create::api::display::{DisplayStats, DisplayTarget, TargetQuery, register_target};
+        fn stats(q: &TargetQuery<'_>) -> DisplayStats {
+            let (rows, columns) = room(q.host, q.level, q.pos).unwrap_or((1, 1));
+            DisplayStats::new(rows, columns)
+        }
+        let target = DisplayTarget::new(stats, |t| {
+            accept_text(t.host, t.level, t.pos, t.link, t.line, t.text);
+        });
+        if let Err(e) = register_target(id, target) {
+            log::error!("{id} takes no text from display links: {e:?}");
         }
     }
     let kind = r
@@ -392,15 +404,19 @@ impl BlockPart for Display {
             HostSide::Client(host) => {
                 let item = stack.item().id(&*host)?;
                 let sneaks = host.local_player()?.entity().is_shift_key_down(&*host) == Some(true);
-                let used = item == "create:wrench" || colouring(item, sneaks, true).is_some();
-                (used && !(item == "create:wrench" && sneaks)).then_some(InteractionResult::Success)
+                let used = if is_wrench(&*host, stack) {
+                    !sneaks
+                } else {
+                    colouring(item, sneaks, true).is_some()
+                };
+                used.then_some(InteractionResult::Success)
             }
             HostSide::Server(host) => {
                 let item = stack.item().id(&*host)?.to_owned();
                 let level = host.level(click.dimension.key().id())?;
                 let player = host.player(click.player)?;
                 let sneaks = player.entity().is_shift_key_down(&*host) == Some(true);
-                if item == "create:wrench" {
+                if is_wrench(&*host, stack) {
                     // Sneaking picks the block up, which is the wrench's own use.
                     if sneaks {
                         return None;
@@ -548,6 +564,164 @@ fn rows(height: i32, half: bool) -> usize {
     if half { height } else { height * 3 - 1 }
 }
 
+/// What a board shows, by its controller's data.
+#[derive(Debug, PartialEq)]
+enum Content {
+    /// Fixed text on one line (`SIMPLE_TEXT`).
+    Fixed(String),
+    /// The departures of a station.
+    Departures(String),
+    /// Lines written by display links (`RICH_TEXT`).
+    Linked,
+}
+
+fn content(data: &Compound) -> Content {
+    let set = |key| text(data, key).filter(|t| !t.is_empty());
+    match (set("StaticText"), set("Station")) {
+        (Some(fixed), _) => Content::Fixed(fixed),
+        (None, Some(station)) => Content::Departures(station),
+        (None, None) => Content::Linked,
+    }
+}
+
+/// The controller's data key of the lines display links wrote.
+pub const LINKED: &str = "LinkText";
+/// The longest line kept of a display link's text.
+const MAX_LINKED: usize = 1024;
+
+/// A line a display link wrote, and which link.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Linked {
+    text: String,
+    link: Option<[i32; 3]>,
+}
+
+fn linked(data: &Compound) -> Vec<Linked> {
+    let Some(Tag::List(lines)) = data.get(&LINKED.into()) else {
+        return Vec::new();
+    };
+    lines
+        .iter()
+        .map(|line| match line {
+            Tag::Compound(line) => Linked {
+                text: text(line, "Text").unwrap_or_default(),
+                link: match line.get(&"Link".into()) {
+                    Some(Tag::IntArray(at)) => at[..].try_into().ok(),
+                    _ => None,
+                },
+            },
+            _ => Linked::default(),
+        })
+        .collect()
+}
+
+fn linked_tag(lines: &[Linked]) -> Tag {
+    let line = |l: &Linked| {
+        let mut line = Compound::from([("Text".into(), Tag::String(l.text.as_str().into()))]);
+        if let Some(link) = l.link {
+            line.insert("Link".into(), Tag::IntArray(link.to_vec()));
+        }
+        Tag::Compound(line)
+    };
+    Tag::List(lines.iter().map(line).collect())
+}
+
+/// Puts what `link` sends into `lines` from line `first` on, of the `rows` there are, in place of
+/// all it sent before. Lines of other links outside that stay.
+fn write_linked(lines: &mut Vec<Linked>, link: [i32; 3], first: i32, sent: &[String], rows: usize) {
+    for line in lines.iter_mut().filter(|l| l.link == Some(link)) {
+        *line = Linked::default();
+    }
+    for (row, sent) in (i64::from(first)..).zip(sent) {
+        let Some(row) = usize::try_from(row).ok().filter(|row| *row < rows) else {
+            continue;
+        };
+        if lines.len() <= row {
+            lines.resize(row + 1, Linked::default());
+        }
+        lines[row] = Linked {
+            // A tab parts the columns of a departure.
+            text: sent.replace('\t', " ").chars().take(MAX_LINKED).collect(),
+            link: Some(link),
+        };
+    }
+    lines.truncate(rows);
+    while lines.last().is_some_and(|l| l.link.is_none()) {
+        lines.pop();
+    }
+}
+
+/// `AdvancedDisplayTarget.provideStats`: the rows a display link may write on a board, and how
+/// many characters wide its progress bars are.
+#[cfg_attr(test, allow(dead_code))]
+fn room(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<(i32, i32)> {
+    let board = board(host, level, pos)?;
+    let data = host.block_entity(level, board.controller)?.data(host)?;
+    let (rows, scale) = match content(&data) {
+        Content::Fixed(_) => (1, 0.75),
+        _ => (rows(board.height, half_height(host, level, pos)) as i32, 0.4),
+    };
+    Some((rows, bar_columns(board.width, scale)))
+}
+
+fn bar_columns(width: i32, scale: f32) -> i32 {
+    ((width * 16 - 3) as f32 / 9.0 / scale) as i32
+}
+
+/// `AdvancedDisplayTarget.acceptText`: a display link writes on the board at `pos`. A board that
+/// shows departures takes no text, one with a fixed text takes the first line in its place.
+#[cfg_attr(test, allow(dead_code))]
+fn accept_text(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    link: [i32; 3],
+    first: i32,
+    sent: &[String],
+) {
+    let Some(board) = board(&*host, level, pos) else {
+        return;
+    };
+    let Some(entity) = host.block_entity(level, board.controller) else {
+        return;
+    };
+    let Some(data) = entity.data(&*host) else {
+        return;
+    };
+    let rows = rows(board.height, half_height(&*host, level, pos));
+    let Some(change) = sent_change(&data, link, first, sent, rows) else {
+        return;
+    };
+    if let Err(e) = entity.merge_data(host, change) {
+        log::warn!("the display at {pos:?} took no text: {e:?}");
+    }
+}
+
+/// What a display link's text changes in the controller's data; None for nothing.
+fn sent_change(
+    data: &Compound,
+    link: [i32; 3],
+    first: i32,
+    sent: &[String],
+    rows: usize,
+) -> Option<Compound> {
+    let (key, new) = match content(data) {
+        Content::Departures(_) => return None,
+        Content::Fixed(_) => {
+            // An empty text would make it another kind of board.
+            let line = sent.first().filter(|l| !l.is_empty()).map_or(" ", |l| l);
+            let line: String = line.replace('\t', " ").chars().take(MAX_LINKED).collect();
+            ("StaticText", Tag::String(line.as_str().into()))
+        }
+        Content::Linked => {
+            let mut lines = linked(data);
+            write_linked(&mut lines, link, first, sent, rows);
+            (LINKED, linked_tag(&lines))
+        }
+    };
+    (data.get(&key.into()) != Some(&new)).then(|| Compound::from([(key.into(), new)]))
+}
+
 /// Writes the controller's lines when they changed: one a departure, its three columns apart.
 fn tick_display(event: &mut BlockEntityTickEvent<'_>) {
     let Some((entity, pos, level)) = event
@@ -565,25 +739,31 @@ fn tick_display(event: &mut BlockEntityTickEvent<'_>) {
     let Some(board) = board(&*host, level, pos) else {
         return;
     };
-    let lines: Vec<Tag> = if board.controller != pos {
+    let max_rows = rows(board.height, half_height(&*host, level, pos));
+    let lines = if board.controller != pos {
         Vec::new()
-    } else if let Some(fixed) = text(&data, "StaticText").filter(|t| !t.is_empty()) {
-        vec![Tag::String(fixed.as_str().into())]
-    } else if let Some(station) = text(&data, "Station").filter(|t| !t.is_empty()) {
-        let time = level.day_time(&*host).unwrap_or(0);
-        let half = half_height(&*host, level, pos);
-        let max_rows = rows(board.height, half);
-        let layout = DisplayLayout::from_name(&text(&data, "Layout").unwrap_or_default());
-        let deps =
-            railway::with_trains(|trains| departures(trains, &station, layout.departure_limit(max_rows)));
-        layout
-            .format_departures(time, &station, &deps, max_rows)
-            .into_iter()
-            .map(|line| Tag::String(line.as_str().into()))
-            .collect()
     } else {
-        Vec::new()
+        match content(&data) {
+            Content::Fixed(fixed) => vec![fixed],
+            Content::Departures(station) => {
+                let time = level.day_time(&*host).unwrap_or(0);
+                let layout = DisplayLayout::from_name(&text(&data, "Layout").unwrap_or_default());
+                let deps = railway::with_trains(|trains| {
+                    departures(trains, &station, layout.departure_limit(max_rows))
+                });
+                layout.format_departures(time, &station, &deps, max_rows)
+            }
+            Content::Linked => linked(&data)
+                .into_iter()
+                .take(max_rows)
+                .map(|l| l.text)
+                .collect(),
+        }
     };
+    let lines = lines
+        .iter()
+        .map(|line| Tag::String(line.as_str().into()))
+        .collect();
     let lines = Tag::List(lines);
     let old = data.get(&"Lines".into());
     let same = match (old, &lines) {
@@ -1105,6 +1285,58 @@ mod tests {
         assert_eq!(rows(1, false), 2);
         assert_eq!(rows(2, false), 5);
         assert_eq!(rows(3, true), 3);
+    }
+
+    fn sent(lines: &[&str]) -> Vec<String> {
+        lines.iter().map(|l| (*l).to_owned()).collect()
+    }
+
+    fn shown(data: &Compound) -> Vec<String> {
+        linked(data).into_iter().map(|l| l.text).collect()
+    }
+
+    #[test]
+    fn display_links_write_their_own_lines_of_a_blank_board() {
+        let mut data = Compound::new();
+        let (a, b) = ([0, 0, 0], [5, 0, 0]);
+        let mut send = |link, first, lines: &[&str]| {
+            if let Some(change) = sent_change(&data, link, first, &sent(lines), 5) {
+                data.extend(change);
+            }
+            shown(&data)
+        };
+        assert_eq!(send(a, 0, &["one", "two\tthree"]), ["one", "two three"]);
+        assert_eq!(send(b, 3, &["four", "five", "six"]), ["one", "two three", "", "four", "five"]);
+        // Fewer lines than before leave none of the old ones.
+        assert_eq!(send(a, 0, &["1"]), ["1", "", "", "four", "five"]);
+        // A link set to another line moves its text.
+        assert_eq!(send(b, 1, &["2"]), ["1", "2"]);
+        // Lines off the board are left out.
+        assert_eq!(send(b, -1, &["x", "y"]), ["y"]);
+        assert_eq!(send(b, i32::MAX, &["x", "y"]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_board_of_departures_takes_no_text_and_a_fixed_text_is_replaced() {
+        let mut data = Compound::from([("Station".into(), Tag::String("North".into()))]);
+        assert_eq!(content(&data), Content::Departures("North".into()));
+        assert_eq!(sent_change(&data, [0; 3], 0, &sent(&["hi"]), 5), None);
+        data.insert("StaticText".into(), Tag::String("old".into()));
+        for (line, kept) in [("hi", "hi"), ("", " ")] {
+            let change = sent_change(&data, [0; 3], 2, &sent(&[line, "more"]), 5).unwrap();
+            data.extend(change);
+            // It stays a board of fixed text.
+            assert_eq!(content(&data), Content::Fixed(kept.into()));
+        }
+        // The same text again changes nothing.
+        assert_eq!(sent_change(&data, [0; 3], 2, &sent(&[""]), 5), None);
+    }
+
+    #[test]
+    fn a_progress_bar_is_as_wide_as_the_board() {
+        assert_eq!(bar_columns(1, 0.4), 3);
+        assert_eq!(bar_columns(4, 0.4), 16);
+        assert_eq!(bar_columns(4, 0.75), 9);
     }
 
     #[test]

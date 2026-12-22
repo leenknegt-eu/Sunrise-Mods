@@ -18,6 +18,8 @@ const MAX_LEGS: usize = 5;
 /// One schedule entry that goes to a station.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stop {
+    /// Its place among all the schedule's entries.
+    pub entry: usize,
     /// The station name filter (`*` any text).
     pub filter: String,
     /// The last measured ticks to get there; `None` until known.
@@ -36,6 +38,8 @@ pub enum Phase {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Train {
+    /// Its durable key, the same after a reload and a rename.
+    pub key: u128,
     pub name: String,
     pub stops: Vec<Stop>,
     pub current: usize,
@@ -197,6 +201,8 @@ pub fn same_station(asked: &str, call: &str) -> bool {
 /// One train of a connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Leg {
+    /// The train's durable key.
+    pub key: u128,
     pub train: String,
     pub from: String,
     pub to: String,
@@ -249,7 +255,7 @@ fn earliest_arrival(
         for (station, ready, legs) in &frontier {
             for (train, calls) in trains.iter().zip(calls) {
                 // The same train again is no change.
-                if legs.last().is_some_and(|l| l.train == train.name) {
+                if legs.last().is_some_and(|l| l.key == train.key) {
                     continue;
                 }
                 let Some(board) = calls
@@ -271,6 +277,7 @@ fn earliest_arrival(
                     }
                     let mut legs = legs.clone();
                     legs.push(Leg {
+                        key: train.key,
                         train: train.name.clone(),
                         from: calls[board].station.clone(),
                         to: call.station.clone(),
@@ -515,7 +522,7 @@ pub fn evaluate_tracked(
         let leg = &legs[current_leg];
         let live_delay = trains
             .iter()
-            .find(|t| t.name == leg.train)
+            .find(|t| t.key == leg.key)
             .map_or(leg.delay, Train::current_delay);
         let eff_dep = start_time + leg.departure + live_delay;
         let eff_arr = start_time + leg.arrival + live_delay;
@@ -613,6 +620,7 @@ mod tests {
 
     fn stop(filter: &str, transit: i64, dwell: i64) -> Stop {
         Stop {
+            entry: 0,
             filter: filter.into(),
             transit: Some(transit),
             dwell: Some(dwell),
@@ -621,6 +629,8 @@ mod tests {
 
     fn train(name: &str, stops: Vec<Stop>) -> Train {
         Train {
+            // Each test train has a key of its own.
+            key: name.bytes().fold(0, |key, b| key << 8 | u128::from(b)),
             name: name.into(),
             station: Some(stops[0].filter.clone()),
             stops,
@@ -706,6 +716,21 @@ mod tests {
     }
 
     #[test]
+    fn two_trains_of_one_name_are_two_trains() {
+        let a = train("S1", vec![stop("A", 100, 20), stop("B", 100, 20)]);
+        let mut b = train("S1", vec![stop("B", 400, 10), stop("C", 400, 10)]);
+        b.key = 7;
+        // A change from one to the other is a change.
+        let r = connections(&[a.clone(), b.clone()], "A", "C", 1);
+        assert_eq!(r[0].iter().map(|l| l.key).collect::<Vec<_>>(), [a.key, 7]);
+        // The delay of a tracked leg is its own train's, whatever it is called by now.
+        b.elapsed = 60;
+        b.name = "S9".into();
+        let p = evaluate_tracked(0, 0, 0, &r[0], 1, &[a, b], 0).unwrap();
+        assert_eq!(p.delay, 50);
+    }
+
+    #[test]
     fn no_way_there_is_no_connection() {
         let a = train("S1", vec![stop("A", 100, 20), stop("B", 100, 20)]);
         assert!(connections(std::slice::from_ref(&a), "A", "Z", 3).is_empty());
@@ -760,6 +785,7 @@ mod tests {
     fn tracked_route_triggers_departing_approaching_transfer_and_completion() {
         let legs = vec![
             Leg {
+                key: 1,
                 train: "S1".into(),
                 from: "A".into(),
                 to: "B".into(),
@@ -768,6 +794,7 @@ mod tests {
                 delay: 0,
             },
             Leg {
+                key: 2,
                 train: "S2".into(),
                 from: "B".into(),
                 to: "C".into(),

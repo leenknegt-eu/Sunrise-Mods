@@ -41,5 +41,6 @@
   "createrailwaysnavigator.sunrise.notify.departing": "%s departing %s at %s",
   "createrailwaysnavigator.sunrise.notify.approaching": "%s arriving at %s (%s)",
   "createrailwaysnavigator.sunrise.notify.transfer": "Transfer at %s -> %s at %s",
-  "createrailwaysnavigator.sunrise.notify.arrived": "Arrived at %s"
+  "createrailwaysnavigator.sunrise.notify.arrived": "Arrived at %s",
+  "createrailwaysnavigator.sunrise.anchor.no_place": "No free place for it on that track"
 }
