@@ -415,7 +415,15 @@ fn wrench_remove(
     InteractionResult::Success
 }
 
-/// Handle Create's wrench on a mod tube block, returning `None` when the click
+/// `AllItems.WRENCH` or a wrench another mod registered (`create::api::wrench`).
+fn is_wrench(host: &dyn Host, stack: &mod_api::ItemStack) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench_stack(host, stack);
+    #[cfg(test)]
+    return stack.item().id(host) == Some("create:wrench");
+}
+
+/// Handle Create's wrench, or another mod's registered one, on a mod tube block, returning `None` when the click
 /// is not the wrench's.
 fn wrench_click(
     host: HostSide<'_>,
@@ -425,7 +433,7 @@ fn wrench_click(
     let click = event.click;
     let stack = click.stack?;
     let held = host_of(&host);
-    if stack.item().id(held) != Some("create:wrench") {
+    if !is_wrench(held, stack) {
         return None;
     }
     let face = direction_from_normal(click.hit.face)?;
@@ -1302,7 +1310,7 @@ impl BlockPart for TubePathPart {
     ) -> Option<InteractionResult> {
         let click = event.click;
         let stack = click.stack?;
-        if stack.item().id(host_of(&host)) != Some("create:wrench") {
+        if !is_wrench(host_of(&host), stack) {
             return None;
         }
         let face = direction_from_normal(click.hit.face);

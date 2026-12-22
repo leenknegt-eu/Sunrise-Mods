@@ -24,10 +24,11 @@ mod travel;
 mod travel_runtime;
 
 use mod_api::{
-    AddSectionGeometryEvent, BlockDropsEvent, ClientHost, ClientLevelLoadEvent,
-    ClientLevelUnloadEvent, ClientTickPostEvent, EntitySizeEvent, EntityTickPreEvent, Flow, Hooks,
-    Host, HostSide, LevelHost, LivingTravelEvent, LoopContext, PlayerLoggedOutEvent,
-    PlayerMoveEvent, Registrar, RegistrationContext, ServerHost, ServerStoppedEvent,
+    AddSectionGeometryEvent, BreakBlockEvent, ClientHost, ClientLevelLoadEvent,
+    ClientLevelUnloadEvent, ClientTickPostEvent, EntityPlaceEvent, EntitySizeEvent,
+    EntityTickPreEvent, Flow, HitHost, Hooks, Host, HostSide, LivingDamagePreEvent,
+    LivingTravelEvent, LoopContext, PlayerLoggedOutEvent, PlayerMoveEvent, Registrar,
+    RegistrationContext, ServerHost, ServerStoppedEvent,
 };
 
 #[derive(Default)]
@@ -85,6 +86,29 @@ impl Hooks for Hypertube {
         travel_runtime::entity_size(event.entity, event.size);
     }
 
+    /// `ModServerEvents.onEntityHurt`: nothing hurts a traveller, nor the first hit just after.
+    fn living_damage_pre(&self, _level: &mut dyn HitHost, event: &mut LivingDamagePreEvent<'_>) {
+        if travel_runtime::shrugs_off_damage(event.entity as u32) {
+            let _ = event.container.set_new_damage(0.0);
+        }
+    }
+
+    /// `ModServerEvents.playerBreakBlock`: no breaking blocks while travelling.
+    fn break_block(&self, host: &mut dyn ServerHost, _event: &mut BreakBlockEvent<'_>) -> Flow {
+        match host.players().acting_player() {
+            Some(player) if travel_runtime::is_travelling_uuid(player.uuid()) => Flow::Cancel,
+            _ => Flow::Continue,
+        }
+    }
+
+    /// `ModServerEvents.playerPlaceBlock`: no placing blocks while travelling.
+    fn entity_place(&self, _host: &mut dyn ServerHost, event: &mut EntityPlaceEvent) -> Flow {
+        match event.placer {
+            Some(placer) if travel_runtime::is_travelling(placer.id()) => Flow::Cancel,
+            _ => Flow::Continue,
+        }
+    }
+
     fn player_logged_out(&self, host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         travel_runtime::player_logged_out(host, event.player);
     }
@@ -122,9 +146,21 @@ impl Hooks for Hypertube {
     }
 }
 
-/// Kept for a future goggle display: the block drops hook is declared so the
-/// port can add the wrenched tube refunds if the API grows a writable Host there.
-#[allow(dead_code)]
-fn _unused_block_drops(_level: &dyn LevelHost, _event: &mut BlockDropsEvent<'_>) -> Flow {
-    Flow::Continue
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_hypertube", Box::new(Hypertube))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }

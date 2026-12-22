@@ -45,6 +45,8 @@ thread_local! {
     static TRAVELLING: RefCell<HashSet<u32>> = RefCell::new(HashSet::new());
     static TRAVELLING_UUIDS: RefCell<HashSet<u128>> = RefCell::new(HashSet::new());
     static LAST_TRAVEL: RefCell<HashMap<u128, LastTravel>> = RefCell::new(HashMap::new());
+    /// Entities whose next hit is shrugged off, and until when (`hypertube_immunity`).
+    static IMMUNE: RefCell<HashMap<u32, i64>> = RefCell::new(HashMap::new());
 }
 
 /// Wall-clock milliseconds, as upstream's `System.currentTimeMillis`.
@@ -65,12 +67,29 @@ pub fn is_travelling_uuid(uuid: u128) -> bool {
     TRAVELLING_UUIDS.with_borrow(|set| set.contains(&uuid))
 }
 
+/// Whether a hit on an entity does nothing: while it travels, and once within two seconds of
+/// leaving a tube. Any hit after the trip uses that up, a late one too.
+pub fn shrugs_off_damage(entity_id: u32) -> bool {
+    is_travelling(entity_id)
+        || IMMUNE
+            .with_borrow_mut(|map| map.remove(&entity_id))
+            .is_some_and(|until| until >= now_ms())
+}
+
+fn grant_immunity(entity_id: u32, now: i64) {
+    IMMUNE.with_borrow_mut(|map| {
+        map.retain(|_, until| *until >= now);
+        map.insert(entity_id, now + DEFAULT_TRAVEL_TIME);
+    });
+}
+
 /// Clear every trip, as a server stop does.
 pub fn clear_all() {
     ACTIVE.with_borrow_mut(HashMap::clear);
     TRAVELLING.with_borrow_mut(HashSet::clear);
     TRAVELLING_UUIDS.with_borrow_mut(HashSet::clear);
     LAST_TRAVEL.with_borrow_mut(HashMap::clear);
+    IMMUNE.with_borrow_mut(HashMap::clear);
 }
 
 /// `tryStartTravel`'s cooldown and speed boost, without the level.
@@ -357,6 +376,8 @@ fn finish_travel(host: &mut dyn ServerHost, active: ActiveTravel, forced: bool) 
             },
         );
     });
+
+    grant_immunity(id, now);
 
     let entity = active.entity;
     let Some(level) = entity.level(&*host) else {
@@ -683,6 +704,25 @@ mod tests {
             speed_after_last(1.0, Some(LAST), 8_000, true, [0, 0, 0]),
             Some(1.0)
         );
+    }
+
+    #[test]
+    fn a_traveller_takes_no_damage_and_one_hit_after_the_trip_does_nothing() {
+        TRAVELLING.with_borrow_mut(|set| set.insert(7));
+        assert!(shrugs_off_damage(7));
+        assert!(shrugs_off_damage(7));
+        TRAVELLING.with_borrow_mut(|set| set.remove(&7));
+        assert!(!shrugs_off_damage(7));
+
+        grant_immunity(7, now_ms());
+        assert!(!shrugs_off_damage(8));
+        assert!(shrugs_off_damage(7));
+        assert!(!shrugs_off_damage(7), "only the first hit");
+
+        // The two seconds are over: the hit counts.
+        grant_immunity(7, now_ms() - DEFAULT_TRAVEL_TIME - 1);
+        assert!(!shrugs_off_damage(7));
+        clear_all();
     }
 
     #[test]
