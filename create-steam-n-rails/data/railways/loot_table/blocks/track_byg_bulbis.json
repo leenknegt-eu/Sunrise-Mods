@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_byg_bulbis",
-  "condition": {
-    "modid": "byg",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_byg_bulbis"
 }

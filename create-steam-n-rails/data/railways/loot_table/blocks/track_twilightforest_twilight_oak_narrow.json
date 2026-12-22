@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_twilightforest_twilight_oak_narrow",
-  "condition": {
-    "modid": "twilightforest",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_twilightforest_twilight_oak_narrow"
 }

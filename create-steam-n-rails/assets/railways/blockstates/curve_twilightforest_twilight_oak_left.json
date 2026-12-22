@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/compat/twilightforest/twilight_oak/segment_left"
+    }
+  }
+}

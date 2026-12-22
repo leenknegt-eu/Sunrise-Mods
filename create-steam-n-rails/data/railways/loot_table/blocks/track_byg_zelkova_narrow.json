@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_byg_zelkova_narrow",
-  "condition": {
-    "modid": "byg",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_byg_zelkova_narrow"
 }

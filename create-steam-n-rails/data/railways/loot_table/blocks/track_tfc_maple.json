@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_tfc_maple",
-  "condition": {
-    "modid": "tfc",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_tfc_maple"
 }

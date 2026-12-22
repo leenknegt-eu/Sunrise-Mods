@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_twilightforest_sortingwood_narrow",
-  "condition": {
-    "modid": "twilightforest",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_twilightforest_sortingwood_narrow"
 }

@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:stone",
+  "item": false,
+  "properties": {
+    "occludes": false
+  }
+}

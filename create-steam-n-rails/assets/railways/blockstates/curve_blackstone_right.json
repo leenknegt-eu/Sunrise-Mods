@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/blackstone/segment_right"
+    }
+  }
+}

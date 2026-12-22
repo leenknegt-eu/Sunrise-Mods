@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/compat/byg/fir/segment_left"
+    }
+  }
+}

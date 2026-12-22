@@ -4,13 +4,21 @@
 //! Sunrise's `mod_api` hooks for locometal painting & brushes, locometal flywheels (Create kinetics),
 //! hand-openable metal doors/trapdoors, fuel tanks (`FLUIDS`), copycat headstocks, variant
 //! smokestack/headstock/coupler placement, wrench state cycling, redstone-gated diesel smokestacks,
-//! track coupler mode switching, track switches, and conductor whistles.
+//! track coupler mode switching, track switches, and conductor whistles. The standard-gauge tracks
+//! ([`tracks`]) and bogeys ([`bogeys`], [`style_cycle`], [`bogey_menu`]) are Create's trains'.
 
+mod bogey_menu;
+mod bogeys;
 mod create_kinetics;
 mod engine;
+mod goggles;
 mod held;
+mod old_blocks;
 mod placement;
 mod saved;
+mod style_cycle;
+mod switches;
+mod tracks;
 
 use engine::{
     FLYWHEEL_BLOCKS, SMOKESTACK_BLOCKS, SwitchDirection, all_locometal_door_ids,
@@ -19,15 +27,17 @@ use engine::{
     split_palette_block, vanilla_dye_color, wrench_action,
 };
 use mod_api::{
-    self, AnimateTickEvent, BlockChangedEvent, BlockEntityPart, BlockEntityUpdateTagEvent,
-    BlockPart, BlockState, BlockUpdateFlags, ClientHost, Compound, Direction, FLUIDS, Flow,
+    self, AnimateTickEvent, BlockChangedEvent, BlockEntityPart, BlockEntityTickEvent,
+    BlockEntityUpdateTagEvent,
+    BlockPart, BlockState, BlockUpdateFlags, ChunkLoadEvent, ClientHost, ClientTickPostEvent, Compound, Direction, FLUIDS, Flow,
     FluidResource, FluidStack, Hand, Hooks, Host, HostBlockStates, HostSide, HostTransaction,
     InteractionResult, LevelHost, LevelRef, LevelTickPostEvent, LevelWriteHost,
     LightEmissionEvent, ModFluidTanks, NeighborChangedEvent, OnPlaceEvent, ParticleKey,
     ParticleOptions, PlayerRef, Registrar, RegistrationContext, ResourceHandler,
-    RightClickBlockEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag, Text, UseItemOnEvent,
-    UseWithoutItemEvent, fluid_util,
+    RightClickBlockEvent, ScreenInitPostEvent, ScreenRenderPostEvent, ServerHost,
+    ServerStoppedEvent, SoundSource, Tag, Text, UseItemOnEvent, UseWithoutItemEvent, fluid_util,
 };
+use style_cycle::Used;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -38,11 +48,11 @@ const FUEL_TANK_CAPACITY_MB: i32 = 8_000;
 static SMOKE_PARTICLE: OnceLock<ParticleKey> = OnceLock::new();
 
 thread_local! {
-    /// Per-dimension switch direction state for Andesite & Brass track switches.
-    static SWITCH_STATES: RefCell<HashMap<(String, [i32; 3]), SwitchDirection>> =
-        RefCell::new(HashMap::new());
     /// Per-dimension applied block material for Copycat Headstocks.
     static COPYCAT_MATERIALS: RefCell<HashMap<(String, [i32; 3]), String>> =
+        RefCell::new(HashMap::new());
+    /// What each fuel tank last sent its clients.
+    static SENT_FLUIDS: RefCell<HashMap<(String, [i32; 3]), Option<Tag>>> =
         RefCell::new(HashMap::new());
     /// Queued material drops when a Copycat Headstock is broken.
     static DROPS: RefCell<Vec<(String, [i32; 3], String)>> = const { RefCell::new(Vec::new()) };
@@ -89,6 +99,14 @@ impl Hooks for SteamNRails {
             }
         }
 
+        tracks::register(r);
+        bogeys::register(r);
+        bogey_menu::register(r);
+        switches::register(r);
+        goggles::register();
+        #[cfg(not(test))]
+        register_railway(r);
+
         // Fuel Tank (`FLUIDS` capability + bucket interaction).
         let mut fuel_tanks = ModFluidTanks::default();
         fuel_tanks.tanks.push(FUEL_TANK_CAPACITY_MB);
@@ -104,12 +122,11 @@ impl Hooks for SteamNRails {
         fuel_tanks.outputs.push(0);
         let fuel_tank_key = r.block_key("railways:fuel_tank");
         r.block_fluids(&fuel_tank_key, fuel_tanks);
-        r.block_part(fuel_tank_key, FuelTankPart);
         let fuel_tank_be = r
             .block_entity_type("fuel_tank")
             .blocks(&["railways:fuel_tank"])
             .build();
-        let _ = &fuel_tank_be;
+        let _ = r.block_entity_part(&fuel_tank_be, FuelTankPart);
 
         // Copycat Headstock material storage & light emission.
         let copycat_blocks = [
@@ -139,13 +156,7 @@ impl Hooks for SteamNRails {
         event: &mut mod_api::LevelLoadEvent<'_>,
     ) {
         saved::open(host, event.dimension, |data| {
-            SWITCH_STATES.with_borrow_mut(|map| {
-                for c in saved::entries(data, "Switches") {
-                    if let Some(place) = saved::place(c) {
-                        map.insert(place, SwitchDirection::from_i32(saved::int(c, "Dir")));
-                    }
-                }
-            });
+            switches::read_old(data);
             COPYCAT_MATERIALS.with_borrow_mut(|map| {
                 for c in saved::entries(data, "Copycats") {
                     if let Some(place) = saved::place(c)
@@ -160,13 +171,6 @@ impl Hooks for SteamNRails {
 
     fn world_saved(&self, host: &mut dyn ServerHost, _event: &mut mod_api::WorldSavedEvent) {
         saved::save(host, || {
-            let switches = SWITCH_STATES.with_borrow(|map| {
-                saved::list(map.iter().map(|((dim, pos), dir)| {
-                    let mut c = saved::at(dim, *pos);
-                    saved::put(&mut c, "Dir", Tag::Int(dir.as_i32()));
-                    c
-                }))
-            });
             let copycats = COPYCAT_MATERIALS.with_borrow(|map| {
                 saved::list(map.iter().map(|((dim, pos), mat)| {
                     let mut c = saved::at(dim, *pos);
@@ -174,10 +178,9 @@ impl Hooks for SteamNRails {
                     c
                 }))
             });
-            Compound::from([
-                ("Switches".into(), switches),
-                ("Copycats".into(), copycats),
-            ])
+            let mut data = Compound::from([("Copycats".into(), copycats)]);
+            switches::write_old(&mut data);
+            data
         });
     }
 
@@ -187,9 +190,16 @@ impl Hooks for SteamNRails {
         _event: &mut ServerStoppedEvent,
     ) {
         saved::forget();
-        SWITCH_STATES.with_borrow_mut(HashMap::clear);
+        bogey_menu::forget();
+        switches::forget();
+        old_blocks::forget();
         COPYCAT_MATERIALS.with_borrow_mut(HashMap::clear);
         DROPS.with_borrow_mut(Vec::clear);
+        SENT_FLUIDS.with_borrow_mut(HashMap::clear);
+    }
+
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        old_blocks::chunk_loaded(event);
     }
 
     fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
@@ -199,6 +209,10 @@ impl Hooks for SteamNRails {
         let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
             return;
         };
+        bogey_menu::tick(host, event.level, &dim);
+        for chunk in old_blocks::loaded(&dim) {
+            switches::upgrade_chunk(host, event.level, &dim, chunk);
+        }
         let gone =
             DROPS.with_borrow_mut(|d| d.extract_if(.., |(at, ..)| *at == dim).collect::<Vec<_>>());
         for (_, pos, id) in gone {
@@ -212,10 +226,12 @@ impl Hooks for SteamNRails {
         if old != new {
             let dim = event.dimension.key().id().to_owned();
             let pos = [event.pos.x, event.pos.y, event.pos.z];
-            if old.is_some_and(|b| b.starts_with("railways:track_switch_")) {
-                SWITCH_STATES.with_borrow_mut(|map| {
-                    map.remove(&(dim.clone(), pos));
-                });
+            bogey_menu::block_changed(&dim, pos, old, new);
+            if old.is_some_and(|block| switches::BLOCKS.contains(&block)) {
+                switches::removed(&dim, pos);
+            }
+            if old == Some("railways:fuel_tank") {
+                SENT_FLUIDS.with_borrow_mut(|sent| sent.remove(&(dim.clone(), pos)));
             }
             if old.is_some_and(is_copycat_headstock)
                 && let Some(mat) = COPYCAT_MATERIALS.with_borrow_mut(|m| m.remove(&(dim.clone(), pos)))
@@ -252,6 +268,41 @@ impl Hooks for SteamNRails {
             .stack
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+        let wrench = click
+            .stack
+            .is_some_and(|stack| style_cycle::is_wrench(&*host, stack));
+
+        // 0a. A bogey picked in the menu for the one Create places on a track.
+        if (held_id.as_deref() == Some(bogey_menu::CASING)
+            || player.is_creative(&*host) == Some(true))
+            && tracks::is_track(&*host, level, click.pos)
+        {
+            bogey_menu::track_clicked(&dim, click.pos, player);
+        }
+
+        // 0b. `AbstractBogeyBlock.useItemOn`: a wrench gives a bogey, or one of Create's, its next
+        //     style.
+        if wrench
+            && !sneaking
+            && let Some(stack) = click.stack
+            && let Some((size, default)) = bogeys::wrenched(&block_id)
+        {
+            let bogey = (size, default.as_str());
+            *event.cancellation_result = match style_cycle::cycle(
+                host,
+                level,
+                click.pos,
+                player,
+                stack,
+                bogey,
+                bogeys::name,
+            ) {
+                Used::Passed => return Flow::Continue,
+                Used::Changed => InteractionResult::Consume,
+                Used::Failed => InteractionResult::Fail,
+            };
+            return Flow::Cancel;
+        }
 
         // 1a. Paint pitcher repainting any Steam 'n' Rails locometal / hazard block in-place.
         if let Some(ref item_id) = held_id
@@ -374,7 +425,7 @@ impl Hooks for SteamNRails {
 
         // 3. Copycat Headstock material extract (wrench) or apply (block item).
         if is_copycat_headstock(&block_id) {
-            if held_id.as_deref() == Some("create:wrench") && !sneaking {
+            if wrench && !sneaking {
                 let removed =
                     COPYCAT_MATERIALS.with_borrow_mut(|m| m.remove(&(dim.clone(), click.pos)));
                 if let Some(mat) = removed {
@@ -398,7 +449,7 @@ impl Hooks for SteamNRails {
                     return Flow::Cancel;
                 }
             } else if let Some(ref item_id) = held_id
-                && held_id.as_deref() != Some("create:wrench")
+                && !wrench
                 && !is_copycat_headstock(item_id)
                 && host.block_key(item_id).is_some()
                 && COPYCAT_MATERIALS.with_borrow(|m| !m.contains_key(&(dim.clone(), click.pos)))
@@ -423,7 +474,7 @@ impl Hooks for SteamNRails {
         }
 
         // 4. Create wrench interactions on Steam 'n' Rails blocks.
-        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("railways:") {
+        if wrench && block_id.starts_with("railways:") {
             let facts = host.block_states();
             let change = if FLYWHEEL_BLOCKS.contains(&block_id.as_str()) {
                 (!sneaking)
@@ -525,17 +576,14 @@ impl Hooks for SteamNRails {
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
                 }
-            } else if matches!(
-                block_id.as_str(),
-                "railways:track_switch_andesite" | "railways:track_switch_brass"
-            ) {
-                let next = SWITCH_STATES.with_borrow_mut(|map| {
-                    let entry = map
-                        .entry((dim.clone(), click.pos))
-                        .or_insert(SwitchDirection::Straight);
-                    *entry = entry.next();
-                    *entry
-                });
+            } else if switches::BLOCKS.contains(&block_id.as_str()) {
+                switches::upgrade(host, level, &dim, click.pos);
+                let next = switches::direction(&*host, level, click.pos)
+                    .unwrap_or(SwitchDirection::Straight)
+                    .next();
+                if !switches::set(host, level, click.pos, next) {
+                    return Flow::Continue;
+                }
                 let at = center(click.pos);
                 level.play_sound(
                     host,
@@ -543,7 +591,7 @@ impl Hooks for SteamNRails {
                     at,
                     SoundSource::Blocks,
                     0.8,
-                    0.9 + (next.as_i32() as f32) * 0.15,
+                    0.9 + f32::from(next as u8) * 0.15,
                     None,
                 );
                 let _ = player.tell(host, Text::translate(next.translation_key(), vec![]));
@@ -553,6 +601,81 @@ impl Hooks for SteamNRails {
         }
 
         Flow::Continue
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        bogey_menu::client_tick(host);
+    }
+
+    fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) {
+        bogey_menu::screen_init(host, event);
+    }
+
+    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+        bogey_menu::screen_render(host, event);
+    }
+}
+
+/// What the mod adds to Create's trains and contraptions besides tracks and bogeys.
+#[cfg(not(test))]
+fn register_railway(r: &mut dyn Registrar) {
+    use create::api::contraptions::{MovementEvent, register_movement_behaviour};
+    use create::api::trains::schedule::{Wait, register_condition};
+
+    // `StationLoadedCondition`: until the station's chunk ticks entities.
+    if let Err(e) = register_condition("railways:loaded", |context, _data| {
+        match context.station_entity_ticking {
+            Some(true) => Wait::Complete,
+            _ => Wait::Pending,
+        }
+    }) {
+        log::error!("the station loaded condition was refused: {e:?}");
+    }
+    for block in SMOKESTACK_BLOCKS {
+        let moving = register_movement_behaviour(r, block, |host, context, event| {
+            if event == MovementEvent::Tick {
+                smoke_while_moving(host, context);
+            }
+        });
+        if let Err(e) = moving {
+            log::error!("{block} does not smoke while it moves: {e}");
+        }
+    }
+}
+
+/// `SmokeStackMovementBehaviour.tick`. Upstream's runs on each client; actors here run on the
+/// server, which sends the puffs.
+#[cfg(not(test))]
+fn smoke_while_moving(
+    host: &mut dyn ServerHost,
+    context: &create::api::contraptions::MovementContext,
+) {
+    let Some(&particle) = SMOKE_PARTICLE.get() else {
+        return;
+    };
+    let Some(block) = context.state.block().id(&*host).map(str::to_owned) else {
+        return;
+    };
+    let enabled = {
+        let facts = host.block_states();
+        context.state.property(&facts, "enabled") == Ok(Some("true"))
+    };
+    let speed = context.motion.iter().map(|m| m * m).sum::<f64>().sqrt();
+    let Some(roll) = context.level.with_random(host, |random| random.next_float()) else {
+        return;
+    };
+    let puffs = engine::moving_puffs(&block, enabled, speed, roll);
+    let Some(smoke) = smokestack_smoke(&block, [0; 3], enabled, false) else {
+        return;
+    };
+    // `position` is the block's centre; the smoke rises from a place in its box.
+    let at = [0, 1, 2].map(|i| context.position[i] - 0.5 + smoke.origin[i]);
+    for _ in 0..puffs {
+        // A count of none sends one particle that moves along the spread.
+        let options = ParticleOptions::simple(particle);
+        let _ = context
+            .level
+            .send_particles(host, &options, None, at, smoke.velocity, 1.0, 0);
     }
 }
 
@@ -637,7 +760,47 @@ fn emit_smokestack_particles(host: &mut dyn ClientHost, event: &mut AnimateTickE
     }
 }
 
+/// The ticks between two sends of a tank's contents (`FuelTankBlockEntity.SYNC_RATE`).
+const TANK_SYNC_TICKS: i64 = 8;
+
 struct FuelTankPart;
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for FuelTankPart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let fluids = event.entity.nbt().get(&goggles::FLUIDS.into())?.clone();
+        Some(Compound::from([(goggles::FLUIDS.into(), fluids)]))
+    }
+
+    /// A tank's own writes tell no client, so what it holds is sent when it changed.
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((level, pos, fluids)) = event.subject.with_view(|view| {
+            let fluids = view.nbt().get(&goggles::FLUIDS.into()).cloned();
+            (view.level(), view.position(), fluids)
+        }) else {
+            return;
+        };
+        let host = event.subject.host();
+        let now = level.game_time(&*host).unwrap_or(0);
+        if now.rem_euclid(TANK_SYNC_TICKS) != 0 {
+            return;
+        }
+        let place = (level.dimension_id().to_owned(), pos);
+        let changed = SENT_FLUIDS.with_borrow_mut(|sent| {
+            if sent.get(&place) == Some(&fluids) {
+                return false;
+            }
+            sent.insert(place, fluids);
+            true
+        });
+        if changed && let Some(entity) = host.block_entity(level, pos) {
+            let _ = entity.sync(host);
+        }
+    }
+}
 
 #[mod_api::sunrise_part]
 impl BlockPart for FuelTankPart {
@@ -1045,4 +1208,23 @@ fn place_variant(
     level
         .set_block(host, target_pos, state, flags)
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mod_api::ModEntry;
+    use mod_api::testing::with_mods;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("railways", Box::new(SteamNRails))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice.
+    #[test]
+    fn the_registration_is_not_refused() {
+        with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }

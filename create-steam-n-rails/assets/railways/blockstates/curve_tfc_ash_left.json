@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/compat/tfc/ash/segment_left"
+    }
+  }
+}

@@ -1,4 +1,6 @@
 {
+  "key.categories.railways": "Steam 'n' Rails",
+  "railways.sunrise.bogey_menu.title": "Choose a bogey style",
   "railways.sunrise.conductor_whistle.sounded": "Conductor Whistle sounded!",
   "railways.sunrise.coupler.mode.both": "Track Coupler: Coupling & Decoupling",
   "railways.sunrise.coupler.mode.coupling": "Track Coupler: Coupling Only",

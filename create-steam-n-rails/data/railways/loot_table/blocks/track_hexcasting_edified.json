@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_hexcasting_edified",
-  "condition": {
-    "modid": "hexcasting",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_hexcasting_edified"
 }

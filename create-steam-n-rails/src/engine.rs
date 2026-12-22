@@ -1,4 +1,6 @@
-//! Pure Rust rules for Create: Steam 'n' Rails (no game types, unit-tested directly).
+//! Pure Rust rules for Create: Steam 'n' Rails (unit-tested directly).
+
+use mod_api::{Compound, Tag};
 
 /// All 16 vanilla dye colors supported by Steam 'n' Rails conductor caps, whistles, and base palettes.
 pub const VANILLA_COLORS: [&str; 16] = [
@@ -713,6 +715,27 @@ pub fn smokestack_smoke(
     })
 }
 
+/// The most puffs a moving smokestack gives off in a tick.
+const MAX_PUFFS: i32 = 8;
+
+/// How many puffs a smokestack on a contraption gives off this tick at `speed` blocks a tick:
+/// more the faster it goes, as `SmokeStackMovementBehaviour`. `roll` is a draw from 0 to 1 that
+/// settles the fraction. A diesel smokestack gives off none while it moves.
+#[cfg_attr(test, allow(dead_code))]
+pub fn moving_puffs(block_id: &str, enabled: bool, speed: f64, roll: f32) -> i32 {
+    if !enabled || block_id == "railways:smokestack_diesel" || !speed.is_finite() {
+        return 0;
+    }
+    // `MovementContext.getAnimationSpeed`: in hundreds, none below 1/512 of a block.
+    let animation = match speed {
+        speed if speed < 1.0 / 512.0 => 0.0,
+        speed => ((speed.min(100.0) * 1000.0 + 100.0) / 100.0).floor() * 100.0,
+    };
+    let chance = ((animation + 100.0) / 800.0).powi(2);
+    let puffs = chance.floor() + f64::from(u8::from(f64::from(roll) < chance.fract()));
+    (puffs as i32).min(MAX_PUFFS)
+}
+
 /// Track switch direction cycle (straight -> left -> right -> straight).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchDirection {
@@ -722,20 +745,54 @@ pub enum SwitchDirection {
 }
 
 impl SwitchDirection {
-    pub fn from_i32(v: i32) -> Self {
-        match v {
+    const ALL: [Self; 3] = [Self::Straight, Self::Left, Self::Right];
+    /// Its key in a switch's block entity.
+    const KEY: &str = "SwitchState";
+
+    /// Upstream's name for it (`SwitchState.getSerializedName`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Straight => "normal",
+            Self::Left => "reverse_left",
+            Self::Right => "reverse_right",
+        }
+    }
+
+    /// What a display link shows of it, in English: a display takes plain text.
+    #[cfg_attr(test, allow(dead_code))]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Straight => "Straight",
+            Self::Left => "Left",
+            Self::Right => "Right",
+        }
+    }
+
+    /// The one an earlier version's file holds as a number.
+    pub fn from_old(number: i32) -> Self {
+        match number {
             1 => Self::Left,
             2 => Self::Right,
             _ => Self::Straight,
         }
     }
 
-    pub fn as_i32(self) -> i32 {
-        match self {
-            Self::Straight => 0,
-            Self::Left => 1,
-            Self::Right => 2,
-        }
+    /// Its number in an earlier version's file.
+    pub fn as_old(self) -> i32 {
+        self as i32
+    }
+
+    /// The one a block entity's data holds.
+    pub fn read(data: &Compound) -> Option<Self> {
+        let Some(Tag::String(name)) = data.get(&Self::KEY.into()) else {
+            return None;
+        };
+        let name = name.to_string_lossy();
+        Self::ALL.into_iter().find(|direction| direction.name() == name)
+    }
+
+    pub fn write(self, data: &mut Compound) {
+        data.insert(Self::KEY.into(), Tag::String(self.name().into()));
     }
 
     pub fn next(self) -> Self {
@@ -917,10 +974,23 @@ mod tests {
         assert!(smokestack_smoke("railways:smokestack_diesel", [0, 64, 0], false, false).is_none());
         assert!(smokestack_smoke("railways:smokestack_diesel", [0, 64, 0], true, true).is_none());
 
+        assert_eq!(moving_puffs("railways:smokestack_coalburner", true, 0.0, 0.5), 0);
+        assert_eq!(moving_puffs("railways:smokestack_coalburner", true, 0.0, 0.01), 1);
+        assert_eq!(moving_puffs("railways:smokestack_coalburner", true, 1.0, 0.9), 2);
+        assert_eq!(moving_puffs("railways:smokestack_coalburner", true, 40.0, 0.0), MAX_PUFFS);
+        assert_eq!(moving_puffs("railways:smokestack_coalburner", false, 1.0, 0.0), 0);
+        assert_eq!(moving_puffs("railways:smokestack_diesel", true, 1.0, 0.0), 0);
+
         let d = SwitchDirection::Straight;
         assert_eq!(d.next(), SwitchDirection::Left);
         assert_eq!(d.next().next(), SwitchDirection::Right);
         assert_eq!(d.next().next().next(), SwitchDirection::Straight);
+        for direction in SwitchDirection::ALL {
+            let mut data = Compound::new();
+            direction.write(&mut data);
+            assert_eq!(SwitchDirection::read(&data), Some(direction));
+        }
+        assert_eq!(SwitchDirection::read(&Compound::new()), None);
     }
 
     #[test]

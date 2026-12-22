@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/compat/byg/lament/segment_right"
+    }
+  }
+}

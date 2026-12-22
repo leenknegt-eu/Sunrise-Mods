@@ -1,7 +1,7 @@
 # Before releasing, write a summary of at least 25 characters and a description
 # of at least 125 characters. Add at least one [[screenshots]] entry.
-summary = "Locometal palettes, flywheels, smokestacks, couplers, and railway decor for Create"
-description = "Create: Steam 'n' Rails for Sunrise adds 32 locometal palettes with paint pitchers and brushes, kinetic locometal flywheels, hand-openable metal doors and trapdoors, smokestacks, fuel tanks, headstocks, couplers, track switches, and conductor whistles."
+summary = "Tracks, bogeys, locometal palettes, smokestacks and railway decor for Create"
+description = "Create: Steam 'n' Rails for Sunrise adds 108 standard-gauge track materials and 17 train bogeys in 29 styles, 32 locometal palettes with paint pitchers and brushes, kinetic locometal flywheels, hand-openable metal doors and trapdoors, smokestacks, fuel tanks, headstocks, couplers, track switches, and conductor whistles."
 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]

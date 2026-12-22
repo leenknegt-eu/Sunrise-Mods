@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "railways:block/track/compat/tfc/willow/segment_left"
+    }
+  }
+}

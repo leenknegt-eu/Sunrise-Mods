@@ -15,9 +15,5 @@
       }
     }
   ],
-  "random_sequence": "railways:blocks/track_biomesoplenty_jacaranda",
-  "condition": {
-    "modid": "biomesoplenty",
-    "type": "neoforge:mod_loaded"
-  }
+  "random_sequence": "railways:blocks/track_biomesoplenty_jacaranda"
 }
