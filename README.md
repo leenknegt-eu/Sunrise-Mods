@@ -1,6 +1,6 @@
 # Sunrise Mods — Create Addon Ports and the Farmer's Delight Base
 
-Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.3` with `create::api` through #1112, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The five food addons build on the **[Farmer's Delight port](farmersdelight-sunrise/)** vendored here (`ported_farmersdelight` `3.6.31-sunrise.2`, pinned to the same SDK).
+Native & content ports of the **most popular [Create](https://modrinth.com/mod/create) mod addons** (46 of the top 50 have a port's code so far) for **[Sunrise](https://playsunrise.net)** (Minecraft: Java Edition 26.3 in Rust), built to be compatible with **[`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise)** (`create` `6.0.11-0.2.6` with `create::api` through #1287, pinned to Sunrise SDK `814d486a73389a36d02a4e5b1e04e43edd13a439`). The five food addons build on the **[Farmer's Delight port](farmersdelight-sunrise/)** vendored here (`ported_farmersdelight` `3.6.31-sunrise.2`, pinned to the same SDK).
 
 Filtered to addons that are compatible with `create-sunrise` (excluding non-Create mods, loader forks/duplicates, Java shader patches, and addons strictly dependent on unported third-party mods such as Valkyrien Skies 2, Simulated physics, KubeJS, Rechiseled, or Tom's Simple Storage). Farmer's Delight was on that list; its port now lives in this repo, and the five addons that need it are ported.
 
@@ -23,10 +23,10 @@ How the list is numbered:
 
 | Status | Count |
 |---|---:|
-| Partial | 45 |
+| Partial | 44 |
 | Functional | 4 |
 | Decorative | 1 |
-| Not working | 1 |
+| Not working | 2 |
 | Scaffolded | 1 |
 | Not porting: licence | 5 |
 | Not started | 25 |
@@ -43,7 +43,7 @@ Of the Partial rows, the ones listed under Nearly done are the furthest along.
 | 1 | [`create-steam-n-rails/`](create-steam-n-rails/) | Create: Steam 'n' Rails | `railways` | 13.75M (+2.79M 1.21.1) | Partial |
 | 2 | [`create-crafts-and-additions/`](create-crafts-and-additions/) | Create Crafts & Additions | `createaddition` | 11.70M | Partial |
 | 3 | [`create-copycats-plus/`](create-copycats-plus/) | Create: Copycats+ | `copycats` | 11.46M | Partial |
-| 4 | [`create-big-cannons/`](create-big-cannons/) | Create Big Cannons | `createbigcannons` | 8.42M | Partial |
+| 4 | [`create-big-cannons/`](create-big-cannons/) | Create Big Cannons | `createbigcannons` | 8.42M | Not working |
 | 5 | [`create-deco/`](create-deco/) | Create Deco | `createdeco` | 8.23M | Functional |
 | 6 | [`create-connected/`](create-connected/) | Create: Connected | `create_connected` | 7.70M | Partial |
 | 7 | [`create-diesel-generators/`](create-diesel-generators/) | Create: Diesel Generators | `createdieselgenerators` | 6.54M | Partial |
@@ -171,14 +171,18 @@ Each addon declares `ported_farmersdelight = "=3.6.31-sunrise.2"` and needs both
 
 Partial ports whose README names what is in and what is left. These are the furthest along; none is Functional yet.
 
-- **Pattern Schematics (#27)**: items, their recipes and tooltips work; the repeating print does not yet; not run in game.
-- **Liquid Fuel (#31)**: the burner's liquid tank and data map work; turning the liquid into burn time and heat waits on `create::api`.
-- **Structures Arise (#33)**: converted worldgen data and the config are in; not run in a game client; structure NBT comes from the player's own jar.
+- **Pattern Schematics (#27)**: items, their recipes and tooltips work; the repeating print does not yet; loaded in a client on 2026-12-22, not tried further.
+- **Liquid Fuel (#31)**: the burner's liquid tank and data map work; turning the liquid into burn time and heat needs a way to change Create's own blaze burner, which `create::api` doesn't have.
+- **Structures Arise (#33)**: converted worldgen data and the config are in; loaded in a client on 2026-12-22, its structures not looked for; structure NBT comes from the player's own jar.
 - **Tweaked Controllers (#38)**: run in a client on 2026-12-10 for the lectern and frequency-menu checks listed in its README.
 - **Alloyed (#43)**: run in a client on 2026-12-10 (create-sunrise `main`) for the items listed in its README.
 - **Crystal Clear (#45)**: run in a single-player client on 2026-12-10: content loads, blocks place, encase and turn, scaffolding, loot and recipes load.
 
 ## Status
+
+On 2026-12-22, 49 ports and the Farmer's Delight port ran together in one client (create-sunrise 0.2.6, single player): the world opens and each of their 7,250
+blocks can be placed. Each README says what else was tried. Left out: Big Cannons and Structures
+(not working), Let the Adventure Begin (scaffolded), and TFMG, Misc & Things and Radars (not ported).
 
 **Status.** *Functional*: run in a client, and what a player does with it in a world works as upstream's does. What is left is in its README, and is only cosmetic (connected textures, advancements), optional compat with other mods, or behaviour on moving contraptions, which waits on `create::api` PR9a. Create Deco, Bells & Whistles, Interiors and Oxidized are Functional (2026-12-09). Create Utilities, Create Encased, Design n' Decor and New Age have also been run in a client, and Enchantment Industry and Crafts & Additions loaded in one; they are Partial. The others haven't been run yet. *Partial*: some of its features work. *Simplified*: a small stand-in for the
 feature. *Decorative*: building blocks that work as blocks. *Not working*: don't install it.
@@ -201,13 +205,13 @@ Recipes, loot tables and other data converted from a jar are committed only when
 - **Kinetics (`create::api::kinetics`, #815 and #816):** Addon motors, engines, hand cranks, kinetic batteries, void motors, gearboxes, clutches, gearshifts, shafts, cogwheels, and stress-drawing machines join Create's kinetic networks directly across #1, #2, #3, #4, #6, #7, #8, #9, #11, #13, #16, #17, #18, #21, #22, and #24.
 - **Kinetics on the client (#817):** Goggles and stressometers read addon kinetic blocks, overstressed ones smoke, and their turning parts are drawn as upstream draws them in every port above.
 - **Blocks acting as Create's (`create::api::blocks::acts_as`, #818):** Addon shafts, cogwheels, encased forms, gearboxes, clutches and gearshifts whose upstream classes extend Create's take Create's own rules, drawing and contraption handling: 95 blocks in Encased (#22) and the 132 cogwheels of Design n' Decor (#11). Copycats+'s shaft and cogwheels keep their own material drawing through the alias options (#1076); Connected's inverted clutch and gearshift can't use it yet (see its README).
-- **`create::api` progress:** through #1112 (kinetic reads #815, kinetic parts #816, client drawing #817, `acts_as` #818, railway reads #829, PR4a kinetic machines #831, PR2a per-face ratios and chain drives #832, belt/depot processing #833, boiler heaters #837, PR4a fluids #949, spouts and item drains #989, hose pulleys #993 with tests/docs #998, depots #999, belts #1000, deployers, saws, rollers, encased fans and crushing wheels #1003, chain conveyors, display boards and portable interfaces #1004, item vaults and fluid tanks #1006, steam engines, whistles and blaze burners #1018, extra kinetic connections #1039, belt/depot processing from below #1047, arm interaction points #1055, addon behaviours on moving contraptions #1061, fan processing types #1068, exact spin phase and alias options #1076, the boiler heat query #1077, goggles predicates and tooltip lines #1078, Redstone Link participants #1079, addon basin recipe types and basin processing #1089, spouting targets #1095, and addon belt casings #1112) merged and used by the ports; non-API #830, #834, #835, #836, #947, #978, #996, #1027 and the train, logistics and contraption fixes up to #1087 merged too. Still to come, in the #814 queue's order: PR9b carried kinetic parts, PR8 display links, filter/settings, schematics, wrench behaviour, more block internals, and PR10 trains last (three Large rounds, design notes first). See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md) for the queue and [`docs/blocker-tier-list.md`](docs/blocker-tier-list.md) for the importance ranking behind it. Each port's README lists what works and what doesn't.
+- **`create::api` progress:** through #1112 (kinetic reads #815, kinetic parts #816, client drawing #817, `acts_as` #818, railway reads #829, PR4a kinetic machines #831, PR2a per-face ratios and chain drives #832, belt/depot processing #833, boiler heaters #837, PR4a fluids #949, spouts and item drains #989, hose pulleys #993 with tests/docs #998, depots #999, belts #1000, deployers, saws, rollers, encased fans and crushing wheels #1003, chain conveyors, display boards and portable interfaces #1004, item vaults and fluid tanks #1006, steam engines, whistles and blaze burners #1018, extra kinetic connections #1039, belt/depot processing from below #1047, arm interaction points #1055, addon behaviours on moving contraptions #1061, fan processing types #1068, exact spin phase and alias options #1076, the boiler heat query #1077, goggles predicates and tooltip lines #1078, Redstone Link participants #1079, addon basin recipe types and basin processing #1089, spouting targets #1095, addon belt casings #1112, girders and brackets #1146, rope pulleys #1152, schedule entries #1158, wrenches #1179, encased piston poles #1186, display links #1196, filters #1200, schematic requirements #1206, spouting into basins #1210, basin contents and recipe predicates #1211, schedule conditions #1223, track edge points #1229, bogeys #1241, track materials #1268, scroll settings #1283, and item filling #1287) merged and used by the ports; non-API #830, #834, #835, #836, #947, #978, #996, #1027 and the train, logistics and contraption fixes up to #1087 merged too. Still to come: PR9b carried kinetic parts, air current sources (#1318, in review), mounted interfaces, presses over addon basins, and the smaller topics in the #814 queue. See [`docs/create-addon-api-roadmap.md`](docs/create-addon-api-roadmap.md) for the queue and [`docs/blocker-tier-list.md`](docs/blocker-tier-list.md) for the importance ranking behind it. Each port's README lists what works and what doesn't.
 
 
 ## Checking & Building an Addon
 
-Each ported addon can be verified with `cargo sunrise-mod`, against a create-sunrise checkout of `main` (Encased and
-Design n' Decor don't build against one without #818):
+Each ported addon can be verified with `cargo sunrise-mod`, against a create-sunrise checkout of `main` (the
+Farmer's Delight addons also need `--with farmersdelight-sunrise`):
 
 ```sh
 cd <addon-dir>
@@ -226,12 +230,16 @@ cargo sunrise-mod check --with ../farmersdelight-sunrise --with /path/to/create-
 ## Shared code and data
 
 A mod's crate can't depend on a path outside its folder, so the ports hold copies of `shared/*.rs`. Edit them there, then run
-`python3 tools/sync_shared.py` (`--check` only compares). `tools/upgrade-jar-data` converts an older jar's recipes and loot
+`python3 tools/sync_shared.py` (`--check` only compares). Some ports have changed their copy or their `placed_blocks.txt` on purpose, and
+running it without `--check` overwrites those: look at the diff. `tools/upgrade-jar-data` converts an older jar's recipes and loot
 tables to 26.3; rerunning it overwrites them.
 
 `tools/run-in-client.sh WORLD PORT_DIR...` builds create-sunrise (`CREATE_DIR`) and the ports into a launcher profile and starts
 a real client on a private display for `sunrise-ctl` to drive (`tools/run-in-client.sh ctl ...`); its header has the setup.
-Some failures only show there: a block JSON declaring its template's property, or a part attached twice, stops the game loading.
+Some failures only show there: a block JSON declaring its template's property stops the game loading. So does a part attached
+twice, which each port's `the_registration_is_not_refused` test catches.
+`python3 tools/check_block_states.py` reads the block files of every port for the first kind, for shapes with unknown or missing
+states and for tags in the wrong folder, without starting a game.
 
 
 ## Licence

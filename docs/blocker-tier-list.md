@@ -1,72 +1,61 @@
 # Blocker tier list
 
-What stands between the ports and full parity, ranked. Written 2026-12-14; updated 2026-12-15,
-2026-12-16 and 2026-12-18.
+What stands between the ports and full parity, ranked. Written 2026-12-14; re-ranked 2026-12-22, after
+the ports adopted `create::api` up to #1287.
 
-**Method.** Every port README's "What doesn't" (or "Not ported") section was searched for each
-blocker. The score is the sum of Modrinth downloads of the mods listing that blocker ("weighted
-downloads"), in millions: a measure of reach, not severity, so tiers also weigh whether the
-blocker removes a mod's core feature or a secondary one. The four Functional ports (Deco, Bells &
-Whistles, Interiors, Oxidized) and the deferred folders (TFMG, Misc & Things, Radars, Structures)
-are excluded from the counts. A blocker can appear under several headings; it is counted in each.
-Downloads are the root README's ranking (2026-12-09/10), the Farmer's Delight plan doc for the
-five food add-ons (Slice & Dice 8.21, Central Kitchen 5.85, Delightful Creators 1.41, Some
-Assembly Required 0.57, Ratatouille 0.48), and the port READMEs.
+**Method.** Each port README's "What doesn't" (or "Not ported") section was searched for each blocker.
+The weight is the sum of Modrinth downloads of the ports listing it, in millions: a measure of reach,
+not severity, so the tiers also weigh whether a core feature is missing. A blocker can appear under
+several headings and is counted in each. Downloads are the root README's (2026-12-09/10). TFMG, Misc &
+Things, Radars and Structures are left out.
 
-**Since the 2026-12-16 ranking** create-sunrise landed #1089 (basin recipe types and processing),
-#1095 (spouting targets), #1112 (belt casings) and #1135 (`copy_from` in mechanical crafting),
-and the ports adopted basin processing in Slice & Dice and Delightful Creators, belt casings in
-Alloyed and `copy_from` in Jetpack. Several basin/spout adoptions were attempted and blocked with
-specific reasons (Tier A below). Everything ranked above them earlier (PR2b, belt processing from
-below, arm points, PR9a, PR6, PR3a, boiler heat, goggles, Redstone Link) has landed and left the
-list. The queue after
-this batch is PR9b, PR8, filter/settings, schematics, wrench behaviour,
-block internals and PR10, then topics 18-26 (fan sources and catalyst direction,
-goggles, mounted interfaces, arm offset, basin, spout, recipe types, packager
-handlers, sequenced assembly).
+**Since the 2026-12-18 ranking** these left the list: display links (#1196), filters (#1200), schematic
+requirements (#1206), basin and spout extras (#1210, #1211, #1287) apart from pressing over an addon's
+basin, wrench items (#1179), girders, rope pulleys and piston poles (#1146, #1152, #1186), and the train
+rounds for bogeys, tracks, edge points and wait conditions (#1223, #1229, #1241, #1268). Adopting them
+showed new, narrower gaps, which now lead the list.
 
-## Tier S — systemic, removes a mod's core feature
+## Tier S: broad, or a mod's core feature
 
-| Blocker | Mods | Weighted | What it removes |
-|---|---:|---:|---|
-| Carried kinetic parts (PR9b) | 2 | 20.1M | Crafts & Additions' Servo Motor bearing (assembly, min/max angle, redstone, landing modes) and Big Cannons' contraption-mounted aiming, dual pitch/yaw interfaces, assembled weight stress and autocannon rapid fire. Copycats+ and Encased parts also keep working while mounted only as far as Create's own does. Java applies a fixed stress per block, and two drives in one block wait for a port. |
-| Trains (PR10, later rounds) | 3 | 17.2M | Steam 'n' Rails' tracks, bogeys, couplers, buffers, semaphores, conductors and portable fuel interface do nothing for trains (the #1 mod, 13.75M); Blocks & Bogies' whole purpose (bogey styles, assembly, style menu); Railways Navigator's schedule instructions, conditions, penalty anchors and category filters. The first round is safe schedule data with a durable train id. |
+| Blocker | Ports | Weight | What it removes |
+|---|---|---:|---|
+| Settings on kinetic blocks | Crafts & Additions, Connected, Diesel Generators, New Age, Dreams & Desires, Power Loader, Encased, Power Grid | 42.4M | `register_scroll_value` refuses a block with a kinetic part (`ConflictingRole`), and most blocks with a scroll setting are kinetic: motor speeds, clutch thresholds, engine direction, loader range. Several ports use a sneaking wrench or a menu instead, or keep the default. |
+| Mounted fluid and energy storage | Steam 'n' Rails, Slice & Dice, Connected, Diesel Generators, Enchantment Industry (fluid); Crafts & Additions (energy) | 54.4M | Tanks, barrels, vessels, the lantern and the moving Sprinkler do nothing on a contraption; accumulators can't be used there. Only simple item storage can be mounted. |
+| Carried kinetic parts and bearings (PR9b) | Crafts & Additions, Big Cannons, Diesel Generators, Bits 'n' Bobs | 29.0M | The servo bearing, aiming a mounted cannon, the swinging pumpjack, the flywheel bearing and the chain carriage. |
+| Trains, what is left | Steam 'n' Rails, Railways Navigator, Blocks & Bogies | 17.2M | Track gauges other than standard, bogey renderers, couplers, buffers and switches acting on trains, addon schedule instructions, and editor rows for addon conditions. |
 
-## Tier A — broad secondary features, or a core feature of one mid-size mod
+## Tier A: secondary features
 
-| Blocker | Mods | Weighted | What it removes |
-|---|---:|---:|---|
-| Mounted interfaces and shared storage | 2 | 10.6M | Utilities' void blocks on contraptions (mounted simple storage would drain the chest's shared pool; there is no mounted wireless item/energy/fluid/kinetic interface) and Slice & Dice's moving Sprinkler (needs the contraption's shared fluid storage and per-actor state). |
-| Display link targets and sources (PR8) | 5 | 9.0M | Railways Navigator's advanced-display targets; Trading Floor's two trade sources; Nuclear, Power Grid and Bits n' Bobs' nixie text sources. |
-| Basin/press and spout extras | 3 | 7.6M | Diesel Generators' mold compression and casting (the API drops the mold field and has no per-recipe check; spouting refuses `create:` targets), Some Assembly Required's content-matched pressing and item spouting (item filling on belts stays Create's), Ratatouille's Squeeze Basin (no press-cycle read, no starting the press over an addon block, no clearing its basin link). |
-| Schematics API | 4 | 6.1M | Pattern Schematics' requirements, Tweaked Controllers' schematic requirement, Prismatic Shine's and Power Grid's schematic behaviours. Beyond the API, Pattern Schematics also needs Create's printer, table and clone tool. |
-| Recipe registration and packager handlers | 1 | 5.9M | Central Kitchen's saw/deployer recipe books and its package unpacking handler: the automation glue is its purpose. It also wants an exact arm claw height (the API offers centre or top face). |
-| Accessory or back slot | 1 | 4.4M | Jetpack can't be worn with an elytra (Sunrise engine feature). |
-| Catalyst air-flow direction | 1 | 3.8M | Dragons Plus' dragon heads as ending catalysts (upstream requires the head to face the flow; the catalyst carries no direction). |
-| Filter and settings API | 2 (4) | 3.4M (10.9M) | Numismatics' price sliders and vendor filters, Trading Floor's filter attributes; the #814 queue also counts Structures and Ore Excavation (they match by item and components today), and Food's cloth filters. |
-| Hovering information and overlay icons | 2 | 2.9M | Numismatics' depositor/salepoint/vendor lines (`IHaveHoveringInformation`, shown without goggles, plus a custom overlay icon) and Hypertubes' sneak-to-enter hint; the goggles API only registers goggle-gated lines. |
-| Air-current sources | 2 (+1) | 1.8M (5.6M) | Power Grid's electric fan and Ratatouille's spreader can't run Create's `AirCurrent` from a non-shaft source (acting as Create's encased fan would take shaft speed). Dreams & Desires' industrial fan has its own unported air current. |
-| More block internals | 1 | 2.3M | Bits n' Bobs: weathered girders and brackets compatible with stock, then a chain pulley that scans and restores only its own rope and magnet; Encased piston poles are separate. |
+| Blocker | Ports | Weight | What it removes |
+|---|---|---:|---|
+| Sequenced assembly reads | Crafts & Additions, Slice & Dice, Enchantment Industry, Dreams & Desires, Factory, Delightful Creators, Extended Wrenches, Ratatouille | 34.6M | A narrow branch of each port's machine despite the weight. |
+| Drawing or changing a mounted block | Copycats+, Bells & Whistles, Framed, Encased | 22.3M | Doors, steps and turning parts don't animate on a moving structure. |
+| Display source options | Crafts & Additions, Connected, Encased | 22.1M | Each mode is its own source, and there are no progress bars. |
+| Package unpacking handlers | Connected, Diesel Generators, Central Kitchen | 20.1M | Packages aren't unpacked into addon inventories. |
+| Information without goggles | Big Cannons, Diesel Generators, Numismatics, Hypertubes | 17.9M | Hints upstream shows to every player. |
+| Filter value box on addon blocks | Enchantment Industry, Dreams & Desires, Trading Floor | 12.1M | Filters work, but each port draws and clicks its own slot, or has none. |
+| Air current sources and catalyst direction ([#1318](https://github.com/OlaHulleberg/create-sunrise/pull/1318), in review) | Dragons Plus, Dreams & Desires, Power Grid, Ratatouille | 9.4M | The electric and industrial fans, the spreader, and dragon heads as catalysts. |
+| Direct belt input for addon blocks | Enchantment Industry, Trading Floor | 8.3M | Belts don't feed the enchanter, the drain or the trading depot. |
+| Addon recipe types in the saw and deployer | Central Kitchen | 5.9M | Its automation glue; it also wants an arm claw offset. |
+| Changing Create's blaze burner | Dragons Plus, Liquid Fuel | 5.6M | All that Liquid Fuel does: liquids as burn time and heat. |
 
-## Tier B — one mod's main feature, or broad but minor
+## Tier B: one port's feature
 
-| Blocker | Mods | Weighted | Notes |
-|---|---:|---:|---|
-| Sequenced assembly reads | 3 | 9.8M | Slice & Dice's recipe lookup branch, Extended Wrenches and Ratatouille; a narrow branch of each despite the weight. |
-| Custom minecart entities | 1 | 13.75M | Steam 'n' Rails' benchcart and jukebox cart; secondary content, and a Sunrise SDK gap, not `create::api`. |
-| Wrench behaviour API | 1 | 1.1M | Extended Wrenches' main item is not a Create wrench (no turning, dismantling, pickup, radial menu). |
-| Gamepad and joystick input | 1 | 1.4M | Tweaked Controllers' server side is done, but nothing sends controller input (an SDK input gap; upstream's keyboard/mouse profiles are a separate client port). |
-| In-inventory item renderers | 3 | 3.2M | Some Assembly Required's layered sandwich, Numismatics' coins and Extended Wrenches' cog don't draw in hand or in the inventory (SDK gap). |
-| Recipe registration (Power Grid) | 1 | 1.4M | The electromagnet's `magnetization` recipe type has no API plan. |
+| Blocker | Port | Notes |
+|---|---|---|
+| Pattern schematics on contraptions | Pattern Schematics | Its main feature: repeating prints, the clone tool and pattern deployers. |
+| Press over an addon's basin | Ratatouille | The Squeeze Basin. |
+| Wrench radial menu (#893) | Extended Wrenches | The wrench itself works. |
+| Gamepad input | Tweaked Controllers | An SDK gap; the server side is done. |
+| Custom minecart entities | Steam 'n' Rails | An SDK gap. |
 
-## Tier C — the long tail
+## Tier C: the long tail
 
 Single-mod gaps, each one feature of one port: Hypertubes' detached camera and in-tube pose (1.34M);
 Escalated's max shape size, map colours by name and client renderer bits (1.11M); Factory's fluid
 light and dynamic relight (1.46M); Nuclear's blockless menu quick move and declared effects (1.21M);
 Power Grid's inventory writes in item-use hooks and biome lookup (1.36M); Let the Adventure Begin's
-early content-source pack hook and `.mcfunction` delivery (1.43M); Trading Floor's custom trading depot
-(1.83M; its trade loop works); Jetpack's fixed server config; and the per-port renderer and menu items each
+early content-source pack hook and `.mcfunction` delivery (1.43M); Jetpack's fixed server config; and the per-port renderer and menu items each
 README lists.
 
 ## Not `create::api` (Sunrise engine, SDK, or Java-only)
@@ -79,10 +68,6 @@ not on `create`, and are listed per port in their READMEs.
 
 ## Reading the tiers
 
-- **By reach**, carried kinetic parts (PR9b, 20.1M) and trains (PR10, 17.2M) now lead: the earlier
-  giants (contraptions, `acts_as`, basin/spout basics) have landed.
-- **By severity**, the sharpest single-mod blockers are Steam 'n' Rails/PR10, Pattern
-  Schematics/schematics, Extended Wrenches/wrench behaviour and Tweaked Controllers/Redstone Link
-  (its whole purpose is still blocked by the client input) — in each case the mod's main feature.
-- The basin/spout row is where reach and severity disagree most: Diesel Generators is 6.54M of
-  its 7.6M, but only its molds are missing, and the API has no mold check to make them correct.
+- **By reach**, settings on kinetic blocks and mounted storage lead. Both are narrower than the items they
+  replace: the blocks work, but can't be set or used while moving.
+- **By severity**, Liquid Fuel and Pattern Schematics are the ports whose main feature is still missing.

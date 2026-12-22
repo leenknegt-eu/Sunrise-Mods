@@ -70,10 +70,13 @@ those ports are, and how large the piece is.
 | [#1241](https://github.com/OlaHulleberg/create-sunrise/pull/1241) (PR10) | Register addon railway bogeys | Blocks & Bogies |
 | [#1268](https://github.com/OlaHulleberg/create-sunrise/pull/1268) (PR10) | Register addon railway track materials | Blocks & Bogies, Steam 'n' Rails |
 | [#1283](https://github.com/OlaHulleberg/create-sunrise/pull/1283) | Register addon scroll-value settings widgets | Numismatics, Power Grid |
+| [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Fill items whose result depends on their components or the fluid | Some Assembly Required |
+
+The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-[#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287): dynamic item filling for spouts (item 23).
+[#1318](https://github.com/OlaHulleberg/create-sunrise/pull/1318): air current sources and catalyst direction (item 18).
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -94,10 +97,18 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces, shared storage and a menu, not just simple storage | Utilities, Slice & Dice (moving Sprinkler: shared fluid storage and per-actor state) | Large, design note first (bead `5c9.23`) |
 | 21 | Arm interaction point offset | An explicit offset beside the centre and top face | Central Kitchen | Small (bead `5c9.26`) |
 | 22 | Basin round 2 | Contents, recipe JSON and predicates merged as #1211; a press cycle over an addon's basin-like block (start, clear its basin link) remains | Ratatouille | Medium (bead `5c9.22`) |
-| 23 | Spout round 2 | Spouting into Create's basin merged as #1210; item filling on belt/depot is in review as #1287 (`register_item_filling`) | Some Assembly Required | Medium (bead `5c9.25`) |
 | 24 | Addon recipe types for Create's processing machines | Register an addon recipe type in Create's saw/deployer books with its serializer, a deployer recipe search hook, and a processing recipe type an addon block runs | Central Kitchen, Power Grid | Medium (bead `5c9.27`) |
 | 25 | Package unpacking handlers | A registry so an addon inventory can atomically accept a package's contents with its address and order context | Central Kitchen | Small to medium (bead `5c9.28`) |
 | 26 | Sequenced assembly reads | Read a stack's assembly progress and the recipe's next step for a machine type | Ratatouille, Slice & Dice, Extended Wrenches | Medium (bead `5c9.29`) |
+
+Gaps the 2026-12-22 adoption found, not yet on #814 (weights in the tier list):
+
+- Scroll settings on kinetic blocks, which `register_scroll_value` refuses with `ConflictingRole` (8 ports).
+- Mounted fluid and energy storage (6 ports); part of item 20.
+- Display sources with options (3 ports).
+- A filter value box on addon blocks, and direct belt input for them (4 ports).
+- Drawing or changing a mounted block's state (4 ports).
+- Track gauges and bogey renderers (Steam 'n' Rails, Blocks & Bogies).
 
 Items 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
 #26-#50); the tier list in [`docs/blocker-tier-list.md`](blocker-tier-list.md) has the full weights. Item numbers
