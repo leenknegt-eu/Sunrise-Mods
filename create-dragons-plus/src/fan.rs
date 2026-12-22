@@ -1,18 +1,24 @@
-//! Bulk ending and bulk freezing (`EndingFanProcessingType`, `FreezingFanProcessingType`)
-//! through `create::api::fan`.
+//! Bulk ending, freezing, sanding and coloring (`EndingFanProcessingType` and its like) through
+//! `create::api::fan`. What coloring does is in [`crate::coloring`].
 //!
 //! The rules (ids, priorities, catalyst tags, colours, particles, entity effects) are plain
 //! functions tested here; the `FanProcessingType` handler that calls Create is built only
 //! outside tests, as the port's other `create::api` glue is.
 
-/// `CDPFanProcessingTypes`: the two types this port registers.
+/// `CDPFanProcessingTypes`: the types this port registers, beside one for each dye.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fan {
     Ending,
     Freezing,
+    Sanding,
 }
 
-pub const FANS: [Fan; 2] = [Fan::Ending, Fan::Freezing];
+pub const FANS: [Fan; 3] = [Fan::Ending, Fan::Freezing, Fan::Sanding];
+
+/// The priority of the coloring types, between splashing (400) and freezing.
+pub const COLORING_PRIORITY: i32 = 500;
+/// `SandingFanProcessingType`'s colour when its block has none of its own.
+const SAND: u32 = 0xDB_D3A0;
 
 /// `FreezeCondition.PASSIVE` and `FreezeCondition.FROZEN` colours.
 const PASSIVE: u32 = 0xFF_FFFF;
@@ -27,6 +33,7 @@ impl Fan {
         match self {
             Self::Ending => "create_dragons_plus:ending",
             Self::Freezing => "create_dragons_plus:freezing",
+            Self::Sanding => "create_dragons_plus:sanding",
         }
     }
 
@@ -36,6 +43,7 @@ impl Fan {
         match self {
             Self::Ending => 350,
             Self::Freezing => 600,
+            Self::Sanding => 700,
         }
     }
 
@@ -46,6 +54,7 @@ impl Fan {
         match self {
             Self::Ending => "create_dragons_plus:fan_processing_catalysts/ending",
             Self::Freezing => "create_dragons_plus:passive_block_freezers",
+            Self::Sanding => "create_dragons_plus:fan_processing_catalysts/sanding",
         }
     }
 
@@ -53,7 +62,7 @@ impl Fan {
     pub fn fluid_tag(self) -> Option<&'static str> {
         match self {
             Self::Ending => Some("create_dragons_plus:fan_processing_catalysts/ending"),
-            Self::Freezing => None,
+            Self::Freezing | Self::Sanding => None,
         }
     }
 
@@ -62,6 +71,7 @@ impl Fan {
         match self {
             Self::Ending => "minecraft:dragon_breath",
             Self::Freezing => "minecraft:snowflake",
+            Self::Sanding => "minecraft:falling_dust",
         }
     }
 
@@ -70,6 +80,7 @@ impl Fan {
         let (start, end) = match self {
             Self::Ending => (0xB7_00D2, 0xDF_00F9),
             Self::Freezing => (PASSIVE, FROZEN),
+            Self::Sanding => (SAND, SAND),
         };
         let [r, g, b] = mix_colors(start, end, random);
         [r, g, b, 1.0]
@@ -104,16 +115,18 @@ fn frozen_ticks(ticks_frozen: i32) -> i32 {
 
 #[cfg(not(test))]
 mod glue {
-    use super::{FANS, Fan, ending_harms, frozen_ticks, particle_offset};
+    use super::{COLORING_PRIORITY, FANS, Fan, SAND, ending_harms, frozen_ticks, particle_offset};
+    use crate::coloring::{self, Colour};
     use crate::fan_recipes;
     use create::api::fan::{Catalyst, FanItem, FanProcessingType, register_fan_type};
     use mod_api::{
         ActiveEffect, EffectKey, EntityRef, ItemStack, LevelRef, ParticleKey, ParticleOptions,
-        Registrar, ServerHost,
+        Registrar, ServerHost, SoundSource,
     };
     use std::sync::OnceLock;
 
-    static PARTICLES: OnceLock<[ParticleKey; 2]> = OnceLock::new();
+    static DUST: OnceLock<ParticleKey> = OnceLock::new();
+    static PARTICLES: OnceLock<[ParticleKey; 3]> = OnceLock::new();
     static HARM: OnceLock<EffectKey> = OnceLock::new();
 
     pub fn register(r: &mut dyn Registrar) {
@@ -121,6 +134,64 @@ mod glue {
         let _ = HARM.set(r.effect_key("minecraft:instant_damage"));
         for fan in &FANS {
             register_fan_type(fan.id(), fan.priority(), fan).expect("valid Dragons Plus fan type");
+        }
+        let _ = DUST.set(r.particle_key("minecraft:dust"));
+        // The mod registers once, for the life of the game.
+        for colour in Colour::all() {
+            let id = format!("create_dragons_plus:coloring_{}", colour.name());
+            register_fan_type(id.leak(), COLORING_PRIORITY, Box::leak(Box::new(colour)))
+                .expect("valid Dragons Plus fan type");
+        }
+    }
+
+    impl FanProcessingType for Colour {
+        fn is_valid_at(&self, at: &Catalyst<'_>) -> bool {
+            let fluid = at.fluid.and_then(|id| at.host.fluid_key(id));
+            coloring::is_catalyst(at.host, *self, fluid, at.state.block())
+        }
+
+        fn can_process(&self, input: &FanItem<'_>) -> bool {
+            coloring::can_colour(input.host, input.level, *self, input.stack)
+        }
+
+        fn process(&self, input: &FanItem<'_>) -> Option<Vec<ItemStack>> {
+            coloring::process(input.host, input.level, *self, input.stack)
+        }
+
+        fn morph_air_flow(&self, _random: f32) -> [f32; 4] {
+            let [r, g, b] = self.rgb();
+            [r, g, b, 1.0]
+        }
+
+        fn spawn_processing_particles(&self, host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3]) {
+            let Some(&key) = DUST.get() else { return };
+            send(host, level, at, &ParticleOptions::dust(key, self.rgb(), 2.0), 1.0);
+        }
+
+        fn affect_entity(&self, host: &mut dyn ServerHost, level: LevelRef, entity: EntityRef) {
+            coloring::blow_on(host, level, entity, *self);
+        }
+    }
+
+    /// Sends one particle in eight calls, rising at `speed` eighths of a block a tick: count 0
+    /// sends the spread as its velocity, as `addParticle` does.
+    fn send(host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3], particle: &ParticleOptions, speed: f32) {
+        let Some(Some(offset)) = level.with_random(host, |random| {
+            particle_offset(random.next_int_bound(8), random.next_float(), random.next_float())
+        }) else {
+            return;
+        };
+        let pos = std::array::from_fn(|index| at[index] + offset[index]);
+        level.send_particles(host, particle, None, pos, [0.0, 0.125, 0.0], speed.into(), 0);
+    }
+
+    /// Instant damage II for a tick, every fifth tick of a living thing's life.
+    pub fn harm(host: &mut dyn ServerHost, entity: EntityRef) {
+        if let (Some(living), Some(&harm)) = (host.living(entity), HARM.get())
+            && entity.tick_count(host).is_some_and(ending_harms)
+            && living.potion_affected(host, harm)
+        {
+            living.add_effect(host, &ActiveEffect::new(harm, 1, 1, false, true, true));
         }
     }
 
@@ -130,11 +201,17 @@ mod glue {
         }
 
         fn can_process(&self, input: &FanItem<'_>) -> bool {
-            fan_recipes::can_process(self.id(), input.host, input.stack)
+            match self {
+                Fan::Sanding => fan_recipes::can_sand(input.host, input.stack),
+                _ => fan_recipes::can_process(self.id(), input.host, input.stack),
+            }
         }
 
         fn process(&self, input: &FanItem<'_>) -> Option<Vec<ItemStack>> {
-            fan_recipes::process(self.id(), input.host, input.stack, false)
+            match self {
+                Fan::Sanding => fan_recipes::sand(input.host, input.stack),
+                _ => fan_recipes::process(self.id(), input.host, input.stack, false),
+            }
         }
 
         fn morph_air_flow(&self, random: f32) -> [f32; 4] {
@@ -142,28 +219,26 @@ mod glue {
         }
 
         fn spawn_processing_particles(&self, host: &mut dyn ServerHost, level: LevelRef, at: [f64; 3]) {
-            let Some(Some(offset)) = level.with_random(host, |random| {
-                particle_offset(random.next_int_bound(8), random.next_float(), random.next_float())
-            }) else {
-                return;
-            };
             let Some(particles) = PARTICLES.get() else { return };
             let key = particles[FANS.iter().position(|fan| fan == self).unwrap_or(0)];
-            let pos = std::array::from_fn(|index| at[index] + offset[index]);
-            // Count 0 sends `(0, 1/8, 0)` as the particle's velocity, as `addParticle` does.
-            level.send_particles(host, &ParticleOptions::simple(key), None, pos, [0.0, 0.125, 0.0], 1.0, 0);
+            if *self != Fan::Sanding {
+                send(host, level, at, &ParticleOptions::simple(key), 1.0);
+                return;
+            }
+            // The API doesn't tell which block the air came through: the dust is sand's.
+            let sand = ParticleOptions::block(key, "minecraft:block/sand".to_owned(), SAND);
+            send(host, level, at, &sand, 0.0);
+            if level.game_time(host).is_some_and(|now| now % 7 == 0) {
+                let draws = level.with_random(host, |random| [random.next_float(), random.next_float()]);
+                let [volume, pitch] = draws.unwrap_or_default();
+                let (volume, pitch) = (0.3 + 0.1 * volume, 0.9 + 0.2 * pitch);
+                level.play_sound(host, "create:sanding_short", at, SoundSource::Neutral, volume, pitch, None);
+            }
         }
 
         fn affect_entity(&self, host: &mut dyn ServerHost, _level: LevelRef, entity: EntityRef) {
             match self {
-                Fan::Ending => {
-                    if let (Some(living), Some(&harm)) = (host.living(entity), HARM.get())
-                        && entity.tick_count(host).is_some_and(ending_harms)
-                        && living.potion_affected(host, harm)
-                    {
-                        living.add_effect(host, &ActiveEffect::new(harm, 1, 1, false, true, true));
-                    }
-                }
+                Fan::Ending => harm(host, entity),
                 Fan::Freezing => {
                     if host.living(entity).is_some_and(|living| living.can_freeze(host) == Some(true))
                         && let Some(ticks) = entity.ticks_frozen(host)
@@ -172,13 +247,16 @@ mod glue {
                     }
                     entity.extinguish_fire(host);
                 }
+                Fan::Sanding => {
+                    entity.extinguish_fire(host);
+                }
             }
         }
     }
 }
 
 #[cfg(not(test))]
-pub use glue::register;
+pub use glue::{harm, register};
 
 #[cfg(test)]
 mod tests {
@@ -192,10 +270,12 @@ mod tests {
 
     #[test]
     fn ids_priorities_and_recipe_types_match_upstream() {
-        assert_eq!(FANS.map(Fan::id), crate::engine::CDP_RECIPE_TYPES);
+        assert_eq!(FANS.map(Fan::id), crate::engine::CDP_RECIPE_TYPES[..3]);
         assert_eq!(Fan::Ending.priority(), 350);
         assert!((300..400).contains(&Fan::Ending.priority()), "between haunting and splashing");
         assert_eq!(Fan::Freezing.priority(), 600);
+        assert_eq!(Fan::Sanding.priority(), 700);
+        assert!((400..600).contains(&COLORING_PRIORITY), "between splashing and freezing");
     }
 
     #[test]

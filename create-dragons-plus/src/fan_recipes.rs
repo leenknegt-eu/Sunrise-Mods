@@ -3,19 +3,31 @@
 
 use mod_api::serde_json::Value;
 use mod_api::{Ingredient, ItemStack, ReloadContext};
-#[cfg(not(test))]
 use mod_api::{Host, Tag};
 use std::collections::HashMap;
-#[cfg(not(test))]
 use std::hash::{BuildHasher, RandomState};
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// The mod's recipes for coloured air: each names its `color`.
+const COLORING: &str = "create_dragons_plus:coloring";
+
+/// How many times the recipes were loaded, for what is kept from them elsewhere.
+static LOADS: AtomicU64 = AtomicU64::new(0);
+
+pub fn generation() -> u64 {
+    LOADS.load(Ordering::Relaxed)
+}
 
 static RECIPES: RwLock<Option<HashMap<&'static str, Vec<Recipe>>>> = RwLock::new(None);
 
-#[cfg_attr(test, allow(dead_code))]
 struct Recipe {
     ingredient: Ingredient,
     outputs: Vec<(ItemStack, f64)>,
+    /// The dye variant a `coloring` recipe is for.
+    color: Option<String>,
+    /// `AllRecipeTypes.CAN_BE_AUTOMATED` refuses it: only a player's hands run it.
+    by_hand: bool,
 }
 
 /// Adds `ids` to `create:fan_transparent` in the data-pack files (`DataPackFilesEvent::files`),
@@ -39,7 +51,7 @@ pub fn contribute_transparency(files: &mut Vec<(String, Vec<u8>)>, ids: &[&str])
     }
 }
 
-fn ingredient_json(value: &Value) -> Value {
+pub fn ingredient_json(value: &Value) -> Value {
     if let Some(item) = value.get("item").and_then(Value::as_str) {
         Value::String(item.to_owned())
     } else if let Some(tag) = value.get("tag").and_then(Value::as_str) {
@@ -76,25 +88,89 @@ pub fn load(cx: &dyn ReloadContext, types: &[&'static str]) {
                             Some((stack, chance))
                         })
                         .collect::<Option<Vec<_>>>()?;
-                    (!outputs.is_empty()).then_some(Recipe { ingredient, outputs })
+                    let color = recipe.json.get("color").and_then(Value::as_str).map(str::to_owned);
+                    let by_hand = recipe.id.ends_with("_manual_only");
+                    (!outputs.is_empty()).then_some(Recipe { ingredient, outputs, color, by_hand })
                 })
                 .collect();
             (kind, recipes)
         })
         .collect();
     *RECIPES.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(recipes);
+    LOADS.fetch_add(1, Ordering::Relaxed);
 }
 
-#[cfg(not(test))]
-fn with_recipe<T>(kind: &str, host: &dyn Host, stack: &ItemStack, use_recipe: impl FnOnce(&Recipe) -> T) -> Option<T> {
+/// The first recipe of `kind`, for the dye variant `color` if one is given, that takes `stack`.
+fn with_recipe<T>(
+    kind: &str,
+    color: Option<&str>,
+    host: &dyn Host,
+    stack: &ItemStack,
+    use_recipe: impl FnOnce(&Recipe) -> T,
+) -> Option<T> {
     let recipes = RECIPES.read().unwrap_or_else(std::sync::PoisonError::into_inner);
-    recipes.as_ref()?.get(kind)?.iter().find(|recipe| recipe.ingredient.test(host, stack)).map(use_recipe)
+    let takes = |recipe: &&Recipe| {
+        recipe.color.as_deref() == color && recipe.ingredient.test(host, stack)
+    };
+    recipes.as_ref()?.get(kind)?.iter().find(takes).map(use_recipe)
 }
 
 /// Whether a recipe of `kind` takes `stack` (`getRecipeFor(...).isPresent()`).
 #[cfg(not(test))]
 pub fn can_process(kind: &str, host: &dyn Host, stack: &ItemStack) -> bool {
-    with_recipe(kind, host, stack, |_| ()).is_some()
+    with_recipe(kind, None, host, stack, |_| ()).is_some()
+}
+
+/// `SandingFanProcessingType`: a sanding recipe, or else a sandpaper polishing, that a machine
+/// may run.
+#[cfg(not(test))]
+fn sanding(host: &dyn Host, stack: &ItemStack) -> Option<Vec<(ItemStack, f64)>> {
+    ["create_dragons_plus:sanding", "create:sandpaper_polishing"]
+        .into_iter()
+        .find_map(|kind| {
+            with_recipe(kind, None, host, stack, |recipe| (!recipe.by_hand).then(|| recipe.outputs.clone()))
+        })?
+}
+
+#[cfg(not(test))]
+pub fn can_sand(host: &dyn Host, stack: &ItemStack) -> bool {
+    sanding(host, stack).is_some()
+}
+
+#[cfg(not(test))]
+pub fn sand(host: &dyn Host, stack: &ItemStack) -> Option<Vec<ItemStack>> {
+    apply(host, sanding(host, stack)?, stack, false)
+}
+
+/// Whether a coloring recipe of the dye variant `color` takes `stack`.
+pub fn can_colour(color: &str, host: &dyn Host, stack: &ItemStack) -> bool {
+    with_recipe(COLORING, Some(color), host, stack, |_| ()).is_some()
+}
+
+/// What a coloring recipe makes of a whole stack.
+pub fn colour(color: &str, host: &dyn Host, stack: &ItemStack) -> Option<Vec<ItemStack>> {
+    let outputs = with_recipe(COLORING, Some(color), host, stack, |recipe| recipe.outputs.clone())?;
+    apply(host, outputs, stack, false)
+}
+
+/// The first result of a coloring recipe (`ProcessingRecipe.assemble`).
+pub fn first(color: &str, host: &dyn Host, stack: &ItemStack) -> Option<ItemStack> {
+    with_recipe(COLORING, Some(color), host, stack, |recipe| {
+        recipe.outputs.first().map(|(stack, _)| stack.clone())
+    })?
+}
+
+/// `ItemHelper.multipliedOutput`: `made` as often as there were inputs, in whole stacks.
+pub fn multiplied(host: &dyn Host, made: ItemStack, times: u32) -> Option<Vec<ItemStack>> {
+    let total = made.count().checked_mul(times)?;
+    let limit = stack_limit(host, &made);
+    stack_sizes(total, limit)
+        .map(|count| {
+            let mut part = made.clone();
+            part.set_count(count).ok()?;
+            Some(part)
+        })
+        .collect()
 }
 
 /// `RecipeApplier.applyRecipeOn(level, stack, recipe, returnProcessingRemainder)`: every item of
@@ -103,7 +179,15 @@ pub fn can_process(kind: &str, host: &dyn Host, stack: &ItemStack) -> bool {
 /// bucket) comes back too, one per input item.
 #[cfg(not(test))]
 pub fn process(kind: &str, host: &dyn Host, stack: &ItemStack, remainder: bool) -> Option<Vec<ItemStack>> {
-    let outputs = with_recipe(kind, host, stack, |recipe| recipe.outputs.clone())?;
+    apply(host, with_recipe(kind, None, host, stack, |recipe| recipe.outputs.clone())?, stack, remainder)
+}
+
+fn apply(
+    host: &dyn Host,
+    outputs: Vec<(ItemStack, f64)>,
+    stack: &ItemStack,
+    remainder: bool,
+) -> Option<Vec<ItemStack>> {
     let random = RandomState::new();
     let mut rolled = Vec::new();
     for (index, (output, chance)) in outputs.into_iter().enumerate() {
@@ -129,14 +213,12 @@ pub fn process(kind: &str, host: &dyn Host, stack: &ItemStack, remainder: bool) 
 }
 
 /// The stack as one item, so equal results compare equal (`isSameItemSameComponents`).
-#[cfg(not(test))]
 fn single(mut stack: ItemStack) -> Option<ItemStack> {
     stack.set_count(1).ok()?;
     Some(stack)
 }
 
 /// The smaller of the item's default limit and the stack's own `max_stack_size` component.
-#[cfg(not(test))]
 fn stack_limit(host: &dyn Host, stack: &ItemStack) -> u32 {
     let limit = host.max_stack_size(stack.item()).unwrap_or(64).clamp(1, 64);
     match stack.components().and_then(|patch| patch.as_nbt().get(&"minecraft:max_stack_size".into())) {
@@ -203,6 +285,14 @@ mod tests {
             ingredient_json(&json!([{"item":"minecraft:ice"}, {"tag":"c:leathers"}])),
             json!(["minecraft:ice", "#c:leathers"])
         );
+    }
+
+    #[test]
+    fn a_result_comes_once_for_every_input() {
+        let mut host = mod_api::testing::FakeHost::new();
+        let wool = crate::filter::tests::stack(&mut host, "minecraft:red_wool", 1);
+        let made = multiplied(&host, wool, 130).unwrap();
+        assert_eq!(made.iter().map(ItemStack::count).collect::<Vec<_>>(), [64, 64, 2]);
     }
 
     #[test]

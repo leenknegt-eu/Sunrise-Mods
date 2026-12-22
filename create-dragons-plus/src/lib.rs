@@ -1,29 +1,30 @@
 //! Create: Dragons Plus native mod for Sunrise, compatible with `create-sunrise`.
 
+mod coloring;
 mod engine;
+mod exchange;
 mod fan;
 mod fan_recipes;
+mod filter;
+mod hatch;
 mod held;
+mod polishing;
+mod tank;
 
 use engine::{
-    CDP_RECIPE_TYPES, cauldron_drain_step, cauldron_fill_step, facing_offset, rotate_horizontal,
+    CDP_RECIPE_TYPES, cauldron_drain_step, cauldron_fill_step, rotate_horizontal,
 };
 use mod_api::{
-    self, BlockKey, BlockPart, BlockState, BlockUpdateFlags, Direction, FLUIDS, Flow, FluidKey,
-    Hand, Hooks, HostBlockStates, HostSide, Identifier, InteractionResult, ItemStack, LevelSide,
-    ModFluidTanks, PlacementSource, RegisterCauldronFluidContentEvent, Registrar,
-    RegistrationContext, RightClickBlockEvent, ServerHost, SoundSource, StateForPlacementEvent,
-    Text, fluid_util, resource_util,
+    self, BlockEntitySubmitEvent, BlockEntityTickEvent, BlockEntityUpdateTagEvent, BlockKey,
+    BlockPart, BlockUpdateFlags, ClientHost, Compound, Direction, FLUIDS, Flow, FluidKey, Hand,
+    Hooks, HostBlockStates, HostSide, Identifier, InteractionResult, ItemStack, LevelRandomHost,
+    LevelTickPreEvent, ModFluidTanks, PreRemoveSideEffectsEvent,
+    RegisterCauldronFluidContentEvent, Registrar, RegistrationContext, RightClickBlockEvent,
+    ServerHost, ServerStoppedEvent, SoundSource, Text, fluid_util,
 };
 use std::sync::OnceLock;
 
-const FLUID_BLOCKS: [(&str, i32); 3] = [
-    ("create_dragons_plus:fluid_hatch", 4_000),
-    ("create_dragons_plus:fragile_fluid_tank", 8_000),
-    ("create_dragons_plus:levitite_fragile_fluid_tank", 8_000),
-];
-
-const FLUID_HATCH_ID: &str = "create_dragons_plus:fluid_hatch";
+const FLUID_HATCH_ID: &str = hatch::HATCH;
 const CAULDRON_ID: &str = "create_dragons_plus:dragon_breath_cauldron";
 const DRAGON_BREATH_FLUID: &str = "create_dragons_plus:dragon_breath";
 
@@ -31,46 +32,24 @@ static WATER: OnceLock<FluidKey> = OnceLock::new();
 static CAULDRON_BLOCK: OnceLock<BlockKey> = OnceLock::new();
 static DRAGON_BREATH_KEY: OnceLock<FluidKey> = OnceLock::new();
 
-struct FluidHatchPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for FluidHatchPart {
-    fn state_for_placement(
-        &self,
-        level: LevelSide,
-        event: &mut StateForPlacementEvent<'_>,
-    ) -> Option<Option<BlockState>> {
-        let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
-        let facing = match event.context.face {
-            Direction::North => "south",
-            Direction::South => "north",
-            Direction::West => "east",
-            Direction::East => "west",
-            Direction::Up | Direction::Down => match event.context.source {
-                PlacementSource::Player { yaw, .. } => horizontal_from_yaw(yaw),
-                PlacementSource::Directional { direction } => match direction {
-                    Direction::North => "north",
-                    Direction::South => "south",
-                    Direction::West => "west",
-                    Direction::East => "east",
-                    _ => "north",
-                },
-                _ => "north",
-            },
-        };
-        let mut placed = level.state_with_property(event.state, "facing", facing)?;
-        let water = event.fluid.source && WATER.get() == Some(&event.fluid.fluid);
-        if let Some(logged) = level.state_with_property(placed, "waterlogged", &water.to_string())
-        {
-            placed = logged;
-        }
-        Some(Some(placed))
-    }
+#[cfg(not(test))]
+pub fn is_wrench(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
 }
 
+#[cfg(test)]
+pub fn is_wrench(host: &dyn mod_api::Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
+
+struct FluidHatchEntityPart;
+
 #[mod_api::sunrise_part]
-impl mod_api::BlockEntityPart for FluidHatchPart {
-    fn block_entity_tick(&self, event: &mut mod_api::BlockEntityTickEvent<'_>) {
+impl BlockPart for FluidHatchEntityPart {}
+
+#[mod_api::sunrise_part]
+impl mod_api::BlockEntityPart for FluidHatchEntityPart {
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, state)) = event
             .subject
             .with_view(|v| (v.position(), v.level(), v.state()))
@@ -78,25 +57,55 @@ impl mod_api::BlockEntityPart for FluidHatchPart {
             return;
         };
         let host = event.subject.host();
-        if state.block().id(&*host) != Some(FLUID_HATCH_ID) {
+        let Some(block_id) = state.block().id(&*host).map(str::to_owned) else {
             return;
+        };
+        let nbt = host
+            .block_entity(level, pos)
+            .and_then(|e| e.data(&*host))
+            .unwrap_or_default();
+        if block_id == hatch::HATCH {
+            hatch::settle(host, level, pos, state, &nbt);
+        } else if tank::TANKS.contains(&block_id.as_str()) {
+            tank::sync(host, level, pos, &nbt);
         }
-        let Some((target_pos, target_side)) = hatch_target(&*host, pos, state) else {
-            return;
-        };
-        let Some(hatch) = level.capability(host, &FLUIDS, pos, None) else {
-            return;
-        };
-        if hatch.amount(host, 0) == 0 {
-            return;
+    }
+
+    fn pre_remove_side_effects(
+        &self,
+        _level: &mut dyn LevelRandomHost,
+        event: &mut PreRemoveSideEffectsEvent<'_>,
+    ) {
+        if filter::saved(event.entity.nbt()).is_some() {
+            filter::drop_filter(event);
         }
-        let target = level
-            .capability(host, &FLUIDS, target_pos, Some(target_side))
-            .or_else(|| level.capability(host, &FLUIDS, target_pos, None));
-        let Some(target) = target else {
-            return;
-        };
-        let _ = resource_util::move_resources(host, &hatch, &target, |_| true, 1_000, None);
+        tank::forget_pos([event.pos.x, event.pos.y, event.pos.z]);
+    }
+
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let nbt = event.entity.nbt();
+        let mut out = Compound::new();
+        if let Some(val) = nbt.get(&filter::FILTER.into()) {
+            out.insert(filter::FILTER.into(), val.clone());
+        }
+        if let Some(val) = nbt.get(&tank::FLUIDS.into()) {
+            out.insert(tank::FLUIDS.into(), val.clone());
+        }
+        Some(out)
+    }
+
+    fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
+        let id = event.state.block().id(host).unwrap_or_default();
+        if id == hatch::HATCH {
+            if let Some(facing) = hatch::facing(host, event.state) {
+                filter::draw(host, event, &[filter::hatch_slot(facing)]);
+            }
+        } else if tank::TANKS.contains(&id) {
+            tank::draw(host, event);
+        }
     }
 }
 
@@ -108,7 +117,12 @@ impl Hooks for DragonsPlus {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         #[cfg(not(test))]
         fan::register(r);
-        let _ = WATER.set(r.fluid_key("minecraft:water"));
+        #[cfg(not(test))]
+        tank::register_goggles();
+
+        let water = r.fluid_key("minecraft:water");
+        let _ = WATER.set(water);
+        let _ = hatch::WATER.set(water);
         let _ = CAULDRON_BLOCK.set(r.block_key(CAULDRON_ID));
         let _ = DRAGON_BREATH_KEY.set(r.fluid_key(DRAGON_BREATH_FLUID));
 
@@ -116,29 +130,59 @@ impl Hooks for DragonsPlus {
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
         }
-        let ids: Vec<&str> = FLUID_BLOCKS.iter().map(|(id, _)| *id).collect();
-        for &(id, cap) in &FLUID_BLOCKS {
+
+        let hatch_key = r.block_key(hatch::HATCH);
+        let _ = r.block_part(hatch_key, hatch::HatchBlock);
+
+        for id in tank::TANKS {
             let key = r.block_key(id);
+            let _ = r.block_part(key, tank::TankBlock);
             let mut ft = ModFluidTanks::default();
-            ft.tanks = vec![cap];
+            ft.tanks = vec![tank::CAPACITY as i32];
             ft.faces = std::array::from_fn(|_| vec![0]);
             ft.inputs = vec![0];
             ft.outputs = vec![0];
             r.block_fluids(&key, ft);
         }
-        let be_type = r.block_entity_type("dragon_fluid_tank").blocks(&ids).build();
-        let _ = r.block_entity_part(&be_type, FluidHatchPart);
+
+        for colour in coloring::Colour::all() {
+            let key = r.block_key(&colour.fluid());
+            let _ = r.block_part(key, coloring::Liquid(Some(colour)));
+        }
+        let breath_key = r.block_key(DRAGON_BREATH_FLUID);
+        let _ = r.block_part(breath_key, coloring::Liquid(None));
+
+        let be_blocks = [hatch::HATCH, tank::TANKS[0], tank::TANKS[1]];
+        let be_type = r.block_entity_type("dragon_fluid_tank").blocks(&be_blocks).build();
+        let _ = r.block_entity_part(&be_type, FluidHatchEntityPart);
     }
 
     /// `CDPBlocks`' tag datagen: dragon heads join `create:fan_transparent`, so air passes them.
-    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
+    fn data_pack_files(&self, host: &mut dyn ServerHost, event: &mut mod_api::DataPackFilesEvent<'_>) {
         fan_recipes::contribute_transparency(event.files, &["minecraft:dragon_head", "minecraft:dragon_wall_head"]);
+        let there = polishing::known().filter(|id| host.block_key(id).is_some());
+        polishing::contribute(event.files, &there.map(str::to_owned).collect());
     }
 
     fn tags_updated(&self, cx: &dyn mod_api::ReloadContext, event: &mut mod_api::TagsUpdatedEvent) {
         if matches!(event.cause, mod_api::TagsUpdateCause::ServerDataLoad { .. }) {
             fan_recipes::load(cx, &CDP_RECIPE_TYPES);
+            exchange::load(cx);
         }
+    }
+
+    fn level_tick_pre(&self, host: HostSide, event: &mut LevelTickPreEvent) {
+        if let HostSide::Server(host) = host {
+            #[cfg(not(test))]
+            coloring::tick(host, event.level, fan::harm);
+            #[cfg(test)]
+            let _ = (host, event.level);
+        }
+    }
+
+    fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
+        coloring::forget();
+        tank::forget();
     }
 
     fn register_cauldron_fluid_content(
@@ -304,9 +348,9 @@ impl Hooks for DragonsPlus {
             }
         }
 
-        // 3. Fluid container fill/drain & bare-hand inspection via Sunrise `FLUIDS` capability.
-        if FLUID_BLOCKS.iter().any(|(id, _)| *id == block_id)
-            && held_id.as_deref() != Some("create:wrench")
+        // 3. Fluid container fill/drain & bare-hand inspection for Fragile Fluid Tanks.
+        if tank::TANKS.contains(&block_id.as_str())
+            && !click.stack.as_ref().is_some_and(|s| is_wrench(&*host, s))
         {
             let side = Direction::ALL
                 .into_iter()
@@ -318,38 +362,11 @@ impl Hooks for DragonsPlus {
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
                 }
-                if block_id == FLUID_HATCH_ID
-                    && let Some((target_pos, target_side)) =
-                        hatch_target(&*host, click.pos, state)
-                    && let Some(target_handler) = level
-                        .capability(host, &FLUIDS, target_pos, Some(target_side))
-                        .or_else(|| level.capability(host, &FLUIDS, target_pos, None))
-                    && fluid_util::interact_with_handler(
-                        host,
-                        player,
-                        click.hand,
-                        Some(click.pos),
-                        &target_handler,
-                    )
-                {
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
             } else if let Some(handler) = level
                 .capability(host, &FLUIDS, click.pos, side)
                 .or_else(|| level.capability(host, &FLUIDS, click.pos, None))
             {
-                let (mut cur_f, mut cur_amt, mut cap_mb) = read_tank_status(host, &handler);
-                if cur_amt == 0
-                    && block_id == FLUID_HATCH_ID
-                    && let Some((target_pos, target_side)) =
-                        hatch_target(&*host, click.pos, state)
-                    && let Some(target_handler) = level
-                        .capability(host, &FLUIDS, target_pos, Some(target_side))
-                        .or_else(|| level.capability(host, &FLUIDS, target_pos, None))
-                {
-                    (cur_f, cur_amt, cap_mb) = read_tank_status(host, &target_handler);
-                }
+                let (cur_f, cur_amt, cap_mb) = read_tank_status(host, &handler);
                 let fluid_text = match cur_f {
                     Some(id) => Text::literal(id),
                     None => Text::translate("create_dragons_plus.sunrise.tank_empty", Vec::new()),
@@ -370,50 +387,40 @@ impl Hooks for DragonsPlus {
             }
         }
 
-        // 4. Wrench rotation on Fluid Hatch.
-        if block_id == FLUID_HATCH_ID && held_id.as_deref() == Some("create:wrench") {
-            let next_state = {
-                let facts = host.block_states();
-                state
-                    .property(&facts, "facing")
-                    .ok()
-                    .flatten()
-                    .and_then(|f| state.with(&facts, "facing", rotate_horizontal(f)).ok())
-            };
-            if let Some(next_state) = next_state {
-                let _ = level.set_block(host, click.pos, next_state, flags);
+        // 4. Fluid Hatch filter slot click and wrench rotation.
+        if block_id == FLUID_HATCH_ID {
+            let local = [
+                click.hit.point[0] - f64::from(click.pos[0]),
+                click.hit.point[1] - f64::from(click.pos[1]),
+                click.hit.point[2] - f64::from(click.pos[2]),
+            ];
+            if !filter::keeps_filter(&*host, click.stack)
+                && hatch::facing(&*host, state).is_some_and(|f| hatch::on_slot(f, local))
+                && let Some(entity) = host.block_entity(level, click.pos)
+                && filter::click(host, level, player, entity, click.hand, click.stack)
+            {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
+            }
+            if click.stack.as_ref().is_some_and(|s| is_wrench(&*host, s)) {
+                let next_state = {
+                    let facts = host.block_states();
+                    state
+                        .property(&facts, "facing")
+                        .ok()
+                        .flatten()
+                        .and_then(|f| state.with(&facts, "facing", rotate_horizontal(f)).ok())
+                };
+                if let Some(next_state) = next_state {
+                    let _ = level.set_block(host, click.pos, next_state, flags);
+                    *event.cancellation_result = InteractionResult::Success;
+                    return Flow::Cancel;
+                }
             }
         }
 
         Flow::Continue
     }
-}
-
-fn horizontal_from_yaw(yaw: f32) -> &'static str {
-    ["south", "west", "north", "east"][((yaw / 90.0 + 0.5).floor() as i32).rem_euclid(4) as usize]
-}
-
-fn hatch_target(
-    host: &dyn mod_api::Host,
-    pos: [i32; 3],
-    state: BlockState,
-) -> Option<([i32; 3], Direction)> {
-    let facing = {
-        let facts = host.block_states();
-        state.property(&facts, "facing").ok().flatten()?.to_owned()
-    };
-    let off = facing_offset(&facing)?;
-    let target_pos = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
-    let side = match facing.as_str() {
-        "north" => Direction::South,
-        "south" => Direction::North,
-        "east" => Direction::West,
-        "west" => Direction::East,
-        _ => return None,
-    };
-    Some((target_pos, side))
 }
 
 fn read_tank_status(
@@ -445,4 +452,22 @@ fn make_stack(host: &dyn ServerHost, id: &str, count: u32) -> Option<ItemStack> 
     let ident = Identifier::parse(id).ok()?;
     let key = host.item_key(&ident)?;
     ItemStack::new(key, count)
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_dragons_plus", Box::new(super::DragonsPlus))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }
