@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/create-copper-zinc
 - **Upstream Source:** See Modrinth page
 - **Upstream Jar:** `2.0.0` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. The port's own code, unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game.
 
 ## What works
 
