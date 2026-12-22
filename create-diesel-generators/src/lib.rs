@@ -1,19 +1,24 @@
 //! Create: Diesel Generators native mod for Sunrise, compatible with `create-sunrise`.
 
+mod addons;
 mod create_kinetics;
 mod engine;
 mod engines;
 mod fuel;
+mod goggles;
 mod held;
+mod lid;
 mod machines;
+mod molds;
 mod placement;
+mod pumpjack;
 mod saved;
 
 use engine::{
     CDG_RECIPE_TYPES, OilDeposit, parse_tool_transform_recipe, rotate_horizontal, vanilla_dye_color,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockDropsEvent, BlockUpdateFlags, Compound, Flow, Hand, Hooks,
+    self, BlockMetadata as _, BlockChangedEvent, BlockDropsEvent, BlockUpdateFlags, Compound, Flow, Hand, Hooks,
     HostBlockStates, HostSide, InteractionResult, ItemKey, ItemStack, LevelHost, PlayerRef,
     PlayerTickPostEvent, Registrar, RegistrationContext, RightClickBlockEvent,
     RightClickItemEvent, ServerHost, ServerStoppedEvent, SoundSource, Tag, Text,
@@ -44,6 +49,19 @@ pub fn record_oil_extracted(dim: &str, cx: i32, cz: i32, add: u32) {
     });
 }
 
+mod create_wrench {
+    /// Whether item `id` is Create's wrench or an addon's registered as one.
+    #[cfg(not(test))]
+    pub fn is_wrench(id: &str) -> bool {
+        create::api::wrench::is_wrench(id)
+    }
+
+    #[cfg(test)]
+    pub fn is_wrench(id: &str) -> bool {
+        id == "create:wrench"
+    }
+}
+
 #[derive(Default)]
 struct DieselGenerators;
 
@@ -70,9 +88,41 @@ impl Hooks for DieselGenerators {
         placement::register(r);
         machines::register(r);
         saved::register(r, "createdieselgenerators:machines");
+        molds::register(r);
         for id in CDG_RECIPE_TYPES {
+            // Create registers the types its basin runs itself.
+            if cfg!(not(test)) && machines::BASIN_RECIPE_TYPES.contains(&id) {
+                continue;
+            }
             r.register_recipe_type(id);
             r.register_raw_recipe_serializer(id, id);
+        }
+    }
+
+    fn component_types(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut mod_api::ComponentTypesEvent<'_>,
+    ) {
+        event.register(mod_api::ComponentType::new(molds::MOLD_TYPE));
+    }
+
+    fn register_select_item_model_property(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut mod_api::RegisterSelectItemModelPropertyEvent<'_>,
+    ) {
+        molds::register_model_property(event);
+    }
+
+    fn build_creative_mode_tab_contents(
+        &self,
+        host: HostSide,
+        event: &mut mod_api::BuildCreativeModeTabContentsEvent<'_>,
+    ) {
+        match &host {
+            HostSide::Server(host) => molds::fill_creative_tab(&**host, event),
+            HostSide::Client(host) => molds::fill_creative_tab(&**host, event),
         }
     }
 
@@ -94,6 +144,7 @@ impl Hooks for DieselGenerators {
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
+        goggles::forget();
         OIL_EXTRACTED.with_borrow_mut(HashMap::clear);
     }
 
@@ -275,7 +326,7 @@ impl Hooks for DieselGenerators {
             if let Some(key) = host.block_key(machines::DISTILLATION_TANK) {
                 let next_state = {
                     let facts = host.block_states();
-                    facts.states_of(key).and_then(|r| r.iter().next())
+                    facts.default_state(key).ok()
                 };
                 if let Some(next_state) = next_state {
                     if !held::use_one(host, player, click.hand) {
@@ -294,58 +345,6 @@ impl Hooks for DieselGenerators {
                     let _ = player.tell(
                         host,
                         Text::translate("createdieselgenerators.sunrise.distillation.converted", vec![]),
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
-        }
-
-        // 1b. Create Shaft -> Andesite Girder Encased Shaft / Powered Engine Shaft.
-        if block_id == "create:shaft"
-            && let Some(ref item_id) = held_id
-        {
-            let target_id = if item_id == "createdieselgenerators:andesite_girder" {
-                Some((machines::GIRDER_SHAFT, true))
-            } else if item_id == "createdieselgenerators:engine_piston"
-                || (sneaking && item_id == "createdieselgenerators:huge_diesel_engine")
-            {
-                Some((machines::POWERED_SHAFT, item_id == "createdieselgenerators:engine_piston"))
-            } else {
-                None
-            };
-            if let Some((target, consume)) = target_id
-                && let Some(key) = host.block_key(target)
-            {
-                let axis = {
-                    let facts = host.block_states();
-                    state
-                        .property(&facts, "axis")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("y")
-                        .to_owned()
-                };
-                let next_state = {
-                    let facts = host.block_states();
-                    facts
-                        .states_of(key)
-                        .and_then(|r| r.iter().next())
-                        .map(|s| s.with(&facts, "axis", &axis).unwrap_or(s))
-                };
-                if let Some(ns) = next_state {
-                    if consume && !held::use_one(host, player, click.hand) {
-                        return Flow::Continue;
-                    }
-                    let _ = level.set_block(host, click.pos, ns, flags);
-                    level.play_sound(
-                        host,
-                        "minecraft:block.iron.place",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.75,
-                        1.1,
-                        None,
                     );
                     *event.cancellation_result = InteractionResult::Success;
                     return Flow::Cancel;
@@ -409,7 +408,7 @@ impl Hooks for DieselGenerators {
                 {
                     let fire_state = {
                         let facts = host.block_states();
-                        facts.states_of(fire_key).and_then(|r| r.iter().next())
+                        facts.default_state(fire_key).ok()
                     };
                     if let Some(fs) = fire_state {
                         let ok = if is_lighter {
@@ -436,7 +435,10 @@ impl Hooks for DieselGenerators {
             }
         }
 
-        if !block_id.starts_with("createdieselgenerators:") {
+        // Create's own rules turn, encase and take apart the girders (`register_girder`).
+        if !block_id.starts_with("createdieselgenerators:")
+            || matches!(block_id.as_str(), machines::ANDESITE_GIRDER | machines::GIRDER_SHAFT)
+        {
             return Flow::Continue;
         }
 
@@ -483,7 +485,7 @@ impl Hooks for DieselGenerators {
             | machines::DISTILLATION_TANK
             | machines::BULK_FERMENTER
             | machines::PUMPJACK_HEAD => Some(4_000_i32),
-            machines::OIL_BARREL => Some(8_000_i32),
+            machines::OIL_BARREL | machines::PUMPJACK_HOLE => Some(8_000_i32),
             _ => None,
         } && let Some(be) = host.block_entity(level, click.pos)
         {
@@ -711,53 +713,8 @@ impl Hooks for DieselGenerators {
             }
         }
 
-        // 5. Wrench rotation, shaft un-encasing, engine upgrade removal, & engine pipe toggle.
-        if held_id.as_deref() == Some("create:wrench") {
-            if sneaking
-                && matches!(
-                    block_id.as_str(),
-                    machines::GIRDER_SHAFT | machines::POWERED_SHAFT
-                )
-                && let Some(shaft_key) = host.block_key("create:shaft")
-            {
-                let axis = {
-                    let facts = host.block_states();
-                    state
-                        .property(&facts, "axis")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("y")
-                        .to_owned()
-                };
-                let next_state = {
-                    let facts = host.block_states();
-                    facts
-                        .states_of(shaft_key)
-                        .and_then(|r| r.iter().next())
-                        .map(|s| s.with(&facts, "axis", &axis).unwrap_or(s))
-                };
-                if let Some(ns) = next_state {
-                    let _ = level.set_block(host, click.pos, ns, flags);
-                    if block_id == machines::GIRDER_SHAFT
-                        && player.is_creative(&*host) != Some(true)
-                        && let Some(st) = held::stack(&*host, "createdieselgenerators:andesite_girder", 1)
-                    {
-                        let _ = player.give_stack(host, st);
-                    }
-                    level.play_sound(
-                        host,
-                        "minecraft:block.iron.break",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.7,
-                        1.1,
-                        None,
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
-
+        // 5. Wrench rotation, engine upgrade removal, & engine pipe toggle.
+        if held_id.as_deref().is_some_and(create_wrench::is_wrench) {
             if !(block_id == machines::LARGE_DIESEL_ENGINE && sneaking)
                 && let Some(kind) = engines::kind_of(&block_id)
                 && let Some(removed) = engines::try_remove_upgrade(host, level, click.pos, state, kind)
@@ -1067,4 +1024,41 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The game refuses to start when a part is attached to a block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_game_accepts_the_mods_registrations() {
+        mod_api::testing::with_mods(
+            vec![mod_api::ModEntry::new(
+                "createdieselgenerators",
+                Box::new(DieselGenerators),
+            )]
+            .into(),
+            || {},
+        );
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("createdieselgenerators", Box::new(super::DieselGenerators))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }

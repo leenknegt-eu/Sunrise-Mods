@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:iron_block",
+  "template": "minecraft:iron_chain",
   "properties": {
     "hardness": 2.5,
     "explosion_resistance": 6.0,

@@ -8,3 +8,7 @@ edition = "2024"
 # registry dependency is pinned in Cargo.lock by `cargo sunrise-mod build`.
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 log = "0.4"
+
+[dev-dependencies]
+# Runs the port's registrations as the game does, in unit tests.
+sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api", features = ["testing"] }

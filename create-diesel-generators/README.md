@@ -4,27 +4,35 @@
 - **Mod ID / Namespace:** `createdieselgenerators`
 - **Modrinth:** https://modrinth.com/mod/create-diesel-generators
 - **Upstream Source:** https://github.com/george8188625/Create-Diesel-Generators
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: the Diesel Engine fuelled from a bucket (96 RPM, 6,144 SU) and a basin lid fermenting spider eye, sugar and water in a basin. Nothing else has been tried.
 
 ## What works
 
-- 43 blocks, 22 fluids, and 15 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages.
-- **PR2 kinetics + `FLUIDS`:** Diesel Engine (2-ended shaft along `facing`, 96 RPM / 6,144 SU on diesel, 2x turbocharger, analog redstone throttle), Modular Diesel Engine (chaining up to 21 segments along `facing` with scaled capacity, wrench pipe toggle), and Huge Diesel Engine (non-kinetic; drives a `powered_engine_shaft` 2 blocks ahead at up to 224 RPM / 16,384 SU on diesel) expose Sunrise `FLUIDS` (1,000 mB), update `powered` state, refresh on RPM/capacity/upgrade changes, and drive Create shafts. Burner (2-ended shaft along `axis`, 0 SU/RPM impact, valve opens with own kinetic speed) and Chemical Turret (small cogwheel on Y axis, 4 SU/RPM impact) also join Create's kinetic network.
-- **Pumpjacks & Oil Deposits:** Pumpjack Crank (shaft along `facing` axis, 16 SU/RPM), Pumpjack Bearing (`pumpjack_bearing` kinetic with no shaft ends; `pumpjack_bearing_b` non-kinetic), and Pumpjack Head (`FLUIDS` 4,000 mB pumping `crude_oil` while persistently depleting chunk oil deposits); Oil Scanner reports remaining mB.
-- **Refining & Fermenting:** Distillation Tank (3-tank `FLUIDS` reading `createdieselgenerators:distillation` recipes to produce both `diesel` and `gasoline`, respecting heated/superheated burners and rejecting unlit burners/campfires), Bulk Fermenter (`ITEMS` + `FLUIDS` running `bulk_fermenting` recipes), Basin Lid (runs `basin_fermenting` on an underlying `create:basin` when closed).
-- **Tools, Shafts & Storage:** Canister fluid retention on break/place, Andesite Girder Encased Shaft & Powered Engine Shaft in-world conversion on `create:shaft`, Hammer & Wire Cutters offhand recipe processing, Lighter & Chemical Sprayer fueling/ignition, Oil Barrel dyeing, and Asphalt speed boost.
-- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The Diesel and Modular Diesel Engines draw their turning shaft and pistons (the piston frame follows the shaft's angle), the Powered Engine Shaft turns as a whole block, the pumpjack bearings draw their bearing top, the burner and other shafts a turning shaft. Not yet seen in game.
-
-- 4 block files named a sound type (`minecraft:wood`, `minecraft:metal`) where Sunrise wants a block whose sounds to use; they now name one (`minecraft:oak_planks`, `minecraft:iron_block`). A client run of other ports on 2026-12-09 showed that this stops the game loading; this port has not been run itself.
+- 43 blocks, 22 fluids and 15 items with recipes, loot tables, shapes and `en_us.json` lines for the port's own messages.
+- **Engines.** The Diesel Engine (96 RPM and 6,144 SU on diesel, 2x with a turbocharger, throttled by redstone), the Modular Diesel Engine (up to 21 segments in a row, wrench pipe toggle) and the Huge Diesel Engine burn fuel from a 1,000 mB tank and drive Create's shafts. A Create shaft two blocks in front of a Huge Diesel Engine, placed before or after it, becomes a Powered Engine Shaft, and Create's shaft again once no engine faces it. The Burner (its valve opens with its own speed) and the Chemical Turret's cogwheel join the kinetic network.
+- **Burner.** Heats basins by its `blaze` state and boilers with its flame's heat.
+- **Molds.** Four mold types, cut from iron plates. A mechanical press over a basin runs the compression molding recipes when the last mold in the basin is of the recipe's type; a spout over a basin holding a mold runs the casting recipes. The mold is not used up. Casting pours through the basin's input tanks, so it needs room there for the recipe's fluid.
+- **Pumpjack.** A Pumpjack Head near a crank turning at 8 RPM or more pumps crude oil into the Pumpjack Hole (8,000 mB) up to 32 blocks below it, if the hole's pipe reaches bedrock. Each chunk's oil runs out and is saved with the world; the Oil Scanner tells what is left. A Display Link reads the oil left from the hole.
+- **Refining and fermenting.** The Distillation Tank makes diesel and gasoline over a fading, kindled or seething burner; the Bulk Fermenter runs `bulk_fermenting`; a closed Basin Lid runs `basin_fermenting` in Create's basin, with chanced results, potion ingredients and heat read by Create.
+- **Storage and tools.** Canisters keep their fluid when broken and placed, and a spout two blocks above fills them. Hammer and Wire Cutters recipes, Lighter, Chemical Sprayer, Oil Barrel dyeing, Asphalt speed.
+- **Andesite girders** join each other and Create's metal girders, take a shaft, are extended with their own item and turn or give the shaft back with a wrench, as Create's do.
+- **Goggles** show the engines' stress and fuel, the oil left under a pumpjack, the Bulk Fermenter's contents and what is in the burner, canister, oil barrel and distillation tank.
+- **Schematicannon** prices for the girder encased shaft, the distillation tank and a diesel engine with its upgrade.
+- Any wrench registered with Create works on the port's blocks.
+- The engines draw their shaft and pistons, the powered shaft turns, and the pumpjack bearings draw their top.
 
 ## What doesn't
 
-- **Compression molding and casting, blocked on `create::api` (create-sunrise `6.0.11-0.2.3`):** the recipes are loaded as raw recipe types, but no machine runs them.
-  - *Compression molding* (`create:mechanical_press` over a basin): `create::api::basin::register_press_recipe_type` would let the press run `compression_molding`, but upstream's `BasinRecipeMixin` also refuses a recipe unless the basin holds a `mold` item of the recipe's mold type. The basin API reads only standard `BasinRecipe` JSON (it drops `mold`) and has no per-recipe match hook. Without that check the press would turn any iron plate in a basin into a bucket or a sheet metal panel, and four wood chips into a bowl or sticks (these recipes differ only by mold), so the type is not registered with the press.
-  - *Casting* (a spout over a basin holding a mold, upstream's `BasinSpoutCasting`): upstream registers a `BlockSpoutingBehaviour` for Create's own basin. `create::api::spouting` refuses `create:` targets (`create:basin`), and the basin API has no fill-from-spout path, so casting can't be registered.
-- The Huge Diesel Engine's pistons are not drawn.
+- **The pumpjack does not swing.** Upstream it is a contraption on its own bearing; `create::api` has no servo or addon bearings yet. The head pumps from where it is placed, at a rate of the port's own.
+- **Oil barrels on contraptions** do not work as tanks: `create::api::contraptions` registers mounted item storage (`register_simple_storage`) and has no mounted fluid storage.
+- **Engine direction and pumpjack crank size** cannot be set: Create's settings API has no icon boards and refuses a block that is a kinetic part.
+- **The Chemical Turret does not aim or spray**, and the Entity Filter does nothing. The filter's slot would also need a value box on a kinetic block, which the settings API refuses.
+- **Hints without goggles** (a pumpjack's missing pipe, a full distillation output) are not shown: Create's API has goggle tooltips only.
+- **Packages** are not unpacked into the Bulk Fermenter: no API for unpacking handlers.
+- Engine sounds on trains, and the Huge Diesel Engine's pistons, are missing.
+- Distillation Tanks, Bulk Fermenters and Oil Barrels are single blocks here, not multiblocks, and a chunk's oil is not worked out from the world seed as upstream does.
 
 ## Licence
 

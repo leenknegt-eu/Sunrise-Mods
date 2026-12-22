@@ -34,34 +34,13 @@ impl HeatLevel {
     }
 }
 
-/// Evaluate the heat level provided by a block directly below a distillation tank, fermenter, or basin.
-/// Rejects unlit Blaze Burners (`blaze=none` or `smouldering`) and unlit Campfires (`lit=false`).
-pub fn resolve_heat_level(block_id: &str, blaze: Option<&str>, lit: Option<&str>) -> HeatLevel {
-    match block_id {
-        "create:blaze_burner"
-        | "createaddition:liquid_blaze_burner"
-        | "create_new_age:heater" => match blaze {
-            Some("seething") => HeatLevel::Superheated,
-            Some("kindled") => HeatLevel::Heated,
-            _ => HeatLevel::None,
-        },
-        "createdieselgenerators:burner" => {
-            if matches!(blaze, Some("seething")) {
-                HeatLevel::Superheated
-            } else if lit == Some("true") || matches!(blaze, Some("kindled")) {
-                HeatLevel::Heated
-            } else {
-                HeatLevel::None
-            }
-        }
-        "minecraft:campfire" | "minecraft:soul_campfire" => {
-            if lit == Some("true") {
-                HeatLevel::Heated
-            } else {
-                HeatLevel::None
-            }
-        }
-        "minecraft:fire" | "minecraft:soul_fire" | "minecraft:lava" => HeatLevel::Heated,
+/// What the block under a machine gives it, by its `blaze` state (`BasinBlockEntity.getHeatLevelOf`
+/// and `HeatCondition.testBlazeBurner`). A block without one gives at most a smoulder, which meets
+/// no heat requirement: campfires, fire and lava do not heat a machine.
+pub fn resolve_heat_level(blaze: Option<&str>) -> HeatLevel {
+    match blaze {
+        Some("seething") => HeatLevel::Superheated,
+        Some("kindled" | "fading") => HeatLevel::Heated,
         _ => HeatLevel::None,
     }
 }
@@ -400,39 +379,14 @@ mod tests {
     }
 
     #[test]
-    fn unlit_burners_and_campfires_do_not_heat() {
-        assert_eq!(
-            resolve_heat_level("create:blaze_burner", Some("none"), None),
-            HeatLevel::None
-        );
-        assert_eq!(
-            resolve_heat_level("create:blaze_burner", Some("smouldering"), None),
-            HeatLevel::None
-        );
-        assert_eq!(
-            resolve_heat_level("create:blaze_burner", Some("kindled"), None),
-            HeatLevel::Heated
-        );
-        assert_eq!(
-            resolve_heat_level("create:blaze_burner", Some("seething"), None),
-            HeatLevel::Superheated
-        );
-        assert_eq!(
-            resolve_heat_level("minecraft:campfire", None, Some("false")),
-            HeatLevel::None
-        );
-        assert_eq!(
-            resolve_heat_level("minecraft:campfire", None, Some("true")),
-            HeatLevel::Heated
-        );
-        assert_eq!(
-            resolve_heat_level("createdieselgenerators:burner", Some("none"), Some("false")),
-            HeatLevel::None
-        );
-        assert_eq!(
-            resolve_heat_level("createdieselgenerators:burner", Some("kindled"), Some("true")),
-            HeatLevel::Heated
-        );
+    fn only_a_fading_kindled_or_seething_burner_heats() {
+        for cold in [None, Some("none"), Some("smouldering")] {
+            assert_eq!(resolve_heat_level(cold), HeatLevel::None, "{cold:?}");
+        }
+        for warm in ["fading", "kindled"] {
+            assert_eq!(resolve_heat_level(Some(warm)), HeatLevel::Heated, "{warm}");
+        }
+        assert_eq!(resolve_heat_level(Some("seething")), HeatLevel::Superheated);
     }
 
     #[test]

@@ -3,15 +3,20 @@
 
 use crate::create_kinetics;
 use crate::engines;
+use crate::addons;
 use crate::fuel;
+use crate::goggles;
+use crate::pumpjack;
 use crate::engine::{
-    HeatLevel, OilDeposit, match_distillation, parse_distillation_recipe, parse_fermenting_recipe,
+    HeatLevel, match_distillation, parse_distillation_recipe, parse_fermenting_recipe,
     resolve_heat_level,
 };
 use crate::held;
+use crate::lid::{CreateBasin, Lid};
+use crate::molds::{CASTING, COMPRESSION_MOLDING};
 use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockUpdateFlags, Compound, FLUIDS,
-    FluidKey, FluidResource, FluidStack, HostBlockStates, HostTransaction, ITEMS, Identifier,
+    BlockEntityPart, BlockEntityTickEvent, BlockEntityUpdateTagEvent, BlockPart, BlockUpdateFlags, Compound,
+    FluidKey, HostBlockStates, HostTransaction, ITEMS, Identifier,
     ItemStack, LevelRef, ModContainer, ModFluidTanks, Registrar, ResourceHandler, ServerHost,
     SetPlacedByEvent, Tag, TransactionContext,
 };
@@ -29,9 +34,16 @@ pub const PUMPJACK_CRANK: &str = "createdieselgenerators:pumpjack_crank";
 pub const PUMPJACK_HEAD: &str = "createdieselgenerators:pumpjack_head";
 pub const PUMPJACK_BEARING: &str = "createdieselgenerators:pumpjack_bearing";
 pub const PUMPJACK_BEARING_B: &str = "createdieselgenerators:pumpjack_bearing_b";
+pub const PUMPJACK_HOLE: &str = "createdieselgenerators:pumpjack_hole";
+pub const ANDESITE_GIRDER: &str = "createdieselgenerators:andesite_girder";
 pub const GIRDER_SHAFT: &str = "createdieselgenerators:andesite_girder_encased_shaft";
 pub const POWERED_SHAFT: &str = "createdieselgenerators:powered_engine_shaft";
 pub const CHEMICAL_TURRET: &str = "createdieselgenerators:chemical_turret";
+
+pub const BASIN_FERMENTING: &str = "createdieselgenerators:basin_fermenting";
+/// The recipe types Create loads and runs in its basin (`create::api::basin`), which registers
+/// them itself.
+pub const BASIN_RECIPE_TYPES: [&str; 3] = [BASIN_FERMENTING, COMPRESSION_MOLDING, CASTING];
 
 pub fn read_tank(nbt: &Compound, idx: usize) -> (Option<String>, i32) {
     let Some(Tag::List(list)) = nbt.get(&"fluids".into()) else {
@@ -114,7 +126,22 @@ impl BlockEntityPart for FluidMachinePart {
         }
     }
 
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(goggles::update_tag(event.entity.nbt()))
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        tick_machine(event);
+        if let Some((level, pos)) = event.subject.with_view(|v| (v.level(), v.position())) {
+            engines::sync_goggles(event, level, pos);
+        }
+    }
+}
+
+fn tick_machine(event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, mut timer, t0, t1, t2)) = event.subject.with_view(|v| {
             let nbt = v.nbt();
             let t = match nbt.get(&"Tick".into()) {
@@ -185,6 +212,13 @@ impl BlockEntityPart for FluidMachinePart {
                     event
                         .subject
                         .with_view(|mut v| v.set_nbt("Tick".into(), Some(Tag::Int(timer))));
+                }
+                let saved_heat = event.subject.with_view(|v| v.nbt().get(&addons::HEAT.into()).cloned());
+                let heat_tag = Some(Tag::Float(heat.to_bits()));
+                if saved_heat.flatten() != heat_tag {
+                    event
+                        .subject
+                        .with_view(|mut v| v.set_nbt(addons::HEAT.into(), heat_tag));
                 }
                 if valve != valve0 || saved_valve.flatten().is_none() {
                     event.subject.with_view(|mut v| {
@@ -280,49 +314,19 @@ impl BlockEntityPart for FluidMachinePart {
             }
             BULK_FERMENTER => {
                 tick_bulk_fermenter(event, pos, level, timer, t0, t1);
+                note_contents(event);
             }
             BASIN_LID => {
-                tick_basin_lid(event, pos, level, state, timer);
+                tick_basin_lid(event, pos, level, state);
             }
+            PUMPJACK_HOLE => pumpjack::tick_hole(event, level, pos, timer),
             PUMPJACK_HEAD => {
                 timer += 1;
                 if timer >= 20 {
                     timer = 0;
-                    let (dim, crank_rpm) = {
-                        let host = event.subject.host();
-                        let d = level.dimension().id(&*host).unwrap_or("minecraft:overworld").to_owned();
-                        let r = nearby_crank_rpm(&*host, level, pos);
-                        (d, r)
-                    };
-                    if crank_rpm >= 1.0 {
-                        let cx = pos[0].div_euclid(16);
-                        let cz = pos[2].div_euclid(16);
-                        let deposit = OilDeposit::sample_chunk(cx, cz);
-                        let rem = crate::remaining_oil(&dim, cx, cz, deposit);
-                        if deposit != OilDeposit::None && rem != Some(0) {
-                            let (mut fid, mut amt) = t0;
-                            let want = ((crank_rpm / 4.0).round() as i32).clamp(10, 200);
-                            let cap_space = 4_000 - amt;
-                            let add = match rem {
-                                Some(r) => want.min(cap_space).min(r as i32),
-                                None => want.min(cap_space),
-                            };
-                            if add > 0
-                                && (fid.is_none()
-                                    || fid.as_deref() == Some("createdieselgenerators:crude_oil"))
-                            {
-                                fid = Some("createdieselgenerators:crude_oil".to_owned());
-                                amt += add;
-                                crate::record_oil_extracted(&dim, cx, cz, add as u32);
-                                event.subject.with_view(|mut v| {
-                                    v.set_nbt(
-                                        "fluids".into(),
-                                        Some(make_tank_list(&[(fid.as_deref(), amt)])),
-                                    );
-                                });
-                            }
-                        }
-                    }
+                    let host = event.subject.host();
+                    let rpm = nearby_crank_rpm(&*host, level, pos);
+                    pumpjack::pump(host, level, pos, rpm);
                 }
                 event
                     .subject
@@ -330,7 +334,34 @@ impl BlockEntityPart for FluidMachinePart {
             }
             _ => {}
         }
-    }
+}
+
+/// Keeps what the goggles show of the fermenter's slots in its data ([`goggles::CONTENTS`]).
+fn note_contents(event: &mut BlockEntityTickEvent<'_>) {
+    let stacks: Vec<_> = event
+        .subject
+        .with_view(|v| {
+            (0..v.item_slots() as u32)
+                .filter_map(|slot| v.item_slot(slot).map(|s| (s.item(), s.count())))
+                .collect()
+        })
+        .unwrap_or_default();
+    let contents = {
+        let host = event.subject.host();
+        goggles::contents_tag(
+            stacks
+                .iter()
+                .filter_map(|(item, count)| Some((item.as_ref()?.id(&*host)?, *count))),
+        )
+    };
+    event
+        .subject
+        .with_view(|mut v| v.set_nbt(goggles::CONTENTS.into(), Some(contents)));
+}
+
+/// `ProcessingOutput.rollOutput`: each of `count` items comes out by its own chance.
+fn rolled(count: u32, chance: f32, mut random: impl FnMut() -> f32) -> u32 {
+    (0..count).filter(|_| random() <= chance).count() as u32
 }
 
 fn tick_bulk_fermenter(
@@ -435,12 +466,15 @@ fn tick_bulk_fermenter(
                 }
             }
             for item_out in &rule.item_outputs {
-                if item_out.chance >= 1.0
-                    && let Some(st) = held::stack(&*host, &item_out.id, item_out.count)
+                let count = rolled(item_out.count, item_out.chance, || {
+                    level.with_random(host, |random| random.next_float()).unwrap_or(1.0)
+                });
+                if count > 0
+                    && let Some(st) = held::stack(&*host, &item_out.id, count)
                 {
                     let res = mod_api::ItemResource::of(&st);
                     for s in 2..4 {
-                        if let Ok(ins) = item_cap.insert_at(host, tx, s, &res, item_out.count)
+                        if let Ok(ins) = item_cap.insert_at(host, tx, s, &res, count)
                             && ins > 0
                         {
                             break;
@@ -480,12 +514,15 @@ fn tick_basin_lid(
     pos: [i32; 3],
     level: LevelRef,
     state: mod_api::BlockState,
-    mut timer: i32,
 ) {
+    let Some(before) = event.subject.with_view(|v| Lid::read(v.nbt())) else {
+        return;
+    };
+    let mut lid = before.clone();
     let host = event.subject.host();
-    let basin_pos = [pos[0], pos[1] - 1, pos[2]];
+    let basin = [pos[0], pos[1] - 1, pos[2]];
     let on_basin = level
-        .block_state(&*host, basin_pos)
+        .block_state(&*host, basin)
         .and_then(|s| s.block().id(&*host))
         == Some("create:basin");
     let want_on = if on_basin { "true" } else { "false" };
@@ -503,119 +540,13 @@ fn tick_basin_lid(
     if let Some(ns) = next_state {
         let _ = level.set_block(host, pos, ns, BlockUpdateFlags::CLIENTS);
     }
-    if !on_basin || is_open {
-        return;
-    }
-    let heat = heat_below(&*host, level, basin_pos);
-    let raw = host.recipes_of_type("createdieselgenerators:basin_fermenting");
-    let rules: Vec<_> = raw
-        .iter()
-        .filter_map(|r| parse_fermenting_recipe(&r.json))
-        .collect();
-    let Some(items) = level.capability(host, &ITEMS, basin_pos, None) else {
-        return;
-    };
-    let fluids = level.capability(host, &FLUIDS, basin_pos, None);
-
-    let item_count = items.size(host);
-    let in_stacks: Vec<(usize, ItemStack)> = (0..item_count)
-        .filter_map(|i| {
-            let res = items.resource(host, i)?;
-            let amt = items.amount(host, i);
-            (amt > 0).then(|| res.to_stack(amt)).flatten().map(|s| (i, s))
-        })
-        .collect();
-
-    for rule in &rules {
-        if !heat.meets(rule.heat) {
-            continue;
-        }
-        let fluid_ok = rule.fluid_inputs.iter().all(|fi| {
-            fluids.as_ref().is_some_and(|fc| {
-                (0..fc.size(host)).any(|idx| {
-                    fc.amount(host, idx) >= fi.amount as u32
-                        && fc
-                            .resource(host, idx)
-                            .and_then(|r| r.fluid().key())
-                            .and_then(|k| k.id(&*host))
-                            .is_some_and(|fid| {
-                                if fi.is_tag {
-                                    fluid_in_tag(&*host, fid, &fi.fluid_or_tag)
-                                } else {
-                                    fid == fi.fluid_or_tag
-                                }
-                            })
-                })
-            })
-        });
-        if !fluid_ok {
-            continue;
-        }
-        let mut counts: Vec<u32> = in_stacks.iter().map(|(_, s)| s.count()).collect();
-        let mut used_slots = Vec::new();
-        let mut items_ok = true;
-        for ing_val in &rule.item_ingredients {
-            let Ok(Some(ing)) = host.recipe_ingredient(&ing_val.to_string()) else {
-                items_ok = false;
-                break;
-            };
-            if let Some(pos_idx) = in_stacks
-                .iter()
-                .enumerate()
-                .position(|(idx, (_, st))| counts[idx] > 0 && ing.test(&*host, st))
-            {
-                counts[pos_idx] -= 1;
-                used_slots.push(in_stacks[pos_idx].0);
-            } else {
-                items_ok = false;
-                break;
+    lid.step(on_basin && !is_open, &mut CreateBasin { host, level, pos: basin });
+    if lid != before {
+        event.subject.with_view(|mut v| {
+            for (key, tag) in lid.entries() {
+                v.set_nbt(key.into(), Some(tag));
             }
-        }
-        if !items_ok {
-            continue;
-        }
-        timer += 1;
-        if timer >= rule.processing_time {
-            timer = 0;
-            let _ = host.transaction(|host, tx: &TransactionContext| {
-                for slot in &used_slots {
-                    if let Some(r) = items.resource(host, *slot) {
-                        let _ = items.extract_at(host, tx, *slot, &r, 1);
-                    }
-                }
-                if let Some(ref fc) = fluids {
-                    for fi in &rule.fluid_inputs {
-                        for idx in 0..fc.size(host) {
-                            if let Some(r) = fc.resource(host, idx)
-                                && fc.amount(host, idx) >= fi.amount as u32
-                            {
-                                let _ = fc.extract_at(host, tx, idx, &r, fi.amount as u32);
-                                break;
-                            }
-                        }
-                    }
-                    for (fid, amt) in &rule.fluid_outputs {
-                        if let Some(fk) = host.fluid_key(fid) {
-                            let fr = FluidResource::of(&FluidStack::new(fk, 1));
-                            let _ = fc.insert(host, tx, &fr, *amt as u32);
-                        }
-                    }
-                }
-                for item_out in &rule.item_outputs {
-                    if item_out.chance >= 1.0
-                        && let Some(st) = held::stack(&*host, &item_out.id, item_out.count)
-                    {
-                        let res = mod_api::ItemResource::of(&st);
-                        let _ = items.insert(host, tx, &res, item_out.count);
-                    }
-                }
-                Ok::<_, mod_api::TransactionError<mod_api::Overanswered>>(())
-            });
-        }
-        event
-            .subject
-            .with_view(|mut v| v.set_nbt("Tick".into(), Some(Tag::Int(timer))));
-        return;
+        });
     }
 }
 
@@ -636,13 +567,8 @@ fn heat_below(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> HeatLeve
     let Some(state) = level.block_state(host, below) else {
         return HeatLevel::None;
     };
-    let Some(id) = state.block().id(host).map(str::to_owned) else {
-        return HeatLevel::None;
-    };
     let facts = host.block_states();
-    let blaze = state.property(&facts, "blaze").ok().flatten().map(str::to_owned);
-    let lit = state.property(&facts, "lit").ok().flatten().map(str::to_owned);
-    resolve_heat_level(&id, blaze.as_deref(), lit.as_deref())
+    resolve_heat_level(state.property(&facts, "blaze").ok().flatten())
 }
 
 fn nearby_crank_rpm(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> f32 {
@@ -684,19 +610,25 @@ pub fn register(r: &mut dyn Registrar) {
         .blocks(&[DIESEL_ENGINE, LARGE_DIESEL_ENGINE, HUGE_DIESEL_ENGINE])
         .build();
 
-    // 2. Passive kinetic blocks (pumpjack crank/bearing, girder shaft, powered engine shaft, turret).
+    // 2. Passive kinetic blocks (pumpjack crank/bearing, powered engine shaft, turret).
     let kin_be = r
         .block_entity_type("diesel_kinetic")
         .blocks(&[
             PUMPJACK_CRANK,
             PUMPJACK_BEARING,
             PUMPJACK_BEARING_B,
-            GIRDER_SHAFT,
             POWERED_SHAFT,
             CHEMICAL_TURRET,
         ])
         .build();
     engines::register_parts(r, &engine_be, &kin_be);
+    // Create gives a girder family's encased shaft its own parts, so it has its own type.
+    let girder_be = r
+        .block_entity_type("andesite_girder_encased_shaft")
+        .blocks(&[GIRDER_SHAFT])
+        .build();
+    #[cfg(test)]
+    let _ = girder_be;
 
     // 3. Fluid storage & refining machines (`FLUIDS` + `ITEMS`).
     let burner_k = r.block_key(BURNER);
@@ -708,6 +640,9 @@ pub fn register(r: &mut dyn Registrar) {
     r.block_part(canister_k, CanisterPart);
     let head_k = r.block_key(PUMPJACK_HEAD);
     r.block_fluids(&head_k, single_tank(4_000));
+
+    let hole_k = r.block_key(PUMPJACK_HOLE);
+    r.block_fluids(&hole_k, single_tank(pumpjack::HOLE_TANK_MB));
 
     let dist_k = r.block_key(DISTILLATION_TANK);
     let mut dist_cfg = ModFluidTanks::default();
@@ -746,6 +681,7 @@ pub fn register(r: &mut dyn Registrar) {
             BULK_FERMENTER,
             BASIN_LID,
             PUMPJACK_HEAD,
+            PUMPJACK_HOLE,
         ])
         .build();
     let _ = r.block_entity_part(&fluid_be, FluidMachinePart);
@@ -754,6 +690,8 @@ pub fn register(r: &mut dyn Registrar) {
     {
         register_kinetic_parts(r, &kin_be, &fluid_be);
         engines::register_kinetic_parts(r, &engine_be, &kin_be);
+        addons::register(r, &girder_be);
+        goggles::register();
     }
 }
 
@@ -784,14 +722,6 @@ fn register_kinetic_parts(
         Some(part)
     });
 
-    let _ = register_part(r, GIRDER_SHAFT, kin_be, |q| {
-        let axis = q
-            .property("axis")
-            .and_then(create_kinetics::parse_axis)
-            .unwrap_or(Axis::X);
-        Some(KineticPart::shaft(axis))
-    });
-
     let _ = register_part(r, BURNER, fluid_be, |q| {
         let axis = q
             .property("axis")
@@ -807,4 +737,24 @@ fn register_kinetic_parts(
         part.shafts = [false; 6];
         Some(part)
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_chanced_result_is_rolled_by_itself() {
+        let mut rolls = [0.05_f32, 0.5, 0.09].into_iter();
+        assert_eq!(rolled(3, 0.1, || rolls.next().unwrap()), 2);
+        assert_eq!(rolled(4, 1.0, || 0.999), 4);
+        assert_eq!(rolled(0, 1.0, || 0.0), 0);
+    }
+
+    #[test]
+    fn create_loads_only_types_the_port_has() {
+        for id in BASIN_RECIPE_TYPES {
+            assert!(crate::engine::CDG_RECIPE_TYPES.contains(&id), "{id}");
+        }
+    }
 }

@@ -8,6 +8,7 @@
 //! Powered Engine Shaft two blocks in front of it, which generates for it).
 
 use crate::create_kinetics;
+use crate::goggles;
 use crate::fuel::{self, EngineKind, Fuel, Generated, Upgrade};
 use crate::held;
 use crate::machines::{
@@ -15,8 +16,8 @@ use crate::machines::{
     make_tank_list,
 };
 use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockState, BlockUpdateFlags, Compound,
-    Direction, HostBlockStates, LevelRef, ServerHost, SetPlacedByEvent, Tag,
+    BlockEntityPart, BlockEntityTickEvent, BlockEntityUpdateTagEvent, BlockMetadata as _, BlockPart, BlockState, BlockUpdateFlags, Compound,
+    Direction, Host, HostBlockStates, LevelRef, ServerHost, SetPlacedByEvent, Tag,
 };
 
 /// `ModularDieselEngineBlockEntity.getMaxLength`.
@@ -98,6 +99,7 @@ struct Snapshot {
     upgrade: Upgrade,
     rpm: f32,
     capacity: f32,
+    shown: (f32, bool),
 }
 
 impl Snapshot {
@@ -111,6 +113,10 @@ impl Snapshot {
             },
             rpm: f32_of(nbt, "GenRpm"),
             capacity: f32_of(nbt, "GenCap"),
+            shown: (
+                f32_of(nbt, goggles::DRIVES),
+                matches!(nbt.get(&goggles::OVERSTRESSED.into()), Some(Tag::Byte(b)) if *b != 0),
+            ),
         }
     }
 }
@@ -234,8 +240,18 @@ impl BlockEntityPart for EngineTickPart {
             differs(outcome.generated.rpm, snap.rpm) || differs(outcome.generated.capacity, snap.capacity);
         let tank_changed = outcome.tank != snap.tank;
         let debt_changed = outcome.debt != snap.debt;
-        if tank_changed || debt_changed || generated_changed || outcome.clear_upgrade {
+        let shown = outcome.shown.filter(|shown| *shown != snap.shown);
+        if tank_changed
+            || debt_changed
+            || generated_changed
+            || outcome.clear_upgrade
+            || shown.is_some()
+        {
             event.subject.with_view(|mut v| {
+                if let Some((drives, stressed)) = shown {
+                    v.set_nbt(goggles::DRIVES.into(), Some(float_tag(drives)));
+                    v.set_nbt(goggles::OVERSTRESSED.into(), Some(Tag::Byte(stressed.into())));
+                }
                 if outcome.clear_upgrade {
                     v.set_nbt("Upgrade".into(), None);
                 }
@@ -260,6 +276,21 @@ impl BlockEntityPart for EngineTickPart {
         if generated_changed {
             let _ = create_kinetics::refresh(event.subject.host(), level, pos);
         }
+        sync_goggles(event, level, pos);
+    }
+
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(goggles::update_tag(event.entity.nbt()))
+    }
+}
+
+/// Sends what the ticking block entity's clients show, if it changed.
+pub fn sync_goggles(event: &mut BlockEntityTickEvent<'_>, level: LevelRef, pos: [i32; 3]) {
+    if let Some(nbt) = event.subject.with_view(|v| v.nbt().clone()) {
+        goggles::sync(event.subject.host(), level, pos, &nbt);
     }
 }
 
@@ -270,6 +301,9 @@ struct Outcome {
     generated: Generated,
     /// The engine's own upgrade was passed on to its controller or dropped.
     clear_upgrade: bool,
+    /// The Huge Diesel Engine's goggle figures: the stress it gives and whether its shaft is
+    /// overstressed.
+    shown: Option<(f32, bool)>,
 }
 
 fn overstressed(level: LevelRef, pos: [i32; 3]) -> bool {
@@ -318,17 +352,18 @@ fn tick_normal(
         debt,
         generated,
         clear_upgrade: false,
+        shown: None,
     })
 }
 
-fn block_is(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], id: &str) -> bool {
+fn block_is(host: &dyn Host, level: LevelRef, pos: [i32; 3], id: &str) -> bool {
     level
         .block_state(host, pos)
         .and_then(|s| s.block().id(host).map(|b| b == id))
         .unwrap_or(false)
 }
 
-fn facing_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<Direction> {
+fn facing_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<Direction> {
     let state = level.block_state(host, pos)?;
     state
         .property(&host.block_states(), "facing")
@@ -338,14 +373,14 @@ fn facing_at(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<Di
 }
 
 /// Whether the block at `pos` is a Modular Diesel Engine segment on `axis`.
-fn is_segment(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3], axis: usize) -> bool {
+fn is_segment(host: &dyn Host, level: LevelRef, pos: [i32; 3], axis: usize) -> bool {
     block_is(host, level, pos, LARGE_DIESEL_ENGINE)
         && facing_at(host, level, pos).is_some_and(|f| axis_index(f) == axis)
 }
 
 /// The controller (the segment lowest along the axis) and the length of the engine `pos` is in.
 pub fn modular_extent(
-    host: &dyn ServerHost,
+    host: &dyn Host,
     level: LevelRef,
     pos: [i32; 3],
     axis: usize,
@@ -365,6 +400,16 @@ pub fn modular_extent(
         length += 1;
     }
     (controller, length)
+}
+
+/// The controller of the Modular Diesel Engine `pos` is in; `None` where there is none.
+#[cfg_attr(test, allow(dead_code))]
+pub fn controller_of(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<[i32; 3]> {
+    if !block_is(host, level, pos, LARGE_DIESEL_ENGINE) {
+        return None;
+    }
+    let axis = axis_index(facing_at(host, level, pos)?);
+    Some(modular_extent(host, level, pos, axis).0)
 }
 
 /// The Modular Diesel Engine: the controller drives the whole row, the other segments pass their
@@ -408,6 +453,7 @@ fn tick_modular(
         debt,
         generated,
         clear_upgrade: false,
+        shown: None,
     })
 }
 
@@ -460,6 +506,7 @@ fn pass_to_controller(
         debt: 0.0,
         generated: Generated::default(),
         clear_upgrade: snap.upgrade != Upgrade::None,
+        shown: None,
     }
 }
 
@@ -474,13 +521,7 @@ pub fn huge_shaft(
     if !block_is(host, level, shaft, POWERED_SHAFT) {
         return None;
     }
-    let axis = level
-        .block_state(host, shaft)?
-        .property(&host.block_states(), "axis")
-        .ok()
-        .flatten()
-        .and_then(axis_of_property)?;
-    (axis != axis_index(facing)).then_some(shaft)
+    (axis_at(host, level, shaft)? != axis_index(facing)).then_some(shaft)
 }
 
 fn axis_of_property(s: &str) -> Option<usize> {
@@ -535,6 +576,30 @@ fn engine_entry(capacity: f32, speed: f32) -> Tag {
     ]))
 }
 
+/// What to merge into a shaft's data for it to know `engine` gives `contribution`; `None` when it
+/// knows already. Merging adds to a compound and never takes from it, so an engine that gives
+/// nothing any more keeps an entry of zeros.
+fn engine_patch(
+    shaft: &Compound,
+    engine: [i32; 3],
+    contribution: Option<(f32, f32)>,
+) -> Option<Compound> {
+    let given = |figures: &(f32, f32)| *figures != (0.0, 0.0);
+    let known = shaft_engines(shaft)
+        .into_iter()
+        .find(|(pos, _, _)| *pos == engine)
+        .map(|(_, capacity, speed)| (capacity, speed));
+    if known.filter(given) == contribution.filter(given) {
+        return None;
+    }
+    let (capacity, speed) = contribution.unwrap_or_default();
+    let entry = Compound::from([(
+        pos_key(engine).as_str().into(),
+        engine_entry(capacity, speed),
+    )]);
+    Some(Compound::from([("Engines".into(), Tag::Compound(entry))]))
+}
+
 /// Tells the shaft at `shaft` what the engine at `engine` gives it (`update`/`removeGenerator`),
 /// and the network when that changed.
 fn tell_shaft(
@@ -548,27 +613,10 @@ fn tell_shaft(
         return;
     };
     let data = be.data(&*host).unwrap_or_default();
-    let mut engines = match data.get(&"Engines".into()) {
-        Some(Tag::Compound(c)) => c.clone(),
-        _ => Compound::new(),
-    };
-    let key = pos_key(engine);
-    let current = match engines.get(&key.as_str().into()) {
-        Some(Tag::Compound(c)) => Some((f32_of(c, "Capacity"), f32_of(c, "Speed"))),
-        _ => None,
-    };
-    if current == contribution {
+    let Some(patch) = engine_patch(&data, engine, contribution) else {
         return;
-    }
-    match contribution {
-        Some((capacity, speed)) => {
-            engines.insert(key.as_str().into(), engine_entry(capacity, speed));
-        }
-        None => {
-            engines.remove(&key.as_str().into());
-        }
-    }
-    let _ = be.merge_data(host, Compound::from([("Engines".into(), Tag::Compound(engines))]));
+    };
+    let _ = be.merge_data(host, patch);
     let _ = create_kinetics::refresh(host, level, shaft);
 }
 
@@ -582,6 +630,7 @@ fn tick_huge(
 ) -> Option<Outcome> {
     let fuel = fuel_in(&*host, snap);
     let throttle = fuel::throttle(signal_at(&*host, level, pos));
+    power_shaft(host, level, pos, facing);
     let shaft = huge_shaft(&*host, level, pos, facing);
     let contribution = fuel::huge_contribution(fuel, throttle);
     let stressed = shaft.is_some_and(|s| overstressed(level, s));
@@ -599,6 +648,10 @@ fn tick_huge(
         debt,
         generated: Generated::default(),
         clear_upgrade: false,
+        shown: Some((
+            goggles::drives(contribution.filter(|_| shaft.is_some()), throttle),
+            stressed,
+        )),
     })
 }
 
@@ -626,21 +679,101 @@ impl BlockEntityPart for ShaftTickPart {
         else {
             return;
         };
-        if engines.is_empty() {
-            return;
-        }
         let host = event.subject.host();
         if !block_is(&*host, level, pos, POWERED_SHAFT) {
             return;
         }
         for (engine, _, _) in engines {
-            let valid = block_is(&*host, level, engine, HUGE_DIESEL_ENGINE)
-                && facing_at(&*host, level, engine)
-                    .is_some_and(|f| offset(engine, f, 2) == pos);
-            if !valid {
+            if !drives_shaft(&*host, level, engine, pos) {
                 tell_shaft(host, level, pos, engine, None);
             }
         }
+        // `PoweredShaftBlock.tick`: with no engine facing it, it is Create's shaft again.
+        let alone = SHAFT_SIDES.iter().all(|side| {
+            let engine = offset(pos, *side, 2);
+            level.block_state(&*host, engine).is_some() && !drives_shaft(&*host, level, engine, pos)
+        });
+        if alone {
+            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+            replace_shaft(host, level, pos, "create:shaft", flags);
+        }
+    }
+
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        Some(goggles::update_tag(event.entity.nbt()))
+    }
+}
+
+const SHAFT_SIDES: [Direction; 6] = [
+    Direction::Down,
+    Direction::Up,
+    Direction::North,
+    Direction::South,
+    Direction::West,
+    Direction::East,
+];
+
+/// Whether the block at `engine` is a Huge Diesel Engine driving the shaft at `shaft`.
+fn drives_shaft(host: &dyn Host, level: LevelRef, engine: [i32; 3], shaft: [i32; 3]) -> bool {
+    block_is(host, level, engine, HUGE_DIESEL_ENGINE)
+        && facing_at(host, level, engine).is_some_and(|facing| {
+            offset(engine, facing, 2) == shaft
+                && axis_at(host, level, shaft).is_some_and(|axis| axis != axis_index(facing))
+        })
+}
+
+/// The axis of the block at `pos`, as [`axis_index`] counts them.
+fn axis_at(host: &dyn Host, level: LevelRef, pos: [i32; 3]) -> Option<usize> {
+    level
+        .block_state(host, pos)?
+        .property(&host.block_states(), "axis")
+        .ok()
+        .flatten()
+        .and_then(axis_of_property)
+}
+
+/// Puts shaft block `id` in place of the shaft at `pos`, on its axis and as waterlogged.
+fn replace_shaft(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    id: &str,
+    flags: BlockUpdateFlags,
+) {
+    let (Some(old), Some(key)) = (level.block_state(&*host, pos), host.block_key(id)) else {
+        return;
+    };
+    let next = {
+        let facts = host.block_states();
+        facts.default_state(key).ok().map(|mut next| {
+            for name in ["axis", "waterlogged"] {
+                if let Some(value) = old.property(&facts, name).ok().flatten()
+                    && let Ok(set) = next.with(&facts, name, value)
+                {
+                    next = set;
+                }
+            }
+            next
+        })
+    };
+    if let Some(next) = next {
+        let _ = level.set_block(host, pos, next, flags);
+    }
+}
+
+/// Create's shaft two blocks in front of a Huge Diesel Engine, across its facing, becomes a
+/// Powered Engine Shaft (`HugeDieselEngineBlock.onPlace`, and `ShaftBlockMixin` for a shaft placed
+/// after the engine).
+fn power_shaft(host: &mut dyn ServerHost, level: LevelRef, engine: [i32; 3], facing: Direction) {
+    let shaft = offset(engine, facing, 2);
+    if block_is(&*host, level, shaft, "create:shaft")
+        && axis_at(&*host, level, shaft).is_some_and(|axis| axis != axis_index(facing))
+    {
+        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+        replace_shaft(host, level, shaft, POWERED_SHAFT, flags);
     }
 }
 
@@ -727,8 +860,7 @@ pub fn try_remove_upgrade(
     Some(existing)
 }
 
-/// `HugeDieselEngineBlock.onPlace`: converts a `create:shaft` two blocks ahead (perpendicular axis)
-/// into `createdieselgenerators:powered_engine_shaft`.
+/// A placed Huge Diesel Engine takes the shaft in front of it ([`power_shaft`]).
 struct HugeEngineBlockPart;
 
 #[mod_api::sunrise_part]
@@ -743,38 +875,7 @@ impl BlockPart for HugeEngineBlockPart {
         else {
             return;
         };
-        let shaft_pos = offset(event.pos, facing, 2);
-        let Some(shaft_state) = event.level.block_state(&*host, shaft_pos) else {
-            return;
-        };
-        if shaft_state.block().id(&*host) != Some("create:shaft") {
-            return;
-        }
-        let shaft_axis = shaft_state
-            .property(&host.block_states(), "axis")
-            .ok()
-            .flatten()
-            .map(str::to_owned);
-        let Some(shaft_axis) = shaft_axis else {
-            return;
-        };
-        if axis_of_property(&shaft_axis) == Some(axis_index(facing)) {
-            return;
-        }
-        let Some(powered_key) = host.block_key(POWERED_SHAFT) else {
-            return;
-        };
-        let next_state = {
-            let facts = host.block_states();
-            facts
-                .states_of(powered_key)
-                .and_then(|r| r.iter().next())
-                .and_then(|s| s.with(&facts, "axis", &shaft_axis).ok())
-        };
-        if let Some(ns) = next_state {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = event.level.set_block(host, shaft_pos, ns, flags);
-        }
+        power_shaft(host, event.level, event.pos, facing);
     }
 }
 
@@ -1056,6 +1157,38 @@ mod tests {
         assert_eq!(shaft_generation(&Compound::new()), Generated::default());
         assert_eq!(parse_pos_key(&pos_key([-3, 70, 8])), Some([-3, 70, 8]));
         assert_eq!(parse_pos_key("1,2"), None);
+    }
+
+    /// `/data merge`, as the game merges a block entity's data: compounds are merged key by key.
+    fn merge(into: &mut Compound, patch: &Compound) {
+        for (key, value) in patch.iter() {
+            if let (Tag::Compound(new), Some(Tag::Compound(old))) = (value, into.get_mut(key)) {
+                merge(old, new);
+            } else {
+                into.insert(key.clone(), value.clone());
+            }
+        }
+    }
+
+    #[test]
+    fn a_shaft_stops_generating_for_an_engine_that_gives_nothing_any_more() {
+        let mut shaft = Compound::new();
+        let (a, b) = ([0, 64, 0], [4, 64, 0]);
+        for (engine, figures) in [(a, (73.0, 224.0)), (b, (32.0, 192.0))] {
+            let patch = engine_patch(&shaft, engine, Some(figures)).expect("news to the shaft");
+            merge(&mut shaft, &patch);
+            assert_eq!(engine_patch(&shaft, engine, Some(figures)), None, "told once");
+        }
+        assert_eq!(shaft_generation(&shaft).capacity, 105.0);
+        let patch = engine_patch(&shaft, a, None).expect("news to the shaft");
+        merge(&mut shaft, &patch);
+        assert_eq!(engine_patch(&shaft, a, None), None, "told once");
+        let left = shaft_generation(&shaft);
+        assert_eq!((left.rpm, left.capacity), (192.0, 32.0));
+        let patch = engine_patch(&shaft, b, None).expect("news to the shaft");
+        merge(&mut shaft, &patch);
+        assert_eq!(shaft_generation(&shaft), Generated::default());
+        assert_eq!(engine_patch(&Compound::new(), a, None), None);
     }
 
     #[test]

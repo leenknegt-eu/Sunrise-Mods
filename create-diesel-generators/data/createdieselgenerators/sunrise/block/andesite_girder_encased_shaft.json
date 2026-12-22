@@ -21,12 +21,16 @@
     },
     "top": {
       "type": "boolean"
+    },
+    "waterlogged": {
+      "type": "boolean"
     }
   },
   "default_state": {
     "axis": "x",
     "bottom": "false",
-    "top": "false"
+    "top": "false",
+    "waterlogged": "false"
   },
   "shapes": {
     "properties": [
@@ -40,16 +44,6 @@
           0.375,
           1.0,
           0.625,
-          0.625
-        ]
-      ],
-      "y": [
-        [
-          0.375,
-          0.0,
-          0.375,
-          0.625,
-          1.0,
           0.625
         ]
       ],
