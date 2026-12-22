@@ -37,26 +37,50 @@ pub fn is_filled_fan_catalyst(block_id: &str) -> bool {
     path != "empty_fan_catalyst" && path.ends_with("_catalyst")
 }
 
-/// Resolve vertical gearbox / charged battery items to their placed block and initial properties.
-pub fn special_item_placement(item_id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+/// The items that place another block than their own.
+pub const PLACING_ITEMS: [&str; 6] = [
+    "create_connected:vertical_brass_gearbox",
+    "create_connected:vertical_parallel_gearbox",
+    "create_connected:vertical_six_way_gearbox",
+    "create_connected:charged_kinetic_battery",
+    "create_connected:copycat_box",
+    "create_connected:copycat_catwalk",
+];
+
+/// The block one of [`PLACING_ITEMS`] places.
+pub fn special_item_placement(item_id: &str) -> Option<&'static str> {
     match item_id {
-        "create_connected:vertical_brass_gearbox" => {
-            Some(("create_connected:brass_gearbox", "axis", "x"))
-        }
-        "create_connected:vertical_parallel_gearbox" => {
-            Some(("create_connected:parallel_gearbox", "axis", "x"))
-        }
-        "create_connected:vertical_six_way_gearbox" => {
-            Some(("create_connected:six_way_gearbox", "axis", "x"))
-        }
-        "create_connected:charged_kinetic_battery" => {
-            Some(("create_connected:kinetic_battery", "level", "5"))
-        }
+        "create_connected:vertical_brass_gearbox" => Some("create_connected:brass_gearbox"),
+        "create_connected:vertical_parallel_gearbox" => Some("create_connected:parallel_gearbox"),
+        "create_connected:vertical_six_way_gearbox" => Some("create_connected:six_way_gearbox"),
+        "create_connected:charged_kinetic_battery" => Some("create_connected:kinetic_battery"),
         "create_connected:copycat_box" | "create_connected:copycat_catwalk" => {
-            Some(("create_connected:copycat_board", "", ""))
+            Some("create_connected:copycat_board")
         }
         _ => None,
     }
+}
+
+/// The axis a vertical gearbox is placed on (`VerticalGearboxItem.updateCustomBlockEntityTag`):
+/// off the axis of the shafts beside it when they agree, else across the player's look.
+/// `shaft` tells whether the block to that side has a shaft end toward the gearbox.
+pub fn vertical_gearbox_axis(yaw: f32, shaft: impl Fn(Direction) -> bool) -> &'static str {
+    let across = |axis: &str| if axis == "x" { "z" } else { "x" };
+    let mut beside = None;
+    for side in [Direction::North, Direction::South, Direction::West, Direction::East] {
+        if shaft(side) {
+            let axis = direction_axis(side);
+            if beside.is_some_and(|other| other != axis) {
+                beside = None;
+                break;
+            }
+            beside = Some(axis);
+        }
+    }
+    beside.map_or_else(
+        || across(if matches!(horizontal_from_yaw(yaw), "east" | "west") { "x" } else { "z" }),
+        across,
+    )
 }
 
 /// Upgrade a vanilla lever or button clicked with `linked_transmitter` to its linked counterpart.
@@ -612,17 +636,13 @@ pub fn compute_bridge_output(src_speed: f32, src_impact: f32) -> (f32, f32) {
     (src_speed, src_impact.max(0.0))
 }
 
-/// Direction from `inventory_access_port` toward its attached inventory.
+/// Direction from `inventory_access_port` toward its attached inventory
+/// (`DirectedDirectionalBlock.getTargetDirection`).
 pub fn inventory_access_target_dir(target: &str, facing: &str) -> Direction {
     match target {
         "floor" => Direction::Down,
         "ceiling" => Direction::Up,
-        _ => match facing {
-            "north" => Direction::South,
-            "south" => Direction::North,
-            "west" => Direction::East,
-            _ => Direction::West,
-        },
+        _ => crate::create_kinetics::parse_direction(facing).unwrap_or(Direction::North),
     }
 }
 
@@ -798,54 +818,71 @@ pub fn pulse_gen_signal(facing: &str, output_power: u8, query_face: Direction) -
     }
 }
 
-pub fn cycle_axis(axis: &str) -> &'static str {
-    match axis {
-        "y" => "x",
-        "x" => "z",
-        _ => "y",
-    }
+/// `Entity.getViewVector` of a look in degrees.
+pub fn look_vector(yaw: f32, pitch: f32) -> [f64; 3] {
+    let (yaw, pitch) = (f64::from(yaw).to_radians(), f64::from(pitch).to_radians());
+    [-yaw.sin() * pitch.cos(), -pitch.sin(), yaw.cos() * pitch.cos()]
 }
 
-pub fn axis_of_facing(facing: &str) -> &'static str {
-    match facing {
-        "east" | "west" => "x",
-        "up" | "down" => "y",
-        _ => "z",
-    }
+/// The six directions, the one nearest to the look first (`Direction.orderedByNearest`).
+pub fn nearest_directions(yaw: f32, pitch: f32) -> [Direction; 6] {
+    let look = look_vector(yaw, pitch);
+    let along = |d: Direction| {
+        direction_offset(d).iter().zip(look).map(|(n, l)| f64::from(*n) * l).sum::<f64>()
+    };
+    let mut all = Direction::ALL;
+    all.sort_by(|a, b| along(*b).total_cmp(&along(*a)));
+    all
 }
 
-pub fn rotate_horizontal(facing: &str) -> &'static str {
-    match facing {
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        _ => "north",
+/// `BlockPlaceContext.getNearestLookingDirections`: as [`nearest_directions`], but the clicked
+/// block comes first.
+pub fn placement_directions(yaw: f32, pitch: f32, clicked_face: Direction) -> [Direction; 6] {
+    let mut all = nearest_directions(yaw, pitch);
+    let toward = opposite_direction(clicked_face);
+    if let Some(i) = all.iter().position(|d| *d == toward) {
+        all[..=i].rotate_right(1);
     }
-}
-
-pub fn cycle_six_way(facing: &str) -> &'static str {
-    match facing {
-        "down" => "up",
-        "up" => "north",
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        _ => "down",
-    }
-}
-
-pub fn cycle_chute_shape(shape: &str) -> &'static str {
-    match shape {
-        "normal" => "window",
-        "window" => "encased",
-        "encased" => "intersection",
-        _ => "normal",
-    }
+    all
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// They were always on x.
+    #[test]
+    fn a_vertical_gearbox_is_placed_off_the_shafts_beside_it_or_across_the_look() {
+        let none = |_| false;
+        assert_eq!(vertical_gearbox_axis(0.0, none), "x");
+        assert_eq!(vertical_gearbox_axis(90.0, none), "z");
+        assert_eq!(vertical_gearbox_axis(0.0, |d| d == Direction::East), "z");
+        assert_eq!(vertical_gearbox_axis(90.0, |d| direction_axis(d) == "z"), "x");
+        // Shafts on both axes don't decide.
+        assert_eq!(vertical_gearbox_axis(90.0, |_| true), "z");
+    }
+
+    #[test]
+    fn placement_tries_the_clicked_block_and_then_the_nearest_directions() {
+        use Direction::{Down, East, North, South, Up, West};
+        assert_eq!(nearest_directions(0.0, 0.0)[0], South);
+        assert_eq!(nearest_directions(90.0, 10.0)[..2], [West, Down]);
+        assert_eq!(nearest_directions(0.0, -80.0)[0], Up);
+        let all = placement_directions(0.0, 10.0, West);
+        assert_eq!(all[0], East);
+        assert_eq!(all[1..3], [South, Down]);
+        assert_eq!(all[5], North);
+    }
+
+    /// It pointed away from the block it is placed on.
+    #[test]
+    fn an_access_port_reaches_the_way_it_faces() {
+        use Direction::{Down, East, North, Up};
+        assert_eq!(inventory_access_target_dir("wall", "north"), North);
+        assert_eq!(inventory_access_target_dir("wall", "east"), East);
+        assert_eq!(inventory_access_target_dir("floor", "east"), Down);
+        assert_eq!(inventory_access_target_dir("ceiling", "east"), Up);
+    }
 
     #[test]
     fn fills_and_recognizes_fan_catalysts() {
@@ -867,10 +904,9 @@ mod tests {
 
     #[test]
     fn resolves_vertical_gearboxes_and_linked_inputs() {
-        assert_eq!(
-            special_item_placement("create_connected:vertical_brass_gearbox"),
-            Some(("create_connected:brass_gearbox", "axis", "x"))
-        );
+        for item in PLACING_ITEMS {
+            assert!(special_item_placement(item).is_some(), "{item}");
+        }
         assert_eq!(
             link_redstone_input("minecraft:lever"),
             Some("create_connected:linked_lever")

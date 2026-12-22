@@ -7,12 +7,22 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:air"
+          "name": "minecraft:cherry_button"
         }
       ],
       "condition": {
         "type": "minecraft:survives_explosion"
       }
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "create_connected:linked_transmitter"
+        }
+      ]
     }
   ],
   "random_sequence": "create_connected:blocks/linked_cherry_button"

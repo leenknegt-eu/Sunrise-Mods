@@ -54,6 +54,11 @@ pub fn register(r: &mut dyn Registrar) {
     );
     r.block_part(silo_key, SiloPart);
     let _ = r.block_entity_type("item_silo").blocks(&[ITEM_SILO]).build();
+    // `ItemSiloMountedStorageType`: its items stay in reach on a contraption.
+    #[cfg(not(test))]
+    if let Err(error) = create::api::contraptions::register_simple_storage(r, ITEM_SILO) {
+        log::error!("the item silo was refused as a contraption's storage: {error}");
+    }
 
     // 2. Copycat blocks: BlockEntity with client material renderer.
     let cc_be = r
@@ -66,6 +71,15 @@ pub fn register(r: &mut dyn Registrar) {
 pub fn clear() {
     COPYCATS.with_borrow_mut(HashMap::clear);
     DROPS.with_borrow_mut(Vec::clear);
+}
+
+/// Keeps the material a block entity has when the saved list has none for it.
+fn adopt(dim: String, pos: [i32; 3], material: String) {
+    if !material.is_empty() {
+        COPYCATS.with_borrow_mut(|m| {
+            m.entry((dim, pos)).or_insert(material);
+        });
+    }
 }
 
 pub fn on_block_removed(dim: &str, pos: [i32; 3]) {
@@ -97,7 +111,7 @@ pub fn handle_copycat_click(
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ];
-    if held_id == Some("create:wrench") {
+    if held_id.is_some_and(crate::clicks::is_wrench) {
         if let Some(mat) = COPYCATS.with_borrow_mut(|m| m.remove(&(dim.to_owned(), pos))) {
             sync_material(host, level, pos, "");
             if player.is_creative(&*host) != Some(true)
@@ -174,6 +188,24 @@ struct SiloPart;
 
 #[mod_api::sunrise_part]
 impl BlockPart for SiloPart {
+    fn has_analog_output(
+        &self,
+        _level: &dyn mod_api::LevelHost,
+        event: &mut mod_api::HasAnalogOutputEvent,
+    ) {
+        event.output = true;
+    }
+
+    fn analog_output(
+        &self,
+        level: &mut dyn mod_api::LevelRandomHost,
+        event: &mut mod_api::AnalogOutputEvent,
+    ) {
+        if let Some(signal) = level.container_signal([event.pos.x, event.pos.y, event.pos.z]) {
+            event.output = signal;
+        }
+    }
+
     fn use_without_item(
         &self,
         host: HostSide,
@@ -216,6 +248,23 @@ impl BlockPart for ConnectedCopycatPart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for ConnectedCopycatPart {
+    /// A copycat set down by a contraption, or pasted with its data, brings its material.
+    fn block_entity_tick(&self, event: &mut mod_api::BlockEntityTickEvent<'_>) {
+        let Some((level, pos, material)) = event.subject.with_view(|view| {
+            let material = match view.nbt().get(&MATERIAL_TAG.into()) {
+                Some(Tag::String(s)) => s.to_string_lossy(),
+                _ => String::new(),
+            };
+            (view.level(), view.position(), material)
+        }) else {
+            return;
+        };
+        let host = event.subject.host();
+        if let Some(dim) = level.dimension().id(&*host).map(str::to_owned) {
+            adopt(dim, pos, material);
+        }
+    }
+
     fn block_entity_update_tag(
         &self,
         event: &mut BlockEntityUpdateTagEvent<'_>,
@@ -273,5 +322,28 @@ impl BlockEntityPart for ConnectedCopycatPart {
             }
         }
         draw.keep();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The material was only known by place, so it was gone once a contraption moved the block.
+    #[test]
+    fn a_copycat_keeps_the_material_its_block_entity_brings() {
+        clear();
+        adopt("a:b".into(), [1, 2, 3], String::new());
+        assert!(COPYCATS.with_borrow(HashMap::is_empty));
+        adopt("a:b".into(), [1, 2, 3], "minecraft:stone".into());
+        adopt("a:b".into(), [1, 2, 3], "minecraft:dirt".into());
+        let mut saved = Compound::new();
+        write_saved(&mut saved);
+        clear();
+        read_saved(&saved);
+        on_block_removed("a:b", [1, 2, 3]);
+        let drops = DROPS.with_borrow(Clone::clone);
+        assert_eq!(drops, [("a:b".to_owned(), [1, 2, 3], "minecraft:stone".to_owned())]);
+        clear();
     }
 }

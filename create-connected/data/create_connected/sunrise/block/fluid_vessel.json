@@ -39,8 +39,8 @@
   },
   "default_state": {
     "axis": "x",
-    "negative": "false",
-    "positive": "false",
-    "shape": "plain"
+    "negative": "true",
+    "positive": "true",
+    "shape": "window"
   }
 }

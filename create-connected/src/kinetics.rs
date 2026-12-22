@@ -1,22 +1,21 @@
-//! PR2 Create kinetic parts, Fluid Vessels (`FLUIDS`), Brass Chute / Inventory Bridge / Access
-//! Port (`ITEMS`), Sequenced Pulse Generator, and Linked Lever/Button redstone for Create: Connected.
+//! Create: Connected's kinetic parts, Fluid Vessels (`FLUIDS`), Brass Chute (`ITEMS`) and
+//! Sequenced Pulse Generator.
 
 use crate::create_kinetics;
 use crate::engine::{
-    ClutchState, PulseProgramState, axis_endpoints, bridge_impact, centrifugal_coupled,
-    compute_bridge_output, direction_offset, freewheel_coupled, inventory_access_target_dir,
-    linked_input_placement, linked_input_signal, opposite_direction, overstress_clutch_step,
+    ClutchState, PulseProgramState, bridge_impact, centrifugal_coupled,
+    compute_bridge_output, direction_offset, freewheel_coupled,
+    opposite_direction, overstress_clutch_step,
     pulse_gen_output_face, pulse_gen_signal, pulse_preset_instructions, step_pulse_program,
 };
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockSignalEvent, BlockState,
     BlockUpdateFlags, Compound, Direction, FLUIDS, FluidResource, FluidStack, HostBlockStates,
-    ITEMS, IsSignalSourceEvent, ItemResource, LevelHost, LevelRef, LevelSide, ModContainer,
-    ModFluidTanks, NeighbourUpdate, Overanswered, PlacementSource, Registrar, ResourceHandler,
-    ServerHost, StateForPlacementEvent, StorageSlot, Tag, TransactionContext, TransactionError,
+    ITEMS, IsSignalSourceEvent, LevelHost, LevelRef, ModContainer,
+    ModFluidTanks, NeighbourUpdate, Overanswered, Registrar, ResourceHandler,
+    ServerHost, Tag, TransactionContext, TransactionError,
     resource_util,
 };
-use std::cell::Cell;
 
 /// The blocks with a kinetic block entity upstream. The cross connectors have none: they only
 /// forward a neighbour's connection, which no `create::api` part can do.
@@ -43,33 +42,6 @@ pub const FLUID_VESSEL: &str = "create_connected:fluid_vessel";
 pub const CREATIVE_FLUID_VESSEL: &str = "create_connected:creative_fluid_vessel";
 pub const PULSE_GENERATOR: &str = "create_connected:sequenced_pulse_generator";
 pub const BRASS_CHUTE: &str = "create_connected:brass_chute";
-pub const INVENTORY_BRIDGE: &str = "create_connected:inventory_bridge";
-pub const INVENTORY_ACCESS_PORT: &str = "create_connected:inventory_access_port";
-
-pub const LINKED_INPUT_BLOCKS: [&str; 16] = [
-    "create_connected:linked_lever",
-    "create_connected:linked_analog_lever",
-    "create_connected:linked_throttle_lever",
-    "create_connected:linked_oak_button",
-    "create_connected:linked_spruce_button",
-    "create_connected:linked_birch_button",
-    "create_connected:linked_jungle_button",
-    "create_connected:linked_acacia_button",
-    "create_connected:linked_dark_oak_button",
-    "create_connected:linked_mangrove_button",
-    "create_connected:linked_cherry_button",
-    "create_connected:linked_bamboo_button",
-    "create_connected:linked_crimson_button",
-    "create_connected:linked_warped_button",
-    "create_connected:linked_stone_button",
-    "create_connected:linked_polished_blackstone_button",
-];
-
-thread_local! {
-    /// Cycle guard for chained `inventory_bridge` / `inventory_access_port` capability lookups.
-    static BRIDGE_DEPTH: Cell<u8> = const { Cell::new(0) };
-}
-
 /// `CentrifugalClutchBlockEntity.DEFAULT_SPEED`.
 pub const CENTRIFUGAL_DEFAULT_THRESHOLD: i32 = 64;
 /// `KineticBridgeBlockEntity`'s default stress setting (16 SU/RPM, `StressImpactScrollValueBehaviour`).
@@ -182,6 +154,14 @@ impl BlockEntityPart for ConnectedKineticPart {
         }
     }
 
+    /// The first answer wins, Create's own included, so this one has Create's keys too.
+    fn block_entity_update_tag(
+        &self,
+        event: &mut mod_api::BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        crate::battery::update_tag(event.entity.nbt())
+    }
+
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
         let Some((pos, level, in_use, scroll_value, delay)) = event.subject.with_view(|v| {
             let int_of = |k: &str| match v.nbt().get(&k.into()) {
@@ -205,6 +185,11 @@ impl BlockEntityPart for ConnectedKineticPart {
         let Some(block_id) = state.block().id(&*host).map(str::to_owned) else {
             return;
         };
+
+        if block_id == crate::battery::BATTERY {
+            crate::battery::tick_entity(event, level, pos);
+            return;
+        }
 
         // 1. Crank wheels count their use down and stop generating at 0 (`HandCrankBlockEntity.tick`).
         if matches!(
@@ -454,55 +439,6 @@ impl BlockEntityPart for PulseGenPart {
     }
 }
 
-struct LinkedInputPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for LinkedInputPart {
-    fn state_for_placement(
-        &self,
-        level: LevelSide,
-        event: &mut StateForPlacementEvent<'_>,
-    ) -> Option<Option<BlockState>> {
-        let (LevelSide::Server(level) | LevelSide::Client(level)) = level;
-        let yaw = match event.context.source {
-            PlacementSource::Player { yaw, .. } => yaw,
-            _ => 0.0,
-        };
-        let (face, facing) = linked_input_placement(event.context.face, yaw);
-        let s = level
-            .state_with_property(event.state, "face", face)
-            .unwrap_or(event.state);
-        let s = level.state_with_property(s, "facing", facing).unwrap_or(s);
-        Some(Some(s))
-    }
-
-    fn is_signal_source(&self, _level: &dyn LevelHost, event: &mut IsSignalSourceEvent) {
-        event.source = true;
-    }
-
-    fn block_signal(&self, level: &dyn LevelHost, event: &mut BlockSignalEvent) {
-        let facts = level.block_states();
-        let powered = event.state.property(&facts, "powered").ok().flatten() == Some("true");
-        if !powered {
-            return;
-        }
-        let face = event
-            .state
-            .property(&facts, "face")
-            .ok()
-            .flatten()
-            .unwrap_or("wall");
-        let facing = event
-            .state
-            .property(&facts, "facing")
-            .ok()
-            .flatten()
-            .unwrap_or("north");
-        let q = Direction::ALL[event.face as usize];
-        event.signal = linked_input_signal(face, facing, powered, q, event.direct);
-    }
-}
-
 /// Creative Fluid Vessel: infinite drain of configured `"CreativeFluid"`, infinite void insert.
 struct CreativeFluidHandler {
     level: LevelRef,
@@ -594,121 +530,6 @@ impl ResourceHandler<FluidResource> for CreativeFluidHandler {
     }
 }
 
-/// Forwarding `ITEMS` handler used by `inventory_bridge` and `inventory_access_port`.
-struct ForwardingItemHandler {
-    level: LevelRef,
-    targets: Vec<([i32; 3], Option<Direction>)>,
-}
-
-impl ForwardingItemHandler {
-    fn resolve<R>(
-        &self,
-        host: &mut dyn ServerHost,
-        mut f: impl FnMut(&mut dyn ServerHost, &mod_api::Capability<dyn ResourceHandler<ItemResource>>) -> R,
-        default: R,
-    ) -> R {
-        let depth = BRIDGE_DEPTH.get();
-        if depth >= 8 {
-            return default;
-        }
-        BRIDGE_DEPTH.set(depth + 1);
-        let mut out = default;
-        for &(tpos, tside) in &self.targets {
-            if let Some(cap) = self.level.capability(host, &ITEMS, tpos, tside) {
-                out = f(host, &cap);
-                break;
-            }
-        }
-        BRIDGE_DEPTH.set(depth);
-        out
-    }
-}
-
-impl ResourceHandler<ItemResource> for ForwardingItemHandler {
-    fn size(&self, host: &mut dyn ServerHost) -> usize {
-        self.resolve(host, |h, cap| cap.size(h), 0)
-    }
-
-    fn resource(&self, host: &mut dyn ServerHost, index: usize) -> Option<ItemResource> {
-        self.resolve(host, |h, cap| cap.resource(h, index), None)
-    }
-
-    fn amount(&self, host: &mut dyn ServerHost, index: usize) -> u32 {
-        self.resolve(host, |h, cap| cap.amount(h, index), 0)
-    }
-
-    fn capacity(
-        &self,
-        host: &mut dyn ServerHost,
-        index: usize,
-        resource: Option<&ItemResource>,
-    ) -> u32 {
-        self.resolve(host, |h, cap| cap.capacity(h, index, resource), 0)
-    }
-
-    fn is_valid(&self, host: &mut dyn ServerHost, index: usize, resource: &ItemResource) -> bool {
-        self.resolve(host, |h, cap| cap.is_valid(h, index, resource), false)
-    }
-
-    fn backing(&self, host: &mut dyn ServerHost, index: usize) -> Option<StorageSlot> {
-        self.resolve(host, |h, cap| cap.backing(h, index), None)
-    }
-
-    fn insert_at(
-        &self,
-        host: &mut dyn ServerHost,
-        tx: &TransactionContext,
-        index: usize,
-        resource: &ItemResource,
-        amount: u32,
-    ) -> Result<u32, TransactionError<Overanswered>> {
-        if !host.transaction_matches(Some(tx)) {
-            return Err(TransactionError::InvalidContext);
-        }
-        let depth = BRIDGE_DEPTH.get();
-        if depth >= 8 {
-            return Ok(0);
-        }
-        BRIDGE_DEPTH.set(depth + 1);
-        let mut res = Ok(0);
-        for &(tpos, tside) in &self.targets {
-            if let Some(cap) = self.level.capability(host, &ITEMS, tpos, tside) {
-                res = cap.insert_at(host, tx, index, resource, amount);
-                break;
-            }
-        }
-        BRIDGE_DEPTH.set(depth);
-        res
-    }
-
-    fn extract_at(
-        &self,
-        host: &mut dyn ServerHost,
-        tx: &TransactionContext,
-        index: usize,
-        resource: &ItemResource,
-        amount: u32,
-    ) -> Result<u32, TransactionError<Overanswered>> {
-        if !host.transaction_matches(Some(tx)) {
-            return Err(TransactionError::InvalidContext);
-        }
-        let depth = BRIDGE_DEPTH.get();
-        if depth >= 8 {
-            return Ok(0);
-        }
-        BRIDGE_DEPTH.set(depth + 1);
-        let mut res = Ok(0);
-        for &(tpos, tside) in &self.targets {
-            if let Some(cap) = self.level.capability(host, &ITEMS, tpos, tside) {
-                res = cap.extract_at(host, tx, index, resource, amount);
-                break;
-            }
-        }
-        BRIDGE_DEPTH.set(depth);
-        res
-    }
-}
-
 struct BrassChutePart;
 
 #[mod_api::sunrise_part]
@@ -751,129 +572,6 @@ impl BlockEntityPart for BrassChutePart {
             level.capability(host, &ITEMS, out_pos, Some(opposite_direction(out_dir))),
         ) {
             let _ = resource_util::move_resources(host, &src, &dst, |_| true, 16, None);
-        }
-    }
-}
-
-struct InventoryBridgePart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for InventoryBridgePart {}
-
-#[mod_api::sunrise_part]
-impl BlockEntityPart for InventoryBridgePart {
-    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level)) = event.subject.with_view(|v| (v.position(), v.level())) else {
-            return;
-        };
-        let host = event.subject.host();
-        let Some(state) = level.block_state(&*host, pos) else {
-            return;
-        };
-        let axis = {
-            let facts = host.block_states();
-            state
-                .property(&facts, "axis")
-                .ok()
-                .flatten()
-                .unwrap_or("y")
-                .to_owned()
-        };
-        let (neg_dir, pos_dir) = axis_endpoints(&axis);
-        let neg_off = direction_offset(neg_dir);
-        let pos_off = direction_offset(pos_dir);
-        let neg_has = level
-            .capability(
-                host,
-                &ITEMS,
-                [pos[0] + neg_off[0], pos[1] + neg_off[1], pos[2] + neg_off[2]],
-                Some(opposite_direction(neg_dir)),
-            )
-            .is_some();
-        let pos_has = level
-            .capability(
-                host,
-                &ITEMS,
-                [pos[0] + pos_off[0], pos[1] + pos_off[1], pos[2] + pos_off[2]],
-                Some(opposite_direction(pos_dir)),
-            )
-            .is_some();
-        let want_neg = if neg_has { "true" } else { "false" };
-        let want_pos = if pos_has { "true" } else { "false" };
-        let next_state = {
-            let facts = host.block_states();
-            if state.property(&facts, "attached_negative").ok().flatten() != Some(want_neg)
-                || state.property(&facts, "attached_positive").ok().flatten() != Some(want_pos)
-            {
-                state
-                    .with(&facts, "attached_negative", want_neg)
-                    .and_then(|s| s.with(&facts, "attached_positive", want_pos))
-                    .ok()
-            } else {
-                None
-            }
-        };
-        if let Some(u) = next_state {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, pos, u, flags);
-        }
-    }
-}
-
-struct InventoryAccessPortPart;
-
-#[mod_api::sunrise_part]
-impl BlockPart for InventoryAccessPortPart {}
-
-#[mod_api::sunrise_part]
-impl BlockEntityPart for InventoryAccessPortPart {
-    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level)) = event.subject.with_view(|v| (v.position(), v.level())) else {
-            return;
-        };
-        let host = event.subject.host();
-        let Some(state) = level.block_state(&*host, pos) else {
-            return;
-        };
-        let (target, facing) = {
-            let facts = host.block_states();
-            (
-                state
-                    .property(&facts, "target")
-                    .ok()
-                    .flatten()
-                    .unwrap_or("wall")
-                    .to_owned(),
-                state
-                    .property(&facts, "facing")
-                    .ok()
-                    .flatten()
-                    .unwrap_or("north")
-                    .to_owned(),
-            )
-        };
-        let dir = inventory_access_target_dir(&target, &facing);
-        let off = direction_offset(dir);
-        let attached = level
-            .capability(
-                host,
-                &ITEMS,
-                [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]],
-                Some(opposite_direction(dir)),
-            )
-            .is_some();
-        let want = if attached { "true" } else { "false" };
-        let next_state = {
-            let facts = host.block_states();
-            if state.property(&facts, "attached").ok().flatten() != Some(want) {
-                state.with(&facts, "attached", want).ok()
-            } else {
-                None
-            }
-        };
-        if let Some(u) = next_state {
-            let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-            let _ = level.set_block(host, pos, u, flags);
         }
     }
 }
@@ -931,7 +629,33 @@ fn draw_kinetic(host: &dyn mod_api::ClientHost, event: &mut mod_api::BlockEntity
     }
 }
 
+/// `OverstressClutchBlock.getAnalogOutputSignal`: full unless it is uncoupled.
+struct OverstressClutch;
+
+#[mod_api::sunrise_part]
+impl BlockPart for OverstressClutch {
+    fn has_analog_output(
+        &self,
+        _level: &dyn LevelHost,
+        event: &mut mod_api::HasAnalogOutputEvent,
+    ) {
+        event.output = true;
+    }
+
+    fn analog_output(
+        &self,
+        level: &mut dyn mod_api::LevelRandomHost,
+        event: &mut mod_api::AnalogOutputEvent,
+    ) {
+        let facts = level.block_states();
+        let state = event.state.property(&facts, "state").ok().flatten();
+        event.output = if state == Some("uncoupled") { 0 } else { 15 };
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
+    let clutch = r.block_key("create_connected:overstress_clutch");
+    r.block_part(clutch, OverstressClutch);
     let kin_be = r
         .block_entity_type("connected_kinetic")
         .blocks(&KINETIC_BLOCKS)
@@ -941,7 +665,7 @@ pub fn register(r: &mut dyn Registrar) {
     // Fluid Vessel (8,000 mB finite tank) & Creative Fluid Vessel (infinite drain / void insert).
     let vessel_key = r.block_key(FLUID_VESSEL);
     let mut cfg = ModFluidTanks::default();
-    cfg.tanks = vec![8_000];
+    cfg.tanks = vec![crate::vessel::CAPACITY as i32];
     cfg.faces = std::array::from_fn(|_| vec![0]);
     cfg.inputs = vec![0];
     cfg.outputs = vec![0];
@@ -957,10 +681,11 @@ pub fn register(r: &mut dyn Registrar) {
         });
     });
 
-    let _ = r
+    let vessels = r
         .block_entity_type("fluid_vessel")
         .blocks(&[FLUID_VESSEL, CREATIVE_FLUID_VESSEL])
         .build();
+    crate::vessel::register(r, &vessels);
 
     // Sequenced Pulse Generator block entity & redstone source.
     let pg_be = r
@@ -968,12 +693,6 @@ pub fn register(r: &mut dyn Registrar) {
         .blocks(&[PULSE_GENERATOR])
         .build();
     let _ = r.block_entity_part(&pg_be, PulseGenPart);
-
-    // Linked Levers & Buttons redstone source & placement.
-    for id in LINKED_INPUT_BLOCKS {
-        let key = r.block_key(id);
-        r.block_part(key, LinkedInputPart);
-    }
 
     // Brass Chute (`ITEMS` 1-slot container + auto pull/push).
     let chute_key = r.block_key(BRASS_CHUTE);
@@ -993,73 +712,6 @@ pub fn register(r: &mut dyn Registrar) {
         .blocks(&[BRASS_CHUTE])
         .build();
     let _ = r.block_entity_part(&chute_be, BrassChutePart);
-
-    // Inventory Bridge (`ITEMS` forwarding across `axis`).
-    let bridge_key = r.block_key(INVENTORY_BRIDGE);
-    r.block_capability(&ITEMS, &bridge_key, |level, side, state, _be, offer| {
-        let facts = level.block_states();
-        let axis = state.property(&facts, "axis").ok().flatten().unwrap_or("y");
-        let (neg_dir, pos_dir) = axis_endpoints(axis);
-        let ordered = if side.side == Some(pos_dir) {
-            [neg_dir, pos_dir]
-        } else {
-            [pos_dir, neg_dir]
-        };
-        let targets = ordered
-            .into_iter()
-            .map(|d| {
-                let o = direction_offset(d);
-                (
-                    [side.pos[0] + o[0], side.pos[1] + o[1], side.pos[2] + o[2]],
-                    Some(opposite_direction(d)),
-                )
-            })
-            .collect();
-        offer.offer(|| {
-            Box::new(ForwardingItemHandler {
-                level: side.level,
-                targets,
-            })
-        });
-    });
-    let inv_bridge_be = r
-        .block_entity_type("inventory_bridge")
-        .blocks(&[INVENTORY_BRIDGE])
-        .build();
-    let _ = r.block_entity_part(&inv_bridge_be, InventoryBridgePart);
-
-    // Inventory Access Port (`ITEMS` forwarding to attached inventory on `target`/`facing`).
-    let port_key = r.block_key(INVENTORY_ACCESS_PORT);
-    r.block_capability(&ITEMS, &port_key, |level, side, state, _be, offer| {
-        let facts = level.block_states();
-        let target = state
-            .property(&facts, "target")
-            .ok()
-            .flatten()
-            .unwrap_or("wall");
-        let facing = state
-            .property(&facts, "facing")
-            .ok()
-            .flatten()
-            .unwrap_or("north");
-        let dir = inventory_access_target_dir(target, facing);
-        let o = direction_offset(dir);
-        let targets = vec![(
-            [side.pos[0] + o[0], side.pos[1] + o[1], side.pos[2] + o[2]],
-            Some(opposite_direction(dir)),
-        )];
-        offer.offer(|| {
-            Box::new(ForwardingItemHandler {
-                level: side.level,
-                targets,
-            })
-        });
-    });
-    let port_be = r
-        .block_entity_type("inventory_access_port")
-        .blocks(&[INVENTORY_ACCESS_PORT])
-        .build();
-    let _ = r.block_entity_part(&port_be, InventoryAccessPortPart);
 
     #[cfg(not(test))]
     {

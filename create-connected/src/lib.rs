@@ -5,38 +5,38 @@
 //! linked transmitter upgrades on vanilla levers/buttons, kinetic battery charging from adjacent
 //! `create:kinetic` shafts, and wrench cycling on gearboxes, clutches, silos, and fluid vessels.
 
+mod battery;
+mod bridge;
+mod clicks;
 mod create_kinetics;
+mod dashboard;
 mod engine;
+mod figures;
+mod filter;
 mod held;
 mod kinetics;
 mod linked_inputs;
 mod placement;
+mod placing;
 mod saved;
+mod schematics;
 mod silo_and_copycats;
+mod vessel;
 
 use engine::{
-    BATTERY_MAX_LEVEL, ClutchState, axis_of_facing, battery_charge_tick, battery_consumed_stress,
-    battery_crude_level, battery_discharge_tick, battery_power,
-    brass_gearbox_hit_prop, cycle_axis, cycle_centrifugal_threshold, cycle_chute_shape,
-    cycle_six_way, direction_offset, fill_fan_catalyst, is_filled_fan_catalyst, is_linked_button,
-    is_linked_lever, link_redstone_input, linked_button_duration, pulse_preset_key,
-    overstress_clutch_reset, rotate_horizontal, special_item_placement,
+    ClutchState, cycle_centrifugal_threshold, fill_fan_catalyst, is_filled_fan_catalyst,
+    overstress_clutch_reset, pulse_preset_key,
 };
 use mod_api::{
-    self, BlockChangedEvent, BlockUpdateFlags, Compound, Direction, Flow, Hand, Hooks,
+    self, BlockChangedEvent, BlockUpdateFlags, Compound, Flow, Hand, Hooks,
     HostBlockStates, HostSide, ITEM_FLUIDS, ITEMS, InteractionResult, ItemPlace, LevelHost,
-    LevelRef, LevelTickPostEvent, NeighbourUpdate, RightClickBlockEvent, ServerHost,
+    LevelTickPostEvent, RightClickBlockEvent, ServerHost,
     ServerStoppedEvent, SoundSource, Tag, Text, fluid_util,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 thread_local! {
-    /// Stored charge per kinetic battery `(dimension, pos) -> level` in stress-unit ticks, up to
-    /// `BATTERY_MAX_LEVEL` (`KineticBatteryBlockEntity.batteryLevel`).
-    static BATTERIES: RefCell<HashMap<(String, [i32; 3]), f64>> = RefCell::new(HashMap::new());
-    /// Active button unpower timers `(dimension, pos) -> ticks remaining`.
-    static BUTTON_TIMERS: RefCell<HashMap<(String, [i32; 3]), u32>> = RefCell::new(HashMap::new());
     /// Linked Kinetic Bridge Destination `(dest_dim, dest_pos) -> (src_dim, src_pos)`.
     static BRIDGE_LINKS: RefCell<HashMap<(String, [i32; 3]), (String, [i32; 3])>> = RefCell::new(HashMap::new());
     /// Per-player pending Kinetic Bridge source `(src_dim, src_pos)` when placing/linking a destination.
@@ -61,8 +61,13 @@ impl Hooks for CreateConnected {
         r.register_load_condition("create_connected:feature_enabled", FeatureEnabled);
         placement::register(r);
         silo_and_copycats::register(r);
+        battery::register(r);
+        bridge::register(r);
+        dashboard::register(r);
+        placing::register(r);
         kinetics::register(r);
         linked_inputs::register(r);
+        schematics::register();
         saved::register(r, "create_connected:machines");
     }
 
@@ -72,6 +77,54 @@ impl Hooks for CreateConnected {
         event: &mut mod_api::StandaloneModelsEvent<'_>,
     ) {
         create_kinetics::register_models(event, &kinetics::PARTIAL_MODELS);
+        create_kinetics::register_models(event, &linked_inputs::LEVER_MODELS);
+    }
+
+    fn component_types(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::ComponentTypesEvent<'_>,
+    ) {
+        event.register(battery::component_type());
+    }
+
+    fn register_range_select_item_model_property(
+        &self,
+        _cx: &mod_api::RegistrationContext,
+        event: &mut mod_api::RegisterRangeSelectItemModelPropertyEvent<'_>,
+    ) {
+        if let Ok(id) = mod_api::Identifier::parse(battery::LEVEL_PROPERTY) {
+            event.register(id, |_: &Tag| {
+                Ok(|_: &dyn mod_api::ClientHost, input: &mod_api::ItemModelPropertyInput<'_>| {
+                    battery::item_level(input.stack)
+                })
+            });
+        }
+    }
+
+    fn item_tooltip(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ItemTooltipEvent<'_>,
+    ) {
+        battery::tooltip(host, event);
+    }
+
+    fn client_tick_post(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ClientTickPostEvent,
+    ) {
+        dashboard::client_tick(host);
+    }
+
+    fn block_drops(
+        &self,
+        level: &dyn LevelHost,
+        event: &mut mod_api::BlockDropsEvent<'_>,
+    ) -> Flow {
+        battery::drops(level, event);
+        Flow::Continue
     }
 
     fn model_baking_completed(
@@ -80,6 +133,7 @@ impl Hooks for CreateConnected {
         _event: &mut mod_api::ModelBakingCompletedEvent,
     ) {
         create_kinetics::resolve_models(&*host, &kinetics::PARTIAL_MODELS);
+        create_kinetics::resolve_models(&*host, &linked_inputs::LEVER_MODELS);
     }
 
     fn level_load(
@@ -100,8 +154,9 @@ impl Hooks for CreateConnected {
 
     fn server_stopped(&self, _host: &mut dyn ServerHost, _event: &mut ServerStoppedEvent) {
         saved::forget();
-        BATTERIES.with_borrow_mut(HashMap::clear);
-        BUTTON_TIMERS.with_borrow_mut(HashMap::clear);
+        battery::clear();
+        linked_inputs::clear();
+        vessel::clear();
         BRIDGE_LINKS.with_borrow_mut(HashMap::clear);
         PENDING_BRIDGE_LINK.with_borrow_mut(HashMap::clear);
         silo_and_copycats::clear();
@@ -115,21 +170,8 @@ impl Hooks for CreateConnected {
         if old_id.is_some_and(silo_and_copycats::is_copycat) && old_id != new_id {
             silo_and_copycats::on_block_removed(&dim, pos);
         }
-        let old_bat = old_id == Some("create_connected:kinetic_battery");
-        let new_bat = new_id == Some("create_connected:kinetic_battery");
-        if old_bat && !new_bat {
-            BATTERIES.with_borrow_mut(|m| {
-                m.remove(&(dim.clone(), pos));
-            });
-        } else if !old_bat && new_bat {
-            BATTERIES.with_borrow_mut(|m| {
-                m.entry((dim.clone(), pos)).or_insert(0.0);
-            });
-        }
-        if old_id.is_some_and(is_linked_button) && old_id != new_id {
-            BUTTON_TIMERS.with_borrow_mut(|m| {
-                m.remove(&(dim.clone(), pos));
-            });
+        if old_id == Some(battery::BATTERY) && old_id != new_id {
+            battery::forget(&dim, pos);
         }
         if old_id == Some("create_connected:kinetic_bridge_destination") && old_id != new_id {
             BRIDGE_LINKS.with_borrow_mut(|m| {
@@ -150,39 +192,8 @@ impl Hooks for CreateConnected {
         };
         silo_and_copycats::flush_drops(host, level, &dim);
 
-        // 1. Linked buttons unpower when their timer expires.
-        let expired_buttons: Vec<[i32; 3]> = BUTTON_TIMERS.with_borrow_mut(|m| {
-            let mut expired = Vec::new();
-            let keys: Vec<(String, [i32; 3])> = m
-                .keys()
-                .filter(|(d, _)| d == &dim)
-                .cloned()
-                .collect();
-            for k in keys {
-                if let Some(t) = m.get_mut(&k) {
-                    if *t <= 1 {
-                        expired.push(k.1);
-                        m.remove(&k);
-                    } else {
-                        *t -= 1;
-                    }
-                }
-            }
-            expired
-        });
-        let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-        for pos in expired_buttons {
-            if let Some(state) = level.block_state(&*host, pos) {
-                let next = {
-                    let facts = host.block_states();
-                    state.with(&facts, "powered", "false").ok()
-                };
-                if let Some(ns) = next {
-                    let _ = level.set_block(host, pos, ns, flags);
-                    notify_linked_input_neighbors(host, level, pos, ns);
-                }
-            }
-        }
+        // 1. Linked buttons come out when their time is up.
+        linked_inputs::release_buttons(host, level, &dim);
 
         // 2. Sync linked Kinetic Bridge Destinations from their source bridge network.
         let bridge_pairs: Vec<([i32; 3], String, [i32; 3])> = BRIDGE_LINKS.with_borrow(|m| {
@@ -198,10 +209,19 @@ impl Hooks for CreateConnected {
         }
 
         // 3. Kinetic Battery power, charging and discharging.
-        tick_batteries(host, level, &dim);
+        battery::tick(host, level, &dim);
     }
 
-    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
+    fn right_click_block(
+        &self,
+        mut host: HostSide,
+        event: &mut RightClickBlockEvent<'_>,
+    ) -> Flow {
+        for click in [linked_inputs::right_click, dashboard::right_click, clicks::right_click] {
+            if click(host.reborrow(), event) == Flow::Cancel {
+                return Flow::Cancel;
+            }
+        }
         let HostSide::Server(host) = host else {
             return Flow::Continue;
         };
@@ -228,6 +248,7 @@ impl Hooks for CreateConnected {
             .stack
             .and_then(|s| s.item().id(&*host).map(str::to_owned));
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
+        let wrench = held_id.as_deref().is_some_and(clicks::is_wrench);
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
         let player_id = player.uuid();
 
@@ -300,7 +321,7 @@ impl Hooks for CreateConnected {
 
         // 0b. Creative Fluid Vessel bucket click / clear, and finite Fluid Vessel bucket interaction.
         if block_id == "create_connected:creative_fluid_vessel"
-            && held_id.as_deref() != Some("create:wrench")
+            && !wrench
         {
             if sneaking && held_id.is_none() {
                 if let Some(be) = host.block_entity(level, click.pos) {
@@ -367,7 +388,7 @@ impl Hooks for CreateConnected {
                 }
             }
         } else if block_id == "create_connected:fluid_vessel"
-            && held_id.as_deref() != Some("create:wrench")
+            && !wrench
             && held_id.is_some()
             && fluid_util::interact_with_fluid_handler(
                 host,
@@ -380,75 +401,6 @@ impl Hooks for CreateConnected {
         {
             *event.cancellation_result = InteractionResult::Success;
             return Flow::Cancel;
-        }
-
-        // 1a. Linked levers & buttons toggle/activate on click (when not wrenching).
-        if held_id.as_deref() != Some("create:wrench")
-            && (is_linked_lever(&block_id) || is_linked_button(&block_id))
-            && (sneaking
-                || held_id.as_deref() == Some("create:linked_controller")
-                || !{
-                    let facts = host.block_states();
-                    let prop = |name| state.property(&facts, name).ok().flatten();
-                    let local = [0, 1, 2].map(|i| click.hit.point[i] - f64::from(click.pos[i]));
-                    linked_inputs::hits_frequency_slot(
-                        prop("face"),
-                        prop("facing"),
-                        prop("locked") == Some("true"),
-                        linked_inputs::surface_depth(&block_id),
-                        local,
-                    )
-                })
-        {
-            let cur_pow = {
-                let facts = host.block_states();
-                state.property(&facts, "powered").ok().flatten() == Some("true")
-            };
-            if is_linked_lever(&block_id) {
-                let want = if cur_pow { "false" } else { "true" };
-                let next = {
-                    let facts = host.block_states();
-                    state.with(&facts, "powered", want).ok()
-                };
-                if let Some(ns) = next {
-                    let _ = level.set_block(host, click.pos, ns, flags);
-                    notify_linked_input_neighbors(host, level, click.pos, ns);
-                    level.play_sound(
-                        host,
-                        "minecraft:block.lever.click",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.3,
-                        if cur_pow { 0.5 } else { 0.6 },
-                        None,
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            } else if !cur_pow {
-                let next = {
-                    let facts = host.block_states();
-                    state.with(&facts, "powered", "true").ok()
-                };
-                if let Some(ns) = next {
-                    let _ = level.set_block(host, click.pos, ns, flags);
-                    notify_linked_input_neighbors(host, level, click.pos, ns);
-                    BUTTON_TIMERS.with_borrow_mut(|m| {
-                        m.insert((dim.clone(), click.pos), linked_button_duration(&block_id));
-                    });
-                    level.play_sound(
-                        host,
-                        "minecraft:block.stone_button.click_on",
-                        center(click.pos),
-                        SoundSource::Blocks,
-                        0.4,
-                        0.6,
-                        None,
-                    );
-                    *event.cancellation_result = InteractionResult::Success;
-                    return Flow::Cancel;
-                }
-            }
         }
 
         // 1b. Hand-cranking Crank Wheel & Large Crank Wheel.
@@ -472,31 +424,8 @@ impl Hooks for CreateConnected {
             return Flow::Cancel;
         }
 
-        // 1c. Dashboard open toggle, Sequenced Pulse Generator preset cycling, Brass Chute status.
-        if held_id.as_deref() != Some("create:wrench") && block_id == "create_connected:dashboard"
-        {
-            let next = {
-                let facts = host.block_states();
-                let cur = state.property(&facts, "open").ok().flatten().unwrap_or("false");
-                let want = if cur == "true" { "false" } else { "true" };
-                state.with(&facts, "open", want).ok()
-            };
-            if let Some(ns) = next {
-                let _ = level.set_block(host, click.pos, ns, flags);
-                level.play_sound(
-                    host,
-                    "minecraft:block.iron_trapdoor.open",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.5,
-                    1.1,
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
-        }
-        if held_id.as_deref() != Some("create:wrench")
+        // 1c. Sequenced Pulse Generator preset cycling, Brass Chute status.
+        if !wrench
             && block_id == "create_connected:sequenced_pulse_generator"
         {
             if let Some(be) = host.block_entity(level, click.pos) {
@@ -556,103 +485,6 @@ impl Hooks for CreateConnected {
             }
         }
 
-        // 1d. Linked Transmitter upgrades vanilla levers/buttons in-place.
-        if held_id.as_deref() == Some("create_connected:linked_transmitter") {
-            if let Some(linked_id) = link_redstone_input(&block_id) {
-                if let Some(key) = host.block_key(linked_id) {
-                    let next_state = {
-                        let facts = host.block_states();
-                        facts
-                            .states_of(key)
-                            .and_then(|r| r.iter().next())
-                            .map(|mut s| {
-                                for prop in ["face", "facing", "powered"] {
-                                    if let Ok(Some(v)) = state.property(&facts, prop) {
-                                        if let Ok(u) = s.with(&facts, prop, v) {
-                                            s = u;
-                                        }
-                                    }
-                                }
-                                s
-                            })
-                    };
-                    if let Some(next_state) = next_state {
-                        if !held::use_one(host, player, click.hand) {
-                            return Flow::Continue;
-                        }
-                        let _ = level.set_block(host, click.pos, next_state, flags);
-                        level.play_sound(
-                            host,
-                            "minecraft:block.iron.place",
-                            center(click.pos),
-                            SoundSource::Blocks,
-                            0.7,
-                            1.2,
-                            None,
-                        );
-                        *event.cancellation_result = InteractionResult::Success;
-                        return Flow::Cancel;
-                    }
-                }
-            }
-        }
-
-        // 2. Vertical gearbox / charged kinetic battery / copycat box placement.
-        if let Some(ref item_id) = held_id {
-            if let Some((target_block, prop, val)) = special_item_placement(item_id) {
-                let target_pos = [
-                    click.pos[0] + click.hit.face[0],
-                    click.pos[1] + click.hit.face[1],
-                    click.pos[2] + click.hit.face[2],
-                ];
-                let is_air = level
-                    .block_state(&*host, target_pos)
-                    .and_then(|s| s.block().id(&*host).map(str::to_owned))
-                    .is_some_and(|n| {
-                        matches!(
-                            n.as_str(),
-                            "minecraft:air" | "minecraft:cave_air" | "minecraft:void_air"
-                        )
-                    });
-                if is_air {
-                    if let Some(key) = host.block_key(target_block) {
-                        let next_state = {
-                            let facts = host.block_states();
-                            facts.states_of(key).and_then(|r| r.iter().next()).map(|s| {
-                                if !prop.is_empty() {
-                                    s.with(&facts, prop, val).unwrap_or(s)
-                                } else {
-                                    s
-                                }
-                            })
-                        };
-                        if let Some(next_state) = next_state {
-                            if !held::use_one(host, player, click.hand) {
-                                return Flow::Continue;
-                            }
-                            let _ = level.set_block(host, target_pos, next_state, flags);
-                            if item_id == "create_connected:charged_kinetic_battery" {
-                                BATTERIES.with_borrow_mut(|m| {
-                                    m.insert((dim.clone(), target_pos), BATTERY_MAX_LEVEL);
-                                });
-                            }
-                            level.play_sound(
-                                host,
-                                "minecraft:block.wood.place",
-                                center(target_pos),
-                                SoundSource::Blocks,
-                                0.8,
-                                1.0,
-                                None,
-                            );
-                            *event.cancellation_result = InteractionResult::Success;
-                            return Flow::Cancel;
-                        }
-                    }
-                }
-            }
-        }
-
         // 3. Filling Empty Fan Catalyst with water/lava/campfire/soul_campfire/dye.
         if block_id == "create_connected:empty_fan_catalyst" {
             if let Some(ref item_id) = held_id {
@@ -701,7 +533,7 @@ impl Hooks for CreateConnected {
         }
 
         // 4. Wrench interactions on Create: Connected blocks.
-        if held_id.as_deref() == Some("create:wrench") && block_id.starts_with("create_connected:")
+        if wrench && block_id.starts_with("create_connected:")
         {
             if is_filled_fan_catalyst(&block_id) {
                 if let Some(key) = host.block_key("create_connected:empty_fan_catalyst") {
@@ -787,309 +619,9 @@ impl Hooks for CreateConnected {
                 *event.cancellation_result = InteractionResult::Success;
                 return Flow::Cancel;
             }
-
-            let next_state = {
-                let facts = host.block_states();
-                if block_id == "create_connected:brass_gearbox" && sneaking {
-                    let axis = state.property(&facts, "axis").ok().flatten().unwrap_or("y");
-                    brass_gearbox_hit_prop(axis, click.hit.face).and_then(|prop| {
-                        let cur = state.property(&facts, prop).ok().flatten().unwrap_or("false");
-                        let next = if cur == "true" { "false" } else { "true" };
-                        state.with(&facts, prop, next).ok()
-                    })
-                } else if matches!(
-                    block_id.as_str(),
-                    "create_connected:crank_wheel" | "create_connected:large_crank_wheel"
-                ) {
-                    let facing = state
-                        .property(&facts, "facing")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("north");
-                    let next_facing = if sneaking || !matches!(facing, "north" | "south" | "east" | "west") {
-                        cycle_six_way(facing)
-                    } else {
-                        rotate_horizontal(facing)
-                    };
-                    let next_axis = axis_of_facing(next_facing);
-                    state
-                        .with(&facts, "facing", next_facing)
-                        .and_then(|s| s.with(&facts, "axis", next_axis))
-                        .ok()
-                } else if block_id == "create_connected:brass_chute" {
-                    let cur = state
-                        .property(&facts, "shape")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("normal");
-                    state.with(&facts, "shape", cycle_chute_shape(cur)).ok()
-                } else if block_id == "create_connected:item_silo" {
-                    let cur = state
-                        .property(&facts, "large")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("false");
-                    let next = if cur == "true" { "false" } else { "true" };
-                    state.with(&facts, "large", next).ok()
-                } else if matches!(
-                    block_id.as_str(),
-                    "create_connected:fluid_vessel" | "create_connected:creative_fluid_vessel"
-                ) {
-                    let cur = state
-                        .property(&facts, "shape")
-                        .ok()
-                        .flatten()
-                        .unwrap_or("plain");
-                    let next = if cur == "plain" { "window" } else { "plain" };
-                    state.with(&facts, "shape", next).ok()
-                } else if let Ok(Some(axis)) = state.property(&facts, "axis") {
-                    if matches!(axis, "x" | "y" | "z") {
-                        state.with(&facts, "axis", cycle_axis(axis)).ok()
-                    } else {
-                        None
-                    }
-                } else if let Ok(Some(facing)) = state.property(&facts, "facing") {
-                    if matches!(facing, "north" | "south" | "east" | "west") {
-                        state.with(&facts, "facing", rotate_horizontal(facing)).ok()
-                    } else if matches!(facing, "up" | "down") {
-                        state.with(&facts, "facing", cycle_six_way(facing)).ok()
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            };
-            if let Some(next_state) = next_state {
-                let _ = level.set_block(host, click.pos, next_state, flags);
-                let _ = create_kinetics::refresh(host, level, click.pos);
-                level.play_sound(
-                    host,
-                    "minecraft:block.lever.click",
-                    center(click.pos),
-                    SoundSource::Blocks,
-                    0.7,
-                    1.2,
-                    None,
-                );
-                *event.cancellation_result = InteractionResult::Success;
-                return Flow::Cancel;
-            }
         }
 
         Flow::Continue
-    }
-}
-
-fn notify_linked_input_neighbors(
-    host: &mut dyn ServerHost,
-    level: LevelRef,
-    pos: [i32; 3],
-    state: mod_api::BlockState,
-) {
-    let _ = level.update_neighbors(host, pos, state, NeighbourUpdate::Neighbours);
-    let (face, facing) = {
-        let facts = host.block_states();
-        (
-            state
-                .property(&facts, "face")
-                .ok()
-                .flatten()
-                .unwrap_or("wall")
-                .to_owned(),
-            state
-                .property(&facts, "facing")
-                .ok()
-                .flatten()
-                .unwrap_or("north")
-                .to_owned(),
-        )
-    };
-    let attached_dir = match face.as_str() {
-        "floor" => Direction::Down,
-        "ceiling" => Direction::Up,
-        _ => match facing.as_str() {
-            "north" => Direction::South,
-            "south" => Direction::North,
-            "west" => Direction::East,
-            _ => Direction::West,
-        },
-    };
-    let off = direction_offset(attached_dir);
-    let attached_pos = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
-    let _ = level.update_neighbors(host, attached_pos, state, NeighbourUpdate::Neighbours);
-}
-
-/// `KineticBatteryBlock.updatePower` and `KineticBatteryBlockEntity.tick` for the batteries of
-/// `dim`: each takes its power from a redstone signal or a battery beside it along its facing,
-/// then charges from or discharges into its network and shows its crude level.
-fn tick_batteries(host: &mut dyn ServerHost, level: LevelRef, dim: &str) {
-    const LEVELS: [&str; 6] = ["0", "1", "2", "3", "4", "5"];
-    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-    let positions: Vec<[i32; 3]> = BATTERIES.with_borrow(|m| {
-        m.keys()
-            .filter(|(d, _)| d == dim)
-            .map(|(_, p)| *p)
-            .collect()
-    });
-    let is_battery = |host: &dyn ServerHost, pos: [i32; 3]| -> bool {
-        level
-            .block_state(host, pos)
-            .and_then(|s| s.block().id(host))
-            == Some("create_connected:kinetic_battery")
-    };
-
-    // 1. Power, from a redstone signal or one less than a battery beside it along its facing.
-    for &pos in &positions {
-        if !is_battery(&*host, pos) {
-            continue;
-        }
-        let Some(state) = level.block_state(&*host, pos) else {
-            continue;
-        };
-        let (facing, power) = {
-            let facts = host.block_states();
-            (
-                state
-                    .property(&facts, "facing")
-                    .ok()
-                    .flatten()
-                    .unwrap_or("north")
-                    .to_owned(),
-                state
-                    .property(&facts, "power")
-                    .ok()
-                    .flatten()
-                    .and_then(|p| p.parse::<u8>().ok())
-                    .unwrap_or(0),
-            )
-        };
-        let mut neighbours = Vec::new();
-        let front = create_kinetics::parse_direction(&facing).unwrap_or(Direction::North);
-        for face in [front, engine::opposite_direction(front)] {
-            let off = direction_offset(face);
-            let npos = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
-            if !is_battery(&*host, npos) {
-                continue;
-            }
-            if let Some(ns) = level.block_state(&*host, npos) {
-                let facts = host.block_states();
-                if ns.property(&facts, "facing").ok().flatten() == Some(facing.as_str()) {
-                    neighbours.push(
-                        ns.property(&facts, "power")
-                            .ok()
-                            .flatten()
-                            .and_then(|p| p.parse::<u8>().ok())
-                            .unwrap_or(0),
-                    );
-                }
-            }
-        }
-        let want = battery_power(level.has_neighbor_signal(&*host, pos), &neighbours);
-        if want != power {
-            let next = {
-                let facts = host.block_states();
-                state.with(&facts, "power", &want.to_string()).ok()
-            };
-            if let Some(next) = next {
-                let _ = level.set_block(host, pos, next, flags);
-            }
-        }
-    }
-
-    // 2. Read each battery's mode, then the networks the discharging ones drive.
-    struct Cell {
-        pos: [i32; 3],
-        charge: f64,
-        discharging: bool,
-        speed: f32,
-    }
-    let mut cells = Vec::new();
-    for &pos in &positions {
-        if !is_battery(&*host, pos) {
-            continue;
-        }
-        let Some(state) = level.block_state(&*host, pos) else {
-            continue;
-        };
-        let power = {
-            let facts = host.block_states();
-            state
-                .property(&facts, "power")
-                .ok()
-                .flatten()
-                .and_then(|p| p.parse::<u8>().ok())
-                .unwrap_or(0)
-        };
-        let charge = BATTERIES.with_borrow(|m| m.get(&(dim.to_owned(), pos)).copied().unwrap_or(0.0));
-        let speed = create_kinetics::speed(&*host, level, pos).unwrap_or(0.0);
-        cells.push(Cell {
-            pos,
-            charge,
-            discharging: power > 0,
-            speed,
-        });
-    }
-    // Batteries on one network split what its other sources cannot cover. `create::api` does not
-    // name a network, so batteries whose network reports the same load are taken as one.
-    let loads: Vec<Option<(f32, f32)>> = cells
-        .iter()
-        .map(|c| {
-            if c.discharging && c.charge > 0.0 {
-                create_kinetics::stress(level, c.pos).map(|s| (s.impact, s.capacity))
-            } else {
-                None
-            }
-        })
-        .collect();
-    for (i, cell) in cells.iter_mut().enumerate() {
-        if cell.speed == 0.0 {
-            continue;
-        }
-        let next = if cell.discharging {
-            match loads[i] {
-                Some((applied, capacity)) => {
-                    let sharing = loads
-                        .iter()
-                        .flatten()
-                        .filter(|(a, c)| a.to_bits() == applied.to_bits() && c.to_bits() == capacity.to_bits())
-                        .count();
-                    battery_discharge_tick(
-                        cell.charge,
-                        cell.speed,
-                        battery_consumed_stress(applied, capacity, sharing),
-                    )
-                }
-                None => cell.charge,
-            }
-        } else {
-            let theoretical = create_kinetics::theoretical_speed(level, cell.pos).unwrap_or(0.0);
-            let capacity = create_kinetics::stress(level, cell.pos).map_or(0.0, |s| s.capacity);
-            battery_charge_tick(cell.charge, cell.speed, theoretical, capacity)
-        };
-        cell.charge = next;
-    }
-
-    // 3. Store the levels and show the crude one.
-    for cell in &cells {
-        BATTERIES.with_borrow_mut(|m| {
-            m.insert((dim.to_owned(), cell.pos), cell.charge.clamp(0.0, BATTERY_MAX_LEVEL));
-        });
-        let Some(state) = level.block_state(&*host, cell.pos) else {
-            continue;
-        };
-        let crude = LEVELS[battery_crude_level(cell.charge, 5).min(5) as usize];
-        let next = {
-            let facts = host.block_states();
-            if state.property(&facts, "level").ok().flatten() == Some(crude) {
-                None
-            } else {
-                state.with(&facts, "level", crude).ok()
-            }
-        };
-        if let Some(next) = next {
-            let _ = level.set_block(host, cell.pos, next, flags);
-        }
     }
 }
 
@@ -1105,13 +637,6 @@ fn dir_name(face: [i32; 3]) -> &'static str {
 }
 
 fn write_state() -> mod_api::Compound {
-    let batteries = BATTERIES.with_borrow(|m| {
-        saved::list(m.iter().map(|((dim, pos), charge)| {
-            let mut c = saved::at(dim, *pos);
-            saved::put(&mut c, "Level", Tag::Double(charge.to_bits()));
-            c
-        }))
-    });
     let bridges = BRIDGE_LINKS.with_borrow(|m| {
         saved::list(m.iter().map(|((ddim, dpos), (sdim, spos))| {
             let mut c = saved::at(ddim, *dpos);
@@ -1122,26 +647,14 @@ fn write_state() -> mod_api::Compound {
             c
         }))
     });
-    let mut data = mod_api::Compound::from([
-        ("Batteries".into(), batteries),
-        ("BridgeLinks".into(), bridges),
-    ]);
+    let mut data = mod_api::Compound::from([("BridgeLinks".into(), bridges)]);
+    battery::write_saved(&mut data);
     silo_and_copycats::write_saved(&mut data);
     data
 }
 
 fn read_state(data: &mod_api::Compound) {
-    BATTERIES.with_borrow_mut(|m| {
-        for c in saved::entries(data, "Batteries") {
-            if let Some(place) = saved::place(c) {
-                m.insert(place, match c.get(&"Level".into()) {
-                    Some(Tag::Double(bits)) => f64::from_bits(*bits),
-                    _ => 0.0,
-                }
-                .clamp(0.0, BATTERY_MAX_LEVEL));
-            }
-        }
-    });
+    battery::read_saved(data);
     BRIDGE_LINKS.with_borrow_mut(|m| {
         for c in saved::entries(data, "BridgeLinks") {
             if let (Some(dest), Some(sdim)) = (saved::place(c), saved::text(c, "SrcDim")) {
@@ -1163,4 +676,22 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
         f64::from(pos[1]) + 0.5,
         f64::from(pos[2]) + 0.5,
     ]
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_connected", Box::new(super::CreateConnected))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
 }

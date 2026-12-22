@@ -6,8 +6,24 @@
       "rolls": 1.0,
       "entries": [
         {
-          "type": "minecraft:item",
-          "name": "create_connected:brass_gearbox"
+          "type": "minecraft:alternatives",
+          "children": [
+            {
+              "type": "minecraft:item",
+              "name": "create_connected:brass_gearbox",
+              "condition": {
+                "type": "minecraft:match_block",
+                "blocks": "create_connected:brass_gearbox",
+                "state": {
+                  "axis": "y"
+                }
+              }
+            },
+            {
+              "type": "minecraft:item",
+              "name": "create_connected:vertical_brass_gearbox"
+            }
+          ]
         }
       ],
       "condition": {

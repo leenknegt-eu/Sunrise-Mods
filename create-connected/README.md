@@ -4,23 +4,39 @@
 - **Mod ID / Namespace:** `create_connected`
 - **Modrinth:** https://modrinth.com/mod/create-connected
 - **Upstream Source:** https://github.com/hlysine/create_connected
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: speeds through the gearboxes, cross connector, brake, overstress clutch and shear pin; the centrifugal clutch (open at 16 RPM, engaged at 128); the wrench on the brake; the battery charging, its goggle lines, and a display link writing its charge on the dashboard. Nothing else below has been tried.
 
 ## What works
 
-- 109 blocks and 12 items, with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages.
-- **PR1+PR2 kinetics:** Parallel Gearbox, Six-Way Gearbox and Brass Gearbox (per-face ratios through `Rotation::faces`, matching upstream's `getRotationSpeedModifier`), Inverted Clutch, Inverted Gearshift, Brake (`16,384` SU/RPM redstone stress spike), Freewheel Clutch (direction-checked + sneak-wrench direction toggle; only its output face opens while uncoupled), Centrifugal Clutch (RPM threshold-checked + sneak-wrench threshold cycling; only its output face opens while uncoupled), Overstress Clutch (delayed auto-uncouple on overstress, reset on rising redstone signal or wrench), Shear Pin (snaps on overstress), Encased Chain Cogwheel (shaft + small cog + chain-drive links, shaped from the drives beside it, along the `part` axis), hand-crankable Crank Wheels (`crank_wheel` small cog / `large_crank_wheel` large cog, `32` RPM / `8` SU/RPM, 10-tick impulse), bidirectional Kinetic Battery (`512` su-hours capacity, charges at `64` SU/RPM while turning on a network with capacity, discharges `64` RPM / `32` SU/RPM on redstone, power propagation along facing, sneak-wrench rotation direction), and linked Kinetic Bridge (`16` SU/RPM default, `2^(scroll/10)`) -> Kinetic Bridge Destination rotation transfer.
-- **FLUIDS & ITEMS:** Fluid Vessel (8,000 mB `ModFluidTanks`), Creative Fluid Vessel (infinite drain / void insert `FLUIDS` capability + bucket binding), Item Silo (20-slot `ITEMS`), Brass Chute (1-slot `ITEMS` with pull/push transfer), Inventory Bridge & Inventory Access Port (`ITEMS` forwarding).
-- **Redstone & Copycats:** Sequenced Pulse Generator (real redstone signal emission + `Output`/`Wait`/`Loop`/`End` instruction sequencing + preset cycling), Linked Levers and Linked Buttons (interactive toggle/timed pulse + weak/direct redstone output), Dashboard toggle, Connected copycats (material rendering + persistence), fan catalysts, and wrench controls.
-- **PR2b Cross Connectors:** The bare, andesite-encased and brass-encased variants forward both perpendicular shaft axes independently without a block entity. Not checked in game.
-- **Create Redstone Links:** Linked buttons and the three linked lever variants transmit the port's existing 0/15 powered state. Create handles the two frequency slots and their persistence; the slots sit on the exposed face of the port's existing control shapes (none while `locked`), and a right-click on a slot tunes it instead of also toggling the lever or pressing the button (sneaking, or holding a wrench or Linked Controller, still toggles). Wireless reception, slot interaction and rendering have not been checked in game.
-- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. Shear pins and both crank wheels turn as whole blocks (with their handles), kinetic bridges draw their turning half shaft and coupler, the encased chain cogwheel its cog and shaft ends, and every other kinetic block a turning half shaft on each shaft end. Not yet seen in game.
+- 109 blocks and 12 items, with recipes, loot tables, shapes, and `en_us.json` translations for Sunrise messages.
+- **Gearboxes and connectors:** Parallel, Six-Way and Brass Gearbox (each face with its own ratio), and the bare, andesite-encased and brass-encased Cross Connector, which pass two crossing shafts through without joining them. The vertical gearbox items line up with the shafts beside them, and a gearbox standing on its side drops its vertical item.
+- **Clutches and the rest of the kinetics:** Inverted Clutch, Inverted Gearshift, Brake, Freewheel, Centrifugal and Overstress Clutch (a comparator reads the last), Shear Pin, Encased Chain Cogwheel, both Crank Wheels, and the Kinetic Bridge, which draws stress on one network and gives it to another.
+- **Kinetic Battery:** charges from its network, discharges on a redstone signal, and lines up with batteries and shafts when placed. It keeps its charge when broken, and on a contraption; the item shows the charge in its model, bar and tooltip. Goggles and comparators read it, display links read it three ways (stress units, percentage, progress bar), mechanical arms can swap batteries, and so can a click with a battery in hand.
+- **Linked levers and buttons:** Create's Redstone Link sits on the lever's or button's plate with its two frequency slots. The wrench on the plate takes the transmitter off again, honeycomb locks the slots and an axe unlocks them. The linked analog lever goes from 0 to 15, sends its strength a moment after the last click, and shows it in goggles. Buttons let go in time after a reload.
+- **Dashboard:** a display link writes up to four lines on it. Clipboards, name tags, dyes and (glow) ink sacs work on it too, an empty hand clears it, and the wrench turns on the overlay that players seated at it see.
+- **Inventory Bridge and Inventory Access Port:** the bridge joins the inventories at both ends into one, and each end has a filter slot that takes Create's list and attribute filters (`create::api::filtering::CompiledFilter`). The port passes on the one inventory it faces. A redstone signal cuts either off, and comparators read both.
+- **Storage:** Fluid Vessel (8,000 mB, with goggle lines and a comparator), Creative Fluid Vessel, Item Silo (20 slots, a comparator, and it rides on contraptions as storage), Brass Chute.
+- **Sequenced Pulse Generator:** runs its output, wait, loop and end instructions.
+- **Copycats and fan catalysts:** copycats keep their material on contraptions; the fan catalysts work through Create's own fan catalyst tags, an empty one is filled by a click and a wrench empties it.
+- **Wrench:** turns and picks up the port's blocks; any wrench registered with `create::api::wrench` works. Andesite and brass casings go on a bare cross connector.
+- **Schematics:** the material list and the schematicannon charge the parts for the encased cross connectors and the 15 linked levers and buttons that need them.
+- **Drawing:** goggles and stressometers read every kinetic block, overstressed ones smoke, and shafts, cogs, cranks and couplers turn.
+- **Older worlds:** battery charges saved in the old per-world list are still read and written, as are bridge links and copycat materials. An access port placed before the direction fix is turned round once if only its back has an inventory, and an analog lever that was on becomes 15.
 
 ## What doesn't
 
-- The Inverted Clutch and Inverted Gearshift stay this port's own kinetic parts and don't act as Create's (PR4, `acts_as`): they invert Create's redstone rule (the clutch passes rotation only while powered), which acting as Create's would undo.
+- **Settings on kinetic blocks:** `create::api::settings::register_scroll_value` refuses a block with a kinetic part (`ConflictingRole`). The Centrifugal Clutch's threshold, the Freewheel Clutch's direction and the battery's turning direction are changed with a sneaking wrench instead. For the same reason they have no value box.
+- **Display link options:** a `create::api::display` source has no settings, so the battery's three readings are three sources.
+- **Battery:** its Threshold Switch reading needs an API for observables. Create's rule that belts need a minimum speed isn't taken into account when it discharges, since the members of a network can't be read; nor can the network be named, so batteries that share a load are matched by their equal figures.
+- **Multi-block silos and vessels:** each block stands alone, so there are no boilers from vessels either.
+- **Fluid vessels on contraptions** keep their fluid but can't be used while moving: `create::api` has no mounted fluid storage.
+- **Behaviour upstream adds to blocks that aren't its own**, such as note blocks, jukeboxes and crafting tables on contraptions, and a display source for Create's boilers: `create::api` refuses `minecraft:` and `create:` blocks (`ReservedNamespace`).
+- **Packages:** no unpacking handlers for the bridge and the access port in `create::api`.
+- **Placement helpers** (the ghost block when holding a matching item) have no API.
+- Arrows don't press linked wooden buttons, and the linked throttle lever stands without the base of Simulated's lever.
+- The Inverted Clutch and Inverted Gearshift stay this port's own kinetic parts and don't act as Create's: they invert Create's redstone rule (the clutch passes rotation only while powered), which acting as Create's would undo.
 
 ## Licence
 
