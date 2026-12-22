@@ -4,28 +4,45 @@
 - **Mod ID / Namespace:** `create_enchantment_industry`
 - **Modrinth:** https://modrinth.com/mod/create-enchantment-industry
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateEnchantmentIndustry
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-09; its machines were not tried.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. The mod was last loaded in a client on 2026-12-09; the machines below were rewritten after that and are loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Its features have not been tried in game.
 
-## XP save migration
+## Older worlds
 
-Older saves lack a `Synced` value. If the machine's saved XP and block entity tank disagree, the machine amount wins so a paid deposit or recipe is not undone. A pipe transfer made before that legacy save but not yet reflected in the machine amount cannot be distinguished from a pending machine change. Pipe changes after attachment count normally. Machines missing from the old save import their block entity tank.
+Before this version the port kept its machines in a file of its own, `machines.nbt`. Each machine still takes its entry from there the first time it runs, and entries of machines in chunks not visited yet stay saved.
+
+- Machines that held more experience than their tank now takes keep it, and take no more until there is room.
+- An Experience Hatch no longer has a tank. What it held is given out first when experience is withdrawn, and falls out as orbs when the hatch is broken.
+- A Mechanical Grindstone no longer holds items or experience. What it held falls out at the grindstone.
+- A printer keeps its template.
+- An Experience Hatch or Lantern placed before may face the wrong way: turn it with a wrench.
 
 ## What works
 
-- 16 blocks, experience fluid, and 14 items with recipes, loot tables, non-cube VoxelShapes, and `en_us.json` translations for Sunrise messages. Bookshelves give enchanting power (+3 / +15).
-- **PR2 kinetics + `FLUIDS`:** Mechanical Grindstone (4 SU/RPM, shaft on both ends of `axis`, wrench-rotatable axis) and Grindstone Drain (4 SU/RPM, single shaft end on `facing`, wrench-rotatable facing) join Create's kinetic network; Mechanical Grindstone exposes 10-slot `ITEMS` + 8,000 mB `FLUIDS`, runs `grinding` & `sandpaper_polishing` at speed-scaled duration (`clamp(|rpm| / 24, 1, 128)` per tick), and strips enchantments while preserving tool damage and unrelated components.
-- Printer, Blaze Enchanter, Classic Blaze Enchanter, Blaze Forger, Blaze Composer, Experience Hatch, Experience Lantern (starts unlit `light=0` when empty and updates dynamically), Grindstone Drain, and Infuser expose Sunrise `FLUIDS` (8,000 mB of `create_enchantment_industry:experience`) synced bidirectionally on placement and pipe transfer.
-- Printer duplicates enchanted/written books and name tags (consuming a blank book/name tag + 100 mB XP), and through `create::api::processing` prints onto items on a belt or depot below it: right-clicking it with a template (enchanted book, written book or name tag) keeps that template in its block entity, and matching arriving items are held for 50 ticks then converted, 100 mB per print. Experience Hatch supports both withdraw and sneak-deposit of player XP, Blaze Enchanter/Forger/Composer enchant, merge (with seething overcap), and craft super templates, Infuser infuses XP items, Grindstone Drain disenchants & drains downward, Ender Woven Bag opens the player's Ender Chest, and Experience Cakes/Nuggets grant XP.
-- **PR3 client drawing:** Goggles and stressometers read every kinetic block, and overstressed ones smoke. The mechanical grindstone turns as a whole block, and the grindstone drain draws its grindstone turning. Not yet seen in game.
+- 16 blocks, the experience fluid and 14 items with recipes, loot tables and shapes. Bookshelves give enchanting power.
+- **Blaze Enchanter, Classic Blaze Enchanter and Blaze Forger.** Each has a tank for experience and one for super experience (4,000 mB each), filled from below. They burn fuel given by hand or arm, enchant or forge from a template or book, and work with super enchanting after lightning or with super experience, with its curses. The enchanting level and the forging mode are set on the block. Mechanical arms can give to and take from all three.
+- **Printer.** Prints onto items on a belt or depot below it from the template set on its front: enchanted books, written books, name tags, package addresses, clipboards, filters, schematics, banner patterns, and the `printing` recipes. Costs and fluids are upstream's. A comparator reads it.
+- **Experience Hatch.** Moves experience between a player and the tank it is placed on: a bare hand stores, sneaking takes. The amount is set on the block.
+- **Experience Lantern.** Pulls in orbs, drains players near it, holds 1,000 mB and gives light by what it holds.
+- **Mechanical Grindstone and Grindstone Drain.** Hold an item to a turning grindstone to polish it, or to take off its enchantments for experience. Over a drain, two counter-turning wheels grind the items given to the drain, and the drain collects the experience.
+- **Spouts** repair items with Mending from liquid experience. **Lightning** turns Experience Blocks into Super Experience Blocks.
+- **Goggles** show the tanks, heat and templates of the machines. Any wrench registered with Create works on them. The schematicannon asks for the drain's parts.
+- The Ender Woven Bag opens the player's ender chest, and Experience Cakes and Nuggets give experience. The Blaze Composer and the Infuser are worked by hand and are the port's own versions.
 
 ## What doesn't
 
-- The printer has no filter slot and no printing recipes: its template is a copy kept in the block entity (set by right-clicking), it costs a flat 100 mB, and only enchanted books, written books and name tags are templates. Upstream's package/address printing and banner patterns are not ported.
-- Found in that client run: the experience fluids and the blaze enchanter's book drew as the missing texture, because no atlas took them. `assets/minecraft/atlases/blocks.json` adds them. Two block files named a sound type where Sunrise wants a block, which stopped the game loading.
-- **Gem Cutter and Affix Augmentor processing** (upstream's `LowerBeltProcessingBehaviour`, items on a belt or depot directly below): `create::api::processing::register_belt_processing_below` (create-sunrise #1047) now covers the position, but both machines act only on Apotheosis items. The Gem Cutter takes an Apotheosis gem (`Apoth.Items.GEM`) and raises its purity (`GemItem`); the Affix Augmentor takes gear with Apotheosis affixes (`AffixHelper`, `AffixRegistry`). Both draw Crystal Essence from a Create fluid tank two blocks below. Without Apotheosis, which is not ported, every item passes (`onItemEnters` returns `PASS`), and that is what an unregistered block already does, so the port registers nothing. Upstream also builds both machines as kinetic block entities only in its Apotheosis module; here they are placed blocks without a block entity. Blocked on an Apotheosis port.
-- The jar's 32 advancements are left out.
+- **Belts** neither feed nor empty the Classic Blaze Enchanter and the Grindstone Drain: `create::api` has no direct belt input for addon blocks. Arms, hoppers and dropped items work, as far as each block takes them.
+- **A lantern or an Ender Woven Bag on a contraption** does nothing: `create::api::contraptions` has no mounted fluid storage and no mounted menus.
+- **Filter slots** on the printer, the Classic Blaze Enchanter and the hatch are missing: the settings API has number and option boxes but no filter box. The printer's template is set by clicking its front instead.
+- **Tank contents by pipe:** a fluid tank cannot refuse a fluid by itself, and the drain's and lantern's tanks can be reached from more sides than upstream, because an addon tank's faces do not follow the block's facing.
+- **Steps of a sequenced assembly** under a printer are not run: `create::api` does not give an addon the step an item is at.
+- Datapack changes to upstream's data maps (experience fuels, printing costs) are not read; upstream's own values are built in.
+- The items and blaze heads inside the machines are not drawn. The hatch's setting box is not tilted.
+- Experience from deployers and crushing wheels, and experience fluid that evaporates, are not ported.
+- A hopper can put a whole stack into the drain; it is ground one item at a time.
+- **Gem Cutter and Affix Augmentor** only work on items of Apotheosis, which is not ported. They can be placed and do nothing.
+- The jar's 32 advancements are turned off.
 
 ## Licence
 
