@@ -1080,3 +1080,22 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod registration_tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_sa", Box::new(StuffNAdditions))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, which
+    /// `cargo sunrise-mod check` does not see: a block entity part is its blocks' part too.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
+    }
+}
