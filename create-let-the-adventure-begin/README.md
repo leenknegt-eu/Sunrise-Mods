@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-let-the-adventure-begin
 - **Upstream Source:** https://github.com/not-jun0/Create-Let-The-Adventure-Begin
 - **Upstream Jar:** `4.1.0` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, and the native listener path ran in a 26.3 client: its processor-list, template-pool, loot-table and biome-tag conversions were active and all 28 structures generated. The jar's predicates are read before any hook runs, so a client cannot start from an untouched install (see What doesn't); functions cannot be contributed at all.
 

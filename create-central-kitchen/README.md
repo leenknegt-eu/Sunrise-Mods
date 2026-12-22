@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-central-kitchen
 - **Upstream Source:** https://github.com/DragonsPlusMinecraft/CreateCentralKitchen
 - **Upstream Jar:** `2.6.2b` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`) and the [Farmer's Delight port](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game. Central Kitchen adds no blocks or items: it is Create automation glue for Farmer's Delight, and most of that glue needs Create features the add-on API does not expose yet.
 

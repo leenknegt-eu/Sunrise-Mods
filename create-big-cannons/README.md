@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createbigcannons`
 - **Modrinth:** https://modrinth.com/mod/create-big-cannons
 - **Upstream Source:** https://github.com/Cannoneers-of-Create/CreateBigCannons
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Not working on the pinned Sunrise: **the game refuses to start with it** (tried 2026-12-22). Sunrise reads every data file under a folder named `tags` as a tag, and the upstream jar has block armour and casting time files in such folders (`data/c/block_armor/tags/obsidians.json`). A port can't leave files of its jar out, so this needs a fix in Sunrise. Unit tests and `cargo sunrise-mod check` pass; what follows has not run in game.
 

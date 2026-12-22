@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `create_structures`
 - **Modrinth:** https://modrinth.com/mod/create-structures
 - **Upstream Source:** https://github.com/FusionSwarly/Create-Structures
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Blocked externally on Sunrise core (`[[jar]]` worldgen filtering / format conversion). `cargo test --lib` and `cargo sunrise-mod check` pass; **do not use in normal worlds**.
 

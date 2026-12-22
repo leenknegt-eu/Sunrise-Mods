@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `create_new_age`
 - **Modrinth:** https://modrinth.com/mod/create-new-age
 - **Upstream Source:** https://gitlab.com/antarcticgardens/create-new-age
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: the Basic Motor turns a shaft and uses energy, the Generator Coil passes rotation, and magnetite and thorium ore generate. Heat, wires, energisers and the reactor have not been tried in game as they are now.
 

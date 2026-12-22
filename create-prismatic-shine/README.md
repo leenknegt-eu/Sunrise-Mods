@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-prismatic-shine
 - **Upstream Source:** none published (the README says "See Modrinth page"); ported from the jar
 - **Upstream Jar:** `1.2.2` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: a sneaking wrench picks up the scaffolding. Its other features have not been tried in game.
 

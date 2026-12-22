@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createaddition`
 - **Modrinth:** https://modrinth.com/mod/createaddition
 - **Upstream Source:** https://github.com/mrh0/createaddition
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass. Loaded in a client on 2026-12-22 (create-sunrise 0.2.6). Tried: the Alternator generates and fills a Modular Accumulator beside it, the Electric Motor turns a shaft and uses energy, the Rolling Mill passes rotation and turns with the wrench. Wires, the Liquid Blaze Burner, the Tesla Coil and the pump have not been tried.
 

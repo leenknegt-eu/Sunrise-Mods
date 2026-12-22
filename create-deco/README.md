@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createdeco`
 - **Modrinth:** https://modrinth.com/mod/create-deco
 - **Upstream Source:** https://github.com/talrey/CreateDeco
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Functional (no connected textures). Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): a hopper filled a shipping container, a cage lamp went out at a click, an andesite door opened by hand, a gold coin stack grew a layer from a coinstack, and the blocks drew with their textures. Unit tests and `cargo sunrise-mod check` pass.
 

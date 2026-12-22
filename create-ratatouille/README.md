@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-ratatouille
 - **Upstream Source:** https://github.com/Neve133/RATATOUILLE
 - **Upstream Jar:** `1.4.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`) and [`ported_farmersdelight`](../farmersdelight-sunrise) (`=3.6.31-sunrise.2`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. The jar's recipes load. The machines have not been tried.
 
@@ -93,7 +93,7 @@
   tick it reads the press's `PressingBehaviour` (`runningTicks`, `running`,
   `getRunningTickSpeed`), squeezes at half the cycle, starts the press with
   `pressingBehaviour.start(Mode.BASIN)`, and sets the press's `basinRemoved` when it is emptied or
-  removed. `create::api::basin` (create-sunrise 6.0.11-0.2.6) was checked for this and still does not
+  removed. `create::api::basin` (create-sunrise 6.0.11-0.2.7) was checked for this and still does not
   cover it: its queries (`is_basin`, `can_continue`, `heat_level`, `contents`, `matching_recipes`,
   `recipe_matches`, `apply_recipe`, `register_recipe_predicate`) answer only for a `create:basin`
   block entity, and `register_press_recipe_type` makes Create's press accept a recipe type over a

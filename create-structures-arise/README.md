@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-structures-arise
 - **Upstream Source:** https://github.com/SmartStreamLabs/Create--Structures-Arise
 - **Upstream Jar:** `176.49.49` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Converted worldgen data and the config port are in; unit tests and `cargo sunrise-mod check` pass. **Not yet run in a game client**; the structure NBT files still come from the player's own copy of the upstream jar.
 

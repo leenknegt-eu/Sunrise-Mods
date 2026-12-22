@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `createcasing`
 - **Modrinth:** https://modrinth.com/mod/create-encased
 - **Upstream Source:** https://github.com/Iglee42/Create-Encased
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`), as below. What is marked with 0.2.6 came after that run and has not been checked in game.
 

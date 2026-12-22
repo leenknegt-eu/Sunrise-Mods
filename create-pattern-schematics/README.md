@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-pattern-schematics
 - **Upstream Source:** https://github.com/cakeGit/Pattern-Schematics-Multiloader
 - **Upstream Jar:** `2.0.10` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial (content only). The items, their recipes and their tooltips work; the repeating print does not. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game.
 

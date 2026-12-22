@@ -11,7 +11,7 @@ namespaces = ["ratatouille"]
 
 [dependencies]
 ported_farmersdelight = "=3.6.31-sunrise.2"
-create = "=6.0.11-0.2.6"
+create = "=6.0.11-0.2.7"
 
 [native]
 game = "26.3"

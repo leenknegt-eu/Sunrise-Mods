@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-bits-n-bobs
 - **Upstream Source:** https://github.com/Industrialists-Of-Create/Create-Bits-n-Bobs
 - **Upstream Jar:** `2.3.5` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, the package builds
   (`cargo sunrise-mod build`) and it has been run in a Sunrise client: the world opens, the

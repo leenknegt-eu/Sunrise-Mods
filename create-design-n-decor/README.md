@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `dndecor`
 - **Modrinth:** https://modrinth.com/mod/create-design-n-decor
 - **Upstream Source:** https://github.com/DrMango14/Create-Design-n-Decor
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial (see below). Unit tests and `cargo sunrise-mod check` pass; run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): the cogwheels, flywheel, large fan, crushing wheel and millstone turned at the right speeds, the millstone milled dropped wheat, and the wrench grew a boiler to its large size with its four structure blocks. That run found and fixed two bugs: the text plate's part was attached twice, which stopped the game loading, and the cogwheels drew nothing (below).
 

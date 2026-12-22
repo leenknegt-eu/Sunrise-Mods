@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `bellsandwhistles`
 - **Modrinth:** https://modrinth.com/mod/bellsandwhistles
 - **Upstream Source:** https://github.com/sudoLev/BellsAndWhistlesMod
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Functional for stationary use; custom train animations are not implemented. Run in a client on 2026-12-09 (create-sunrise `main` at `3bd85cdf`): the sliding and folding metro doors and the metro window opened by hand, and its blocks drew with their textures. Unit tests and `cargo sunrise-mod check` pass.
 

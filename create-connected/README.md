@@ -4,7 +4,7 @@
 - **Mod ID / Namespace:** `create_connected`
 - **Modrinth:** https://modrinth.com/mod/create-connected
 - **Upstream Source:** https://github.com/hlysine/create_connected
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.7"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Tried: speeds through the gearboxes, cross connector, brake, overstress clutch and shear pin; the centrifugal clutch (open at 16 RPM, engaged at 128); the wrench on the brake; the battery charging, its goggle lines, and a display link writing its charge on the dashboard. Nothing else below has been tried.
 
