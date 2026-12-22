@@ -57,23 +57,55 @@ pub fn ticket_delta(
     (added, removed)
 }
 
-/// Chunk loading radius (0 = 1x1, 1 = 3x3, 2 = 5x5) based on loader type and rotational RPM.
+/// Every how many ticks a loader looks at its speed again (`chunkUpdateInterval`).
+pub const UPDATE_TICKS: i32 = 10;
+/// How long a loader that lost its rotation keeps its chunks (`unloadGracePeriod`).
+pub const GRACE_TICKS: i32 = 20;
+
+/// `isSpeedRequirementFulfilled`: Create's medium speed (30 RPM), doubled for each step of the
+/// loading range, which starts at 1.
+fn required_rpm(radius: i32) -> f32 {
+    30.0 * 2.0_f32.powi(radius + 1)
+}
+
+/// The slowest speed a loader works at.
+pub fn slowest_rpm() -> f32 {
+    required_rpm(0)
+}
+
+/// Chunk loading radius (0 = 1x1, 1 = 3x3, 2 = 5x5) of a loader turning at `rpm`. A brass one
+/// takes the largest its speed allows, as its range can't be set here.
 pub fn chunk_load_radius(block_id: &str, rpm: f32) -> Option<i32> {
-    let abs_rpm = rpm.abs();
-    match block_id {
-        "create_power_loader:andesite_chunk_loader" => (abs_rpm >= 16.0).then_some(0),
-        "create_power_loader:brass_chunk_loader" => {
-            if abs_rpm >= 128.0 {
-                Some(2)
-            } else if abs_rpm >= 64.0 {
-                Some(1)
-            } else if abs_rpm >= 16.0 {
-                Some(0)
-            } else {
-                None
-            }
-        }
-        _ => None,
+    let largest = match block_id {
+        "create_power_loader:andesite_chunk_loader" => 0,
+        "create_power_loader:brass_chunk_loader" => 2,
+        _ => return None,
+    };
+    (0..=largest).rev().find(|radius| rpm.abs() >= required_rpm(*radius))
+}
+
+/// What a loader does with its chunks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Plan {
+    /// Keeps the chunks within this radius loaded.
+    Load(i32),
+    /// Lets go of its chunks once [`GRACE_TICKS`] have passed.
+    Stop,
+    /// Lets go of its chunks now.
+    Release,
+    /// Stays as it is: what it goes by can't be read yet.
+    Wait,
+}
+
+/// What a loader with rotation `rpm` does. `train` is only given for one at a station: whether a
+/// train stands there, or `None` while the railway can't be read.
+pub fn plan(block_id: &str, rpm: f32, train: Option<Option<bool>>) -> Plan {
+    match train {
+        None => chunk_load_radius(block_id, rpm).map_or(Plan::Stop, Plan::Load),
+        Some(_) if block_id != "create_power_loader:brass_chunk_loader" => Plan::Release,
+        Some(Some(true)) => Plan::Load(1),
+        Some(Some(false)) => Plan::Release,
+        Some(None) => Plan::Wait,
     }
 }
 
@@ -96,24 +128,26 @@ mod tests {
 
     #[test]
     fn computes_chunk_loader_radii_and_chunks() {
-        assert_eq!(
-            chunk_load_radius("create_power_loader:andesite_chunk_loader", 8.0),
-            None
-        );
-        assert_eq!(
-            chunk_load_radius("create_power_loader:andesite_chunk_loader", 32.0),
-            Some(0)
-        );
-        assert_eq!(
-            chunk_load_radius("create_power_loader:brass_chunk_loader", 64.0),
-            Some(1)
-        );
-        assert_eq!(
-            chunk_load_radius("create_power_loader:brass_chunk_loader", 128.0),
-            Some(2)
-        );
+        let andesite = |rpm| chunk_load_radius("create_power_loader:andesite_chunk_loader", rpm);
+        assert_eq!((andesite(59.0), andesite(60.0), andesite(-256.0)), (None, Some(0), Some(0)));
+        let brass = |rpm| chunk_load_radius("create_power_loader:brass_chunk_loader", rpm);
+        assert_eq!((brass(32.0), brass(60.0), brass(119.0)), (None, Some(0), Some(0)));
+        assert_eq!((brass(-120.0), brass(239.0), brass(240.0)), (Some(1), Some(1), Some(2)));
+        assert_eq!(chunk_load_radius("create_power_loader:empty_brass_chunk_loader", 256.0), None);
         assert_eq!(loaded_chunks([0, 64, 0], 1).len(), 9);
         assert_eq!(loaded_chunks([0, 64, 0], 2).len(), 25);
+    }
+
+    #[test]
+    fn at_a_station_only_a_train_makes_a_brass_loader_load() {
+        let brass = "create_power_loader:brass_chunk_loader";
+        let andesite = "create_power_loader:andesite_chunk_loader";
+        assert_eq!(plan(brass, 0.0, Some(Some(true))), Plan::Load(1));
+        assert_eq!(plan(brass, 256.0, Some(Some(false))), Plan::Release);
+        assert_eq!(plan(brass, 0.0, Some(None)), Plan::Wait);
+        assert_eq!(plan(andesite, 256.0, Some(Some(true))), Plan::Release);
+        assert_eq!(plan(andesite, 64.0, None), Plan::Load(0));
+        assert_eq!(plan(brass, 0.0, None), Plan::Stop);
     }
 
     #[test]
