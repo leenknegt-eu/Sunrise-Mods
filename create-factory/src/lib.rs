@@ -8,7 +8,9 @@
 //! Ported:
 //! - Sixteen dyed jars, each a 4,000 mB tank exposing `FLUIDS`, with dyeing,
 //!   bucket and jar-item transfer, contents kept when broken, and the jar item
-//!   exposing `ITEM_FLUIDS`.
+//!   exposing `ITEM_FLUIDS`. A held item is filled from a jar or emptied into it
+//!   by Create's `create:filling` and `create:emptying` recipes, and goggles
+//!   read the tank.
 //! - Four fluids with world blocks and buckets: sweet berries jam, glow
 //!   berries jam, chocolate walnut spread and nectar.
 //! - The base food items, with their effects as consumable components.
@@ -17,11 +19,10 @@
 //! - The optional `create_confectionery` and `ecologics` items (their mods do
 //!   not exist for Sunrise): caramel, ruby, white and dark chocolate rolls,
 //!   apples and waffles, and the spread ones.
-//! - Create-spout filling by clicking a jar (Create's `FillingBySpout` is not
-//!   in the mod API).
 //! - The jar item's fluid-in-jar model (upstream's item model is
-//!   `builtin/entity`), and the goggles fluid tooltip.
+//!   `builtin/entity`).
 
+mod fill;
 mod food;
 mod glow;
 mod jar;
@@ -30,7 +31,7 @@ mod tank;
 use glow::GlowJamPart;
 use mod_api::{
     BlockDropsEvent, Flow, Hooks, HostSide, LevelHost, Registrar, RegistrationContext,
-    RightClickBlockEvent, TriState,
+    ReloadContext, RightClickBlockEvent, TagsUpdatedEvent, TriState,
 };
 
 #[derive(Default)]
@@ -45,6 +46,13 @@ impl Hooks for Mod {
         let glowing = r.effect_key("minecraft:glowing");
         let glow_block = r.block_key(glow::GLOW_JAM_BLOCK);
         r.block_part(glow_block, GlowJamPart { glowing, wax_on });
+    }
+
+    fn tags_updated(&self, context: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
+        // The integrated client sees fewer recipes than the server it shares this table with.
+        if event.cause.should_update_static_data() {
+            fill::reload(context);
+        }
     }
 
     /// While sneaking, vanilla skips a block's use for a full hand. A jar in hand
@@ -187,5 +195,23 @@ mod tests {
         // A different amount of the same fluid is a change too.
         let half = (jam.0.clone(), 250);
         assert!(super::jar::tank_changed(Some(&jam), &half));
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("create_factory", Box::new(super::Mod))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

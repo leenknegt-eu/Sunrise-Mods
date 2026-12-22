@@ -5,7 +5,7 @@
 - **Modrinth:** https://modrinth.com/mod/create-factory
 - **Upstream Source:** https://github.com/Antop90fr1/CreateFactory/tree/1.21.1-dev
 - **Upstream Jar:** `0.7b-1.21.1` (neoforge)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; smoke-tested in a game client (see below), not every feature exercised.
 
@@ -22,6 +22,12 @@
   empty it, and a jar item transfers up to 1,000 mB to or from a jar (sneaking
   drains the block into the item, otherwise the item fills the block). The jar
   item's tooltip lists its contents while Shift is held.
+- Clicking a jar with an item fills the item from the jar or empties it into the
+  jar, by the `create:filling` and `create:emptying` recipes of any mod or data
+  pack, and a glass bottle takes or gives 250 mB of water. As upstream, filling
+  uses the item up in creative too. A Create spout does not fill a jar: it does
+  not upstream either.
+- Any wrench registered with Create (`create::api::wrench`) takes a jar.
 - **Four fluids** with world blocks, flowing forms, buckets and tags: sweet
   berries jam, glow berries jam, chocolate walnut spread and nectar.
 - Glow berries jam gives Glowing II (amplifier 1, as upstream) for 40 ticks to entities inside and draws
@@ -51,15 +57,10 @@
   those mods do not exist for Sunrise: caramel, ruby, white and dark chocolate
   rolls, apples and waffles, and the spread ones. Their 16 recipes are not
   shipped.
-- Filling a held item by clicking a jar with it (upstream's
-  `JarBlock.tryFillHeldItem`, using Create's `FillingBySpout` item filling and
-  `create:filling` recipes); only the generic fluid-handler interaction is
-  ported. Blocked on `create::api`: `create::api::spouting` (6.0.11-0.2.3)
-  covers only a spout filling a *block* two below it, and says item filling
-  (`FillingBySpout`/`GenericItemFilling`) stays Create's own, with no query for
-  "can this item be filled, how much does it need, what does it become". The
-  jar is not registered as a spouting target either: upstream's jar takes no
-  fluid from a spout above it, so that would add behaviour upstream lacks.
+- A `create:filling` step of a sequenced assembly on a held item: `create::api`
+  has no read of sequenced assemblies.
+- Potions in a jar: it keeps a fluid's id only, so a potion is neither poured
+  in nor filled from. Water bottles work.
 - The jar item draws the jar's block model, not the fluid inside it
   (upstream's item model is `builtin/entity`), and there is no JEI jar-dipping
   category.

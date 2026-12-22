@@ -164,7 +164,7 @@ impl JarPart {
 
         // 2. Sneak-wrenching takes the jar, contents and all, as upstream's
         //    IWrenchable.onSneakWrenched does.
-        if held_id.as_deref() == Some("create:wrench") {
+        if held_id.as_deref().is_some_and(is_wrench) {
             if player.entity().is_shift_key_down(&*host) == Some(true)
                 && let Some(item) = host.block_item(event.state.block())
             {
@@ -224,7 +224,17 @@ impl JarPart {
             return Some(InteractionResult::SuccessServer);
         }
 
-        // 4. Buckets and other fluid-container items, as NeoForge's
+        // 4. Filling the held item from the jar, then emptying it into the jar, by Create's
+        //    recipes. Upstream leaves buckets to the fluid handler interaction below.
+        if let Some(stack) = click.stack
+            && let Some(id) = held_id.as_deref()
+            && !is_bucket(id)
+            && exchange_held(host, player, level, click.pos, click.hand, stack, id)
+        {
+            return Some(InteractionResult::SuccessServer);
+        }
+
+        // 5. Buckets and other fluid-container items, as NeoForge's
         //    FluidUtil.interactWithFluidHandler.
         if click.stack.is_some() {
             let side = Direction::ALL
@@ -238,6 +248,107 @@ impl JarPart {
             }
         }
         Some(InteractionResult::SuccessServer)
+    }
+}
+
+/// Whether an item is a wrench: Create's, or another mod's registered as one.
+fn is_wrench(item: &str) -> bool {
+    #[cfg(not(test))]
+    return create::api::wrench::is_wrench(item);
+    #[cfg(test)]
+    return item == "create:wrench";
+}
+
+/// An empty or filled bucket (`BucketItem`).
+fn is_bucket(item: &str) -> bool {
+    item == "minecraft:bucket" || (item.ends_with("_bucket") && item != "minecraft:milk_bucket")
+}
+
+/// Upstream's `tryFillHeldItem` and `tryEmptyHeldItem`: whether one of the held item was
+/// exchanged with the jar's tank.
+fn exchange_held(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    level: LevelRef,
+    pos: [i32; 3],
+    hand: Hand,
+    held: &ItemStack,
+    id: &str,
+) -> bool {
+    let Some(entity) = host.block_entity(level, pos) else {
+        return false;
+    };
+    let tank = entity
+        .data(&*host)
+        .map(|data| tank_of_block_entity(&data))
+        .unwrap_or_default();
+    let book = crate::fill::book();
+    let (exchange, filled) = {
+        let stack_of = |id: &str| {
+            let id = mod_api::Identifier::parse(id).ok()?;
+            Some(ItemStack::of(host.item_key(&id)?))
+        };
+        match book.fill_held(id, &tank, &stack_of) {
+            Some(filled) => (filled, true),
+            None => {
+                let water = crate::fill::is_water_bottle(id, held);
+                match book.empty_held(id, water, &tank, &stack_of) {
+                    Some(emptied) => (emptied, false),
+                    None => return false,
+                }
+            }
+        }
+    };
+    let mut data = Compound::new();
+    exchange.tank.write_block(&mut data);
+    if entity.merge_data(host, data).is_err() {
+        return false;
+    }
+    level.check_light(host, pos);
+    sync_jar(host, level, pos);
+    // Filling uses the item up in creative too; emptying leaves a creative player's alone.
+    if filled || player.is_creative(&*host) != Some(true) {
+        shrink_one(host, player, hand);
+        if let Some(made) = exchange.made {
+            // A filled item goes back in an emptied hand, what an emptied one leaves does not.
+            let in_hand = filled.then_some(hand);
+            give_to(host, player, level, pos, in_hand, made);
+        }
+    }
+    let sound = if filled {
+        "minecraft:item.bottle.fill"
+    } else {
+        "minecraft:item.bottle.empty"
+    };
+    let at = pos.map(|v| f64::from(v) + 0.5);
+    let _ = level.play_sound(host, sound, at, SoundSource::Blocks, 1.0, 1.0, None);
+    true
+}
+
+/// Puts `stack` in `hand` when one is named and empty, else in the inventory, else at the jar.
+fn give_to(
+    host: &mut dyn ServerHost,
+    player: PlayerRef,
+    level: LevelRef,
+    pos: [i32; 3],
+    hand: Option<Hand>,
+    stack: ItemStack,
+) {
+    if let Some(hand) = hand
+        && let Some(living) = host.living(player.entity())
+    {
+        let place = ItemPlace::PlayerHand {
+            player: player.uuid(),
+            hand,
+        };
+        if place.resource(host).is_none()
+            && living.set_hand_item(host, hand, Some(stack.clone())) == Ok(true)
+        {
+            return;
+        }
+    }
+    if let Ok(Some(overflow)) = player.give_stack(host, stack) {
+        let _ = level.pop_resource(host, pos, overflow);
     }
 }
 
