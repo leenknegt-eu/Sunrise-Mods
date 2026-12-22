@@ -6,7 +6,7 @@
 //! descriptions. The repeating print itself extends `SchematicPrinter`,
 //! `SchematicannonBlockEntity`, the schematic table's menu and upload, the contraption
 //! deployer's movement behaviour, and the client's schematic tool screen; `create::api`
-//! exposes none of those (see the README).
+//! only takes what a mod's own blocks cost to print (see the README).
 
 mod jar_recipes;
 mod tooltip;
@@ -84,5 +84,19 @@ impl Hooks for PatternSchematics {
                 CreativeTabVisibility::Parent,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mod_api::ModEntry;
+
+    #[test]
+    fn the_registration_is_not_refused() {
+        let mods = || vec![ModEntry::new("create_pattern_schematics", Box::new(PatternSchematics))];
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

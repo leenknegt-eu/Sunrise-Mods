@@ -9,3 +9,7 @@ edition = "2024"
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 # Lines in the game's log.
 log = "0.4"
+
+[dev-dependencies]
+# The registration check, for unit tests.
+sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api", features = ["testing"] }

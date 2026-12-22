@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/create-pattern-schematics
 - **Upstream Source:** https://github.com/cakeGit/Pattern-Schematics-Multiloader
 - **Upstream Jar:** `2.0.10` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial (content only). The items, their recipes and their tooltips work; the repeating print does not. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**.
+- **Status:** Partial (content only). The items, their recipes and their tooltips work; the repeating print does not. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6). Its features have not been tried in game.
 
 ## Overview
 
@@ -24,15 +24,14 @@ Build with repeating schematics!
 
 ## What doesn't
 
-The repeating print, upstream's whole point, extends Create's schematic internals. `create::api` exposes none of them (kinetics, `acts_as` blocks, contraption-controlled items and railway reads only), and no PR on the [`create::api` roadmap](../docs/create-addon-api-roadmap.md) covers the schematic system:
+The repeating print, upstream's whole point, extends Create's schematic internals. `create::api::schematics` lets a mod say what its blocks cost to print (`register_item_requirement`); this mod has no blocks. Nothing in `create::api` reads or changes the blueprint, the printer or the table:
 
 - Repeating prints from a pattern schematic, in the schematicannon, in the schematic table or on contraption deployers. Upstream mixes into Create's `SchematicPrinter`, `SchematicannonBlockEntity`, `SchematicTableBlockEntity`, `DeployerMovementBehaviour`, `SchematicInstances` and `StructureTemplate`; create-sunrise keeps the same system internal (`SchematicPrinter`, `Schematicannon`), so a port cannot read or repeat its blueprint.
 - The schematic table's extra input slot for pattern schematics and its `SchematicSource` tracking (upstream's `SchematicTableMenuMixin`). Create's table menu and block entity inventory are not exposed.
 - The clone tool, its selection screen, clone grid outline and hotbar slot overlay, and the sync packet that carries the clone region to the item (`PatternSchematicHandler`, `PatternSchematicsToolType`, `CloneTool`, `PatternSchematicSyncPacket`). These are a copy of Create's client `SchematicHandler` and its tool screen, which the API does not expose.
 - The pattern schematic and quill counting as Create's quill for the client handler and for instant uploads (`SchematicAndQuillHandlerMixin`, `ServerSchematicLoaderMixin`). Create's quill behaviour is keyed to `create:schematic_and_quill` itself.
-- The three data components (`schematic_clone_scale_min`, `schematic_clone_scale_max`, `schematic_clone_offset`): Sunrise has no API to register data component types; a mod can only name component ids the game already has.
-- Bulk-applying a pattern schematic to connected deployers on an assembled contraption (`AbstractContraptionEntityMixin`). It needs Create's `MovementContext` deployer filter and `DeployerMovementBehaviour` internals; `create::api` PR9a (blocks on contraptions: movement behaviours, interactions) is the nearest API and does not cover them.
-- Contraption deployers repeating a pattern as they move (`DeployerMovementBehaviorMixin`). Same reason.
+- The three data components (`schematic_clone_scale_min`, `schematic_clone_scale_max`, `schematic_clone_offset`). Sunrise can register component types (`Hooks::component_types`), but only the clone tool writes them and only the print reads them, so the port leaves them out until one of those exists.
+- Contraption deployers repeating a pattern as they move (`DeployerMovementBehaviorMixin`), and bulk-applying a pattern schematic to connected deployers on an assembled contraption (`AbstractContraptionEntityMixin`). `create::api::contraptions` registers movement behaviours and interactions for a mod's own blocks; it can't change or extend those of `create:deployer`, nor read a mounted deployer's filter and blueprint.
 - Ponder scenes (`PonderIndex.addPlugin`, the scene `.nbt`s): Create's ponder system, and the scenes are upstream assets.
 - The items are plain items, not Create's schematic items: upstream's `PatternSchematicItem extends SchematicItem` and its quill is `SchematicAndQuillItem`. Create's schematic item behaviour (deploying, editing, saving) lives in create-sunrise's own client tools, keyed to Create's item ids.
 
