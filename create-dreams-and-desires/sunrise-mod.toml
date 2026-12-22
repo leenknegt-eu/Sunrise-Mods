@@ -10,7 +10,7 @@ issues = "https://github.com/LopyLuna/Create-Flavored/issues"
 side = "both"
 
 [dependencies]
-create = "=6.0.11-0.2.3"
+create = "=6.0.11-0.2.6"
 
 [native]
 game = "26.3"

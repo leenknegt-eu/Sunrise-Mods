@@ -13,7 +13,7 @@ use mod_api::{
     BlockState, BlockUpdateFlags, CanPlaceItemEvent, Compound, Direction, EntityRef, FLUIDS,
     FluidKey, FluidResource, FluidStack, Hand, HostBlockStates, HostSide, HostTransaction, ITEMS,
     Identifier, InteractionResult, ItemKey, ItemPart, ItemResource, ItemStack, LevelRef, LevelSide,
-    MobCategory, ModContainer, ModFluidTanks, PlacementSource, PlayerRef, Registrar,
+    MobCategory, ModContainer, PlacementSource, PlayerRef, Registrar,
     ReloadContext, ResourceHandler, ServerHost, SoundSource, StateForPlacementEvent, Tag, TagKey,
     Text, UseItemEvent, UseItemOnEvent, UseOnEvent, UseWithoutItemEvent,
 };
@@ -88,21 +88,26 @@ pub const KINETIC_BLOCKS: [&str; 11] = [
     GOLD_MIXER,
 ];
 
+pub const MIXER_POLE: &str = "dndesires:block/gold_mixer/pole";
+pub const MIXER_HEAD: &str = "dndesires:block/gold_mixer/head";
+pub const PRESS_HEAD: &str = "dndesires:block/hydraulic_press/head";
+
 /// The partial models [`draw_kinetic`] draws that no blockstate names.
-pub const PARTIAL_MODELS: [&str; 13] = [
+pub const PARTIAL_MODELS: [&str; 14] = [
     "dndesires:block/cog_crank/handle",
     "dndesires:block/industrial_fan/cog",
     "dndesires:block/industrial_fan/propeller",
     "dndesires:block/powered_flywheel/flywheel",
-    "dndesires:block/gold_mixer/pole",
-    "dndesires:block/gold_mixer/head",
-    "dndesires:block/hydraulic_press/head",
+    MIXER_POLE,
+    MIXER_HEAD,
+    PRESS_HEAD,
     "dndesires:block/omni_gearbox/panels/bottom",
     "dndesires:block/omni_gearbox/panels/top",
     "dndesires:block/omni_gearbox/panels/north",
     "dndesires:block/omni_gearbox/panels/south",
     "dndesires:block/omni_gearbox/panels/west",
     "dndesires:block/omni_gearbox/panels/east",
+    crate::gauge::NEEDLE,
 ];
 
 /// The omni gearbox's `<face>_shaft` property and its closed panel, by face.
@@ -201,24 +206,6 @@ fn draw_kinetic(
             let back = create_kinetics::opposite(facing());
             draw_model_turning(draw, pos, PARTIAL_MODELS[3], Some(back), axis(), false, rpm)
         }
-        // `GoldenMixerRenderer`: Create's large shaftless cog under it, the pole and head at rest
-        // height, the head turning (twice the cog's rate: `* 6 / 10`).
-        GOLD_MIXER => {
-            let cog = create_kinetics::draw_shaftless_cog(host, draw, pos, TurnAxis::Y, true, rpm);
-            let pole = draw_model(draw, PARTIAL_MODELS[4], pos);
-            let head =
-                draw_model_turning(draw, pos, PARTIAL_MODELS[5], None, TurnAxis::Y, false, rpm * 2.0);
-            cog | pole | head
-        }
-        // `HydraulicPressRenderer`: the shaft and the head at rest.
-        HYDRAULIC_PRESS => {
-            let shaft = create_kinetics::draw_shaft_through(host, draw, pos);
-            draw.push();
-            create_kinetics::rotate_to_face(draw, facing());
-            let head = draw_model(draw, PARTIAL_MODELS[6], pos);
-            draw.pop();
-            shaft | head
-        }
         // `MultiMeterRenderer` (a `ShaftRenderer`): the shaft; its heads and dial aren't drawn.
         "dndesires:multimeter" => create_kinetics::draw_shaft_through(host, draw, pos),
         // `SplitShaftRenderer`: a half shaft each side, at each side's speed.
@@ -230,68 +217,12 @@ fn draw_kinetic(
 }
 
 pub fn register(r: &mut dyn Registrar) {
-    // 1. Smart Hopper: 5 slots.
-    let hop_key = r.block_key(SMART_HOPPER);
-    let hslots: Vec<usize> = (0..5).collect();
-    r.block_container(
-        &hop_key,
-        ModContainer {
-            slots: 5,
-            faces: std::array::from_fn(|_| hslots.clone()),
-            inputs: hslots.clone(),
-            outputs: hslots,
-            insert_rules: Vec::new(),
-            menu: None,
-        },
-    );
-    let hop_be = r
-        .block_entity_type("smart_hopper")
-        .blocks(&[SMART_HOPPER])
-        .build();
-    let _ = r.block_entity_part(&hop_be, SmartHopperPart);
-
-    // 2. Hydraulic Press: 4 input + 9 output slots + 2 fluid input tanks.
-    let press_key = r.block_key(HYDRAULIC_PRESS);
-    let pslots: Vec<usize> = (0..=12).collect();
-    r.block_container(
-        &press_key,
-        ModContainer {
-            slots: 13,
-            faces: std::array::from_fn(|_| pslots.clone()),
-            inputs: (0..=3).collect(),
-            outputs: (4..=12).collect(),
-            insert_rules: Vec::new(),
-            menu: None,
-        },
-    );
-    let mut press_ft = ModFluidTanks::default();
-    press_ft.tanks = vec![TANK_CAP, TANK_CAP];
-    press_ft.faces = std::array::from_fn(|_| vec![0, 1]);
-    press_ft.inputs = vec![0, 1];
-    press_ft.outputs = vec![];
-    r.block_fluids(&press_key, press_ft);
-    let press_be = r
-        .block_entity_type("hydraulic_press")
-        .blocks(&[HYDRAULIC_PRESS])
-        .build();
-    let _ = r.block_entity_part(&press_be, HydraulicPressPart);
-
-    // 3. Fluid Hatch & Fluid Gauge.
-    let fh_key = r.block_key(FLUID_HATCH);
-    let mut fh_cfg = ModFluidTanks::default();
-    fh_cfg.tanks = vec![TANK_CAP];
-    fh_cfg.faces = std::array::from_fn(|_| vec![0]);
-    fh_cfg.inputs = vec![0];
-    fh_cfg.outputs = vec![0];
-    r.block_fluids(&fh_key, fh_cfg);
-    let fh_be = r
-        .block_entity_type("fluid_hatch")
-        .blocks(&[FLUID_HATCH])
-        .build();
-    let _ = r.block_entity_part(&fh_be, FluidHatchPart);
-
-    let fg_key = r.block_key(FLUID_GAUGE);
-    r.block_part(fg_key, FluidGaugePart);
+    // 1. Smart Hopper, 2. Hydraulic Press, 3. Fluid Hatch & Fluid Gauge.
+    crate::hopper::register(r);
+    #[cfg_attr(test, allow(unused_variables))]
+    let press_be = crate::press::register(r);
+    crate::hatch::register(r);
+    crate::gauge::register(r);
 
     // 4. Roll Table (1-slot depot/worktable).
     let rt_key = r.block_key(ROLL_TABLE);
@@ -819,18 +750,35 @@ impl BlockPart for KineticMachinePart {}
 
 #[mod_api::sunrise_part]
 impl BlockEntityPart for KineticMachinePart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut mod_api::BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let nbt = event.entity.nbt();
+        let mut own = Compound::new();
+        if let Some(run) = nbt.get(&crate::mixer::RUN.into()) {
+            own.insert(crate::mixer::RUN.into(), run.clone());
+        }
+        Some(create_kinetics::with_synced_keys(nbt, own))
+    }
+
     fn block_entity_submit(
         &self,
         host: &dyn mod_api::ClientHost,
         event: &mut mod_api::BlockEntitySubmitEvent<'_>,
     ) {
-        if draw_kinetic(host, event) {
+        let drew = if event.block == GOLD_MIXER {
+            crate::mixer::draw(host, event)
+        } else {
+            draw_kinetic(host, event)
+        };
+        if drew {
             create_kinetics::keep_unless_flashing(&mut *event.draw, event.pos);
         }
     }
 
     fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
-        let Some((pos, level, crank_ticks, stirling_on, timer)) = event.subject.with_view(|v| {
+        let Some((pos, level, crank_ticks, stirling_on, _timer)) = event.subject.with_view(|v| {
             let ct = match v.nbt().get(&"CrankTicks".into()) {
                 Some(Tag::Int(n)) => *n,
                 _ => 0,
@@ -973,64 +921,8 @@ impl BlockEntityPart for KineticMachinePart {
         }
 
         if block_id == GOLD_MIXER {
-            let host = event.subject.host();
-            let rpm = create_kinetics::own_or_adjacent_rpm(&*host, level, pos);
-            if rpm < 1.0 {
-                return;
-            }
-            let basin_pos = [pos[0], pos[1] - 2, pos[2]];
-            let has_basin = level
-                .block_state(&*host, basin_pos)
-                .and_then(|s| s.block().id(&*host))
-                == Some("create:basin");
-            if !has_basin {
-                return;
-            }
-            let Some(items_cap) = level.capability(host, &ITEMS, basin_pos, None) else {
-                return;
-            };
-            let fluids_cap = level.capability(host, &FLUIDS, basin_pos, None);
-            let heat_pos = [basin_pos[0], basin_pos[1] - 1, basin_pos[2]];
-            let matched = MIXING_RECIPES.with_borrow(|recipes| {
-                find_matching_recipe(
-                    host,
-                    recipes,
-                    &items_cap,
-                    fluids_cap.as_ref(),
-                    level,
-                    heat_pos,
-                    false,
-                )
-            });
-            let Some(rec) = matched else {
-                if timer != 0 {
-                    event
-                        .subject
-                        .with_view(|mut v| v.set_nbt(TIMER.into(), Some(Tag::Int(0))));
-                }
-                return;
-            };
-            let step = ((rpm / 16.0) as i32).clamp(1, 32);
-            let next = timer + step;
-            if next >= 60 {
-                let gt = level.game_time(&*host).unwrap_or(0) as u64;
-                if execute_processing_recipe(
-                    host,
-                    &items_cap,
-                    fluids_cap.as_ref(),
-                    &rec,
-                    gt ^ (pos[0] as u64),
-                    false,
-                ) {
-                    event
-                        .subject
-                        .with_view(|mut v| v.set_nbt(TIMER.into(), Some(Tag::Int(0))));
-                }
-            } else {
-                event
-                    .subject
-                    .with_view(|mut v| v.set_nbt(TIMER.into(), Some(Tag::Int(next))));
-            }
+            crate::mixer::tick(event, level, pos);
+            return;
         }
     }
 }

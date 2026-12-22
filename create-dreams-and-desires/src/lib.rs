@@ -1,18 +1,39 @@
 //! Create: Dreams & Desires native mod for Sunrise, compatible with `create-sunrise`.
 
+mod basin;
 mod create_kinetics;
 mod engine;
 mod fan;
 mod fan_recipes;
+mod filter;
+mod gauge;
+mod hatch;
+mod hopper;
+mod leftover;
 mod machines;
+mod mixer;
+mod old_blocks;
 mod placement;
+mod press;
 
 use engine::{DNDESIRES_RECIPE_TYPES, cycle_axis, omni_shaft_property, rotate_horizontal};
 use mod_api::{
-    self, BlockUpdateFlags, Direction, Flow, Hand, Hooks, HostBlockStates, HostSide,
-    InteractionResult, Registrar, RegistrationContext, ReloadContext, RightClickBlockEvent,
-    SoundSource, TagsUpdateCause, TagsUpdatedEvent, Text,
+    self, BlockUpdateFlags, ChunkLoadEvent, Direction, Flow, Hand, Hooks, Host, HostBlockStates,
+    HostSide, InteractionResult, ItemStack, LevelTickPostEvent, Registrar,
+    RegistrationContext, ReloadContext, RightClickBlockEvent, ServerHost, SoundSource,
+    TagsUpdateCause, TagsUpdatedEvent, Text,
 };
+
+/// Whether `stack` is a wrench (`create:wrench` or any addon wrench registered with Create).
+#[cfg(not(test))]
+pub fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+pub fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
 
 #[derive(Default)]
 struct DreamsAndDesires;
@@ -66,8 +87,38 @@ impl Hooks for DreamsAndDesires {
     fn tags_updated(&self, cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
         if matches!(event.cause, TagsUpdateCause::ServerDataLoad { .. }) {
             machines::load(cx);
+            press::load(cx);
             fan_recipes::load(cx, &fan::FANS.map(fan::Fan::id));
         }
+    }
+
+    fn chunk_load(&self, _host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        old_blocks::chunk_loaded(event);
+    }
+
+    fn level_tick_post(&self, host: HostSide, event: &mut LevelTickPostEvent) {
+        let HostSide::Server(host) = host else {
+            return;
+        };
+        let Some(dim) = event.level.dimension().id(&*host).map(str::to_owned) else {
+            return;
+        };
+        let chunks = old_blocks::loaded(&dim);
+        if chunks.is_empty() {
+            return;
+        }
+        let Some(level) = host.level(&dim) else {
+            return;
+        };
+        for chunk in chunks {
+            for pos in old_blocks::find(&*host, level, chunk, &[gauge::FLUID_GAUGE]) {
+                old_blocks::give_entity(host, level, pos);
+            }
+        }
+    }
+
+    fn server_stopping(&self, _host: &mut dyn ServerHost, _event: &mut mod_api::ServerStoppingEvent) {
+        old_blocks::forget();
     }
 
     fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {
@@ -95,6 +146,38 @@ impl Hooks for DreamsAndDesires {
             .unwrap_or_default();
         if !block_id.starts_with("dndesires:") {
             return Flow::Continue;
+        }
+
+        // Filter slot click on Smart Hopper or Fluid Hatch (before wrench/use handling).
+        if matches!(block_id.as_str(), hopper::SMART_HOPPER | hatch::FLUID_HATCH)
+            && !filter::keeps_filter(&*host, click.stack)
+        {
+            let local = [
+                click.hit.point[0] - f64::from(click.pos[0]),
+                click.hit.point[1] - f64::from(click.pos[1]),
+                click.hit.point[2] - f64::from(click.pos[2]),
+            ];
+            let hit = if block_id == hopper::SMART_HOPPER {
+                hopper::clicked_slot(clicked_face(click.hit.face), local)
+            } else {
+                let facing = {
+                    let facts = host.block_states();
+                    state
+                        .property(&facts, "facing")
+                        .ok()
+                        .flatten()
+                        .and_then(create_kinetics::parse_direction)
+                };
+                facing.is_some_and(|f| hatch::clicked_slot(f, local))
+            };
+            if hit
+                && let (Some(player), Some(entity)) =
+                    (host.player(click.player), host.block_entity(level, click.pos))
+                && filter::click(host, level, player, entity, click.hand, click.stack)
+            {
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
         }
 
         // Bare-hand click on Cog Cranks, Creative Gear Motor, Omni Speed Controller, or Multimeter.
@@ -186,7 +269,41 @@ impl Hooks for DreamsAndDesires {
             }
         }
 
-        if held_id.as_deref() != Some("create:wrench") {
+        if !click.stack.is_some_and(|s| is_wrench(&*host, s)) {
+            return Flow::Continue;
+        }
+
+        // Wrench on smart_hopper only turns it from its top or bottom.
+        if block_id == hopper::SMART_HOPPER {
+            let next_state = {
+                let facts = host.block_states();
+                state
+                    .property(&facts, "facing")
+                    .ok()
+                    .flatten()
+                    .and_then(|facing| hopper::turned_by_wrench(clicked_face(click.hit.face), facing))
+                    .and_then(|next| state.with(&facts, "facing", next).ok())
+            };
+            if let Some(next_state) = next_state {
+                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+                let _ = level.set_block(host, click.pos, next_state, flags);
+                level.play_sound(
+                    host,
+                    "minecraft:block.lever.click",
+                    click.pos.map(|v| f64::from(v) + 0.5),
+                    SoundSource::Blocks,
+                    0.7,
+                    1.2,
+                    None,
+                );
+                *event.cancellation_result = InteractionResult::Success;
+                return Flow::Cancel;
+            }
+            return Flow::Continue;
+        }
+
+        // Fluid hatch and fluid gauge hang on a tank side; do not rotate them with the generic loop.
+        if matches!(block_id.as_str(), hatch::FLUID_HATCH | gauge::FLUID_GAUGE) {
             return Flow::Continue;
         }
 
@@ -344,5 +461,23 @@ mod tests {
         let obj = v.as_object().unwrap();
         assert!(obj.keys().all(|k| k.starts_with("dndesires.sunrise.")));
         assert!(obj.contains_key("dndesires.sunrise.omni_gearbox_toggle"));
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("dndesires", Box::new(super::DreamsAndDesires))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }
