@@ -3,15 +3,11 @@
   "create_new_age.sunrise.wire.too_far": "Connectors are too far apart (max 16 blocks)",
   "create_new_age.sunrise.wire.already_linked": "Connectors are already linked",
   "create_new_age.sunrise.wire.linked": "Linked electrical wire (%s FE/t)",
-  "create_new_age.sunrise.wire.start": "Wire start selected — click another Electrical Connector",
-  "create_new_age.sunrise.energiser.crafted": "%s Energiser: -%s FE -> %s",
-  "create_new_age.sunrise.energiser.need_fe": "%s Energiser needs %s FE (has %s FE)",
-  "create_new_age.sunrise.energiser.status": "%s Energiser: %s / %s FE",
-  "create_new_age.sunrise.reactor.loaded": "Loaded Nuclear Fuel (%ss burn time remaining)",
+  "create_new_age.sunrise.wire.start": "Wire start selected: click another connector or street light",
+  "create_new_age.sunrise.wire.unbound": "Wire start forgotten",
   "create_new_age.sunrise.motor.running": "Motor: %s RPM (running, %s FE)",
-  "create_new_age.sunrise.motor.needs_fe": "Motor: %s RPM (needs FE, %s FE)",
-  "create_new_age.sunrise.generator.status": "Generator: %s FE/t (%s RPM, mag %s, stored %s FE)",
-  "create_new_age.sunrise.heat.status": "Heat: %s / %s (%s)",
-  "create_new_age.sunrise.street_light.level": "Street Light: level %s",
-  "create_new_age.sunrise.street_light.unpowered": "Street Light: level %s (needs FE)"
+  "create_new_age.sunrise.motor.idle": "Motor: %s RPM (not running, %s FE)",
+  "create_new_age.sunrise.motor.with_signal": "Motor runs with a redstone signal",
+  "create_new_age.sunrise.motor.without_signal": "Motor runs without a redstone signal",
+  "create_new_age.sunrise.goggles.fuel_left": "Fuel Ticks Left: "
 }

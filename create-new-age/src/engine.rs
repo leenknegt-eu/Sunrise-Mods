@@ -1,7 +1,7 @@
-//! Pure Rust rules for Create: New Age (1:1 energy grid, wires, magnets, heat network, solar, nuclear).
+//! Create: New Age's machines and their figures; how energy and heat move is in `power` and `heat`.
 
 use mod_api::Direction;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap};
 
 /// Custom recipe type declared by Create: New Age.
 pub const CNA_RECIPE_TYPE: &str = "create_new_age:energising";
@@ -77,7 +77,6 @@ pub enum MachineKind {
     AdvancedMotor,
     ReinforcedMotor,
     StreetLight,
-    LampPost,
     StirlingEngine,
     BasicSolarPlate,
     AdvancedSolarPlate,
@@ -90,30 +89,32 @@ pub enum MachineKind {
 }
 
 impl MachineKind {
+    pub const ALL: [Self; 19] = [
+        Self::GeneratorCoil,
+        Self::CarbonBrushes,
+        Self::ElectricalConnector,
+        Self::BasicEnergiser,
+        Self::AdvancedEnergiser,
+        Self::ReinforcedEnergiser,
+        Self::BasicMotor,
+        Self::AdvancedMotor,
+        Self::ReinforcedMotor,
+        Self::StreetLight,
+        Self::StirlingEngine,
+        Self::BasicSolarPlate,
+        Self::AdvancedSolarPlate,
+        Self::HeatPipe,
+        Self::HeatPump,
+        Self::Heater,
+        Self::ReactorFuelAcceptor,
+        Self::ReactorHeatVent,
+        Self::ReactorRod,
+    ];
+
     pub fn from_block_id(id: &str) -> Option<Self> {
-        match id {
-            "create_new_age:generator_coil" => Some(Self::GeneratorCoil),
-            "create_new_age:carbon_brushes" => Some(Self::CarbonBrushes),
-            "create_new_age:electrical_connector" => Some(Self::ElectricalConnector),
-            "create_new_age:basic_energiser" => Some(Self::BasicEnergiser),
-            "create_new_age:advanced_energiser" => Some(Self::AdvancedEnergiser),
-            "create_new_age:reinforced_energiser" => Some(Self::ReinforcedEnergiser),
-            "create_new_age:basic_motor" => Some(Self::BasicMotor),
-            "create_new_age:advanced_motor" => Some(Self::AdvancedMotor),
-            "create_new_age:reinforced_motor" => Some(Self::ReinforcedMotor),
-            "create_new_age:street_light" => Some(Self::StreetLight),
-            "create_new_age:lamp_post" => Some(Self::LampPost),
-            "create_new_age:stirling_engine" => Some(Self::StirlingEngine),
-            "create_new_age:basic_solar_heating_plate" => Some(Self::BasicSolarPlate),
-            "create_new_age:advanced_solar_heating_plate" => Some(Self::AdvancedSolarPlate),
-            "create_new_age:heat_pipe" => Some(Self::HeatPipe),
-            "create_new_age:heat_pump" => Some(Self::HeatPump),
-            "create_new_age:heater" => Some(Self::Heater),
-            "create_new_age:reactor_fuel_acceptor" => Some(Self::ReactorFuelAcceptor),
-            "create_new_age:reactor_heat_vent" => Some(Self::ReactorHeatVent),
-            "create_new_age:reactor_rod" => Some(Self::ReactorRod),
-            _ => None,
-        }
+        // Asked of every block that changes in the world.
+        id.starts_with("create_new_age:")
+            .then(|| Self::ALL.into_iter().find(|kind| kind.block_id() == id))?
     }
 
     pub fn block_id(self) -> &'static str {
@@ -128,7 +129,6 @@ impl MachineKind {
             Self::AdvancedMotor => "create_new_age:advanced_motor",
             Self::ReinforcedMotor => "create_new_age:reinforced_motor",
             Self::StreetLight => "create_new_age:street_light",
-            Self::LampPost => "create_new_age:lamp_post",
             Self::StirlingEngine => "create_new_age:stirling_engine",
             Self::BasicSolarPlate => "create_new_age:basic_solar_heating_plate",
             Self::AdvancedSolarPlate => "create_new_age:advanced_solar_heating_plate",
@@ -180,20 +180,19 @@ impl MachineKind {
         strength * steps
     }
 
-    pub fn is_energy_node(self) -> bool {
-        matches!(
-            self,
-            Self::CarbonBrushes
-                | Self::ElectricalConnector
-                | Self::BasicEnergiser
-                | Self::AdvancedEnergiser
-                | Self::ReinforcedEnergiser
-                | Self::BasicMotor
-                | Self::AdvancedMotor
-                | Self::ReinforcedMotor
-                | Self::StreetLight
-                | Self::LampPost
-        )
+    /// Whether wires join to it (`AbstractElectricalConnector`).
+    pub fn is_wired(self) -> bool {
+        matches!(self, Self::ElectricalConnector | Self::StreetLight)
+    }
+
+    /// Whether it gives its energy to others (`supportsExtraction`).
+    pub fn gives(self) -> bool {
+        self == Self::CarbonBrushes || self.is_energiser()
+    }
+
+    /// Whether it takes energy in (`supportsInsertion`).
+    pub fn takes(self) -> bool {
+        self.is_motor() || self.is_energiser() || self == Self::StreetLight
     }
 
     pub fn has_energy_buffer(self) -> bool {
@@ -209,21 +208,24 @@ impl MachineKind {
                 | Self::HeatPump
                 | Self::Heater
                 | Self::ReactorHeatVent
+                | Self::ReactorRod
                 | Self::StirlingEngine
         )
     }
 
+    /// What it holds, in FE (the config's defaults). Brushes hold twenty times what they gave
+    /// last, and connectors only what another mod's block pushed into them this tick.
     pub fn energy_capacity(self) -> u64 {
         match self {
-            Self::CarbonBrushes => 16_000,
-            Self::ElectricalConnector => 4_096,
-            Self::BasicEnergiser => 20_000,
-            Self::AdvancedEnergiser => 80_000,
-            Self::ReinforcedEnergiser => 320_000,
+            Self::CarbonBrushes => 1_000_000,
+            Self::ElectricalConnector => 8_192,
+            Self::BasicEnergiser => 10_000,
+            Self::AdvancedEnergiser => 100_000,
+            Self::ReinforcedEnergiser => 1_000_000,
             Self::BasicMotor => 16_000,
             Self::AdvancedMotor => 64_000,
             Self::ReinforcedMotor => 128_000,
-            Self::StreetLight => 256,
+            Self::StreetLight => 10_000,
             _ => 0,
         }
     }
@@ -232,23 +234,42 @@ impl MachineKind {
 #[derive(Debug, Clone)]
 pub struct MachineNode {
     pub kind: MachineKind,
+    /// Its state when it was last read.
+    pub state: Option<mod_api::BlockState>,
+    /// Its chunk is loaded; nothing happens otherwise.
+    pub loaded: bool,
+    pub facing: Option<Direction>,
+    /// The axis a coil turns about.
+    pub axis: Option<u8>,
     pub stored_fe: u64,
     pub last_synced_fe: u64,
-    pub gen_fe_per_tick: u64,
-    pub heat: u32,
-    pub fuel_ticks: u32,
+    /// What a coil makes this tick, or brushes gave last.
+    pub makes: u64,
+    /// The strength of the magnets around a coil.
+    pub magnets: u32,
+    pub heat: f32,
+    /// What goggles tell beside its heat: what it makes, pumps or draws, a second.
+    pub figure: f32,
+    pub fuel: i32,
+    /// Whether a rod shows as working.
+    pub working: bool,
     pub target_rpm: i32,
-    pub running: bool,
-    pub redstone_disabled: bool,
-    pub mag_impact: f32,
-    pub sky_exposed: bool,
-    pub pump_dir: Option<Direction>,
-    pub contained: bool,
-    pub overheat_ticks: u32,
+    /// The speed a motor or engine gives, and a motor's stress capacity (SU) and FE a tick.
+    pub turns: i32,
+    pub stress: f32,
+    pub used: u64,
+    /// The redstone signal at a motor, and whether it runs with one instead of without.
+    pub signal: bool,
+    pub wants_signal: bool,
+    /// A connector's mode is *Pull*.
+    pub pulls: bool,
     pub desired_light: u8,
+    /// The light an older save kept here, until it is set on the value box.
+    pub old_light: Option<u8>,
     pub ext_mult: f32,
     pub extra_energy_cap: u64,
-    pub stirling_tick: u8,
+    /// What an Energiser put into an item this tick, while it has one.
+    pub charging: Option<u64>,
     /// An Energiser's charge towards the item on the belt or depot below it
     /// (`EnergiserBehaviour.charged`).
     pub belt_charged: u64,
@@ -271,28 +292,61 @@ impl MachineNode {
         };
         Self {
             kind,
+            state: None,
+            loaded: false,
+            facing: None,
+            axis: None,
             stored_fe: 0,
             last_synced_fe: 0,
-            gen_fe_per_tick: 0,
-            heat: 0,
-            fuel_ticks: 0,
+            makes: 0,
+            magnets: 0,
+            heat: 0.0,
+            figure: 0.0,
+            fuel: 0,
+            working: false,
             target_rpm,
-            running: false,
-            redstone_disabled: false,
-            mag_impact: GENERATOR_PLAIN_IMPACT,
-            sky_exposed: false,
-            pump_dir: None,
-            contained: true,
-            overheat_ticks: 0,
+            turns: 0,
+            stress: 0.0,
+            used: 0,
+            signal: false,
+            wants_signal: false,
+            pulls: false,
             desired_light: 15,
+            old_light: None,
             ext_mult: 1.0,
             extra_energy_cap: 0,
-            stirling_tick: 0,
+            charging: None,
             belt_charged: 0,
             belt_needed: 0,
             belt_since_update: 0,
             belt_capacitor: false,
         }
+    }
+
+    pub fn capacity(&self) -> u64 {
+        self.kind.energy_capacity() + self.extra_energy_cap
+    }
+
+    /// Sets a motor's speed, within what it can turn at.
+    pub fn set_target(&mut self, rpm: i32) {
+        let most = self.kind.motor_spec().map_or(0, |(most, _)| most);
+        self.target_rpm = rpm.clamp(-most, most);
+    }
+
+    /// Takes up what others put into or took from the block's own energy store, which holds
+    /// `current`, since it was written.
+    pub fn take_buffer(&mut self, current: u64) {
+        let put = current.saturating_sub(self.last_synced_fe);
+        let taken = self.last_synced_fe.saturating_sub(current);
+        self.stored_fe = (self.stored_fe + put).min(self.capacity()).saturating_sub(taken);
+        self.last_synced_fe = current;
+    }
+
+    /// What the block's own energy store is to hold now, if that isn't what it holds. A motor
+    /// with an extension holds more than its store can.
+    pub fn give_buffer(&mut self) -> Option<u64> {
+        let fe = self.stored_fe.min(self.kind.energy_capacity());
+        (std::mem::replace(&mut self.last_synced_fe, fe) != fe).then_some(fe)
     }
 
     /// Marks the belt as having just asked (`sinceUpdate = 10`).
@@ -315,6 +369,7 @@ impl MachineNode {
         let moved = self.stored_fe.min(want);
         self.stored_fe -= moved;
         self.belt_charged = self.belt_charged.saturating_add(moved);
+        self.charging = Some(moved);
         moved
     }
 
@@ -406,6 +461,9 @@ pub fn energiser_needed(count: u32, cost: u64) -> u64 {
     u64::from(count).saturating_mul(cost)
 }
 
+/// What [`NewAgeWorld::connect`] says of connectors out of each other's reach.
+pub const TOO_FAR: &str = "create_new_age.sunrise.wire.too_far";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WireLink {
     pub a: [i32; 3],
@@ -418,21 +476,9 @@ pub struct WireLink {
 pub struct NewAgeWorld {
     pub nodes: HashMap<[i32; 3], MachineNode>,
     pub links: Vec<WireLink>,
+    /// The other mods' blocks around, as they were asked this tick.
+    pub foreign: BTreeMap<[i32; 3], crate::power::Foreign>,
 }
-
-const NEIGHBORS: [[i32; 3]; 6] = [
-    [1, 0, 0],
-    [-1, 0, 0],
-    [0, 1, 0],
-    [0, -1, 0],
-    [0, 0, 1],
-    [0, 0, -1],
-];
-
-/// Max heat stored per heat block (0..=1000).
-pub const MAX_HEAT: u32 = 1000;
-/// Fuel burn duration for one `nuclear_fuel` item (24,000 ticks = 20 minutes, upstream default).
-pub const NUCLEAR_FUEL_TICKS: u32 = 24_000;
 
 impl NewAgeWorld {
     pub fn ensure(&mut self, pos: [i32; 3], kind: MachineKind) -> &mut MachineNode {
@@ -464,7 +510,7 @@ impl NewAgeWorld {
             + i64::from(a[2] - b[2]).pow(2);
         let max = i64::from(tier.max_length());
         if d2 > max * max {
-            return Err("create_new_age.sunrise.wire.too_far");
+            return Err(TOO_FAR);
         }
         if self
             .links
@@ -477,505 +523,6 @@ impl NewAgeWorld {
         Ok(())
     }
 
-    /// Compute connected energy component and the maximum per-node transfer rate reaching each node
-    /// from any source (`CarbonBrushes` or `ElectricalConnector` with `stored_fe > 0`), enforcing
-    /// `WireTier::max_transfer_fe()` across wire links.
-    fn energy_component(&self, start: [i32; 3]) -> (Vec<[i32; 3]>, HashMap<[i32; 3], u64>) {
-        let mut seen = HashSet::new();
-        let mut q = VecDeque::new();
-        if self.nodes.get(&start).is_some_and(|n| n.kind.is_energy_node()) {
-            seen.insert(start);
-            q.push_back(start);
-        }
-        while let Some(cur) = q.pop_front() {
-            for link in &self.links {
-                let next = if link.a == cur {
-                    Some(link.b)
-                } else if link.b == cur {
-                    Some(link.a)
-                } else {
-                    None
-                };
-                if let Some(nb) = next
-                    && self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node())
-                    && seen.insert(nb)
-                {
-                    q.push_back(nb);
-                }
-            }
-            for [dx, dy, dz] in NEIGHBORS {
-                let nb = [cur[0] + dx, cur[1] + dy, cur[2] + dz];
-                if self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node()) && seen.insert(nb) {
-                    q.push_back(nb);
-                }
-            }
-        }
-        let comp: Vec<[i32; 3]> = seen.into_iter().collect();
-
-        // Compute bottleneck path capacity from every source in `comp` to every node in `comp`.
-        let mut best_rate: HashMap<[i32; 3], u64> = HashMap::new();
-        let mut bfs = VecDeque::new();
-        for &p in &comp {
-            if let Some(n) = self.nodes.get(&p)
-                && matches!(
-                    n.kind,
-                    MachineKind::CarbonBrushes | MachineKind::ElectricalConnector
-                )
-                && n.stored_fe > 0
-            {
-                best_rate.insert(p, u64::MAX);
-                bfs.push_back(p);
-            }
-        }
-        while let Some(cur) = bfs.pop_front() {
-            let cur_cap = best_rate[&cur];
-            for link in &self.links {
-                let next = if link.a == cur {
-                    Some(link.b)
-                } else if link.b == cur {
-                    Some(link.a)
-                } else {
-                    None
-                };
-                if let Some(nb) = next
-                    && self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node())
-                {
-                    let cand = cur_cap.min(link.tier.max_transfer_fe());
-                    if cand > best_rate.get(&nb).copied().unwrap_or(0) {
-                        best_rate.insert(nb, cand);
-                        bfs.push_back(nb);
-                    }
-                }
-            }
-            for [dx, dy, dz] in NEIGHBORS {
-                let nb = [cur[0] + dx, cur[1] + dy, cur[2] + dz];
-                if self.nodes.get(&nb).is_some_and(|n| n.kind.is_energy_node()) {
-                    let cand = cur_cap;
-                    if cand > best_rate.get(&nb).copied().unwrap_or(0) {
-                        best_rate.insert(nb, cand);
-                        bfs.push_back(nb);
-                    }
-                }
-            }
-        }
-
-        (comp, best_rate)
-    }
-
-    /// Advance one tick.
-    /// Returns `(heater_updates, rod_updates, kinetic_updates, street_light_updates, meltdown_positions)`.
-    #[allow(clippy::type_complexity)]
-    pub fn tick(
-        &mut self,
-        is_day: bool,
-    ) -> (
-        Vec<([i32; 3], &'static str)>,
-        Vec<([i32; 3], bool)>,
-        Vec<([i32; 3], bool, i32)>,
-        Vec<([i32; 3], u8)>,
-        Vec<[i32; 3]>,
-    ) {
-        let mut kinetic_updates = Vec::new();
-        // 1. Generator Coils push their FE/t into adjacent Carbon Brushes.
-        let coil_outputs: Vec<([i32; 3], u64)> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind == MachineKind::GeneratorCoil && n.gen_fe_per_tick > 0)
-            .map(|(&p, n)| (p, n.gen_fe_per_tick))
-            .collect();
-        for (pos, fe) in coil_outputs {
-            for [dx, dy, dz] in NEIGHBORS {
-                let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                if let Some(brush) = self.nodes.get_mut(&nb)
-                    && brush.kind == MachineKind::CarbonBrushes
-                {
-                    let cap = brush.kind.energy_capacity();
-                    brush.stored_fe = brush.stored_fe.saturating_add(fe).min(cap);
-                    break;
-                }
-            }
-        }
-
-        // 2. Distribute FE across connected energy components without ever voiding leftover FE.
-        let energy_positions: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind.is_energy_node())
-            .map(|(&p, _)| p)
-            .collect();
-        let mut seen = HashSet::new();
-        for pos in energy_positions {
-            if !seen.insert(pos) {
-                continue;
-            }
-            let (comp, rate_limit) = self.energy_component(pos);
-            for &p in &comp {
-                seen.insert(p);
-            }
-            let mut pool = 0u64;
-            for &p in &comp {
-                if let Some(n) = self.nodes.get_mut(&p)
-                    && matches!(
-                        n.kind,
-                        MachineKind::CarbonBrushes | MachineKind::ElectricalConnector
-                    )
-                {
-                    pool = pool.saturating_add(n.stored_fe);
-                    n.stored_fe = 0;
-                }
-            }
-            if pool == 0 {
-                continue;
-            }
-            // Feed energisers, motors, and street lights first, respecting WireTier::max_transfer_fe().
-            for &p in &comp {
-                if pool == 0 {
-                    break;
-                }
-                let max_rate = rate_limit.get(&p).copied().unwrap_or(0).min(16_384);
-                if let Some(n) = self.nodes.get_mut(&p)
-                    && matches!(
-                        n.kind,
-                        MachineKind::BasicEnergiser
-                            | MachineKind::AdvancedEnergiser
-                            | MachineKind::ReinforcedEnergiser
-                            | MachineKind::BasicMotor
-                            | MachineKind::AdvancedMotor
-                            | MachineKind::ReinforcedMotor
-                            | MachineKind::StreetLight
-                    )
-                {
-                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
-                    let take = room.min(pool).min(max_rate);
-                    n.stored_fe += take;
-                    pool -= take;
-                }
-            }
-            // Return leftover to carbon brushes first, then electrical connectors so nothing is voided.
-            for &p in &comp {
-                if pool == 0 {
-                    break;
-                }
-                if let Some(n) = self.nodes.get_mut(&p)
-                    && n.kind == MachineKind::CarbonBrushes
-                {
-                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
-                    let put = room.min(pool);
-                    n.stored_fe += put;
-                    pool -= put;
-                }
-            }
-            for &p in &comp {
-                if pool == 0 {
-                    break;
-                }
-                if let Some(n) = self.nodes.get_mut(&p)
-                    && n.kind == MachineKind::ElectricalConnector
-                {
-                    let room = (n.kind.energy_capacity() + n.extra_energy_cap).saturating_sub(n.stored_fe);
-                    let put = room.min(pool);
-                    n.stored_fe += put;
-                    pool -= put;
-                }
-            }
-        }
-
-        // 3. Nuclear reactor fuel burn, rod lighting, and containment/overheat meltdown checks.
-        let mut rod_updates = Vec::new();
-        let mut meltdowns = Vec::new();
-        let acceptors: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind == MachineKind::ReactorFuelAcceptor)
-            .map(|(&p, _)| p)
-            .collect();
-        let mut active_rod_positions = HashSet::new();
-        for pos in acceptors {
-            let burning = if let Some(n) = self.nodes.get_mut(&pos) {
-                if n.fuel_ticks > 0 {
-                    n.fuel_ticks -= 1;
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
-            if burning {
-                for dx in -2..=2 {
-                    for dy in -2..=2 {
-                        for dz in -2..=2 {
-                            let p = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                            if self
-                                .nodes
-                                .get(&p)
-                                .is_some_and(|n| n.kind == MachineKind::ReactorRod)
-                            {
-                                active_rod_positions.insert(p);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        let rod_list: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind == MachineKind::ReactorRod)
-            .map(|(&p, _)| p)
-            .collect();
-        for rpos in rod_list {
-            let active = active_rod_positions.contains(&rpos);
-            let was_active = self.nodes.get(&rpos).is_some_and(|n| n.heat > 0);
-            let contained = self.nodes.get(&rpos).is_none_or(|n| n.contained);
-            if let Some(n) = self.nodes.get_mut(&rpos) {
-                n.heat = if active { 1 } else { 0 };
-            }
-            if active != was_active {
-                rod_updates.push((rpos, active));
-            }
-            if active {
-                let adj_rods = NEIGHBORS
-                    .iter()
-                    .filter(|[dx, dy, dz]| {
-                        active_rod_positions.contains(&[rpos[0] + dx, rpos[1] + dy, rpos[2] + dz])
-                    })
-                    .count() as u32;
-                let heat_out = 10 + adj_rods * 5;
-                let mut vent_overheated = false;
-                for [dx, dy, dz] in NEIGHBORS {
-                    let nb = [rpos[0] + dx, rpos[1] + dy, rpos[2] + dz];
-                    if let Some(vent) = self.nodes.get_mut(&nb)
-                        && vent.kind == MachineKind::ReactorHeatVent
-                    {
-                        vent.heat = vent.heat.saturating_add(heat_out).min(MAX_HEAT);
-                        if vent.heat >= MAX_HEAT {
-                            vent_overheated = true;
-                        }
-                    }
-                }
-                if (!contained || vent_overheated)
-                    && let Some(rod) = self.nodes.get_mut(&rpos)
-                {
-                    rod.overheat_ticks += 1;
-                    if rod.overheat_ticks >= 40 {
-                        rod.overheat_ticks = 0;
-                        meltdowns.push(rpos);
-                    }
-                } else if let Some(rod) = self.nodes.get_mut(&rpos) {
-                    rod.overheat_ticks = rod.overheat_ticks.saturating_sub(1);
-                }
-            }
-        }
-
-        // 4. Solar Heating Plates generate heat ONLY during daytime AND when exposed to clear sky.
-        if is_day {
-            for node in self.nodes.values_mut() {
-                if !node.sky_exposed {
-                    continue;
-                }
-                match node.kind {
-                    MachineKind::BasicSolarPlate => {
-                        node.heat = node.heat.saturating_add(2).min(MAX_HEAT);
-                    }
-                    MachineKind::AdvancedSolarPlate => {
-                        node.heat = node.heat.saturating_add(8).min(MAX_HEAT);
-                    }
-                    _ => {}
-                }
-            }
-        }
-
-        // 5. Heat conduction across adjacent heat nodes + directional Heat Pump.
-        let heat_positions: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind.is_heat_node())
-            .map(|(&p, _)| p)
-            .collect();
-        let mut deltas: HashMap<[i32; 3], i32> = HashMap::new();
-        for &pos in &heat_positions {
-            let node = &self.nodes[&pos];
-            if node.kind == MachineKind::HeatPump {
-                if let Some(out_dir) = node.pump_dir {
-                    let out_off = dir_offset(out_dir);
-                    let in_off = [-out_off[0], -out_off[1], -out_off[2]];
-                    let in_pos = [pos[0] + in_off[0], pos[1] + in_off[1], pos[2] + in_off[2]];
-                    let out_pos = [pos[0] + out_off[0], pos[1] + out_off[1], pos[2] + out_off[2]];
-                    if let Some(src) = self.nodes.get(&in_pos)
-                        && src.kind.is_heat_node()
-                        && src.heat > 0
-                    {
-                        let pull = src.heat.min(16) as i32;
-                        *deltas.entry(in_pos).or_default() -= pull;
-                        *deltas.entry(pos).or_default() += pull;
-                    }
-                    if node.heat > 0
-                        && let Some(dst) = self.nodes.get(&out_pos)
-                        && dst.kind.is_heat_node()
-                    {
-                        let room = MAX_HEAT.saturating_sub(dst.heat);
-                        let push = node.heat.min(room).min(16) as i32;
-                        if push > 0 {
-                            *deltas.entry(pos).or_default() -= push;
-                            *deltas.entry(out_pos).or_default() += push;
-                        }
-                    }
-                }
-                continue;
-            }
-            let h = node.heat;
-            if h == 0 {
-                continue;
-            }
-            for [dx, dy, dz] in NEIGHBORS {
-                let nb = [pos[0] + dx, pos[1] + dy, pos[2] + dz];
-                if let Some(other) = self.nodes.get(&nb)
-                    && other.kind.is_heat_node()
-                    && h > other.heat + 1
-                {
-                    let transfer = ((h - other.heat) / 4).max(1) as i32;
-                    *deltas.entry(pos).or_default() -= transfer;
-                    *deltas.entry(nb).or_default() += transfer;
-                }
-            }
-        }
-        let mut heater_updates = Vec::new();
-        for pos in heat_positions {
-            let delta = deltas.get(&pos).copied().unwrap_or(0);
-            if let Some(node) = self.nodes.get_mut(&pos) {
-                let old_tier = heater_blaze_state(node.heat);
-                let mut next = (node.heat as i32 + delta).clamp(0, MAX_HEAT as i32) as u32;
-                if node.kind == MachineKind::Heater && next > 0 {
-                    next = next.saturating_sub(1);
-                }
-                node.heat = next;
-                if node.kind == MachineKind::Heater {
-                    let new_tier = heater_blaze_state(node.heat);
-                    if new_tier != old_tier {
-                        heater_updates.push((pos, new_tier));
-                    }
-                } else if node.kind == MachineKind::StirlingEngine {
-                    node.stirling_tick = (node.stirling_tick + 1) % 20;
-                    if node.stirling_tick == 0 {
-                        let (now_running, want_rpm) = if node.heat > 100 {
-                            node.heat -= 100;
-                            (true, 32)
-                        } else if node.heat > 50 {
-                            node.heat -= 50;
-                            (true, 16)
-                        } else {
-                            (false, 0)
-                        };
-                        if now_running != node.running || want_rpm != node.target_rpm {
-                            node.running = now_running;
-                            node.target_rpm = want_rpm;
-                            kinetic_updates.push((pos, now_running, want_rpm));
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Electric Motors consume FE/t proportional to total SU * ext_mult, respecting redstone disable.
-        let motor_positions: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind.is_motor())
-            .map(|(&p, _)| p)
-            .collect();
-        for pos in motor_positions {
-            if let Some(node) = self.nodes.get_mut(&pos)
-                && let Some((_, total_su)) = node.kind.motor_spec()
-            {
-                let rpm = node.target_rpm;
-                let cost = if rpm == 0 {
-                    0
-                } else {
-                    motor_fe_per_tick(total_su, node.ext_mult)
-                };
-                let now_running = if !node.redstone_disabled && cost > 0 && node.stored_fe >= cost {
-                    node.stored_fe -= cost;
-                    true
-                } else {
-                    false
-                };
-                if now_running != node.running {
-                    node.running = now_running;
-                    kinetic_updates.push((pos, now_running, rpm));
-                }
-            }
-        }
-
-        // 7. Street Lights draw 1 FE/t when desired_light > 0; drop to 0 when unpowered.
-        let mut street_light_updates = Vec::new();
-        let light_positions: Vec<[i32; 3]> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.kind == MachineKind::StreetLight)
-            .map(|(&p, _)| p)
-            .collect();
-        for pos in light_positions {
-            if let Some(node) = self.nodes.get_mut(&pos) {
-                let want = if node.desired_light > 0 && node.stored_fe >= 1 {
-                    node.stored_fe -= 1;
-                    node.desired_light
-                } else {
-                    0
-                };
-                let lit_now = want > 0;
-                if lit_now != node.running {
-                    node.running = lit_now;
-                    street_light_updates.push((pos, want));
-                }
-            }
-        }
-
-        (
-            heater_updates,
-            rod_updates,
-            kinetic_updates,
-            street_light_updates,
-            meltdowns,
-        )
-    }
-
-    /// Consume `cost_fe` from an Energiser (and any connected Carbon Brushes in its component).
-    pub fn drain_energiser(&mut self, pos: [i32; 3], cost_fe: u64) -> bool {
-        let (comp, _) = self.energy_component(pos);
-        let mut avail = self.nodes.get(&pos).map_or(0, |n| n.stored_fe);
-        for &p in &comp {
-            if p != pos
-                && let Some(n) = self.nodes.get(&p)
-                && n.kind == MachineKind::CarbonBrushes
-            {
-                avail = avail.saturating_add(n.stored_fe);
-            }
-        }
-        if avail < cost_fe {
-            return false;
-        }
-        let mut left = cost_fe;
-        if let Some(n) = self.nodes.get_mut(&pos) {
-            let take = n.stored_fe.min(left);
-            n.stored_fe -= take;
-            left -= take;
-        }
-        for p in comp {
-            if left == 0 {
-                break;
-            }
-            if p != pos
-                && let Some(n) = self.nodes.get_mut(&p)
-                && n.kind == MachineKind::CarbonBrushes
-            {
-                let take = n.stored_fe.min(left);
-                n.stored_fe -= take;
-                left -= take;
-            }
-        }
-        true
-    }
 }
 
 pub fn dir_offset(d: Direction) -> [i32; 3] {
@@ -989,54 +536,60 @@ pub fn dir_offset(d: Direction) -> [i32; 3] {
     }
 }
 
-/// 24 offsets in the 5x5 ring perpendicular to `axis` (for Generator Coil magnet scanning).
-pub fn coil_magnet_ring_offsets(axis: &str) -> Vec<[i32; 3]> {
-    let mut out = Vec::with_capacity(24);
-    for a in -2..=2 {
-        for b in -2..=2 {
-            if a == 0 && b == 0 {
-                continue;
-            }
-            let off = match axis {
-                "x" => [0, a, b],
-                "z" => [a, b, 0],
-                _ => [a, 0, b],
-            };
-            out.push(off);
-        }
+pub const DIRECTIONS: [Direction; 6] = [
+    Direction::Down,
+    Direction::Up,
+    Direction::North,
+    Direction::South,
+    Direction::West,
+    Direction::East,
+];
+
+/// The place next to `pos`, that way.
+pub fn offset(pos: [i32; 3], dir: Direction) -> [i32; 3] {
+    let o = dir_offset(dir);
+    std::array::from_fn(|i| pos[i].wrapping_add(o[i]))
+}
+
+/// The axis a direction lies on: 0 for x, 1 for y, 2 for z.
+pub fn axis_of(dir: Direction) -> u8 {
+    match dir {
+        Direction::West | Direction::East => 0,
+        Direction::Down | Direction::Up => 1,
+        Direction::North | Direction::South => 2,
+    }
+}
+
+/// Where magnets act on a Generator Coil turning about `axis`: the middle three places of each
+/// side of the square two blocks around it.
+pub fn coil_magnet_offsets(axis: u8) -> [[i32; 3]; 12] {
+    let mut out = [[0; 3]; 12];
+    let (u, v) = match axis {
+        0 => (1, 2),
+        1 => (0, 2),
+        _ => (0, 1),
+    };
+    for (i, at) in out.iter_mut().enumerate() {
+        let along = (i % 3) as i32 - 1;
+        let far = if i % 2 == 0 { 2 } else { -2 };
+        let (a, b) = if i < 6 { (u, v) } else { (v, u) };
+        at[a] = far;
+        at[b] = if i % 2 == 0 { along } else { -along };
     }
     out
 }
 
-/// Whether `block_id` can act as a reactor containment wall around a `reactor_rod`.
-pub fn is_reactor_containment(block_id: &str) -> bool {
-    matches!(
-        block_id,
-        "create_new_age:reactor_casing"
-            | "create_new_age:reactor_glass"
-            | "create_new_age:reactor_heat_vent"
-            | "create_new_age:reactor_fuel_acceptor"
-            | "create_new_age:reactor_rod"
-    )
-}
-
-/// Compute catenary wire ribbon quads between `[0.5, 0.5, 0.5]` and `target_rel + 0.5`.
-pub fn catenary_segments(target_rel: [f32; 3], steps: usize) -> Vec<([f32; 3], [f32; 3])> {
+/// The straight pieces a wire hanging from `from` to `to` is drawn as.
+pub fn catenary_segments(from: [f32; 3], to: [f32; 3], steps: usize) -> Vec<([f32; 3], [f32; 3])> {
     let steps = steps.max(2);
-    let len = (target_rel[0] * target_rel[0]
-        + target_rel[1] * target_rel[1]
-        + target_rel[2] * target_rel[2])
-        .sqrt();
+    let way: [f32; 3] = std::array::from_fn(|i| to[i] - from[i]);
+    let len = way.iter().map(|v| v * v).sum::<f32>().sqrt();
     let sag = (len * 0.04).min(0.8);
     let pts: Vec<[f32; 3]> = (0..=steps)
         .map(|i| {
             let t = i as f32 / steps as f32;
             let drop = 4.0 * sag * t * (1.0 - t);
-            [
-                0.5 + target_rel[0] * t,
-                0.5 + target_rel[1] * t - drop,
-                0.5 + target_rel[2] * t,
-            ]
+            [from[0] + way[0] * t, from[1] + way[1] * t - drop, from[2] + way[2] * t]
         })
         .collect();
     pts.windows(2).map(|w| (w[0], w[1])).collect()
@@ -1050,6 +603,8 @@ pub fn magnet_strength(block_id: &str) -> u32 {
         "create_new_age:layered_magnet" => 4,
         "create_new_age:fluxuated_magnetite" => 8,
         "create_new_age:netherite_magnet" => 24,
+        // `#create_new_age:magnet/force_4`.
+        "minecraft:respawn_anchor" => 4,
         _ => 0,
     }
 }
@@ -1062,40 +617,14 @@ pub fn generator_total_impact(total_magnet_strength: u32) -> f32 {
 /// Compute FE/t output of a Generator Coil from surrounding magnet strength and rotational RPM
 /// (`(int)(magnet_strength * |rpm| * suToEnergy)`).
 pub fn generator_fe_per_tick(total_magnet_strength: u32, rpm: f32) -> u64 {
-    if total_magnet_strength == 0 || rpm.abs() < 1.0 {
+    if total_magnet_strength == 0 {
         return 0;
     }
     ((f64::from(total_magnet_strength) * f64::from(rpm.abs())) * SU_TO_ENERGY) as u64
 }
 
-/// FE/t drawn by an Electric Motor (`ceil(total_su * ext_mult * suToEnergy)`).
-pub fn motor_fe_per_tick(total_su: f32, ext_mult: f32) -> u64 {
-    ((f64::from(total_su) * f64::from(ext_mult)) * SU_TO_ENERGY)
-        .ceil()
-        .max(1.0) as u64
-}
-
-/// Stress capacity per RPM provided by an Electric Motor (`(total_su * ext_mult) / |rpm|`).
-pub fn motor_capacity_per_rpm(total_su: f32, ext_mult: f32, rpm: i32) -> f32 {
-    if rpm == 0 {
-        0.0
-    } else {
-        (total_su * ext_mult) / (rpm.unsigned_abs() as f32)
-    }
-}
-
-/// Map heat level (0..=1000) on a New Age Heater to its Create Blaze Burner heat tier string.
-pub fn heater_blaze_state(heat: u32) -> &'static str {
-    match heat {
-        0 => "none",
-        1..=100 => "smouldering",
-        101..=300 => "fading",
-        301..=700 => "kindled",
-        _ => "seething",
-    }
-}
-
 /// Built-in energising recipe mapping (`input_item -> (output_item, energy_fe)`).
+#[cfg(not(test))]
 pub fn builtin_energising(item_id: &str) -> Option<(&'static str, u64)> {
     match item_id {
         "minecraft:iron_ingot" => Some(("create_new_age:overcharged_iron", 1000)),
@@ -1107,31 +636,17 @@ pub fn builtin_energising(item_id: &str) -> Option<(&'static str, u64)> {
     }
 }
 
-/// Energy capacity / rate multiplier for each Energiser tier.
-pub fn energiser_tier_name(block_id: &str) -> Option<&'static str> {
-    match block_id {
-        "create_new_age:basic_energiser" => Some("Basic"),
-        "create_new_age:advanced_energiser" => Some("Advanced"),
-        "create_new_age:reinforced_energiser" => Some("Reinforced"),
-        _ => None,
-    }
-}
-
-pub fn rotate_horizontal(facing: &str) -> &'static str {
-    match facing {
-        "north" => "east",
-        "east" => "south",
-        "south" => "west",
-        _ => "north",
-    }
-}
-
-pub fn cycle_axis(axis: &str) -> &'static str {
-    match axis {
-        "y" => "x",
-        "x" => "z",
-        _ => "y",
-    }
+/// A quarter turn of `facing` about the axis of a clicked face, clockwise, as Create's wrench
+/// turns a block; None when it doesn't turn that way.
+pub fn turned(facing: Direction, face: Direction) -> Option<Direction> {
+    use Direction::{Down, East, North, South, Up, West};
+    let about = match axis_of(face) {
+        0 => [Up, North, Down, South],
+        1 => [North, East, South, West],
+        _ => [Up, East, Down, West],
+    };
+    let at = about.iter().position(|d| *d == facing)?;
+    Some(about[(at + 1) % 4])
 }
 
 #[cfg(test)]
@@ -1139,145 +654,62 @@ mod tests {
     use super::*;
 
     #[test]
-    fn generator_feeds_brushes_and_wire_linked_energiser_within_wire_tier() {
-        let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::GeneratorCoil).gen_fe_per_tick = 2000;
-        world.ensure([1, 64, 0], MachineKind::CarbonBrushes);
-        world.ensure([1, 65, 0], MachineKind::ElectricalConnector);
-        world.ensure([8, 65, 0], MachineKind::ElectricalConnector);
-        world.ensure([8, 64, 0], MachineKind::BasicEnergiser);
-        world
-            .connect([1, 65, 0], [8, 65, 0], WireTier::Copper)
-            .unwrap();
-
-        world.tick(true);
-        // Copper wire caps transfer at 1,024 FE/t rather than 16,384.
-        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 1_024);
-        assert!(world.drain_energiser([8, 64, 0], 1000));
-        assert_eq!(world.nodes[&[8, 64, 0]].stored_fe, 24);
-        assert!(!world.drain_energiser([8, 64, 0], 5000));
-    }
-
-    #[test]
-    fn connector_without_carbon_brushes_does_not_void_leftover_fe() {
-        let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::ElectricalConnector).stored_fe = 3000;
-        world.ensure([5, 64, 0], MachineKind::ElectricalConnector);
-        world.ensure([5, 63, 0], MachineKind::BasicEnergiser);
-        world
-            .connect([0, 64, 0], [5, 64, 0], WireTier::Copper)
-            .unwrap();
-
-        world.tick(true);
-        // 1,024 FE transferred to energiser; remaining 1,976 FE MUST stay in connector (not voided).
-        assert_eq!(world.nodes[&[5, 63, 0]].stored_fe, 1_024);
-        let total_connectors: u64 =
-            world.nodes[&[0, 64, 0]].stored_fe + world.nodes[&[5, 64, 0]].stored_fe;
-        assert_eq!(total_connectors, 1_976);
-    }
-
-    #[test]
-    fn solar_plates_require_sky_exposure_and_heat_pump_pumps_directionally() {
-        let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::BasicSolarPlate).sky_exposed = false;
-        world.tick(true);
-        assert_eq!(world.nodes[&[0, 64, 0]].heat, 0);
-
-        world.nodes.get_mut(&[0, 64, 0]).unwrap().sky_exposed = true;
-        world.ensure([1, 64, 0], MachineKind::HeatPump).pump_dir = Some(Direction::East);
-        world.ensure([2, 64, 0], MachineKind::HeatPipe);
-        for _ in 0..20 {
-            world.tick(true);
+    fn a_coil_feels_the_twelve_places_two_blocks_around_it() {
+        for axis in 0..3 {
+            let mut at = coil_magnet_offsets(axis).to_vec();
+            at.sort_unstable();
+            at.dedup();
+            assert_eq!(at.len(), 12);
+            for o in at {
+                assert_eq!(o[axis as usize], 0);
+                let mut far = o.map(i32::abs);
+                far.sort_unstable();
+                assert!(matches!(far, [0, 0, 2] | [0, 1, 2]), "{o:?}");
+            }
         }
-        assert!(world.nodes[&[2, 64, 0]].heat > 0);
-    }
-
-    #[test]
-    fn coil_ring_scans_5x5_perpendicular_ring_and_reactor_meltdown_triggers() {
-        let ring = coil_magnet_ring_offsets("y");
-        assert_eq!(ring.len(), 24);
-        assert!(ring.contains(&[2, 0, 2]));
-        assert!(!ring.contains(&[0, 0, 0]));
-        assert!(ring.iter().all(|[_, y, _]| *y == 0));
-
-        let mut world = NewAgeWorld::default();
-        world.ensure([10, 64, 0], MachineKind::ReactorFuelAcceptor).fuel_ticks = 100;
-        let rod = world.ensure([11, 64, 0], MachineKind::ReactorRod);
-        rod.contained = false;
-        let mut meltdowns = Vec::new();
-        for _ in 0..45 {
-            let (_, _, _, _, m) = world.tick(false);
-            meltdowns.extend(m);
-        }
-        assert!(meltdowns.contains(&[11, 64, 0]));
-    }
-
-    #[test]
-    fn motors_respect_redstone_and_street_light_draws_fe() {
-        let mut world = NewAgeWorld::default();
-        let motor = world.ensure([0, 64, 0], MachineKind::BasicMotor);
-        motor.stored_fe = 100;
-        motor.redstone_disabled = true;
-        let (_, _, k1, _, _) = world.tick(false);
-        assert!(k1.is_empty());
-        assert_eq!(world.nodes[&[0, 64, 0]].stored_fe, 100);
-
-        world.nodes.get_mut(&[0, 64, 0]).unwrap().redstone_disabled = false;
-        let (_, _, k2, _, _) = world.tick(false);
-        assert_eq!(k2, vec![([0, 64, 0], true, 16)]);
-        assert_eq!(world.nodes[&[0, 64, 0]].stored_fe, 85);
-
-        let lamp = world.ensure([3, 64, 0], MachineKind::StreetLight);
-        lamp.stored_fe = 1;
-        lamp.desired_light = 15;
-        let (_, _, _, l1, _) = world.tick(false);
-        assert_eq!(l1, vec![([3, 64, 0], 15)]);
-        let (_, _, _, l2, _) = world.tick(false);
-        assert_eq!(l2, vec![([3, 64, 0], 0)]);
-    }
-
-    #[test]
-    fn computes_magnetic_generator_output_motor_su_and_heater_tiers() {
-        let strength = magnet_strength("create_new_age:netherite_magnet") * 4;
-        assert_eq!(strength, 96);
-        assert_eq!(generator_total_impact(strength), 120.0);
-        assert_eq!(generator_total_impact(0), 24.0);
-        // 96 * 64 * 0.029296875 = 180 FE/t
-        assert_eq!(generator_fe_per_tick(strength, 64.0), 180);
+        // Twelve netherite magnets at 256 RPM.
+        assert_eq!(generator_fe_per_tick(12 * 24, 256.0), 2_160);
+        assert_eq!(generator_total_impact(12 * 24), 312.0);
         assert_eq!(generator_fe_per_tick(0, 256.0), 0);
-        assert_eq!(motor_fe_per_tick(512.0, 1.0), 15);
-        assert_eq!(motor_fe_per_tick(2048.0, 1.0), 60);
-        assert_eq!(motor_fe_per_tick(8192.0, 1.0), 240);
-        assert_eq!(motor_capacity_per_rpm(512.0, 1.0, 32), 16.0);
-        assert_eq!(motor_capacity_per_rpm(512.0, 2.0, 128), 8.0);
-        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(256.0), 100);
-        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(0.0), 0);
-        assert_eq!(heater_blaze_state(0), "none");
-        assert_eq!(heater_blaze_state(500), "kindled");
-        assert_eq!(heater_blaze_state(900), "seething");
-        assert_eq!(catenary_segments([8.0, 0.0, 0.0], 8).len(), 8);
+        assert_eq!(magnet_strength("minecraft:respawn_anchor"), 4);
     }
 
     #[test]
-    fn stirling_engine_runs_at_16_or_32_rpm_based_on_heat() {
-        let mut world = NewAgeWorld::default();
-        world.ensure([0, 64, 0], MachineKind::StirlingEngine).heat = 80;
-        let mut updates = Vec::new();
-        for _ in 0..20 {
-            let (_, _, k, _, _) = world.tick(false);
-            updates.extend(k);
-        }
-        assert_eq!(updates, vec![([0, 64, 0], true, 16)]);
-        assert_eq!(world.nodes[&[0, 64, 0]].heat, 30);
+    fn energisers_charge_by_their_speed_and_hold_ten_times_as_much_a_tier() {
+        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(256.0), 100);
+        assert_eq!(MachineKind::ReinforcedEnergiser.energiser_rate_at(-256.0), 1_600);
+        assert_eq!(MachineKind::BasicEnergiser.energiser_rate_at(9.0), 0);
+        assert_eq!(MachineKind::ReinforcedEnergiser.energy_capacity(), 1_000_000);
+    }
 
-        world.nodes.get_mut(&[0, 64, 0]).unwrap().heat = 150;
-        updates.clear();
-        for _ in 0..20 {
-            let (_, _, k, _, _) = world.tick(false);
-            updates.extend(k);
+    #[test]
+    fn a_wrench_turns_a_block_about_the_face_it_is_used_on() {
+        for face in DIRECTIONS {
+            for facing in DIRECTIONS {
+                let next = turned(facing, face);
+                assert_eq!(next.is_none(), axis_of(facing) == axis_of(face));
+                let mut at = facing;
+                for _ in 0..4 {
+                    at = turned(at, face).unwrap_or(at);
+                }
+                assert_eq!(at, facing);
+            }
         }
-        assert_eq!(updates, vec![([0, 64, 0], true, 32)]);
-        assert_eq!(world.nodes[&[0, 64, 0]].heat, 50);
+        assert_eq!(turned(Direction::North, Direction::Up), Some(Direction::East));
+    }
+
+    #[test]
+    fn a_motor_keeps_what_its_extension_holds_beyond_its_own_store() {
+        let mut motor = MachineNode::new(MachineKind::BasicMotor);
+        motor.extra_energy_cap = 64_000;
+        motor.stored_fe = 70_000;
+        assert_eq!(motor.give_buffer(), Some(16_000));
+        motor.take_buffer(16_000);
+        assert_eq!(motor.stored_fe, 70_000, "nobody touched it");
+        motor.take_buffer(15_000);
+        assert_eq!(motor.stored_fe, 69_000, "someone took 1000");
+        assert_eq!(motor.give_buffer(), Some(16_000));
+        assert_eq!(motor.give_buffer(), None, "it is there already");
     }
 
     #[test]

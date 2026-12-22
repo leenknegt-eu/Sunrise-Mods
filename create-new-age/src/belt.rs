@@ -76,7 +76,7 @@ impl Mirror {
 /// Changes the machine node of `dim` at `pos`, if the world has it.
 #[cfg(not(test))]
 fn with_node<R>(dim: &str, pos: [i32; 3], f: impl FnOnce(&mut MachineNode) -> R) -> Option<R> {
-    crate::WORLDS.with_borrow_mut(|worlds| {
+    crate::machines::WORLDS.with_borrow_mut(|worlds| {
         worlds
             .get_mut(dim)
             .and_then(|world| world.nodes.get_mut(&pos))
@@ -252,6 +252,7 @@ fn process(
         let after = capacitor_after(stored, moved, capacity);
         with_node(&dim, machine_pos, |node| {
             node.stored_fe = node.stored_fe.saturating_sub(moved);
+            node.charging = Some(moved);
             match after {
                 CapacitorAfter::Charging { charged, needed } => {
                     node.belt_charged = charged;
@@ -322,8 +323,7 @@ fn process(
     }
     with_node(&dim, machine_pos, |node| {
         let excess = node.belt_charged.saturating_sub(needed);
-        let cap = node.kind.energy_capacity() + node.extra_energy_cap;
-        node.stored_fe = node.stored_fe.saturating_add(excess).min(cap);
+        node.stored_fe = node.stored_fe.saturating_add(excess).min(node.capacity());
         node.belt_reset();
     });
     mirror(
