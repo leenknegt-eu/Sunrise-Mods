@@ -12,10 +12,20 @@ mod text_plate;
 
 use engine::{recolor_container, wrench_dndecor};
 use mod_api::{
-    self, BlockUpdateFlags, ClientHost, Flow, Hand, Hooks, HostBlockStates, HostSide,
-    InteractionResult, RightClickBlockEvent, ScreenInitPostEvent, ScreenRenderPostEvent,
+    self, BlockUpdateFlags, ClientHost, Flow, Hand, Hooks, Host, HostBlockStates, HostSide,
+    InteractionResult, ItemStack, RightClickBlockEvent, ScreenInitPostEvent, ScreenRenderPostEvent,
     ServerHost, ServerStoppedEvent, SoundSource, TagsUpdatedEvent,
 };
+
+#[cfg(not(test))]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    create::api::wrench::is_wrench_stack(host, stack)
+}
+
+#[cfg(test)]
+fn is_wrench(host: &dyn Host, stack: &ItemStack) -> bool {
+    stack.item().id(host) == Some("create:wrench")
+}
 
 #[derive(Default)]
 struct DesignNDecor;
@@ -98,7 +108,7 @@ impl Hooks for DesignNDecor {
         let sneaking = player.entity().is_shift_key_down(&*host) == Some(true);
         let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
 
-        if held_id.as_deref() == Some("create:wrench") {
+        if click.stack.is_some_and(|s| is_wrench(&*host, s)) {
             // Boilers grow and shrink with their structure blocks, and a smallest one that is
             // wrenched while sneaking is picked up.
             if boiler::handles(&block_id) {
@@ -191,5 +201,23 @@ impl Hooks for DesignNDecor {
         }
 
         Flow::Continue
+    }
+}
+
+#[cfg(test)]
+mod registration_tests {
+    use mod_api::ModEntry;
+
+    fn mods() -> Vec<ModEntry> {
+        vec![ModEntry::new("dndecor", Box::new(super::DesignNDecor))]
+    }
+
+    /// The game refuses to start over a part attached to one block twice, and a block entity
+    /// part is already its blocks' part.
+    #[test]
+    fn the_registration_is_not_refused() {
+        mod_api::testing::with_mods(mods().into(), || {
+            mod_api::__private::part_tests::install_parts_fixture(&mods()).unwrap();
+        });
     }
 }

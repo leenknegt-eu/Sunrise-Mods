@@ -7,11 +7,14 @@ use crate::engine::{
     dir_offset, face_attached_placement, lamp_power_transition, stepped_lever_next,
     stepped_lever_pitch, switch_connected_dir, switch_signal,
 };
+#[cfg(not(test))]
+use mod_api::Text;
 use mod_api::{
-    BlockPart, BlockSignalEvent, BlockState, BlockUpdateFlags, Compound, Direction, HostBlockStates,
-    HostSide, InteractionResult, IsSignalSourceEvent, LevelHost, LevelSide, LevelWriteHost,
-    NeighborChangedEvent, NeighbourUpdate, OnPlaceEvent, PlacementSource, Registrar, SoundSource,
-    StateForPlacementEvent, Tag, UseWithoutItemEvent,
+    BlockEntityPart, BlockEntityUpdateTagEvent, BlockPart, BlockSignalEvent, BlockState,
+    BlockUpdateFlags, Compound, Direction, HostBlockStates, HostSide, InteractionResult,
+    IsSignalSourceEvent, LevelHost, LevelSide, LevelWriteHost, NeighborChangedEvent,
+    NeighbourUpdate, OnPlaceEvent, PlacementSource, Registrar, SoundSource, StateForPlacementEvent,
+    Tag, UseWithoutItemEvent,
 };
 
 const LAMP_SUFFIXES: [&str; 8] = [
@@ -34,12 +37,40 @@ pub fn register(r: &mut dyn Registrar) {
         .block_entity_type("breaker_switch")
         .blocks(&["dndecor:breaker_switch"])
         .build();
-    let _ = (&stepped_be, &breaker_be);
+    let _ = r.block_entity_part(&stepped_be, SwitchPart { analog: true });
+    let _ = r.block_entity_part(&breaker_be, SwitchPart { analog: false });
 
-    let k = r.block_key("dndecor:stepped_lever");
-    r.block_part(k, SwitchPart { analog: true });
-    let k = r.block_key("dndecor:breaker_switch");
-    r.block_part(k, SwitchPart { analog: false });
+    #[cfg(not(test))]
+    {
+        let _ = create::api::goggles::register_goggle_tooltip(
+            "dndecor:stepped_lever",
+            |query, lines| {
+                let power = switch_power_from_nbt(query.data, true);
+                lines.push(create::api::goggles::for_goggles(
+                    Text::translate(
+                        "create.tooltip.analogStrength",
+                        vec![Text::literal(power.to_string())],
+                    ),
+                    0,
+                ));
+                true
+            },
+        );
+        let _ = create::api::goggles::register_goggle_tooltip(
+            "dndecor:breaker_switch",
+            |query, lines| {
+                let power = switch_power_from_nbt(query.data, false);
+                lines.push(create::api::goggles::for_goggles(
+                    Text::translate(
+                        "create.tooltip.analogStrength",
+                        vec![Text::literal(power.to_string())],
+                    ),
+                    0,
+                ));
+                true
+            },
+        );
+    }
 
     for mat in LAMP_SUFFIXES {
         let lk = r.block_key(&format!("dndecor:{mat}_lamp"));
@@ -189,6 +220,28 @@ impl BlockPart for SwitchPart {
     }
 }
 
+#[mod_api::sunrise_part]
+impl BlockEntityPart for SwitchPart {
+    fn block_entity_update_tag(
+        &self,
+        event: &mut BlockEntityUpdateTagEvent<'_>,
+    ) -> Option<Compound> {
+        let key = if self.analog { "Power" } else { "Powered" };
+        let value = event.entity.nbt().get(&key.into())?.clone();
+        Some(Compound::from([(key.into(), value)]))
+    }
+}
+
+fn switch_power_from_nbt(data: &Compound, analog: bool) -> i32 {
+    if analog {
+        nbt_int(data, "Power").unwrap_or(0).clamp(0, 15)
+    } else if nbt_int(data, "Powered").unwrap_or(0) != 0 {
+        15
+    } else {
+        0
+    }
+}
+
 fn read_switch_power(level: &dyn LevelHost, pos: [i32; 3], analog: bool) -> i32 {
     let Some(be) = level.block_entity(pos) else {
         return 0;
@@ -196,13 +249,7 @@ fn read_switch_power(level: &dyn LevelHost, pos: [i32; 3], analog: bool) -> i32 
     let Some(data) = level.block_entity_data(be) else {
         return 0;
     };
-    if analog {
-        nbt_int(&data, "Power").unwrap_or(0).clamp(0, 15)
-    } else if nbt_int(&data, "Powered").unwrap_or(0) != 0 {
-        15
-    } else {
-        0
-    }
+    switch_power_from_nbt(&data, analog)
 }
 
 fn nbt_int(c: &Compound, key: &str) -> Option<i32> {

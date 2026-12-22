@@ -357,8 +357,100 @@ pub fn register(r: &mut dyn Registrar) {
             let _ = create::api::blocks::acts_as(r, id, &be, create_block);
         }
     }
+    #[cfg(not(test))]
+    register_belt_arm_point();
     #[cfg(test)]
     let _ = &family;
+}
+
+/// Mechanical arm interaction point for `dndecor:belt`, which acts as `create:belt` and so does
+/// not inherit Create's built-in belt point.
+#[cfg(not(test))]
+fn register_belt_arm_point() {
+    use create::api::arms::{Input, InteractionPoint, Point, Transfer, register_point};
+    use mod_api::{Direction, ITEMS, ItemResource};
+
+    fn insert_belt(transfer: Transfer<'_>, point: Point, stack: ItemStack) -> Option<ItemStack> {
+        let host = match transfer {
+            Transfer::Simulate(host) => {
+                let Some(be) = host.block_entity(point.level, point.pos) else {
+                    return Some(stack);
+                };
+                // Simulate: report room if slot 0 is empty or holds a stackable item below its limit.
+                return match be.item_slot(host, 0) {
+                    Ok(None) => None,
+                    Ok(Some(cur)) if cur.is_stackable_with(&stack) => {
+                        let max = host.max_stack_size(cur.item()).unwrap_or(64);
+                        if cur.count() >= max {
+                            Some(stack)
+                        } else {
+                            let room = max - cur.count();
+                            if stack.count() <= room {
+                                None
+                            } else {
+                                stack.shrink(room)
+                            }
+                        }
+                    }
+                    _ => Some(stack),
+                };
+            }
+            Transfer::Commit(host) => host,
+        };
+        let Some(cap) = point.level.capability(host, &ITEMS, point.pos, Some(Direction::Up))
+        else {
+            return Some(stack);
+        };
+        let resource = ItemResource::of(&stack);
+        let offered = stack.count();
+        let inserted = host
+            .transaction(|host, tx| {
+                mod_api::resource_util::insert_stacking(host, &cap, &resource, offered, Some(tx))
+                    .map_err(drop)
+            })
+            .unwrap_or(0);
+        if inserted >= offered {
+            None
+        } else {
+            stack.shrink(inserted)
+        }
+    }
+
+    fn take_belt(transfer: Transfer<'_>, point: Point, slot: u16, max: u8) -> Option<ItemStack> {
+        let index = usize::from(slot);
+        match transfer {
+            Transfer::Simulate(host) => {
+                let be = host.block_entity(point.level, point.pos)?;
+                let mut stack = be.item_slot(host, u32::from(slot)).ok()??;
+                let want = u32::from(max).min(stack.count());
+                if want == 0 {
+                    return None;
+                }
+                let _ = stack.set_count(want);
+                Some(stack)
+            }
+            Transfer::Commit(host) => {
+                let cap = point.level.capability(host, &ITEMS, point.pos, Some(Direction::Up))?;
+                let resource = cap.resource(host, index)?;
+                let want = u32::from(max).min(cap.amount(host, index));
+                if want == 0 {
+                    return None;
+                }
+                let taken = host
+                    .transaction(|host, tx| {
+                        cap.extract_at(host, tx, index, &resource, want)
+                            .map_err(drop)
+                    })
+                    .ok()?;
+                (taken > 0).then(|| resource.to_stack(taken)).flatten()
+            }
+        }
+    }
+
+    let _ = register_point(
+        "dndecor:belt",
+        InteractionPoint::new(|_, _| true, insert_belt).with_input(Input::new(|_, _| 1, take_belt)),
+    );
 }
 
 /// Try to insert a dropped item stack into a `*_millstone` block if it has a `create:milling` recipe.
