@@ -5,9 +5,9 @@
 - **Modrinth:** https://modrinth.com/mod/delightful-creators
 - **Upstream Source:** https://github.com/Flomik10002/DelightfulCreatorsFabric
 - **Upstream Jar:** `1.2.1` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`) and [`farmersdelight-sunrise`](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
+- **Dependencies:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`) and [`farmersdelight-sunrise`](../farmersdelight-sunrise) (`ported_farmersdelight = "=3.6.31-sunrise.2"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
-- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; **not yet run in game**. The Mechanical Cutter's belt and depot cutting runs on `create::api::processing`, and its basin cutting on `create::api::basin`. Its world-item mode is not ported.
+- **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass; loaded in a client on 2026-12-22 together with the other ports (create-sunrise 0.2.6), where each of its blocks can be placed. Its features have not been tried in game. The Mechanical Cutter's belt and depot cutting runs on `create::api::processing`, and its basin cutting on `create::api::basin`. Its world-item mode is not ported.
 
 ## What works
 

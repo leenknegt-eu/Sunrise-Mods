@@ -87,11 +87,8 @@ pub fn pack_files(recipes: &[(String, Value)]) -> Vec<(String, Vec<u8>)> {
             log::warn!("delightfulcreators: cutting recipe {id} has no basin form");
             continue;
         };
-        let Some(path) = target.split_once(':').map(|(_, path)| path.to_owned()) else {
-            continue;
-        };
         files.push((
-            format!("recipe/{path}"),
+            format!("recipe/{target}"),
             mod_api::serde_json::to_vec(&recipe).unwrap_or_default(),
         ));
     }
@@ -356,7 +353,7 @@ mod tests {
         assert_eq!(files.len(), 1);
         assert_eq!(
             files[0].0,
-            "recipe/basin_cutting/farmersdelight/cutting/onion"
+            "recipe/delightfulcreators:basin_cutting/farmersdelight/cutting/onion"
         );
         let written: Value = mod_api::serde_json::from_slice(&files[0].1).unwrap();
         assert_eq!(written["type"], TYPE);
