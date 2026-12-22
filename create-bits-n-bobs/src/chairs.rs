@@ -249,15 +249,11 @@ impl BlockPart for ChairPart {
         event: &mut mod_api::UseItemOnEvent<'_>,
     ) -> Option<mod_api::InteractionResult> {
         let click = event.click;
-        let held_is_wrench = match &host {
-            mod_api::HostSide::Server(host) => {
-                click.stack.and_then(|s| s.item().id(*host)) == Some("create:wrench")
-            }
-            mod_api::HostSide::Client(host) => {
-                click.stack.and_then(|s| s.item().id(*host)) == Some("create:wrench")
-            }
+        let held = match &host {
+            mod_api::HostSide::Server(host) => click.stack.and_then(|s| s.item().id(*host)),
+            mod_api::HostSide::Client(host) => click.stack.and_then(|s| s.item().id(*host)),
         };
-        if !held_is_wrench {
+        if !held.is_some_and(crate::clicks::is_wrench) {
             return None;
         }
         let mod_api::HostSide::Server(host) = host else {
@@ -506,6 +502,46 @@ fn is_seat_taken_by_player(host: &dyn ServerHost, dim: &str, pos: [i32; 3]) -> b
     player
 }
 
+/// Whether a mob near a clicking player is the one that sits for it (`SeatBlock.getLeashed`):
+/// one the player holds on a leash and that may sit.
+pub fn leashed_sits(kind: &str, holder: Option<u32>, player: u32) -> bool {
+    can_mob_sit(kind) && holder == Some(player)
+}
+
+/// `SeatBlock.getLeashed`: the first such mob within 10 blocks of the player's box.
+fn leashed(host: &dyn ServerHost, level: mod_api::LevelRef, player: EntityRef) -> Option<EntityRef> {
+    let [min, max] = player.bounding_box(host)?;
+    let mut found = None;
+    let _ = level.visit_entities_in(host, min.map(|v| v - 10.0), max.map(|v| v + 10.0), &mut |e| {
+        let holder = match e.leash_holder(host) {
+            Some(mod_api::LeashHolder::Entity(h)) => Some(h.id()),
+            _ => None,
+        };
+        let sits = host.mob(e).is_some()
+            && e.kind(host)
+                .and_then(|k| k.id(host))
+                .is_some_and(|k| leashed_sits(k.as_str(), holder, player.id()));
+        if sits {
+            found = Some(e);
+            return std::ops::ControlFlow::Break(());
+        }
+        std::ops::ControlFlow::Continue(())
+    });
+    found
+}
+
+/// The name of whoever sits on the chair at `pos` (`EntityNameDisplaySource`), or none.
+#[cfg(not(test))]
+fn rider_name(host: &dyn mod_api::Host, dim: &str, pos: [i32; 3]) -> Option<String> {
+    let seat = SEATS.with_borrow(|s| s.get(&(dim.to_owned(), pos)).copied())?;
+    let mut name = None;
+    let _ = host.entity(seat.id)?.visit_passengers(host, &mut |rider| {
+        name = rider.name(host);
+        std::ops::ControlFlow::Break(())
+    });
+    name
+}
+
 fn sit_down(
     host: &mut dyn ServerHost,
     level: mod_api::LevelRef,
@@ -557,7 +593,7 @@ fn center(pos: [i32; 3]) -> [f64; 3] {
 /// (`SeatBlock.useItemOn`'s first branch) or a wrench, which the part's `use_item_on`
 /// handles. Upstream checks this before the dye.
 pub fn chair_click_passes(held: Option<&str>, sneaking: bool) -> bool {
-    sneaking || held == Some("create:wrench")
+    sneaking || held.is_some_and(crate::clicks::is_wrench)
 }
 
 /// `ChairBlock.useItemOn` and `useWithoutItem` on the server:
@@ -632,8 +668,21 @@ pub fn register(r: &mut dyn Registrar) {
         &[],
     );
     for color in DYE_COLORS {
-        let key = r.block_key(&chair_of(color));
+        let chair = chair_of(color);
+        let key = r.block_key(&chair);
         r.block_part(key, ChairPart);
+        #[cfg(not(test))]
+        {
+            use create::api::{contraptions, display};
+            // A chair on a moving structure carries its rider, as Create's seats do.
+            let _ = contraptions::register_seat(r, &chair);
+            let _ = display::register_source(
+                &chair,
+                display::DisplaySource::new("bits_n_bobs:entity_name", "Entity Name", |q| {
+                    rider_name(q.host, q.level.dimension_id(), q.pos).into_iter().collect()
+                }),
+            );
+        }
     }
 }
 
@@ -761,8 +810,12 @@ pub fn tick_seats(host: &mut dyn ServerHost, level: mod_api::LevelRef, dim: &str
         if !still_valid {
             continue;
         }
-        let Some(player) = host.player(uuid) else { continue };
-        sit_down(host, level, dim, pos, player.entity());
+        let Some(player) = host.player(uuid).map(|p| p.entity()) else { continue };
+        // `SeatBlock.useWithoutItem`: a free seat takes the player's leashed mob before the
+        // player; a mob already on it gets off for the player.
+        let free = !SEATS.with_borrow(|s| s.contains_key(&(dim.to_owned(), pos)));
+        let rider = if free { leashed(&*host, level, player) } else { None };
+        sit_down(host, level, dim, pos, rider.unwrap_or(player));
     }
 
     // 3. Remove seat entities with no passengers or whose block is gone, before this tick's
@@ -897,6 +950,14 @@ mod tests {
     }
     fn world(pairs: &[(i32, Neighbour)]) -> World {
         World(pairs.iter().copied().collect())
+    }
+
+    #[test]
+    fn only_the_players_own_leashed_mob_sits_for_it() {
+        assert!(leashed_sits("minecraft:cow", Some(7), 7));
+        assert!(!leashed_sits("minecraft:cow", Some(8), 7));
+        assert!(!leashed_sits("minecraft:cow", None, 7));
+        assert!(!leashed_sits("minecraft:shulker", Some(7), 7));
     }
 
     #[test]

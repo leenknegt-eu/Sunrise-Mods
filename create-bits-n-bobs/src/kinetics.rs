@@ -1,6 +1,8 @@
 //! The kinetic blocks that are Create's own in another skin (`create::api::blocks::acts_as`):
 //! encased shafts, encased cogwheels and the truss shaft; and the gigantic cogwheel's centre,
-//! a kinetic shaft on its axis (`create::api::kinetics::register_part`).
+//! a kinetic shaft on its axis (`create::api::kinetics::register_part`). Then the families of
+//! Create's that take other blocks by their own calls: the weathered girder and its bracket, the
+//! chain pulley with its rope and magnet, and the encased piston extension poles.
 //!
 //! The flanged cogwheels act as plain cogwheels: the chain drive that hangs off them is not
 //! ported (see the README), so they are cogwheels that a chain cannot attach to yet.
@@ -10,6 +12,14 @@ use mod_api::{
 };
 
 pub const CHAIN_PULLEY: &str = "bits_n_bobs:chain_pulley";
+
+/// What the chain pulley hangs (`ChainPulleyBlockEntity`).
+pub const CHAIN_ROPE: &str = "bits_n_bobs:chain_rope";
+pub const CHAIN_MAGNET: &str = "bits_n_bobs:chain_pulley_magnet";
+
+pub const GIRDER: &str = "bits_n_bobs:weathered_metal_girder";
+pub const GIRDER_SHAFT: &str = "bits_n_bobs:weathered_metal_girder_encased_shaft";
+pub const BRACKET: &str = "bits_n_bobs:weathered_metal_bracket";
 
 pub const GIGANTIC_COGWHEEL: &str = "bits_n_bobs:gigantic_cogwheel";
 
@@ -50,6 +60,36 @@ pub fn pulley_axis(face: Direction, yaw: f32) -> &'static str {
         if (45.0..135.0).contains(&yaw) || (225.0..315.0).contains(&yaw) { 0 } else { 2 }
     };
     if axis == 0 { "x" } else { "z" }
+}
+
+/// The bare block the wrench leaves of an encased one, where that is not Create's own.
+pub fn uncased(block: &str) -> Option<&'static str> {
+    if block.ends_with("_encased_large_flanged_cogwheel") {
+        Some("bits_n_bobs:large_flanged_cogwheel")
+    } else if block.ends_with("_encased_flanged_cogwheel") {
+        Some("bits_n_bobs:small_flanged_cogwheel")
+    } else {
+        None
+    }
+}
+
+/// `PistonExtensionPoleBlock.getStateForPlacement`: the sleeve faces the clicked block.
+struct EncasedPolePart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for EncasedPolePart {
+    fn state_for_placement(
+        &self,
+        level: LevelSide<'_>,
+        event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        let host = match level {
+            LevelSide::Server(host) => host,
+            LevelSide::Client(host) => host,
+        };
+        let facing = crate::display::facing_name(event.context.face.opposite());
+        event.state.with(&host.block_states(), "facing", facing).ok().map(Some)
+    }
 }
 
 struct ChainPulleyPart;
@@ -133,8 +173,25 @@ pub fn register(r: &mut dyn Registrar) {
             let ids: Vec<&str> = entries.iter().map(|(id, _)| *id).collect();
             let kind = r.block_entity_type(type_name).blocks(&ids).build();
             for (id, create_block) in *entries {
-                let _ = create::api::blocks::acts_as(r, id, &kind, create_block);
+                let mut options = create::api::blocks::AliasOptions::new();
+                if let Some(bare) = uncased(id) {
+                    options = options.with_replacement(bare);
+                }
+                let _ = create::api::blocks::acts_as_with(r, id, &kind, create_block, options);
             }
+        }
+        let shaft = r.block_entity_type("weathered_girder_encased_shaft").blocks(&[GIRDER_SHAFT]).build();
+        let _ = create::api::blocks::register_girder(r, GIRDER, GIRDER_SHAFT, &shaft);
+        let _ = create::api::blocks::register_bracket(r, BRACKET);
+        let pulley = r.block_entity_type("chain_rope_pulley").blocks(&[CHAIN_PULLEY]).build();
+        let _ = create::api::blocks::register_rope_pulley(
+            r,
+            CHAIN_PULLEY,
+            &pulley,
+            create::api::blocks::RopeParts { rope: CHAIN_ROPE, magnet: CHAIN_MAGNET },
+        );
+        for pole in crate::clicks::ENCASED_POLES {
+            let _ = create::api::blocks::register_encased_pole(r, pole);
         }
         // The gigantic cogwheel's centre is a shaft on its axis: shaft ends on the two faces
         // along it and no cog (`GiganticCogwheelBlock.hasShaftTowards`, `getRotationAxis`). Its
@@ -164,6 +221,10 @@ pub fn register(r: &mut dyn Registrar) {
     }
     let key = r.block_key(CHAIN_PULLEY);
     r.block_part(key, ChainPulleyPart);
+    for pole in crate::clicks::ENCASED_POLES {
+        let key = r.block_key(pole);
+        r.block_part(key, EncasedPolePart);
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +290,64 @@ mod tests {
             + FLANGED_COGWHEELS.len()
             + TRUSS_SHAFT.len();
         assert_eq!(n, 17);
+    }
+
+    #[test]
+    fn the_wrench_leaves_the_flanged_cogwheel_of_an_encased_one() {
+        for (list, bare) in [
+            (ENCASED_COGWHEELS, "bits_n_bobs:small_flanged_cogwheel"),
+            (ENCASED_LARGE_COGWHEELS, "bits_n_bobs:large_flanged_cogwheel"),
+        ] {
+            for (id, _) in list {
+                assert_eq!(uncased(id), id.contains("flanged").then_some(bare), "{id}");
+            }
+        }
+        assert_eq!(uncased("bits_n_bobs:industrial_truss_shaft"), None);
+    }
+
+    fn block_json(id: &str) -> mod_api::serde_json::Value {
+        let name = id.strip_prefix("bits_n_bobs:").unwrap();
+        let path = format!(
+            "{}/data/bits_n_bobs/sunrise/block/{name}.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        mod_api::serde_json::from_str(&std::fs::read_to_string(&path).expect(&path)).unwrap()
+    }
+
+    /// Create checks these when a world opens; a block missing one is left an ordinary block.
+    #[test]
+    fn the_families_have_the_states_create_asks_for() {
+        for id in [GIRDER, GIRDER_SHAFT] {
+            let block = block_json(id);
+            // The chain template has `axis` and `waterlogged`.
+            assert_eq!(block["template"], "minecraft:iron_chain", "{id}");
+            assert!(block["shapes"].is_object(), "{id}");
+            for name in ["top", "bottom"] {
+                assert_eq!(block["state_properties"][name]["type"], "boolean", "{id} {name}");
+            }
+        }
+        // Its model has no form for a shaft along y.
+        assert_eq!(block_json(GIRDER_SHAFT)["default_state"]["axis"], "x");
+        for id in [CHAIN_ROPE, CHAIN_MAGNET] {
+            // The heavy core template has `waterlogged` and nothing else.
+            let block = block_json(id);
+            assert_eq!(block["template"], "minecraft:heavy_core", "{id}");
+            assert!(block["state_properties"].is_null(), "{id}");
+            assert_eq!(block["properties"]["push_reaction"], "IMMOVEABLE", "{id}");
+        }
+        for id in crate::clicks::ENCASED_POLES {
+            let block = block_json(id);
+            assert_eq!(block["template"], "minecraft:end_rod", "{id}");
+            assert_eq!(block["state_properties"]["empty"]["type"], "boolean", "{id}");
+            assert_eq!(block["default_state"]["empty"], "false", "{id}");
+            for facing in ["down", "up", "north", "south", "west", "east"] {
+                assert_eq!(
+                    block["shapes"]["values"][facing],
+                    mod_api::serde_json::json!([[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]]),
+                    "{id} is a whole block"
+                );
+            }
+        }
     }
 
     #[test]

@@ -1,18 +1,37 @@
 {
-  "template": "minecraft:bone_block",
+  "template": "minecraft:heavy_core",
   "properties": {
     "hardness": 0.5,
     "explosion_resistance": 0.5,
     "sounds": "minecraft:iron_chain",
-    "occludes": false
+    "push_reaction": "IMMOVEABLE"
   },
   "item": false,
-  "state_properties": {
-    "waterlogged": {
-      "type": "boolean"
+  "shapes": {
+    "properties": [
+      "waterlogged"
+    ],
+    "values": {
+      "false": [
+        [
+          0.375,
+          0.0,
+          0.375,
+          0.625,
+          1.0,
+          0.625
+        ]
+      ],
+      "true": [
+        [
+          0.375,
+          0.0,
+          0.375,
+          0.625,
+          1.0,
+          0.625
+        ]
+      ]
     }
-  },
-  "default_state": {
-    "waterlogged": "false"
   }
 }

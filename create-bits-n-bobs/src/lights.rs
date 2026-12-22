@@ -158,8 +158,7 @@ impl BlockPart for LightPart {
             return None;
         };
         let click = event.click;
-        let held = click.stack.and_then(|s| s.item().id(&*host));
-        if held != Some("create:wrench") {
+        if !click.stack.and_then(|s| s.item().id(&*host)).is_some_and(crate::clicks::is_wrench) {
             return None;
         }
         let dim = click.dimension.key().id().to_owned();

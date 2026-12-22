@@ -5,15 +5,17 @@
 - **Modrinth:** https://modrinth.com/mod/create-bits-n-bobs
 - **Upstream Source:** https://github.com/Industrialists-Of-Create/Create-Bits-n-Bobs
 - **Upstream Jar:** `2.3.5` (neoforge), referenced by `[[jar]]` in [`sunrise-mod.toml`](sunrise-mod.toml)
-- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.3"`)
+- **Dependency:** [`create-sunrise`](https://github.com/OlaHulleberg/create-sunrise) (`create = "=6.0.11-0.2.6"`)
 - **Pinned Sunrise SDK:** `814d486a73389a36d02a4e5b1e04e43edd13a439`
 - **Status:** Partial. Unit tests and `cargo sunrise-mod check` pass, the package builds
   (`cargo sunrise-mod build`) and it has been run in a Sunrise client: the world opens, the
   blocks place with their states, recipes unlock and loot rolls, chairs dye and sit (mount and
   dismount), lights switch, nixie displays orient, connect, keep their block-entity data and
   dye as a connected line, and a flanged cogwheel turns off a motor. It has not been played
-  through. The industrial truss pipe's adoption as Create's glass fluid pipe (below) is newer
-  than that client run and has not been checked in game.
+  through. Newer than that client run, and covered by unit tests only: the truss pipe, the
+  weathered girders and bracket, the chain pulley, the encased extension poles, casings and
+  wrench clicks, nixie text and display links, leashed mobs, chairs on contraptions and the
+  schematicannon costs.
 
 ## What works
 
@@ -28,7 +30,9 @@
   pulley family, the cogwheel chain carriage, the throttle lever, the struts, the weathered girder
   family and the weathered metal bracket. 110 block items plus the `test_rope` item.
 - **Chairs (16):** sitting (a player or a mob, with the seat entity saved and reclaimed and
-  Create's per-mob seat offsets for the rider's type), dye recolouring without using the dye,
+  Create's per-mob seat offsets for the rider's type), a leashed mob taking a free chair before
+  the player who holds it, riding a contraption (`register_seat`), the `Entity Name` display
+  source (whoever sits there), dye recolouring without using the dye,
   the wrench flipping the back flat, and the arm, corner, back-flat and inverted-corner states
   calculated from the neighbours exactly as `ChairBlock.calculateShape` does. Half-block fall
   distance and the bounce-off when a seat is taken or the entity can't sit (a shulker, a
@@ -45,7 +49,13 @@
   display has a block entity keeping `CustomTextIndex`/`CurrentDisplayOption` in its saved
   payload and syncing them. Dyeing walks the connected display (upstream's
   `walkNixies`/`applyToEachElementOfThisStructure`, at most 100 blocks) and recolours every
-  block, keeping each one's data. No text is shown.
+  block, keeping each one's data. Clicking the end of a display with another of its kind
+  extends it.
+- **Nixie text:** a display shows text from a name tag, a clipboard (its first two entries) or
+  Create's display link, which sees the rows and characters from the linked block to the right
+  end. The wrench steps a block through its layouts (one character, two, or three by two on a
+  board). The text is saved and synced under upstream's keys. It is drawn in the game's own font,
+  in the display's colour: upstream's wider nixie glyphs are not drawn.
 - **Industrial grating panel:** clicking a panel with another extends its line toward the
   click, and the item is spent (not in creative).
 - **Kinetic blocks acting as Create's** (`create::api::blocks::acts_as`, #818): 17 blocks keep
@@ -62,6 +72,20 @@
   and the declared `waterlogged`, so its states satisfy Create's state-property check; Create
   then gives it its fluid transport, flows, rim attachments and wrench rules. Not checked in
   game yet.
+- **Weathered girders and bracket** (`register_girder`, `register_bracket`): the girder joins
+  its neighbours as Create's does, takes a shaft, and the wrench works on both. The bracket goes
+  on Create's shafts, cogwheels and pipes.
+- **Chain pulley** (`register_rope_pulley`): works as Create's rope pulley, with the mod's own
+  chain and magnet. Sneaking with the wrench turns it back into the rope pulley.
+- **Encased piston extension poles** (`register_encased_pole`): part of a mechanical piston while
+  the sleeve is filled. An empty sleeve takes an extension pole.
+- **Casings and the wrench:** the andesite, brass, industrial iron and weathered iron casings and
+  the truss go on Create's shafts, cogwheels, pipes and extension poles and on the flanged
+  cogwheels, and nothing is used up, as upstream. Sneaking with the wrench takes the casing off
+  again (an encased flanged cogwheel leaves the flanged one). Any wrench registered with
+  `create-sunrise` works on this mod's blocks, not only Create's.
+- **Schematicannon costs** (`register_item_requirement`): an encased block costs what is inside
+  it, and the encased girder shaft a shaft and a girder.
 - **Data converted from the jar:** every recipe (177: 51 shaped, 50 shapeless, 72 stonecutting,
   3 Create splashing, 1 Create item application), every block loot table (148), and the jar's
   tags, loaded from the jar itself. 14 recipes that upstream puts in `create:` are re-shipped as
@@ -84,9 +108,7 @@
   to join. The flanged cogwheels also mesh with each other as ordinary cogwheels do: upstream's
   rules that flanged cogwheels never mesh with each other, and large flanged never with large,
   depend on both blocks, not on one part's faces, so `Rotation::faces` doesn't express them.
-- **Chain pulley, chain rope, chain pulley magnet:** Create's pulley (rope and magnet) machinery
-  is not in `create::api`. The blocks are declared and inert.
-- **Flywheel bearing:** needs contraption assembly and a bearing drive, not provided by PR9a.
+- **Flywheel bearing:** needs contraption assembly and a servo bearing drive (PR9b).
   Left declared and inert.
 - **Gigantic cogwheel and its satellite:** both blocks are declared, and the cogwheel's centre
   turns as a kinetic shaft on its `axis` (shaft ends on the two faces along it, as
@@ -106,10 +128,11 @@
   only on its own `CogwheelChainCarriageContraptionEntity` (queueing disassembly), which needs
   assembly and a drive along the custom chain (PR9b). Registering them now would do nothing, so they
   were not. Left declared and inert; no in-game checks.
-- **Nixie board and large nixie tube text:** upstream's text is a Create `DynamicComponent`
-  (no SDK counterpart), drawn through a custom glyph-atlas renderer, and fed by display links
-  (`create::api` PR8). The block entity keeps the display option and text index, but there is
-  no text to show; the jar's static models draw.
+- **Upstream's nixie glyphs:** its own glyph atlas and glow are drawn by a custom font renderer,
+  and `create::api` and the SDK draw text in the game's font only. Text components with
+  selectors or scores are not resolved.
+- **The painted nixie displays' schematicannon cost:** upstream gives them none and they have no
+  item, so the cannon skips them there too.
 - **Headlamp multi-placement:** several lamps (each dyed) in one block, with a dynamic shape and
   a ComputerCraft peripheral. The block has the shared light behaviour, not the block entity.
 - **Throttle lever drag:** the drag screen and its packet are unported, so `power` stays 0 and
@@ -121,12 +144,6 @@
   `create::api::blocks::acts_as` only aliases a mod's own block to one of Create's, so it
   cannot attach dyeing to Create's blocks, and this port has no dyeable pipe or tank block of
   its own to adopt. Unported.
-- **Encased piston extension poles:** need Create's piston extension pole internals (`acts_as`
-  doesn't cover them). Declared, with their `facing`/`empty` states.
-- **Weathered girder family** (`weathered_metal_girder`, `weathered_metal_girder_encased_shaft`,
-  `weathered_metal_bracket`): they extend Create's `GirderBlock`/`GirderEncasedShaftBlock`/
-  `BracketBlock`, whose connecting behaviour `create::api` does not expose to addons. Declared
-  and inert.
 - **Struts** (`girder_strut`, `cable_girder_strut`, `weathered_girder_strut`): upstream builds
   them on the **Struts** mod, which is not ported. Declared and inert.
 - **Advancements:** all 145 are recipe-unlock advancements plus one (`dye_fluid_component`)
@@ -140,8 +157,6 @@
 - **Ponder scenes, JEI category, ComputerCraft peripheral:** Java-only integrations, not ported.
 - **Compat with other Create addons** (Create Encased, Design n' Decor, Create: Connected, TFMG)
   and the cogwheel-material remapping system: not ported.
-- **Leashed mobs on chairs** (`SeatBlock.getLeashed`) and chairs on contraptions
-  (`create::api` PR9a): not ported.
 
 ## Known asset gaps
 
