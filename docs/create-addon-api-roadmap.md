@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-19 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1303, and the roadmap
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1394, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -70,13 +70,23 @@ those ports are, and how large the piece is.
 | [#1241](https://github.com/OlaHulleberg/create-sunrise/pull/1241) (PR10) | Register addon railway bogeys | Blocks & Bogies |
 | [#1268](https://github.com/OlaHulleberg/create-sunrise/pull/1268) (PR10) | Register addon railway track materials | Blocks & Bogies, Steam 'n' Rails |
 | [#1283](https://github.com/OlaHulleberg/create-sunrise/pull/1283) | Register addon scroll-value settings widgets | Numismatics, Power Grid |
+| [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Dynamic item filling for spouts (`register_item_filling`) | Some Assembly Required |
+| [#1318](https://github.com/OlaHulleberg/create-sunrise/pull/1318) | Air current sources and catalyst direction | Power Grid, Ratatouille, Dragons Plus |
+| [#1335](https://github.com/OlaHulleberg/create-sunrise/pull/1335) | Un-gated hovering tooltips and custom overlay icons | Numismatics, Hypertubes |
+| [#1368](https://github.com/OlaHulleberg/create-sunrise/pull/1368) | Explicit offset for addon arm interaction points | Central Kitchen |
+| [#1379](https://github.com/OlaHulleberg/create-sunrise/pull/1379) | Read, start and clear mechanical press cycles for addon basins | Ratatouille |
+| [#1382](https://github.com/OlaHulleberg/create-sunrise/pull/1382) | Addon train conductors with schedule clicks and state updates | Steam 'n' Rails |
+| [#1384](https://github.com/OlaHulleberg/create-sunrise/pull/1384) | Addon mounted menus for moving containers | Utilities |
+| [#1386](https://github.com/OlaHulleberg/create-sunrise/pull/1386) | Contraption item use, actor listing and deployer filters | Utilities, Interiors |
+| [#1389](https://github.com/OlaHulleberg/create-sunrise/pull/1389) | Portable fuel tanks and docking interfaces; mounted fluid storage and interfaces | Steam 'n' Rails, Utilities |
+| [#1396](https://github.com/OlaHulleberg/create-sunrise/pull/1396) | General contraption hinges for addon blocks | Interiors, Bells & Whistles |
 | [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Fill items whose result depends on their components or the fluid | Some Assembly Required |
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-[#1318](https://github.com/OlaHulleberg/create-sunrise/pull/1318): air current sources and catalyst direction (item 18).
+No API PR is open: [#1400](https://github.com/OlaHulleberg/create-sunrise/pull/1400), [#1399](https://github.com/OlaHulleberg/create-sunrise/pull/1399) and [#1397](https://github.com/OlaHulleberg/create-sunrise/pull/1397) are fixes.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -91,12 +101,8 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 |---|---|---|---|---|
 | 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
 | 14 | Schematics API | Item requirements merged as #1206; applying a pattern schematic to connected blocks on a contraption remains | Pattern Schematics, Tweaked Controllers | Medium |
-| 17 | PR10 - trains, what is left | After #1158: waits #1223, edge points #1229, bogeys #1241, track materials #1268. Remaining separate needs: conductor interactions, portable fuel docking, train category filters where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Medium, design note first (bead `5c9.19`) |
-| 18 | Fan air current sources and catalyst flow direction | A non-kinetic block can run Create's `AirCurrent`, and a fan type's catalyst carries the current's flow direction | Power Grid, Ratatouille, Dragons Plus | Small (bead `uts`) |
-| 19 | Goggles round 2 | Un-gated hovering information and an overlay icon of the block's own, beside #1078's lines and predicates | Numismatics | Small (bead `5c9.24`) |
-| 20 | Mounted interfaces and menus | A mounted block lends item, energy, fluid and kinetic interfaces, shared storage and a menu, not just simple storage | Utilities, Slice & Dice (moving Sprinkler: shared fluid storage and per-actor state) | Large, design note first (bead `5c9.23`) |
-| 21 | Arm interaction point offset | An explicit offset beside the centre and top face | Central Kitchen | Small (bead `5c9.26`) |
-| 22 | Basin round 2 | Contents, recipe JSON and predicates merged as #1211; a press cycle over an addon's basin-like block (start, clear its basin link) remains | Ratatouille | Medium (bead `5c9.22`) |
+| 17 | PR10 - trains, what is left | Conductors #1382 and portable fuel docking #1389 merged; train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
+| 20 | Mounted interfaces and menus | Menus (#1384), item use (#1386), fluid storage and interfaces (#1389) and hinges (#1396) merged; what remains (item, energy and kinetic interfaces) is in the bead | Utilities, Slice & Dice | Large (bead `5c9.23`) |
 | 24 | Addon recipe types for Create's processing machines | Register an addon recipe type in Create's saw/deployer books with its serializer, a deployer recipe search hook, and a processing recipe type an addon block runs | Central Kitchen, Power Grid | Medium (bead `5c9.27`) |
 | 25 | Package unpacking handlers | A registry so an addon inventory can atomically accept a package's contents with its address and order context | Central Kitchen | Small to medium (bead `5c9.28`) |
 | 26 | Sequenced assembly reads | Read a stack's assembly progress and the recipe's next step for a machine type | Ratatouille, Slice & Dice, Extended Wrenches | Medium (bead `5c9.29`) |
