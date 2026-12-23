@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-19 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1394, and the roadmap
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1412, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -80,13 +80,16 @@ those ports are, and how large the piece is.
 | [#1386](https://github.com/OlaHulleberg/create-sunrise/pull/1386) | Contraption item use, actor listing and deployer filters | Utilities, Interiors |
 | [#1389](https://github.com/OlaHulleberg/create-sunrise/pull/1389) | Portable fuel tanks and docking interfaces; mounted fluid storage and interfaces | Steam 'n' Rails, Utilities |
 | [#1396](https://github.com/OlaHulleberg/create-sunrise/pull/1396) | General contraption hinges for addon blocks | Interiors, Bells & Whistles |
+| [#1402](https://github.com/OlaHulleberg/create-sunrise/pull/1402) | Addon recipe types, conversions and deployer search | Central Kitchen, Power Grid |
+| [#1408](https://github.com/OlaHulleberg/create-sunrise/pull/1408) | Package unpacking handlers for addon blocks | Central Kitchen |
+| [#1411](https://github.com/OlaHulleberg/create-sunrise/pull/1411) | Sequenced assembly for addon machines | Ratatouille, Slice & Dice, Extended Wrenches |
 | [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Fill items whose result depends on their components or the fluid | Some Assembly Required |
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-No API PR is open: [#1400](https://github.com/OlaHulleberg/create-sunrise/pull/1400), [#1399](https://github.com/OlaHulleberg/create-sunrise/pull/1399) and [#1397](https://github.com/OlaHulleberg/create-sunrise/pull/1397) are fixes.
+No PR is open.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -103,9 +106,6 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 14 | Schematics API | Item requirements merged as #1206; applying a pattern schematic to connected blocks on a contraption remains | Pattern Schematics, Tweaked Controllers | Medium |
 | 17 | PR10 - trains, what is left | Conductors #1382 and portable fuel docking #1389 merged; train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
 | 20 | Mounted interfaces and menus | Menus (#1384), item use (#1386), fluid storage and interfaces (#1389) and hinges (#1396) merged; what remains (item, energy and kinetic interfaces) is in the bead | Utilities, Slice & Dice | Large (bead `5c9.23`) |
-| 24 | Addon recipe types for Create's processing machines | Register an addon recipe type in Create's saw/deployer books with its serializer, a deployer recipe search hook, and a processing recipe type an addon block runs | Central Kitchen, Power Grid | Medium (bead `5c9.27`) |
-| 25 | Package unpacking handlers | A registry so an addon inventory can atomically accept a package's contents with its address and order context | Central Kitchen | Small to medium (bead `5c9.28`) |
-| 26 | Sequenced assembly reads | Read a stack's assembly progress and the recipe's next step for a machine type | Ratatouille, Slice & Dice, Extended Wrenches | Medium (bead `5c9.29`) |
 
 Gaps the 2026-12-22 adoption found, not yet on #814 (weights in the tier list):
 
