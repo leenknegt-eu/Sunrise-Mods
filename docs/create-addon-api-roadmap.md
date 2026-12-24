@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-19 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1412, and the roadmap
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-25 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1453, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -84,12 +84,16 @@ those ports are, and how large the piece is.
 | [#1408](https://github.com/OlaHulleberg/create-sunrise/pull/1408) | Package unpacking handlers for addon blocks | Central Kitchen |
 | [#1411](https://github.com/OlaHulleberg/create-sunrise/pull/1411) | Sequenced assembly for addon machines | Ratatouille, Slice & Dice, Extended Wrenches |
 | [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Fill items whose result depends on their components or the fluid | Some Assembly Required |
+| [#1423](https://github.com/OlaHulleberg/create-sunrise/pull/1423) | Scroll settings on kinetic blocks (`register_part` + `register_scroll_value`) | Crafts & Additions, Connected, Diesel Generators, New Age, Dreams & Desires, Power Loader, Encased, Power Grid |
+| [#1432](https://github.com/OlaHulleberg/create-sunrise/pull/1432) | Direct belt input for addon blocks (`register_belt_input`) | Enchantment Industry, Trading Floor |
+| [#1434](https://github.com/OlaHulleberg/create-sunrise/pull/1434) | Filter slots for addon blocks (`register_filter_slot`) | Enchantment Industry, Dreams & Desires, Trading Floor |
+| [#1438](https://github.com/OlaHulleberg/create-sunrise/pull/1438) | Display source modes, labels and progress bars | Crafts & Additions, Connected, Encased |
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-No PR is open.
+No API PR is open; [#1454](https://github.com/OlaHulleberg/create-sunrise/pull/1454) is a fix.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -107,12 +111,11 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 17 | PR10 - trains, what is left | Conductors #1382 and portable fuel docking #1389 merged; train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
 | 20 | Mounted interfaces and menus | Menus (#1384), item use (#1386), fluid storage and interfaces (#1389) and hinges (#1396) merged; what remains (item, energy and kinetic interfaces) is in the bead | Utilities, Slice & Dice | Large (bead `5c9.23`) |
 
-Gaps the 2026-12-22 adoption found, not yet on #814 (weights in the tier list):
+Gaps the 2026-12-22 adoption found, not yet on #814 (weights in the tier list): #1423 (scroll settings
+on kinetic blocks), #1432 (direct belt input), #1434 (filter slots) and #1438 (display source options)
+have merged. Still open:
 
-- Scroll settings on kinetic blocks, which `register_scroll_value` refuses with `ConflictingRole` (8 ports).
-- Mounted fluid and energy storage (6 ports); part of item 20.
-- Display sources with options (3 ports).
-- A filter value box on addon blocks, and direct belt input for them (4 ports).
+- Mounted energy storage (6 ports); part of item 20 (fluid storage and interfaces merged as #1389).
 - Drawing or changing a mounted block's state (4 ports).
 - Track gauges and bogey renderers (Steam 'n' Rails, Blocks & Bogies).
 
