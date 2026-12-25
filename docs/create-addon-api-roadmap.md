@@ -83,7 +83,6 @@ those ports are, and how large the piece is.
 | [#1402](https://github.com/OlaHulleberg/create-sunrise/pull/1402) | Addon recipe types, conversions and deployer search | Central Kitchen, Power Grid |
 | [#1408](https://github.com/OlaHulleberg/create-sunrise/pull/1408) | Package unpacking handlers for addon blocks | Central Kitchen |
 | [#1411](https://github.com/OlaHulleberg/create-sunrise/pull/1411) | Sequenced assembly for addon machines | Ratatouille, Slice & Dice, Extended Wrenches |
-| [#1287](https://github.com/OlaHulleberg/create-sunrise/pull/1287) | Fill items whose result depends on their components or the fluid | Some Assembly Required |
 | [#1423](https://github.com/OlaHulleberg/create-sunrise/pull/1423) | Scroll settings on kinetic blocks (`register_part` + `register_scroll_value`) | Crafts & Additions, Connected, Diesel Generators, New Age, Dreams & Desires, Power Loader, Encased, Power Grid |
 | [#1432](https://github.com/OlaHulleberg/create-sunrise/pull/1432) | Direct belt input for addon blocks (`register_belt_input`) | Enchantment Industry, Trading Floor |
 | [#1434](https://github.com/OlaHulleberg/create-sunrise/pull/1434) | Filter slots for addon blocks (`register_filter_slot`) | Enchantment Industry, Dreams & Desires, Trading Floor |
@@ -111,9 +110,9 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | 17 | PR10 - trains, what is left | Conductors #1382 and portable fuel docking #1389 merged; train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
 | 20 | Mounted interfaces and menus | Menus (#1384), item use (#1386), fluid storage and interfaces (#1389) and hinges (#1396) merged; what remains (item, energy and kinetic interfaces) is in the bead | Utilities, Slice & Dice | Large (bead `5c9.23`) |
 
-Gaps the 2026-12-22 adoption found, not yet on #814 (weights in the tier list): #1423 (scroll settings
-on kinetic blocks), #1432 (direct belt input), #1434 (filter slots) and #1438 (display source options)
-have merged. Still open:
+Gaps the 2026-12-22 adoption found outside the numbered queue (weights in the tier list): #1423 (scroll
+settings on kinetic blocks), #1432 (direct belt input), #1434 (filter slots) and #1438 (display source
+options) merged. Still open:
 
 - Mounted energy storage (6 ports); part of item 20 (fluid storage and interfaces merged as #1389).
 - Drawing or changing a mounted block's state (4 ports).
@@ -127,10 +126,7 @@ identify topics, as on #814, not a sequence: the merged items keep their numbers
 
 They run in parallel with the queue; each implementation still waits its turn.
 
-- PR10's first rounds (schedule entries and conditions), which is what #1 and #25 need.
-- Component-copying mechanical crafting results (Jetpack #13): the crafter today keeps only an item id and a count.
-- Blaze-burner upgrade (Dragons Plus #15, Enchantment Industry #8): check in game first whether the smithing recipes
-  already apply; it largely overlaps PR7 and PR4a.
+- Blaze-burner upgrade (Dragons Plus #15, Enchantment Industry #8): probe the existing smithing transforms first.
 - Splitting basin/press from spout casting.
 
 ## Fixes in create-sunrise, not API
@@ -146,9 +142,6 @@ with `rzu` for analog movement values.
 
 - Kinetic parts declared as data (every kinetic port already calls `register_part` in code).
 - A machine hum (`tickAudio`).
-
-Display sources, goggle lines, the spin phase offset and burner feeding are now asked for: they are in the
-queue above.
 
 ## Not checked yet
 
