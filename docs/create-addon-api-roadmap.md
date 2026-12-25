@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-25 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1453, and the roadmap
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1473, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -93,7 +93,7 @@ The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-No API PR is open; [#1454](https://github.com/OlaHulleberg/create-sunrise/pull/1454) is a fix.
+No API PR is open; [#1472](https://github.com/OlaHulleberg/create-sunrise/pull/1472) is a fix.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
