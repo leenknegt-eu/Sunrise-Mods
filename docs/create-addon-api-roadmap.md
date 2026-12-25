@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-25 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1473, and the roadmap
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1490, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -87,12 +87,13 @@ those ports are, and how large the piece is.
 | [#1432](https://github.com/OlaHulleberg/create-sunrise/pull/1432) | Direct belt input for addon blocks (`register_belt_input`) | Enchantment Industry, Trading Floor |
 | [#1434](https://github.com/OlaHulleberg/create-sunrise/pull/1434) | Filter slots for addon blocks (`register_filter_slot`) | Enchantment Industry, Dreams & Desires, Trading Floor |
 | [#1438](https://github.com/OlaHulleberg/create-sunrise/pull/1438) | Display source modes, labels and progress bars | Crafts & Additions, Connected, Encased |
+| [#1490](https://github.com/OlaHulleberg/create-sunrise/pull/1490) | Contraption actor hooks: stall, saved data, structure item/tank access and active area | Addon blocks working on moving structures |
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-No API PR is open; [#1472](https://github.com/OlaHulleberg/create-sunrise/pull/1472) is a fix.
+[#1491](https://github.com/OlaHulleberg/create-sunrise/pull/1491): read and change moving blocks, and register sliding doors for trains and elevators.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -115,7 +116,7 @@ settings on kinetic blocks), #1432 (direct belt input), #1434 (filter slots) and
 options) merged. Still open:
 
 - Mounted energy storage (6 ports); part of item 20 (fluid storage and interfaces merged as #1389).
-- Drawing or changing a mounted block's state (4 ports).
+- Drawing or changing a mounted block's state (4 ports); in review as #1491, which also registers sliding doors.
 - Track gauges and bogey renderers (Steam 'n' Rails, Blocks & Bogies).
 
 Items 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
