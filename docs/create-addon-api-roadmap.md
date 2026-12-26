@@ -1,7 +1,7 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-25 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1490, and the roadmap
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-26 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1515, and the roadmap
 comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -88,12 +88,16 @@ those ports are, and how large the piece is.
 | [#1434](https://github.com/OlaHulleberg/create-sunrise/pull/1434) | Filter slots for addon blocks (`register_filter_slot`) | Enchantment Industry, Dreams & Desires, Trading Floor |
 | [#1438](https://github.com/OlaHulleberg/create-sunrise/pull/1438) | Display source modes, labels and progress bars | Crafts & Additions, Connected, Encased |
 | [#1490](https://github.com/OlaHulleberg/create-sunrise/pull/1490) | Contraption actor hooks: stall, saved data, structure item/tank access and active area | Addon blocks working on moving structures |
+| [#1491](https://github.com/OlaHulleberg/create-sunrise/pull/1491) | Read and change moving blocks; register sliding doors | Addon blocks on moving structures; doors on trains and elevators |
+| [#1496](https://github.com/OlaHulleberg/create-sunrise/pull/1496) | Editor rows for addon schedule conditions | Railways Navigator, Steam 'n' Rails |
+| [#1501](https://github.com/OlaHulleberg/create-sunrise/pull/1501) | Addon schedule instructions, with editor rows | Railways Navigator, Steam 'n' Rails |
+| [#1509](https://github.com/OlaHulleberg/create-sunrise/pull/1509) | Addon schematic items that print repeated copies (`register_schematic_item`) | Pattern Schematics |
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-[#1491](https://github.com/OlaHulleberg/create-sunrise/pull/1491): read and change moving blocks, and register sliding doors for trains and elevators.
+No PR is open.
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -107,16 +111,14 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | Item | Plan | What | Ports waiting | Size |
 |---|---|---|---|---|
 | 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
-| 14 | Schematics API | Item requirements merged as #1206; applying a pattern schematic to connected blocks on a contraption remains | Pattern Schematics, Tweaked Controllers | Medium |
-| 17 | PR10 - trains, what is left | Conductors #1382 and portable fuel docking #1389 merged; train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
-| 20 | Mounted interfaces and menus | Menus (#1384), item use (#1386), fluid storage and interfaces (#1389) and hinges (#1396) merged; what remains (item, energy and kinetic interfaces) is in the bead | Utilities, Slice & Dice | Large (bead `5c9.23`) |
+| 17 | PR10 - trains, what is left | Train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
+| 20 | Mounted interfaces and menus | Menus #1384, item use #1386, fluid storage and interfaces #1389, hinges #1396 and actor hooks #1490 merged; mounted item storage for addons' own inventories remains | Utilities, Slice & Dice | Large (bead `5c9.23`) |
 
 Gaps the 2026-12-22 adoption found outside the numbered queue (weights in the tier list): #1423 (scroll
-settings on kinetic blocks), #1432 (direct belt input), #1434 (filter slots) and #1438 (display source
-options) merged. Still open:
+settings on kinetic blocks), #1432 (direct belt input), #1434 (filter slots), #1438 (display source
+options) and #1491 (moving-block access and sliding doors) merged. Still open:
 
-- Mounted energy storage (6 ports); part of item 20 (fluid storage and interfaces merged as #1389).
-- Drawing or changing a mounted block's state (4 ports); in review as #1491, which also registers sliding doors.
+- Mounted energy storage (6 ports); energy and kinetic interfaces have no Create-on-Java counterpart.
 - Track gauges and bogey renderers (Steam 'n' Rails, Blocks & Bogies).
 
 Items 13-16 carry ports beyond the top-50 audit behind the #814 comment (the Farmer's Delight addons and
