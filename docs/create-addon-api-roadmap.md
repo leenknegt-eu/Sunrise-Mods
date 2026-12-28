@@ -1,8 +1,9 @@
 # `create::api`: the order of the PRs
 
 Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-28 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1565, and the roadmap
-comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the same day. The #814
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1593 (includes 0.2.12,
+#1570), and the roadmap comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the
+same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
 [`docs/blocker-tier-list.md`](blocker-tier-list.md); where the two disagree it is size, not importance, that
@@ -101,19 +102,30 @@ those ports are, and how large the piece is.
 | [#1541](https://github.com/OlaHulleberg/create-sunrise/pull/1541) (follow-up [#1547](https://github.com/OlaHulleberg/create-sunrise/pull/1547)) | Block settings picked from a list of options (`ScrollValueSpec::options`, translation keys) | Connected, Diesel Generators, Power Loader |
 | [#1551](https://github.com/OlaHulleberg/create-sunrise/pull/1551) (follow-up [#1554](https://github.com/OlaHulleberg/create-sunrise/pull/1554)) | Addon fuel for trains (`create::api::trains::fuel::register_fuel`), closes #1390 (builds on [#1549](https://github.com/OlaHulleberg/create-sunrise/pull/1549)) | Steam 'n' Rails |
 | [#1557](https://github.com/OlaHulleberg/create-sunrise/pull/1557) | Bogey renderers, sounds, particles and couplings (`create::api::trains::bogeys`) | Steam 'n' Rails, Blocks & Bogies |
+| [#1560](https://github.com/OlaHulleberg/create-sunrise/pull/1560) (follow-up [#1566](https://github.com/OlaHulleberg/create-sunrise/pull/1566)) | Track types of materials and the bogeys that run on them (`track::Material::with_track_type`, `bogeys::TrackTypes`), plus loading older addon track and unreachable-station checks | Steam 'n' Rails |
+| [#1567](https://github.com/OlaHulleberg/create-sunrise/pull/1567) (follow-up [#1569](https://github.com/OlaHulleberg/create-sunrise/pull/1569)) | Extra particles from addon fan types (`FanProcessingType::extra_particles`, `ExtraParticle`) | Dreams & Desires, Nuclear |
+| [#1572](https://github.com/OlaHulleberg/create-sunrise/pull/1572) (follow-up [#1574](https://github.com/OlaHulleberg/create-sunrise/pull/1574)) | Addon item attributes for attribute filters (`create::api::attributes::register_attribute`) | Some Assembly Required |
+| [#1575](https://github.com/OlaHulleberg/create-sunrise/pull/1575) (follow-up [#1576](https://github.com/OlaHulleberg/create-sunrise/pull/1576)) | Addon block readings for threshold switches (`create::api::threshold::register_observable`) and negative thresholds kept on reload | Connected |
+| [#1578](https://github.com/OlaHulleberg/create-sunrise/pull/1578) | Read a fluid tank's boiler (`create::api::boiler::boiler`) | Dreams & Desires, Connected |
+| [#1583](https://github.com/OlaHulleberg/create-sunrise/pull/1583) (docs/tests follow-up [#1587](https://github.com/OlaHulleberg/create-sunrise/pull/1587)) | Read a train signal's state on server and client (`trains::signals::state`, `client_state`) | Steam 'n' Rails |
+| [#1588](https://github.com/OlaHulleberg/create-sunrise/pull/1588) (docs follow-up [#1593](https://github.com/OlaHulleberg/create-sunrise/pull/1593)) | An empty spout holds an addon's fillable items (`spouting::register_fillable_item`, refs #1362) | Some Assembly Required |
 
 Notable `create-sunrise` parity fixes merged since #1515 (not API): #1522 (chutes under crushing wheels, cart
 structures, coupled carts in portals), #1531/#1540 (Create's settings files and screen), #1534 (depots, creative
 crates and other mods' chests as moving storage), #1535/#1536 (moving seats dismount at solid blocks), #1546 (no
 structure begins with a brittle block), #1549/#1550 (trains burn cargo fuel and run faster, including at red
 signals), #1556 (cart structures after a crash), #1559 (large bogey data on big trains), #1564 (bearings,
-windmills and printing deployers on moving structures), and #1565 (milk and fluid brightness in glass pipes).
+windmills and printing deployers on moving structures), #1565 (milk and fluid brightness in glass pipes), #1568
+(tracks, engines, girders and schematics visuals), #1581 (boilers at chunk borders keep their heat),
+#1582/#1585/#1592 (train signal light parity), #1589 (cannon cost after a crash and Java structure data), and
+#1591 (clicks, wrenches and gadgets).
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-- [#1560](https://github.com/OlaHulleberg/create-sunrise/pull/1560): track types of materials and the bogeys that run on them (`track::Material::with_track_type`, `bogeys::TrackTypes`).
+- [#1596](https://github.com/OlaHulleberg/create-sunrise/pull/1596): a kinetic part's minimum speed level and indicator radii (`IRotate.getMinimumRequiredSpeedLevel`, bead `5c9.46`).
+- [#1586](https://github.com/OlaHulleberg/create-sunrise/pull/1586) (not API): a creative tank with an engine or a whistle is a boiler (refs #1579).
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
@@ -127,13 +139,13 @@ Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 | Item | Plan | What | Ports waiting | Size |
 |---|---|---|---|---|
 | 11 | PR9b | Contraption-mounted kinetics: multi-interface blocks, contraption weight stress, a real bearing controller | Big Cannons (#4), Crafts & Additions (#2); Copycats+ and Encased parts keeping working while mounted | Large, design note first |
-| 17 | PR10 - trains, what is left | Track types are in review as [#1560](https://github.com/OlaHulleberg/create-sunrise/pull/1560); train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
+| 17 | PR10 - trains, what is left | Train category filters remain where a port asks | Steam 'n' Rails (#1), Railways Navigator (#25), Blocks & Bogies (#47) | Small (bead `5c9.19`) |
 
 Gaps the 2026-12-22 adoption found outside the numbered queue (weights in the tier list): #1423 (scroll
 settings on kinetic blocks), #1432 (direct belt input), #1434 (filter slots), #1438 (display source
 options), #1491 (moving-block access and sliding doors), #1528/#1533 (drawing addon blocks on moving
-structures) and #1557 (bogey renderers, sounds, particles and couplings) merged; track types are in review
-as [#1560](https://github.com/OlaHulleberg/create-sunrise/pull/1560). Still open:
+structures), #1557 (bogey renderers, sounds, particles and couplings) and #1560/#1566 (track types of materials
+and bogeys) merged. Still open:
 
 - Mounted energy storage (6 ports); energy and kinetic interfaces have no Create-on-Java counterpart.
 
