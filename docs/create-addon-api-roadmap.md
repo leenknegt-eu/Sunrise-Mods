@@ -1,8 +1,8 @@
 # `create::api`: the order of the PRs
 
-Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-28 against the ports' READMEs
-(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1593 (includes 0.2.12,
-#1570), and the roadmap comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the
+Drafted by an agent for the Sunrise-Mods addon ports. Last audited on 2026-12-30 against the ports' READMEs
+(including the #26-#50 and Farmer's Delight ports), create-sunrise's code on main after #1641 (includes 0.2.13,
+#1634), and the roadmap comment on [#814](https://github.com/OlaHulleberg/create-sunrise/issues/814), updated the
 same day. The #814
 comment is the authoritative tracker; this file is the longer version and may lag it. The importance ranking
 behind the order (weighted by how many mods wait and how prominent they are) is in
@@ -109,6 +109,13 @@ those ports are, and how large the piece is.
 | [#1578](https://github.com/OlaHulleberg/create-sunrise/pull/1578) | Read a fluid tank's boiler (`create::api::boiler::boiler`) | Dreams & Desires, Connected |
 | [#1583](https://github.com/OlaHulleberg/create-sunrise/pull/1583) (docs/tests follow-up [#1587](https://github.com/OlaHulleberg/create-sunrise/pull/1587)) | Read a train signal's state on server and client (`trains::signals::state`, `client_state`) | Steam 'n' Rails |
 | [#1588](https://github.com/OlaHulleberg/create-sunrise/pull/1588) (docs follow-up [#1593](https://github.com/OlaHulleberg/create-sunrise/pull/1593)) | An empty spout holds an addon's fillable items (`spouting::register_fillable_item`, refs #1362) | Some Assembly Required |
+| [#1596](https://github.com/OlaHulleberg/create-sunrise/pull/1596) | Minimum speed level and indicator radii for kinetic parts (`SpeedLevel`, `with_minimum_speed`, `with_indicator_radii`, `speed_requirement_fulfilled`) | Slice & Dice, Dreams & Desires |
+| [#1600](https://github.com/OlaHulleberg/create-sunrise/pull/1600) (follow-up [#1602](https://github.com/OlaHulleberg/create-sunrise/pull/1602)) | Addon edge points know the train over them (`trains::points::train_over`) and observers see newly assembled trains | Railways Navigator |
+| [#1603](https://github.com/OlaHulleberg/create-sunrise/pull/1603) (follow-up [#1605](https://github.com/OlaHulleberg/create-sunrise/pull/1605)) | Placement helpers for addon blocks (`create::api::placement`) | Connected |
+| [#1612](https://github.com/OlaHulleberg/create-sunrise/pull/1612) (follow-up [#1613](https://github.com/OlaHulleberg/create-sunrise/pull/1613)) | Display targets reserve lines, give their outline and name lines (`reserve`, `is_reserved`, `TargetBounds`, `with_bounds`, `with_line_name`) | Railways Navigator |
+| [#1614](https://github.com/OlaHulleberg/create-sunrise/pull/1614) (follow-up [#1616](https://github.com/OlaHulleberg/create-sunrise/pull/1616)) | Sequence context for kinetic parts (`Sequence`, `with_sequence`) | Encased |
+| [#1618](https://github.com/OlaHulleberg/create-sunrise/pull/1618) (follow-up [#1619](https://github.com/OlaHulleberg/create-sunrise/pull/1619)) | Self-turning pumps (`OwnSpeedFn`, `with_own_speed`) | Crafts & Additions |
+| [#1633](https://github.com/OlaHulleberg/create-sunrise/pull/1633) | Bogeys on several track types, and per-style track types (`TrackTypes::with_also`, `Geometry::with_style_tracks`) | Steam 'n' Rails, Blocks & Bogies |
 
 Notable `create-sunrise` parity fixes merged since #1515 (not API): #1522 (chutes under crushing wheels, cart
 structures, coupled carts in portals), #1531/#1540 (Create's settings files and screen), #1534 (depots, creative
@@ -117,15 +124,20 @@ structure begins with a brittle block), #1549/#1550 (trains burn cargo fuel and 
 signals), #1556 (cart structures after a crash), #1559 (large bogey data on big trains), #1564 (bearings,
 windmills and printing deployers on moving structures), #1565 (milk and fluid brightness in glass pipes), #1568
 (tracks, engines, girders and schematics visuals), #1581 (boilers at chunk borders keep their heat),
-#1582/#1585/#1592 (train signal light parity), #1589 (cannon cost after a crash and Java structure data), and
-#1591 (clicks, wrenches and gadgets).
+#1582/#1585/#1592 (train signal light parity), #1586/#1598 (creative tank boilers, including over chunk borders,
+refs #1579), #1589 (cannon cost after a crash and Java structure data), #1591 (clicks, wrenches and gadgets),
+#1606/#1608/#1609/#1611 (display link outlines and saved reserved lines), #1607/#1610/#1617/#1621/#1623/#1625/#1627
+(stack sizes, canisters, languages, train schedules/curves, tank levels, riders, contraptions, hoppers, and
+Java-saved block/item data), #1626/#1631 (creative fluid tanks moving together), #1630 (moving structures draw
+other mods' blocks by their own renderer), #1632/#1636 (addon edge point leftovers, fixes #1238), #1635 (riding
+cogwheels drawn once and mesh), #1637/#1641 (trains on very close wheels land on the right side and spot), and
+#1639 (mobs keeping seats through a crash, cheaper cabins, bearings after unloaded chunks).
 
 The ports adopted everything through #1287 on 2026-12-22.
 
 ## In review
 
-- [#1596](https://github.com/OlaHulleberg/create-sunrise/pull/1596): a kinetic part's minimum speed level and indicator radii (`IRotate.getMinimumRequiredSpeedLevel`, bead `5c9.46`).
-- [#1586](https://github.com/OlaHulleberg/create-sunrise/pull/1586) (not API): a creative tank with an engine or a whistle is a boiler (refs #1579).
+- [#1642](https://github.com/OlaHulleberg/create-sunrise/pull/1642): wrench style cycling, size click, `displayName`, `defaultData`, particle options, and placed-bogey renderers (`#1557` leftovers of `#1266`).
 
 Train bugs found while testing #830 (not API). Both diverge from Create on Java:
 - The block under a track is see-through from above, between the ties: **fixed by #834** (`track.json` now says
